@@ -59,7 +59,7 @@ missing; exit 0 when all is well, 3 when something is missing, 4 when the check 
 
 | Option | Meaning |
 |---|---|
-| `--project <name>` | The project (default: `ORCANAUT_PROJECT`, else the project of this folder's `git remote origin`) |
+| `--project <name>` | The project (default: `ORCANAUT_PROJECT`, else `project use`, else the project of this folder's `git remote origin`) |
 | `--wait` | Wait for the result and print it |
 | `--timeout <minutes>` | How long `--wait` waits (default 15) |
 
@@ -72,7 +72,57 @@ the web (`https://cloud.orcanaut.com/<org>/settings/connections`).
 
 | Option | Meaning |
 |---|---|
-| `--project <name>` | The project (required, or `ORCANAUT_PROJECT`) |
+| `--project <name>` | The project (required, or `ORCANAUT_PROJECT` or `project use`) |
+
+### `orcanaut project use <name>`
+
+Choose the project for later project commands in the organization in use (stored per organization
+in `config.json`), like `org use` for the organization. `--project` and `ORCANAUT_PROJECT` win over
+it; without any of them, project commands use the project of this folder's `git remote origin`.
+
+### `orcanaut project settings get [key]`
+
+The project's settings: its eval budget (`evalBudgetUsd`) and every key of its settings document as
+a dotted key with its value, with the settings version on stderr. With a key, only that value
+(text as is, anything else as JSON); exit 3 when it is not set.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (default: as for `project check`) |
+
+### `orcanaut project settings set <key> <value>`
+
+Set one key and save the settings as a new version (the history stays on the web). The value is
+read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. The save sends
+`If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
+again. `evalBudgetUsd` (or `budget`) sets the eval budget in US dollars instead, which every eval
+needs.
+
+Keys the cloud reads include:
+
+| Key | Meaning |
+|---|---|
+| `evalBudgetUsd` | The project's eval budget (USD) |
+| `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
+| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack as shares, e.g. `{"easy":0.2,"medium":0.5,"hard":0.3}` |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (shares 0 to 1) of solves that stay, `rounds` of replacements (default `{"runs":3,"min":0.2,"max":0.8,"rounds":1}`) |
+| `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
+| `runs` | Runs of each task per version |
+| `thresholds.…` | The gate's thresholds |
+| `agent.model`, `tests.command`, `tests.install`, `environment.…` | The agent, the repository's test commands and the sandbox |
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (default: as for `project check`) |
+
+### `orcanaut project settings unset <key>`
+
+Remove one key and save a new settings version (nothing is saved when it is not set). `unset
+evalBudgetUsd` clears the eval budget.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (default: as for `project check`) |
 
 ## Organization administration (on the web)
 
@@ -87,7 +137,7 @@ settings; the CLI has no commands for it:
 | Billing | `https://cloud.orcanaut.com/<org>/settings/billing` |
 | Organization name, monthly budget, default project | `https://cloud.orcanaut.com/<org>/settings` |
 | A new project | `https://cloud.orcanaut.com/<org>/projects` |
-| A project's settings (eval budget, gate, packs) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
+| A project's settings (also `orcanaut project settings`) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
 
 ## Skills
 
@@ -248,11 +298,12 @@ to the full report on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>
 |---|---|
 | `ORCANAUT_TOKEN` | API token (`orc_…`) for CI; wins over `orcanaut login` |
 | `ORCANAUT_ORG` | Organization (like `--org`); required with an API token |
-| `ORCANAUT_PROJECT` | Project for `project check` and `project link` (like `--project`) |
+| `ORCANAUT_PROJECT` | Project for the `project` commands (like `--project`; wins over `project use`) |
 | `ORCANAUT_API_URL` | API address (default `https://api.orcanaut.com`) |
 | `ORCANAUT_CONFIG_DIR` | Config folder (default `$XDG_CONFIG_HOME/orcanaut`, else `~/.config/orcanaut`; `%APPDATA%\orcanaut` on Windows) |
 
-The config folder holds `config.json` (the organization from `login` or `org use`) and
+The config folder holds `config.json` (the organization from `login` or `org use`, the project
+from `project use`) and
 `credentials.json` (the token, mode 0600). Nothing is written into your repository. Every request
 sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it answers
 `426 client_too_old` and the CLI says which version to install.

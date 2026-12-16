@@ -130,12 +130,17 @@ export class Ctx {
     return (this.deps.gitRepo ?? originRepo)(this.deps.cwd);
   }
 
-  /** --project, ORCANAUT_PROJECT, or the project of the current folder's GitHub remote. */
+  /** The project chosen with `orcanaut project use` in this organization. */
+  chosenProject(org: string): string | undefined {
+    return this.store.settings().projects?.[org];
+  }
+
+  /** --project, ORCANAUT_PROJECT, `project use`, or the project of the current folder's GitHub remote. */
   async project(org: string, explicit?: string): Promise<string> {
-    const name = explicit || this.deps.env.ORCANAUT_PROJECT;
+    const name = explicit || this.deps.env.ORCANAUT_PROJECT || this.chosenProject(org);
     if (name) return name;
     const repo = this.gitRepo();
-    if (!repo) throw new ExitError(EXIT.config, "Name the project: --project <name> (or run this in a folder whose git remote origin is on GitHub)");
+    if (!repo) throw new ExitError(EXIT.config, "Name the project: --project <name>, or choose one with `orcanaut project use <name>` (or run this in a folder whose git remote origin is on GitHub)");
     const found = await this.projectOfRepo(org, repo);
     if (!found) throw new ExitError(EXIT.config, `${repo} is not linked to a project in ${org}: pass --project <name>, link one with \`orcanaut project link --project <name>\`, or create one on the web (${webUrl(`${seg(org)}/projects`)})`);
     return found;

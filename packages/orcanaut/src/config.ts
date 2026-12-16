@@ -11,6 +11,8 @@ export const DEFAULT_API_URL = "https://api.orcanaut.com";
 export interface Settings {
   /** Organization chosen with `orcanaut org use`. */
   org?: string;
+  /** Project chosen with `orcanaut project use`, per organization. */
+  projects?: Record<string, string>;
 }
 
 export interface Credentials {

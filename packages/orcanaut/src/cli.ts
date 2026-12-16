@@ -5,7 +5,7 @@ import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { report, startEval, status } from "./commands/evals.js";
 import { packGenerate, packList, packShow } from "./commands/packs.js";
-import { projectCheck, projectLink, projectList } from "./commands/projects.js";
+import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, exitCodeOf } from "./errors.js";
@@ -16,7 +16,7 @@ const HELP_AFTER = `
 Environment:
   ORCANAUT_TOKEN     API token for CI (orc_…); wins over \`orcanaut login\`
   ORCANAUT_ORG       organization (like --org)
-  ORCANAUT_PROJECT   project for project commands (like --project)
+  ORCANAUT_PROJECT   project for project commands (like --project; wins over \`project use\`)
   ORCANAUT_API_URL   API address (default https://api.orcanaut.com)
 
 Organization administration (members, API tokens, GitHub connection, billing, new projects) is on
@@ -72,6 +72,14 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--timeout <minutes>", "how long to wait", "15"), projectCheck, { json: true });
   run(project.command("link [owner/repo]").description("link an existing project to a repository (default: this folder's GitHub remote); eval history stays")
     .option("--project <name>", "project"), projectLink, { json: true });
+  run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
+  const settings = project.command("settings").description("the project's settings: eval budget, packs, calibration, …");
+  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target)")
+    .option("--project <name>", "project"), settingsGet, { json: true });
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text)")
+    .option("--project <name>", "project"), settingsSet, { json: true });
+  run(settings.command("unset <key>").description("remove one key and save a new settings version")
+    .option("--project <name>", "project"), settingsUnset, { json: true });
 
   run(program.command("push <folder>").description("upload a skill folder as a new version (never starts an eval)")
     .option("--name <name>", "skill name (default: name in SKILL.md)")

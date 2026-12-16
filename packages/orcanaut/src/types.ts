@@ -30,6 +30,9 @@ export interface Project {
   latestCheck: ProjectCheck | null;
 }
 
+/** GET/PUT …/projects/:project/settings: the settings document (free-form keys) with its version. */
+export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
+
 export interface SkillVersion { skill: string; version: number; sha256: string; parent: number | null; author?: string; createdAt: string }
 export interface Skill { name: string; kind: string; project: string | null; latestVersion: SkillVersion | null }
 export interface SkillFiles { skill: string; version: number; sha256: string; files: { path: string; size: number; binary: boolean }[] }

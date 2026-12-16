@@ -224,6 +224,103 @@ test("a folder whose remote is no project: says to pass --project, link one or c
   assert.match(r.err, /https:\/\/cloud\.orcanaut\.com\/acme\/projects/);
 }));
 
+test("project use: checks the project and stores it per org; project commands use it before the git remote", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/projects/shop", { json: { name: "shop", repo: { fullName: "acme-gh/shop" }, repoStatus: "ok", evalBudgetUsd: 5, latestCheck: null } })
+    .on("POST /v1/orgs/acme/projects/shop/checks", { status: 202, json: { id: "k9", status: "queued" } })
+    .on("PUT /v1/orgs/acme/projects/shop/repo", { json: { name: "shop", repo: { fullName: "acme-gh/shop3" }, repoStatus: "ok", evalBudgetUsd: 5, latestCheck: { id: "k", status: "queued" } } });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["project", "use", "shop"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Using project shop in acme \(acme-gh\/shop\)/);
+  assert.deepEqual(new Store(dir).settings(), { org: "acme", projects: { acme: "shop" } });
+
+  const check = await runCli(["project", "check"], { api, configDir: dir, deps: { gitRepo: () => "acme-gh/other" } });
+  assert.equal(check.code, 0, check.err);
+  assert.equal(api.find("GET /v1/orgs/acme/projects").length, 0); // no lookup by the git remote
+  const link = await runCli(["project", "link", "acme-gh/shop3"], { api, configDir: dir });
+  assert.equal(link.code, 0, link.err);
+
+  // another organization has its own choice; an unknown project is exit 3 and stores nothing
+  const missing = await runCli(["project", "use", "nope"], { api, configDir: dir });
+  assert.equal(missing.code, 3);
+  assert.deepEqual(new Store(dir).settings().projects, { acme: "shop" });
+}));
+
+test("project settings get: the eval budget and the settings document as dotted keys; one key; --json", () => withApi(async (api) => {
+  const doc = { packs: { target: 12, "db-migrations": { difficulty: { easy: 1, hard: 2 } }, calibration: { runs: 3, min: 0.2, max: 0.8 } }, tests: { command: "pnpm test" } };
+  api.on("GET /v1/orgs/acme/projects/shop", { json: { name: "shop", repo: null, repoStatus: "ok", evalBudgetUsd: 20, latestCheck: null } })
+    .on("GET /v1/orgs/acme/projects/shop/settings", { json: { ...doc, version: 4, createdAt: "2026-12-16T00:00:00Z", createdBy: "ana" }, headers: { etag: '"4"' } });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["project", "settings", "get", "--project", "shop"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /Settings of shop, version 4/);
+  assert.match(r.out, /evalBudgetUsd\s+20/);
+  assert.match(r.out, /packs\.target\s+12/);
+  assert.match(r.out, /packs\.db-migrations\.difficulty\.hard\s+2/);
+  assert.match(r.out, /packs\.calibration\.max\s+0\.8/);
+  assert.match(r.out, /tests\.command\s+pnpm test/);
+  assert.doesNotMatch(r.out, /createdBy/);
+
+  const one = await runCli(["project", "settings", "get", "packs.calibration", "--project", "shop"], { api, configDir: dir });
+  assert.equal(one.out, '{"runs":3,"min":0.2,"max":0.8}');
+  assert.equal((await runCli(["project", "settings", "get", "budget", "--project", "shop"], { api, configDir: dir })).out, "20");
+  const j = await runCli(["project", "settings", "get", "--project", "shop", "--json"], { api, configDir: dir });
+  assert.deepEqual(JSON.parse(j.out), { project: "shop", evalBudgetUsd: 20, version: 4, settings: doc });
+  const none = await runCli(["project", "settings", "get", "packs.nope", "--project", "shop"], { api, configDir: dir });
+  assert.equal(none.code, 3);
+  assert.match(none.err, /packs\.nope is not set/);
+}));
+
+test("project settings set/unset: a new version with If-Match; values as JSON or text; the budget is a PATCH; stale is exit 3", () => withApi(async (api) => {
+  let current: Record<string, unknown> = { packs: { target: 10 }, agent: { model: "claude-sonnet-5-5" } };
+  let version = 2;
+  api.on("GET /v1/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version, createdBy: "ana" }, headers: { etag: `"${version}"` } }))
+    .on("PUT /v1/orgs/acme/projects/shop/settings", (r) => {
+      if (r.headers["if-match"] !== `"${version}"`) return apiError(412, "precondition_failed", `Settings changed meanwhile: the latest version is ${version}. Reload and save again`);
+      current = r.json as Record<string, unknown>;
+      version++;
+      return { status: 201, json: { ...current, version } };
+    })
+    .on("PATCH /v1/orgs/acme/projects/shop", (r) => ({ json: { name: "shop", repo: null, repoStatus: "ok", evalBudgetUsd: (r.json as { evalBudgetUsd: number | null }).evalBudgetUsd, latestCheck: null } }));
+  const dir = signedIn().with(api.url);
+  new Store(dir).saveSettings({ org: "acme", projects: { acme: "shop" } });
+
+  const t = await runCli(["project", "settings", "set", "packs.db-migrations.target", "15"], { api, configDir: dir });
+  assert.equal(t.code, 0, t.err);
+  assert.match(t.out, /Set packs\.db-migrations\.target = 15 in the settings of shop \(version 3\)/);
+  assert.deepEqual({ ...current }, { packs: { target: 10, "db-migrations": { target: 15 } }, agent: { model: "claude-sonnet-5-5" } });
+
+  await runCli(["project", "settings", "set", "packs.calibration", '{"runs":5,"min":0.3}'], { api, configDir: dir });
+  await runCli(["project", "settings", "set", "tests.command", "pnpm test --reporter junit"], { api, configDir: dir });
+  assert.deepEqual((current.packs as Record<string, unknown>).calibration, { runs: 5, min: 0.3 });
+  assert.deepEqual(current.tests, { command: "pnpm test --reporter junit" });
+  assert.equal("version" in current || "createdBy" in current, false);
+
+  const u = await runCli(["project", "settings", "unset", "packs.target"], { api, configDir: dir });
+  assert.equal(u.code, 0, u.err);
+  assert.match(u.out, /Removed packs\.target/);
+  assert.equal("target" in (current.packs as Record<string, unknown>), false);
+  const puts = api.find("PUT /v1/orgs/acme/projects/shop/settings").length;
+  const noop = await runCli(["project", "settings", "unset", "packs.nothing"], { api, configDir: dir });
+  assert.match(noop.out, /nothing changed/);
+  assert.equal(api.find("PUT /v1/orgs/acme/projects/shop/settings").length, puts);
+
+  const b = await runCli(["project", "settings", "set", "evalBudgetUsd", "25"], { api, configDir: dir });
+  assert.equal(b.code, 0, b.err);
+  assert.deepEqual(api.find("PATCH /v1/orgs/acme/projects/shop")[0]!.json, { evalBudgetUsd: 25 });
+  assert.match(b.out, /Eval budget of shop: \$25\.00/);
+  assert.equal((await runCli(["project", "settings", "set", "budget", "lots"], { api, configDir: dir })).code, 3);
+  await runCli(["project", "settings", "unset", "budget"], { api, configDir: dir });
+  assert.deepEqual(api.find("PATCH /v1/orgs/acme/projects/shop").at(-1)!.json, { evalBudgetUsd: null });
+  assert.equal((await runCli(["project", "settings", "set", "version", "9"], { api, configDir: dir })).code, 3);
+
+  // someone saved meanwhile: 412 is exit 3 with the API's message
+  api.on("GET /v1/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version: version - 1 }, headers: { etag: `"${version - 1}"` } }));
+  const stale = await runCli(["project", "settings", "set", "runs", "5"], { api, configDir: dir });
+  assert.equal(stale.code, 3);
+  assert.match(stale.err, /Settings changed meanwhile/);
+}));
+
 test("push: precheck, tarball with Idempotency-Key and the content hash", () => withApi(async (api) => {
   let sha = "";
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
