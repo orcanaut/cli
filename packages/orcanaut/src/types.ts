@@ -102,8 +102,11 @@ export interface Pack {
   commit: string | null;
   sha256: string | null;
   taskCount: number | null;
-  /** solveRate: a calibrated pack's measurement, runs of the agent without the skill that solved the task */
-  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: { passed: number; runs: number } }[];
+  /**
+   * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that solved
+   * the task, solved those runs counted
+   */
+  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
   meta?: { dir?: string; calibration?: PackCalibration; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;

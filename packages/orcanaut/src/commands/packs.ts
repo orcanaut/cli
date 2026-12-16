@@ -34,7 +34,7 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
-      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "SOLVED W/O SKILL"], cur.tasks.map((t) => [t.id, t.title, t.difficulty ?? "-", t.solveRate ? `${t.solveRate.passed}/${t.solveRate.runs}` : "-"]))
+      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "SOLVED W/O SKILL"], cur.tasks.map((t) => [t.id, t.title, t.difficulty ?? "-", solved(t)]))
         : table(["TASK", "TITLE", "DIFFICULTY"], cur.tasks.map((t) => [t.id, t.title, t.difficulty ?? "-"])));
     }
   }
@@ -43,6 +43,9 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** A task's measured solves without the skill: 67% (2/3); - before calibration. */
+const solved = (t: NonNullable<Pack["tasks"]>[number]) =>
+  typeof t.solveRate === "number" ? `${pct(t.solveRate)}${t.solved ? ` (${t.solved.passed}/${t.solved.runs})` : ""}` : "-";
 
 /** One line on how the pack was calibrated: the runs, the band, what was dropped. */
 export function calibrationLine(c: PackCalibration): string {
