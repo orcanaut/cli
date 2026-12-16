@@ -602,7 +602,7 @@ test("pack show: a calibrated pack prints how it was calibrated and each task's 
   const dir = signedIn().with(api.url);
   const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task 3x; kept tasks it solved in 20%-80% of runs; dropped 3 \(2 too easy, 1 too hard\), 1 round\(s\) of replacements, \$1\.20/);
+  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task up to 3x; dropped tasks it solved in more than 80% of runs, kept the ones it fails; dropped 3 \(2 too easy, 1 too hard\), 1 round\(s\) of replacements, \$1\.20/);
   assert.match(show.out, /SOLVED W\/O SKILL/);
   assert.match(show.out, /t1\s+Add a column\s+hard\s+67% \(2\/3\)/);
   assert.match(show.out, /t2\s+Drop an index\s+-\s+-/);

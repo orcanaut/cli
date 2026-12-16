@@ -105,7 +105,8 @@ Keys the cloud reads include:
 | `evalBudgetUsd` | The project's eval budget (USD) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack as shares, e.g. `{"easy":0.2,"medium":0.5,"hard":0.3}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (shares 0 to 1) of solves that stay, `rounds` of replacements (default `{"runs":3,"min":0.2,"max":0.8,"rounds":1}`) |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (shares 0 to 1) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":0.2,"max":0.8,"rounds":1}`; only tasks solved above `max` are dropped) |
+| `packs.budgetUsd` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudgetUsd`) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
@@ -217,10 +218,12 @@ The skill's packs on its project, newest first: number (the current one marked),
 The skill's current pack: its tasks, the commit it was made on and when; and a pack being made,
 with its progress.
 
-A generated pack is calibrated in the cloud: the agent without the skill runs every task a few
-times (3 by default), and only tasks it solves in a band of the runs (20-80% by default) stay, so an
-eval can tell two versions apart. For such a pack `pack show` prints a `Calibrated:` line (runs per
-task, the band, how many tasks were dropped as too easy or too hard, rounds of replacements, cost)
+A generated pack is calibrated in the cloud, within the pack's budget ($5 by default,
+`packs.budgetUsd`): the agent without the skill runs every task up to a few times (2 by default,
+stopping early once a task has failed), and tasks it solves every time (above 80% by default) are
+dropped and replaced, while tasks it fails stay: that is where the skill can help. For such a pack
+`pack show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
+of replacements, cost)
 and a `SOLVED W/O SKILL` column with each task's measured solve rate and runs, e.g. `67% (2/3)`.
 
 | Option | Meaning |

@@ -50,9 +50,12 @@ const solved = (t: NonNullable<Pack["tasks"]>[number]) =>
 /** One line on how the pack was calibrated: the runs, the band, what was dropped. */
 export function calibrationLine(c: PackCalibration): string {
   const dropped = c.dropped ?? [];
-  const n = (fit: string) => dropped.filter((d) => d.fit === fit).length;
-  return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task ${c.runs}x; kept tasks it solved in ${pct(c.band.min)}-${pct(c.band.max)} of runs`
-    + `${dropped.length ? `; dropped ${dropped.length} (${n("too-easy")} too easy, ${n("too-hard")} too hard)` : ""}${c.rounds ? `, ${c.rounds} round(s) of replacements` : ""}`
+  const label = (fit: string) => (fit === "too-easy" ? "too easy" : fit === "too-hard" ? "too hard" : "beyond the target");
+  const counts = new Map<string, number>();
+  for (const d of dropped) counts.set(label(d.fit), (counts.get(label(d.fit)) ?? 0) + 1);
+  const why = [...counts].map(([l, k]) => `${k} ${l}`).join(", ");
+  return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task up to ${c.runs}x; dropped tasks it solved in more than ${pct(c.band.max)} of runs, kept the ones it fails`
+    + `${dropped.length ? `; dropped ${dropped.length} (${why})` : ""}${c.rounds ? `, ${c.rounds} round(s) of replacements` : ""}`
     + `${c.costUsd != null ? `, ${usd(c.costUsd)}` : ""}${c.note ? `. ${c.note}` : ""}`;
 }
 
