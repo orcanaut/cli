@@ -53,7 +53,8 @@ orcanaut eval db-migrations --limit 3 --runs 1   # a cheap trial on three tasks
 orcanaut report db-migrations
 ```
 
-Set the project's eval budget on the web before the first eval
+Set the project's eval budget before the first eval, with
+`orcanaut project settings set evalBudgetUsd 20 --project shop` or on the web
 (`https://cloud.orcanaut.com/<org>/projects/<project>/settings`); without it the API refuses to
 start one.
 
@@ -63,7 +64,7 @@ start one.
 |---|---|
 | Sign-in | `login`, `logout`, `whoami` |
 | Organizations | `org use <org>`, `org list` |
-| Projects | `project list`, `project check`, `project link [owner/repo]` |
+| Projects | `project list`, `project use <name>`, `project check`, `project link [owner/repo]`, `project settings get [key]`, `project settings set <key> <value>`, `project settings unset <key>` |
 | Skills | `push <folder>`, `skill list`, `skill assign <skill>`, `skill unassign <skill>`, `skill show <skill>`, `skill diff <skill> <vA> <vB>` |
 | Task packs | `pack list`, `pack show`, `pack generate` (all with `--skill <skill>`) |
 | Evals | `eval <skill>`, `status [skill]`, `report [skill] [version]` |
@@ -79,7 +80,7 @@ organization's settings at `https://cloud.orcanaut.com/<org>/settings`:
 | Billing | `https://cloud.orcanaut.com/<org>/settings/billing` |
 | Organization name, monthly budget, default project | `https://cloud.orcanaut.com/<org>/settings` |
 | A new project (pick its repository) | `https://cloud.orcanaut.com/<org>/projects` |
-| A project's settings (eval budget, gate, packs) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
+| A project's settings (also `orcanaut project settings`) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
 
 Every option, the exit codes and the settings are in [docs/cli.md](docs/cli.md);
 `orcanaut <command> --help` prints them too. `--org <org>` and `--json` work with almost every

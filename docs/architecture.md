@@ -78,6 +78,8 @@ every 3 seconds instead.
 | `project list` | `GET /v1/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
 | `project check` | `POST …/projects/:project/checks`, `GET …/checks/:checkId` |
 | `project link` | `PUT …/projects/:project/repo` |
+| `project use` | `GET …/projects/:project` |
+| `project settings get`, `set`, `unset` | `GET`, `PATCH …/projects/:project` (eval budget); `GET`, `PUT …/projects/:project/settings` (`If-Match`) |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
 | `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |

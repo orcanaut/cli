@@ -1,11 +1,11 @@
-// project list | check | link. Projects are created on the web (picking a repository needs the
+// project list | check | link | use | settings get|set|unset. Projects are created on the web (picking a repository needs the
 // GitHub App); the CLI links an existing one to a repository.
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table, usd, webUrl } from "../format.js";
-import type { Project, ProjectCheck } from "../types.js";
+import type { Project, ProjectCheck, ProjectSettings } from "../types.js";
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 
@@ -70,9 +70,133 @@ export async function projectLink(ctx: Ctx, repoArg: string | undefined, o: { pr
   if (!repo) throw new ExitError(EXIT.config, "Name the repository: orcanaut project link <owner/repo> (this folder has no GitHub remote origin)");
   checkRepo(repo);
   const org = await ctx.org();
-  if (!o.project && !ctx.deps.env.ORCANAUT_PROJECT) throw new ExitError(EXIT.config, "Name the project to link: --project <name>");
+  if (!o.project && !ctx.deps.env.ORCANAUT_PROJECT && !ctx.chosenProject(org)) throw new ExitError(EXIT.config, "Name the project to link: --project <name> (or choose one with `orcanaut project use <name>`)");
   const project = await ctx.project(org, o.project);
   const p = await ctx.api().request<Project>("PUT", `/v1/orgs/${seg(org)}/projects/${seg(project)}/repo`, { body: { repo } });
   if (o.json) return ctx.json(p);
   ctx.out(`Project ${p.name} is linked to ${p.repo?.fullName ?? repo}; its eval history stays. A new repo check is ${p.latestCheck?.status ?? "queued"}.`);
+}
+
+export async function projectUse(ctx: Ctx, name: string) {
+  const org = await ctx.org();
+  const p = await ctx.api().request<Project>("GET", `/v1/orgs/${seg(org)}/projects/${seg(name)}`);
+  const settings = ctx.store.settings();
+  ctx.store.saveSettings({ ...settings, projects: { ...settings.projects, [org]: p.name } });
+  ctx.out(`Using project ${p.name} in ${org}${p.repo ? ` (${p.repo.fullName})` : " (no repository yet)"}.`);
+}
+
+// Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
+// else is the versioned settings document (GET/PUT …/settings with If-Match), addressed by dotted keys
+// such as `packs.target`, `packs.<skill>.difficulty` or `packs.calibration.runs`.
+
+/** Keys for the project's eval budget (not part of the settings document). */
+const BUDGET_KEYS = new Set(["evalBudgetUsd", "budget"]);
+/** Fields the API adds to the settings document; not settings. */
+const META = ["version", "createdAt", "createdBy"] as const;
+
+type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+type Doc = { [k: string]: Json };
+
+function keyPath(key: string): string[] {
+  const parts = key.split(".");
+  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. packs.target, packs.<skill>.difficulty)`);
+  return parts;
+}
+
+/** A value as typed: JSON when it parses (numbers, true/false, null, objects, arrays), else the text. */
+function parseValue(raw: string): Json {
+  try {
+    return JSON.parse(raw) as Json;
+  } catch {
+    return raw;
+  }
+}
+
+const isObj = (v: Json | undefined): v is Doc => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function getAt(doc: Doc, path: string[]): Json | undefined {
+  let cur: Json | undefined = doc;
+  for (const k of path) cur = isObj(cur) ? cur[k] : undefined;
+  return cur;
+}
+
+function setAt(doc: Doc, path: string[], value: Json | undefined) {
+  let cur = doc;
+  for (const k of path.slice(0, -1)) {
+    if (!isObj(cur[k])) {
+      if (value === undefined) return;
+      cur[k] = {};
+    }
+    cur = cur[k] as Doc;
+  }
+  const last = path.at(-1)!;
+  if (value === undefined) delete cur[last];
+  else cur[last] = value;
+}
+
+/** Dotted `key = value` lines of a settings document (arrays stay whole). */
+function flatten(doc: Doc, prefix = ""): [string, Json][] {
+  return Object.entries(doc).flatMap(([k, v]) => (isObj(v) && Object.keys(v).length ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v] as [string, Json]]));
+}
+
+const show = (v: Json) => (typeof v === "string" ? v : JSON.stringify(v));
+
+async function readSettings(ctx: Ctx, org: string, project: string) {
+  const r = await ctx.api().send<ProjectSettings>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
+  const doc = { ...r.data } as Doc;
+  for (const m of META) delete doc[m];
+  return { doc, version: r.data.version, etag: r.headers.get("etag") ?? `"${r.data.version}"` };
+}
+
+export async function settingsGet(ctx: Ctx, key: string | undefined, o: { project?: string; json?: boolean }) {
+  const org = await ctx.org();
+  const project = await ctx.project(org, o.project);
+  const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
+  if (key && BUDGET_KEYS.has(key)) {
+    const p = await ctx.api().request<Project>("GET", base);
+    if (o.json) return ctx.json(p.evalBudgetUsd);
+    return ctx.out(p.evalBudgetUsd == null ? "not set" : String(p.evalBudgetUsd));
+  }
+  const [p, s] = await Promise.all([ctx.api().request<Project>("GET", base), readSettings(ctx, org, project)]);
+  if (key) {
+    const v = getAt(s.doc, keyPath(key));
+    if (v === undefined) throw new ExitError(EXIT.config, `${key} is not set in the settings of ${project} (v${s.version})`);
+    return o.json ? ctx.json(v) : ctx.out(show(v));
+  }
+  if (o.json) return ctx.json({ project, evalBudgetUsd: p.evalBudgetUsd, version: s.version, settings: s.doc });
+  ctx.info(`Settings of ${project}, version ${s.version}`);
+  const rows: string[][] = [["evalBudgetUsd", p.evalBudgetUsd == null ? "not set" : String(p.evalBudgetUsd)], ...flatten(s.doc).map(([k, v]) => [k, show(v)])];
+  ctx.out(table(["KEY", "VALUE"], rows));
+}
+
+export async function settingsSet(ctx: Ctx, key: string, raw: string, o: { project?: string; json?: boolean }) {
+  return changeSetting(ctx, key, parseValue(raw), o);
+}
+
+export async function settingsUnset(ctx: Ctx, key: string, o: { project?: string; json?: boolean }) {
+  return changeSetting(ctx, key, undefined, o);
+}
+
+async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: { project?: string; json?: boolean }) {
+  const path = BUDGET_KEYS.has(key) ? null : keyPath(key);
+  if (!path && value !== undefined && (typeof value !== "number" || value < 0)) throw new ExitError(EXIT.config, `${key}: a number of US dollars, 0 or more`);
+  const org = await ctx.org();
+  const project = await ctx.project(org, o.project);
+  const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
+  if (!path) {
+    const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudgetUsd: value ?? null } });
+    if (o.json) return ctx.json(p);
+    return ctx.out(`Eval budget of ${p.name}: ${usd(p.evalBudgetUsd)}${p.evalBudgetUsd == null ? " (not set; evals need one)" : ""}.`);
+  }
+  const s = await readSettings(ctx, org, project);
+  if (value === undefined && getAt(s.doc, path) === undefined) {
+    if (o.json) return ctx.json({ ...s.doc, version: s.version });
+    return ctx.out(`${key} is not set in ${project}; nothing changed.`);
+  }
+  setAt(s.doc, path, value);
+  const saved = await ctx.api().request<ProjectSettings>("PUT", `${base}/settings`, { body: s.doc, headers: { "if-match": s.etag } });
+  if (o.json) return ctx.json(saved);
+  ctx.out(value === undefined
+    ? `Removed ${key} from the settings of ${project} (version ${saved.version}).`
+    : `Set ${key} = ${show(value)} in the settings of ${project} (version ${saved.version}).`);
 }
