@@ -5,7 +5,7 @@ import { count, minutes, parseAgainst, parseVersion } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { evalResult, progressText, reportText, table, usd, verdictWord, versionLabel } from "../format.js";
+import { currentPhase, evalResult, phaseLines, progressText, reportText, table, usd, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: the gate's (0 pass, 1 fail, 2 inconclusive), 4 for error or cancel. */
@@ -84,6 +84,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
     ctx.out(`Status: ${e.status}${e.progress && Object.keys(e.progress).length ? ` (${progressText(e.progress)})` : ""}`);
+    for (const l of phaseLines(e.phases)) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
     return;
@@ -94,7 +95,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
   ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
-    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
+    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, currentPhase(e.phases) || progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
 }
 
 export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean }) {

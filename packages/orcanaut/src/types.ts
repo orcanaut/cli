@@ -43,7 +43,26 @@ export interface SkillDiff { skill: string; from: SkillVersion; to: SkillVersion
 export interface PushResult { status: "created" | "unchanged"; version: SkillVersion }
 
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled";
-export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string }
+/** One of the five phases of an eval (task pack, prepare, run agents, verify, verdict), as the API returns it. */
+export interface EvalPhase {
+  id: "pack" | "prepare" | "run" | "verify" | "verdict";
+  status: "waiting" | "running" | "done" | "skipped" | "failed";
+  startedAt?: string;
+  finishedAt?: string;
+  costUsd?: number;
+  detail?: string;
+  packNumber?: number;
+  reused?: boolean;
+  step?: string;
+  round?: number;
+  cached?: boolean;
+  done?: number;
+  total?: number;
+  passed?: number;
+  arms?: { arm: "candidate" | "baseline"; done: number; total: number }[];
+  verdict?: string;
+}
+export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
 export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "error"; reasons: string[]; exitCode?: number }
 export interface Estimate { value: number; ciLow?: number; ciHigh?: number }
 export interface EvalSummary {
@@ -66,6 +85,8 @@ export interface Eval {
   commit?: string;
   status: EvalStatus;
   progress?: Progress;
+  /** The five phases (null for evals from before phases). */
+  phases?: EvalPhase[] | null;
   estimateUsd: number | null;
   budgetUsd?: number;
   verdict: Verdict | null;

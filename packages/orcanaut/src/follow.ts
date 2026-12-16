@@ -4,7 +4,7 @@
 import { followEvents } from "./api.js";
 import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
-import { progressText } from "./format.js";
+import { phaseLine, progressText } from "./format.js";
 import type { Progress } from "./types.js";
 
 export interface Followed {
@@ -35,6 +35,18 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
     if (line && line !== last) ctx.info(line);
     last = line;
   };
+  // an eval's phases: a line for each phase whose line changed (`[3/5] Run agents  31/48`)
+  const shown = new Map<string, string>();
+  const phases = (p: Progress): boolean => {
+    if (!Array.isArray(p.phases) || !p.phases.length) return false;
+    p.phases.forEach((ph, i) => {
+      if (ph.status === "waiting") return;
+      const line = phaseLine(ph, i, p.phases!.length);
+      if (shown.get(ph.id) !== line) ctx.info(line);
+      shown.set(ph.id, line);
+    });
+    return true;
+  };
   try {
     await followEvents(ctx.api(), `${o.path}/events`, {
       signal: ac.signal,
@@ -48,6 +60,8 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
         }
         if (ev.event === "done") {
           final = data as T;
+          const ph = (data as { phases?: Progress["phases"] | null }).phases;
+          if (ph) phases({ phases: ph });
           return true;
         }
         if (ev.event === "status") {
@@ -58,7 +72,7 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
             return true;
           }
         } else if (ev.event === "progress") {
-          say(progressText(data as Progress));
+          if (!phases(data as Progress)) say(progressText(data as Progress));
         }
         return false;
       },

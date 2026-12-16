@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, verdicts and the text form of a report.
-import type { Estimate, Eval, Progress, EvalSummary, Verdict } from "./types.js";
+import type { Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
 
 export function table(head: string[], rows: string[][]): string {
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
@@ -35,6 +35,47 @@ export function progressText(p: Progress | undefined): string {
   if (typeof p.spentUsd === "number") parts.push(`${usd(p.spentUsd)} spent`);
   if (p.message) parts.push(p.message);
   return parts.join(", ");
+}
+
+export const PHASE_NAMES: Record<EvalPhase["id"], string> = {
+  pack: "Task pack", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
+};
+const ARM = { candidate: "new", baseline: "previous" } as const;
+
+/** "2m 05s", "41s". */
+export function seconds(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+}
+
+/**
+ * One phase as a line: `[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48 (new 16/24, previous
+ * 15/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
+ * ended phase took.
+ */
+export function phaseLine(p: EvalPhase, i: number, n: number): string {
+  const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
+    : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? `${p.done ?? 0}/${p.total} verified, ${p.passed ?? 0} passed`
+    : p.id === "verdict" && p.verdict ? p.verdict.toUpperCase()
+    : (p.detail ?? "");
+  const extra: string[] = [];
+  if (p.status !== "running") extra.push(p.status);
+  if (p.id === "run" && p.arms?.length) extra.push(p.arms.map((a) => `${ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
+  if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
+  if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt)));
+  const tail = [what, extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
+  return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
+}
+
+export const phaseLines = (phases: EvalPhase[] | null | undefined): string[] => (phases ?? []).map((p, i, all) => phaseLine(p, i, all.length));
+
+/** The phase that runs now as a short cell for lists: `3/5 Run agents 31/48`; the last ended one when none runs. */
+export function currentPhase(phases: EvalPhase[] | null | undefined): string {
+  if (!phases?.length) return "";
+  let i = phases.findIndex((p) => p.status === "running");
+  if (i < 0) i = phases.map((p) => p.status !== "waiting").lastIndexOf(true);
+  if (i < 0) return "";
+  return phaseLine(phases[i]!, i, phases.length).replace(/^\[(\d+\/\d+)\] /, "$1 ").replace(/  /, " ");
 }
 
 export const verdictWord = (v: Verdict | null | undefined) => (v ? v.verdict.toUpperCase() : "-");

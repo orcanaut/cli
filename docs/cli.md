@@ -254,6 +254,22 @@ and lets the gate decide PASS, FAIL or INCONCLUSIVE. Without a pack the eval mak
 within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval on
 the web, and returns.
 
+With `--wait` it prints the eval's five phases to stderr as they change, one line each:
+
+```text
+[1/5] Task pack  reused pack 5 (skipped)
+[2/5] Prepare  cached (done, 2m 05s)
+[3/5] Run agents  31/48 (new 16/24, previous 15/24, $1.20)
+[4/5] Verify  31/48 verified, 20 passed
+[5/5] Verdict  PASS (done)
+```
+
+Task pack is `skipped` when a ready pack is reused; otherwise it shows the pack being made (writing
+tasks, calibration round 2) and its cost. Prepare is the clone, the dependency install and the sandbox
+templates (`cached` when they were reused). Run agents counts the runs per version (new and previous)
+and their cost so far, Verify the runs whose hidden tests ran and how many passed, Verdict the gate and
+the report.
+
 | Option | Meaning |
 |---|---|
 | `--version <vN>` | The version under test (default: latest) |
@@ -267,7 +283,9 @@ the web, and returns.
 ### `orcanaut status [skill]`
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
-progress (phase, tasks, spend), verdict.
+progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), verdict. With `--eval` it prints
+the eval's phases as `[1/5] Task pack  reused pack 5 (skipped)` lines (evals from before phases have
+none).
 
 | Option | Meaning |
 |---|---|
