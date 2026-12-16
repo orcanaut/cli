@@ -5,24 +5,9 @@ export interface User { id: string; githubLogin: string; name?: string | null; a
 /** `defaultOrg`: the organization made at the first sign-in while the user is in it, else their first; null without any. */
 export interface Me { user: User; orgs: { name: string; displayName: string; role: "admin" | "member" }[]; defaultOrg?: string | null }
 export interface Org { name: string; displayName: string; role?: "admin" | "member" }
-export type Role = "admin" | "member";
-/** A member of an organization; `pending` until their first sign-in to Orcanaut. */
-export interface Member { githubLogin: string; role: Role; pending: boolean; name: string | null; avatarUrl: string | null; addedAt?: string; joinedAt: string | null }
 
 export interface DeviceStart { deviceCode: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
 export interface DeviceToken { token: string; expiresAt?: string | null; user: User; defaultOrg?: string | null }
-
-export interface Connection {
-  id: string;
-  provider: string;
-  installationId: number;
-  account: { login: string; type: string };
-  repositorySelection?: "all" | "selected";
-  status: "active" | "suspended" | "deleted";
-  settingsUrl?: string;
-  connectedAt: string;
-}
-export interface Repository { fullName: string; defaultBranch?: string; private?: boolean; project: string | null }
 
 export interface ProjectCheck {
   id: string;
@@ -35,7 +20,7 @@ export interface ProjectCheck {
 }
 export interface Project {
   name: string;
-  /** null until a repository is connected (`project repo set`); the default project starts without one */
+  /** null until a repository is linked (`project link`); the default project starts without one */
   repo: { fullName: string; defaultBranch?: string } | null;
   /** the organization's default project: where `push` without --project puts a new skill */
   default?: boolean;

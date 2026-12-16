@@ -7,6 +7,10 @@ export function table(head: string[], rows: string[][]): string {
   return [line(head), ...rows.map(line)].join("\n");
 }
 
+/** Orcanaut Cloud on the web, where the organization is administered (members, tokens, GitHub, billing, new projects). */
+export const WEB = "https://cloud.orcanaut.com";
+export const webUrl = (path: string) => `${WEB}/${path}`;
+
 export const usd = (n: number | null | undefined) => (n == null ? "-" : `$${n.toFixed(2)}`);
 
 const value = (x: Estimate | number | null | undefined): number | null =>

@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Sign in, connect GitHub, add a project and compare a new version of a skill with the previous one.
+description: Sign in, set up a project on the web and compare a new version of a skill with the previous one.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -21,16 +21,12 @@ You need Node.js 22 or later; see [Installation](/get-started/installation/).
    orcanaut whoami
    ```
 
-3. Once per organization, install the Orcanaut GitHub App on the repositories you want to test.
+3. On the web, install the Orcanaut GitHub App on the repositories you want to test (`https://cloud.orcanaut.com/<org>/settings/connections`) and create a project for one of them (`https://cloud.orcanaut.com/<org>/projects`). Organization administration (members, API tokens, billing) is on the web too.
+
+4. In a clone of the repository, run the project's repo check. The CLI finds the project from `git remote origin`.
 
    ```sh
-   orcanaut connect github
-   ```
-
-4. In a clone of one of them, add a project. Its repository comes from `git remote origin`.
-
-   ```sh
-   orcanaut project add
+   orcanaut project list
    orcanaut project check --wait
    ```
 

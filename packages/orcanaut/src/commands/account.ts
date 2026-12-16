@@ -1,10 +1,9 @@
-// login, logout, whoami, org use|list, connect github.
+// login, logout, whoami, org use|list. Organization administration is on the web.
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { seg } from "../api.js";
-import { minutes } from "../args.js";
 import { defaultOrg, type Ctx } from "../context.js";
 import { table } from "../format.js";
-import type { Connection, DeviceStart, DeviceToken, Me, Org, Repository } from "../types.js";
+import type { DeviceStart, DeviceToken, Me, Org } from "../types.js";
 
 export interface LoginOptions { browser?: boolean }
 
@@ -107,38 +106,4 @@ export async function orgList(ctx: Ctx, o: { json?: boolean }) {
   const current = ctx.global.org || ctx.deps.env.ORCANAUT_ORG || ctx.store.settings().org || defaultOrg(me);
   if (!me.orgs.length) return ctx.out("No organizations.");
   ctx.out(table(["", "NAME", "DISPLAY NAME", "ROLE"], me.orgs.map((x) => [x.name === current ? "*" : "", x.name, x.displayName, x.role])));
-}
-
-export interface ConnectOptions { browser?: boolean; wait?: boolean; timeout?: string }
-
-export async function connectGithub(ctx: Ctx, o: ConnectOptions) {
-  const org = await ctx.org();
-  const api = ctx.api();
-  const path = `/v1/orgs/${seg(org)}/connections`;
-  const before = new Map((await api.request<{ items: Connection[] }>("GET", path)).items.map((c) => [c.id, c.connectedAt]));
-  const { installUrl, expiresAt } = await api.request<{ installUrl: string; expiresAt: string }>("POST", `${path}/github`);
-  ctx.out(`Install the Orcanaut GitHub App for ${org} (read-only access to the repositories you pick):`);
-  ctx.out(installUrl);
-  if (o.browser !== false && ctx.deps.interactive && (await ctx.open(installUrl))) ctx.info("(Opened it in your browser.)");
-  if (o.wait === false) return;
-
-  ctx.info("Waiting for the installation to finish…");
-  const limit = Math.min(Date.parse(expiresAt) || Infinity, ctx.now() + minutes(o.timeout, 15) * 60_000);
-  for (;;) {
-    await ctx.sleep(3000);
-    const now = (await api.request<{ items: Connection[] }>("GET", path)).items;
-    const fresh = now.find((c) => c.status === "active" && before.get(c.id) !== c.connectedAt);
-    if (fresh) {
-      ctx.out(`Connected GitHub ${fresh.account.type === "User" ? "user" : "organization"} ${fresh.account.login}${fresh.repositorySelection ? ` (${fresh.repositorySelection === "all" ? "all" : "selected"} repositories)` : ""}.`);
-      const repos = await api.all<Repository>(`/v1/orgs/${seg(org)}/repositories`);
-      if (repos.length) {
-        ctx.out("Repositories:");
-        for (const r of repos.slice(0, 30)) ctx.out(`  ${r.fullName}${r.project ? ` (project ${r.project})` : ""}`);
-        if (repos.length > 30) ctx.out(`  … and ${repos.length - 30} more`);
-      }
-      ctx.out("Next: orcanaut project add (in a clone of one of them) or orcanaut project add --repo owner/repo");
-      return;
-    }
-    if (ctx.now() > limit) throw new ExitError(EXIT.infra, "Timed out waiting for the GitHub App installation. If you finished it, check `orcanaut project add`; else run `orcanaut connect github` again");
-  }
 }

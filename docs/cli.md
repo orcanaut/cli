@@ -38,59 +38,13 @@ win over it.
 
 Your organizations with your role; `*` marks the one in use.
 
-## Members
-
-Members are added by GitHub login. Someone who has not signed in to Orcanaut yet is pending and
-joins at their first sign-in, without an organization of their own. Everyone in the organization
-lists members; only admins add, change and remove them. The last admin who has signed in stays (a
-pending admin does not count).
-
-### `orcanaut member list`
-
-Members with their name, role and state (`joined` or `pending`).
-
-### `orcanaut member add <github-login>`
-
-Add someone (admins). The API checks that GitHub has the login.
-
-| Option | Meaning |
-|---|---|
-| `--role <role>` | `admin` or `member` (default `member`) |
-
-### `orcanaut member role <github-login> <role>`
-
-Change a member's role to `admin` or `member` (admins).
-
-### `orcanaut member remove <github-login>`
-
-Remove a member (admins).
-
-## GitHub and projects
+## Projects
 
 A project is one test repository with its settings (eval budget, thresholds of the gate, the
-agent). Every organization starts with a project `default` without a repository.
-
-### `orcanaut connect github`
-
-Print (and open) the install link of the Orcanaut GitHub App, wait until you have installed it on
-the repositories you pick, then list them.
-
-| Option | Meaning |
-|---|---|
-| `--no-browser` | Do not open the browser |
-| `--no-wait` | Print the link and exit |
-| `--timeout <minutes>` | How long to wait for the installation (default 15) |
-
-### `orcanaut project add [name]`
-
-Add a project for a repository and queue a repo check. The repository is this folder's
-`git remote origin` on GitHub unless `--repo` names it; the name defaults to one derived from the repository name.
-
-| Option | Meaning |
-|---|---|
-| `--repo <owner/repo>` | The repository |
-| `--wait` | Wait for the repo check and print it (exit 3 when something is missing) |
-| `--timeout <minutes>` | How long `--wait` waits (default 15) |
+agent). Every organization starts with a project `default` without a repository. Projects are
+created on the web, where you pick the repository the Orcanaut GitHub App can see
+(`https://cloud.orcanaut.com/<org>/projects`); the CLI lists them, runs their repo check and links
+an existing project to a repository.
 
 ### `orcanaut project list`
 
@@ -109,14 +63,31 @@ missing; exit 0 when all is well, 3 when something is missing, 4 when the check 
 | `--wait` | Wait for the result and print it |
 | `--timeout <minutes>` | How long `--wait` waits (default 15) |
 
-### `orcanaut project repo set <owner/repo>`
+### `orcanaut project link [owner/repo]`
 
-Connect a project's repository (the default project starts without one) or point it at another;
-its eval history stays and a new repo check is queued.
+Link an existing project to a repository (the default project starts without one) or point it at
+another; its eval history stays and a new repo check is queued. The repository is this folder's
+`git remote origin` on GitHub unless named. The Orcanaut GitHub App must see it: install the app on
+the web (`https://cloud.orcanaut.com/<org>/settings/connections`).
 
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (required, or `ORCANAUT_PROJECT`) |
+
+## Organization administration (on the web)
+
+The CLI is for working with skills and evals. The organization is administered on the web, in its
+settings; the CLI has no commands for it:
+
+| Task | Where |
+|---|---|
+| Members: invite by GitHub login, change a role, remove | `https://cloud.orcanaut.com/<org>/settings/members` |
+| API tokens: create, revoke | `https://cloud.orcanaut.com/<org>/settings/tokens` |
+| GitHub connection (the Orcanaut GitHub App) | `https://cloud.orcanaut.com/<org>/settings/connections` |
+| Billing | `https://cloud.orcanaut.com/<org>/settings/billing` |
+| Organization name, monthly budget, default project | `https://cloud.orcanaut.com/<org>/settings` |
+| A new project | `https://cloud.orcanaut.com/<org>/projects` |
+| A project's settings (eval budget, gate, packs) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
 
 ## Skills
 
@@ -277,7 +248,7 @@ to the full report on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>
 |---|---|
 | `ORCANAUT_TOKEN` | API token (`orc_…`) for CI; wins over `orcanaut login` |
 | `ORCANAUT_ORG` | Organization (like `--org`); required with an API token |
-| `ORCANAUT_PROJECT` | Project for `project check` and `project repo set` (like `--project`) |
+| `ORCANAUT_PROJECT` | Project for `project check` and `project link` (like `--project`) |
 | `ORCANAUT_API_URL` | API address (default `https://api.orcanaut.com`) |
 | `ORCANAUT_CONFIG_DIR` | Config folder (default `$XDG_CONFIG_HOME/orcanaut`, else `~/.config/orcanaut`; `%APPDATA%\orcanaut` on Windows) |
 

@@ -2,7 +2,10 @@
 
 `orcanaut` is a client of the Orcanaut API. Everything that evaluates an agent (task packs,
 sandboxes, running the agents, scoring, the gate, the report) runs in Orcanaut Cloud; the CLI signs
-in, sends skill versions, starts evals and reads their state and reports.
+in, sends skill versions, starts evals and reads their state and reports. Organization
+administration (members, API tokens, the GitHub connection, billing, creating projects) is on the
+web (`https://cloud.orcanaut.com/<org>/settings`) and not in the CLI, although the API has those
+endpoints.
 
 ## Principles
 
@@ -29,7 +32,7 @@ in, sends skill versions, starts evals and reads their state and reports.
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `format.ts` | Tables, verdicts and the text form of a report |
 | `types.ts` | The API objects the CLI reads (only the fields it uses) |
-| `commands/*.ts` | One file per area: account (sign-in, organizations, GitHub), members, projects, skills, packs, evals |
+| `commands/*.ts` | One file per area: account (sign-in, organizations), projects, skills, packs, evals |
 | `test/fake-api.ts` | The fake API the tests run against |
 | `docs.test.ts` | The docs against the command tree: `docs/cli.md`, the site's copy, the README |
 
@@ -43,7 +46,7 @@ in, sends skill versions, starts evals and reads their state and reports.
 - `GET`s are retried on network errors and 502/503/504. `push` and `eval` send an
   `Idempotency-Key` (a random UUID per command) and are retried the same way with the same key, so
   a retry never makes a second version or a second eval.
-- Lists follow `nextCursor` until the end (`project list`, `skill list`, `member list`).
+- Lists follow `nextCursor` until the end (`project list`, `skill list`).
 
 ## Push
 
@@ -61,8 +64,8 @@ a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, m
 `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or pack
 once more. An eval exits with the verdict's `exitCode` (0, 1, 2), or 4 when it ended in error or
 was canceled; a pack exits 0 when it is ready, else 4. `--timeout` (180 minutes for an eval, 120
-for a pack) stops waiting, not the work in the cloud. `connect github --wait` and
-`project check --wait` poll every 3 seconds instead.
+for a pack) stops waiting, not the work in the cloud. `project check --wait` polls
+every 3 seconds instead.
 
 ## API paths
 
@@ -72,11 +75,9 @@ for a pack) stops waiting, not the work in the cloud. `connect github --wait` an
 | `logout` | `POST /v1/auth/logout` |
 | `whoami`, `org list` | `GET /v1/me` |
 | `org use` | `GET /v1/orgs/:org` |
-| `member …` | `GET`, `POST /v1/orgs/:org/members`; `PATCH`, `DELETE …/members/:githubLogin` |
-| `connect github` | `GET /v1/orgs/:org/connections`, `POST …/connections/github`, `GET /v1/orgs/:org/repositories` |
-| `project add`, `project list` | `POST`, `GET /v1/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
+| `project list` | `GET /v1/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
 | `project check` | `POST …/projects/:project/checks`, `GET …/checks/:checkId` |
-| `project repo set` | `PUT …/projects/:project/repo` |
+| `project link` | `PUT …/projects/:project/repo` |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
 | `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |

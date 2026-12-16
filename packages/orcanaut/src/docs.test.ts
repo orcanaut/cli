@@ -34,7 +34,7 @@ const sections = new Map<string, string>();
 for (const m of cliMd.matchAll(/^### `([^`]+)`\n([\s\S]*?)(?=^#{2,3} )/gm)) sections.set(m[1]!, m[2]!);
 
 test("docs/cli.md has a section for every command, with every option", () => {
-  assert.ok(commands.length >= 25, `only ${commands.length} commands found`);
+  assert.ok(commands.length >= 18, `only ${commands.length} commands found`);
   for (const c of commands) {
     const text = sections.get(c.usage);
     assert.ok(text !== undefined, `docs/cli.md: no section "### \`${c.usage}\`"`);

@@ -2,11 +2,10 @@
 // output, fetch, clock) so tests run it in-process against a fake API; `program` builds the command
 // tree (the docs test walks it).
 import { Command, CommanderError } from "commander";
-import { connectGithub, login, logout, orgList, orgUse, whoami } from "./commands/account.js";
+import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { report, startEval, status } from "./commands/evals.js";
 import { packGenerate, packList, packShow } from "./commands/packs.js";
-import { memberAdd, memberList, memberRemove, memberRole } from "./commands/members.js";
-import { projectAdd, projectCheck, projectList, projectRepoSet } from "./commands/projects.js";
+import { projectCheck, projectLink, projectList } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, exitCodeOf } from "./errors.js";
@@ -19,6 +18,9 @@ Environment:
   ORCANAUT_ORG       organization (like --org)
   ORCANAUT_PROJECT   project for project commands (like --project)
   ORCANAUT_API_URL   API address (default https://api.orcanaut.com)
+
+Organization administration (members, API tokens, GitHub connection, billing, new projects) is on
+the web: https://cloud.orcanaut.com/<org>/settings
 
 Exit codes: 0 pass/ok, 1 fail, 2 inconclusive, 3 fix something on your side, 4 infrastructure`;
 
@@ -62,33 +64,15 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(org.command("use <org>").description("choose the organization for later commands"), orgUse);
   run(org.command("list").description("your organizations"), orgList, { json: true });
 
-  const member = program.command("member").description("members of the organization, by GitHub login");
-  run(member.command("list").description("members with their role; pending ones have not signed in yet"), memberList, { json: true });
-  run(member.command("add <github-login>").description("add someone by GitHub login (admins); they join at their first sign-in")
-    .option("--role <role>", "admin or member", "member"), memberAdd, { json: true });
-  run(member.command("role <github-login> <role>").description("change a member's role to admin or member (admins)"), memberRole, { json: true });
-  run(member.command("remove <github-login>").description("remove a member (admins); the last admin who has signed in stays"), memberRemove);
-
-  const connect = program.command("connect").description("connect a code host");
-  run(connect.command("github").description("install the Orcanaut GitHub App on repositories of the organization")
-    .option("--no-browser", "do not open the browser")
-    .option("--no-wait", "print the install link and exit")
-    .option("--timeout <minutes>", "how long to wait for the installation", "15"), connectGithub);
-
-  const project = program.command("project").description("projects: one test repository each");
-  run(project.command("add [name]").description("add a project for a repository (default: this folder's GitHub remote)")
-    .option("--repo <owner/repo>", "the repository")
-    .option("--wait", "wait for the repo check and print it")
-    .option("--timeout <minutes>", "how long to wait for the check", "15"), projectAdd, { json: true });
+  const project = program.command("project").description("projects: one test repository each (create them on the web)");
   run(project.command("list").description("projects of the organization with their latest check"), projectList, { json: true });
   run(project.command("check").description("run the repo check again")
     .option("--project <name>", "project (default: from this folder's GitHub remote)")
     .option("--wait", "wait for the result and print it")
     .option("--timeout <minutes>", "how long to wait", "15"), projectCheck, { json: true });
+  run(project.command("link [owner/repo]").description("link an existing project to a repository (default: this folder's GitHub remote); eval history stays")
+    .option("--project <name>", "project"), projectLink, { json: true });
 
-  const repo = project.command("repo").description("the project's repository");
-  run(repo.command("set <owner/repo>").description("point the project at another repository (eval history stays)")
-    .option("--project <name>", "project"), projectRepoSet, { json: true });
   run(program.command("push <folder>").description("upload a skill folder as a new version (never starts an eval)")
     .option("--name <name>", "skill name (default: name in SKILL.md)")
     .option("--project <name>", "assign the skill to this project in the same request"), push, { json: true });
