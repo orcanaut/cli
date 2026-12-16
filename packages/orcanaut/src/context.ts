@@ -5,6 +5,7 @@ import { createInterface } from "node:readline/promises";
 import { Api, defaultSleep, seg, type Fetch } from "./api.js";
 import { apiUrl, configDir, findToken, Store, type Token } from "./config.js";
 import { EXIT, ExitError } from "./errors.js";
+import { webUrl } from "./format.js";
 import { originRepo } from "./git.js";
 import type { Me, Project } from "./types.js";
 
@@ -136,7 +137,7 @@ export class Ctx {
     const repo = this.gitRepo();
     if (!repo) throw new ExitError(EXIT.config, "Name the project: --project <name> (or run this in a folder whose git remote origin is on GitHub)");
     const found = await this.projectOfRepo(org, repo);
-    if (!found) throw new ExitError(EXIT.config, `${repo} is not a project in ${org}: add it with \`orcanaut project add\`, or pass --project <name>`);
+    if (!found) throw new ExitError(EXIT.config, `${repo} is not linked to a project in ${org}: pass --project <name>, link one with \`orcanaut project link --project <name>\`, or create one on the web (${webUrl(`${seg(org)}/projects`)})`);
     return found;
   }
 

@@ -1,9 +1,10 @@
-// project add | list | check | repo set.
+// project list | check | link. Projects are created on the web (picking a repository needs the
+// GitHub App); the CLI links an existing one to a repository.
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
-import { table, usd } from "../format.js";
+import { table, usd, webUrl } from "../format.js";
 import type { Project, ProjectCheck } from "../types.js";
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
@@ -14,31 +15,11 @@ function checkRepo(repo: string) {
 
 const checkWord = (k: ProjectCheck | null) => (!k ? "-" : k.status !== "done" ? k.status : (k.missing?.length ?? 0) > 0 || k.results?.some((r) => !r.ok) ? "needs work" : "ok");
 
-export async function projectAdd(ctx: Ctx, name: string | undefined, o: { repo?: string; wait?: boolean; timeout?: string; json?: boolean }) {
-  const org = await ctx.org();
-  const repo = o.repo ?? ctx.gitRepo();
-  if (!repo) throw new ExitError(EXIT.config, "Pass --repo owner/repo (this folder has no GitHub remote origin)");
-  checkRepo(repo);
-  const p = await ctx.api().request<Project>("POST", `/v1/orgs/${seg(org)}/projects`, { body: { repo, ...(name ? { name } : {}) } });
-  if (!o.json) {
-    ctx.out(`Project ${p.name} added for ${p.repo?.fullName ?? repo}${p.repo?.defaultBranch ? ` (branch ${p.repo.defaultBranch})` : ""}.`);
-    if (p.evalBudgetUsd == null) ctx.out("Set its eval budget on the web (Project settings) before running evals.");
-  }
-  const check = p.latestCheck;
-  if (o.wait && check) {
-    const k = await waitCheck(ctx, org, p.name, check, o.timeout);
-    if (o.json) return ctx.json({ ...p, latestCheck: k });
-    return checkExit(ctx, k);
-  }
-  if (o.json) return ctx.json(p);
-  if (check) ctx.out(`A repo check is ${check.status}: orcanaut project check --project ${p.name} --wait`);
-}
-
 export async function projectList(ctx: Ctx, o: { json?: boolean }) {
   const org = await ctx.org();
   const items = await ctx.api().all<Project>(`/v1/orgs/${seg(org)}/projects`);
   if (o.json) return ctx.json(items);
-  if (!items.length) return ctx.out(`No projects in ${org}. Add one: orcanaut project add`);
+  if (!items.length) return ctx.out(`No projects in ${org}. Create one on the web: ${webUrl(`${seg(org)}/projects`)}`);
   ctx.out(table(["NAME", "REPO", "REPO STATUS", "CHECK", "BUDGET"],
     items.map((p) => [p.default ? `${p.name} (default)` : p.name, p.repo?.fullName ?? "-", p.repo ? p.repoStatus : "no repo yet", checkWord(p.latestCheck), usd(p.evalBudgetUsd)])));
 }
@@ -84,12 +65,14 @@ function checkExit(ctx: Ctx, k: ProjectCheck, quiet = false): number {
   return k.results?.some((r) => !r.ok) || k.missing?.length ? EXIT.config : EXIT.ok;
 }
 
-export async function projectRepoSet(ctx: Ctx, repo: string, o: { project?: string; json?: boolean }) {
+export async function projectLink(ctx: Ctx, repoArg: string | undefined, o: { project?: string; json?: boolean }) {
+  const repo = repoArg ?? ctx.gitRepo();
+  if (!repo) throw new ExitError(EXIT.config, "Name the repository: orcanaut project link <owner/repo> (this folder has no GitHub remote origin)");
   checkRepo(repo);
   const org = await ctx.org();
-  if (!o.project && !ctx.deps.env.ORCANAUT_PROJECT) throw new ExitError(EXIT.config, "Name the project whose repo changes: --project <name>");
+  if (!o.project && !ctx.deps.env.ORCANAUT_PROJECT) throw new ExitError(EXIT.config, "Name the project to link: --project <name>");
   const project = await ctx.project(org, o.project);
   const p = await ctx.api().request<Project>("PUT", `/v1/orgs/${seg(org)}/projects/${seg(project)}/repo`, { body: { repo } });
   if (o.json) return ctx.json(p);
-  ctx.out(`Project ${p.name} now uses ${p.repo?.fullName ?? repo}; its eval history stays. A new repo check is ${p.latestCheck?.status ?? "queued"}.`);
+  ctx.out(`Project ${p.name} is linked to ${p.repo?.fullName ?? repo}; its eval history stays. A new repo check is ${p.latestCheck?.status ?? "queued"}.`);
 }

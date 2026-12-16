@@ -32,12 +32,10 @@ Once it is published: `npm install -g orcanaut` (or `npx orcanaut <command>`).
 orcanaut login
 orcanaut whoami
 
-# 2. Once per organization: install the Orcanaut GitHub App on the repositories you want to test.
-orcanaut connect github
-
-# 3. A project for a repository (from this folder's git remote origin), and its repo check.
+# 2. On the web, once: install the Orcanaut GitHub App and create a project for the repository
+#    (https://cloud.orcanaut.com/<org>/projects). Then, in a clone of it, run its repo check.
 cd ~/src/shop
-orcanaut project add
+orcanaut project list
 orcanaut project check --wait
 
 # 4. Push a skill folder (SKILL.md at the top) as a new version, assigned to the project.
@@ -65,12 +63,23 @@ start one.
 |---|---|
 | Sign-in | `login`, `logout`, `whoami` |
 | Organizations | `org use <org>`, `org list` |
-| Members | `member list`, `member add <github-login>`, `member role <github-login> <role>`, `member remove <github-login>` |
-| GitHub | `connect github` |
-| Projects | `project add [name]`, `project list`, `project check`, `project repo set <owner/repo>` |
+| Projects | `project list`, `project check`, `project link [owner/repo]` |
 | Skills | `push <folder>`, `skill list`, `skill assign <skill>`, `skill unassign <skill>`, `skill show <skill>`, `skill diff <skill> <vA> <vB>` |
 | Task packs | `pack list`, `pack show`, `pack generate` (all with `--skill <skill>`) |
 | Evals | `eval <skill>`, `status [skill]`, `report [skill] [version]` |
+
+The CLI is for working with skills and evals. Organization administration is on the web, in the
+organization's settings at `https://cloud.orcanaut.com/<org>/settings`:
+
+| Task | Where |
+|---|---|
+| Members (invite, change a role, remove) | `https://cloud.orcanaut.com/<org>/settings/members` |
+| API tokens (create, revoke) | `https://cloud.orcanaut.com/<org>/settings/tokens` |
+| GitHub connection (the Orcanaut GitHub App) | `https://cloud.orcanaut.com/<org>/settings/connections` |
+| Billing | `https://cloud.orcanaut.com/<org>/settings/billing` |
+| Organization name, monthly budget, default project | `https://cloud.orcanaut.com/<org>/settings` |
+| A new project (pick its repository) | `https://cloud.orcanaut.com/<org>/projects` |
+| A project's settings (eval budget, gate, packs) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
 
 Every option, the exit codes and the settings are in [docs/cli.md](docs/cli.md);
 `orcanaut <command> --help` prints them too. `--org <org>` and `--json` work with almost every

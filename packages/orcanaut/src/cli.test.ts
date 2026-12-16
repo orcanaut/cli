@@ -153,114 +153,6 @@ test("CI token: org from ORCANAUT_ORG, sent as bearer", () => withApi(async (api
   assert.match(noOrg.err, /--org <org> or ORCANAUT_ORG/);
 }));
 
-test("connect github: prints the install URL and waits for the new connection", () => withApi(async (api) => {
-  let lists = 0;
-  const conn = { id: "c1", provider: "github", installationId: 7, account: { login: "acme-gh", type: "Organization" }, repositorySelection: "selected", status: "active", connectedAt: "2026-12-16T10:00:00Z" };
-  api.on("GET /v1/orgs/acme/connections", () => ({ json: { items: ++lists < 3 ? [] : [conn] } }))
-    .on("POST /v1/orgs/acme/connections/github", { json: { installUrl: "https://github.com/apps/orcanaut/installations/new?state=s", expiresAt: "2099-01-01T00:00:00Z" } })
-    .on("GET /v1/orgs/acme/repositories", { json: { items: [{ fullName: "acme-gh/shop", project: null }], nextCursor: null } });
-  const r = await runCli(["connect", "github"], { api, configDir: signedIn().with(api.url) });
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /installations\/new\?state=s/);
-  assert.match(r.out, /Connected GitHub organization acme-gh \(selected repositories\)/);
-  assert.match(r.out, /acme-gh\/shop/);
-}));
-
-test("project add: repo from the git remote; github_not_connected is exit 3", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/projects", (r) => {
-    assert.deepEqual(r.json, { repo: "acme-gh/shop" });
-    return { status: 201, json: { name: "shop", repo: { fullName: "acme-gh/shop", defaultBranch: "main" }, repoStatus: "ok", evalBudgetUsd: null, latestCheck: { id: "k1", status: "queued" } } };
-  });
-  const dir = signedIn().with(api.url);
-  const r = await runCli(["project", "add"], { api, configDir: dir, deps: { gitRepo: () => "acme-gh/shop" } });
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Project shop added for acme-gh\/shop \(branch main\)/);
-  assert.match(r.out, /eval budget/);
-
-  api.on("POST /v1/orgs/acme/projects", apiError(409, "github_not_connected", "GitHub is not connected for this organization. Run `orcanaut connect github`"));
-  const e = await runCli(["project", "add", "--repo", "acme-gh/other"], { api, configDir: dir });
-  assert.equal(e.code, 3);
-  assert.match(e.err, /orcanaut connect github/);
-
-  const bad = await runCli(["project", "add"], { api, configDir: dir });
-  assert.equal(bad.code, 3);
-  assert.match(bad.err, /--repo owner\/repo/);
-}));
-
-const MEMBER = (githubLogin: string, role: string, pending = false) => ({
-  githubLogin, role, pending, name: pending ? null : githubLogin.toUpperCase(), avatarUrl: `https://github.com/${githubLogin}.png?size=80`,
-  addedAt: "2026-12-01T00:00:00Z", joinedAt: pending ? null : "2026-12-01T00:00:00Z",
-});
-
-test("member list: table with pending members, and --json", () => withApi(async (api) => {
-  const items = [MEMBER("ana", "admin"), MEMBER("bo", "member", true)];
-  api.on("GET /v1/orgs/acme/members", { json: { items, nextCursor: null } });
-  const dir = signedIn().with(api.url);
-  const r = await runCli(["member", "list"], { api, configDir: dir });
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /LOGIN\s+NAME\s+ROLE\s+STATE/);
-  assert.match(r.out, /ana\s+ANA\s+admin\s+joined/);
-  assert.match(r.out, /bo\s+-\s+member\s+pending \(joins at first sign-in\)/);
-  const j = await runCli(["member", "list", "--json", "--org", "acme"], { api, configDir: dir });
-  assert.equal(j.code, 0, j.err);
-  assert.deepEqual(JSON.parse(j.out), items);
-}));
-
-test("member add: by GitHub login with a role; pending until first sign-in; bad input is exit 3 before any request", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/members", (r) => {
-    const b = r.json as { githubLogin: string; role: string };
-    if (b.githubLogin === "ghost") return apiError(422, "validation_failed", "No GitHub user is named ghost. Check the login");
-    if (b.githubLogin === "down") return apiError(502, "github_unavailable", "GitHub did not answer whether this login exists. Try again in a moment");
-    if (b.githubLogin === "ana") return apiError(409, "conflict", "ana is already a member of acme");
-    return { status: 201, json: MEMBER(b.githubLogin.toLowerCase(), b.role, b.githubLogin !== "cy") };
-  });
-  const dir = signedIn().with(api.url);
-  const r = await runCli(["member", "add", "@Bo-Dev"], { api, configDir: dir });
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/members")[0]!.json, { githubLogin: "Bo-Dev", role: "member" });
-  assert.match(r.out, /Added bo-dev to acme as member\. They join when they first sign in/);
-  const admin = await runCli(["member", "add", "cy", "--role", "admin", "--json"], { api, configDir: dir });
-  assert.equal(admin.code, 0, admin.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/members").at(-1)!.json, { githubLogin: "cy", role: "admin" });
-  assert.equal(JSON.parse(admin.out).pending, false);
-
-  const sent = api.find("POST /v1/orgs/acme/members").length;
-  assert.equal((await runCli(["member", "add", "not a login"], { api, configDir: dir })).code, 3);
-  const badRole = await runCli(["member", "add", "dee", "--role", "owner"], { api, configDir: dir });
-  assert.equal(badRole.code, 3);
-  assert.match(badRole.err, /admin or member/);
-  assert.equal(api.find("POST /v1/orgs/acme/members").length, sent);
-
-  const ghost = await runCli(["member", "add", "ghost"], { api, configDir: dir });
-  assert.equal(ghost.code, 3);
-  assert.match(ghost.err, /No GitHub user is named ghost/);
-  assert.equal((await runCli(["member", "add", "ana"], { api, configDir: dir })).code, 3);
-  const down = await runCli(["member", "add", "down"], { api, configDir: dir });
-  assert.equal(down.code, 4);
-  assert.match(down.err, /GitHub did not answer/);
-}));
-
-test("member role and remove: lowercase login in the path; the last admin is exit 3", () => withApi(async (api) => {
-  api.on("PATCH /v1/orgs/acme/members/bo", (r) => ({ json: MEMBER("bo", (r.json as { role: string }).role) }))
-    .on("PATCH /v1/orgs/acme/members/ana", apiError(409, "conflict", "The last admin cannot be demoted; make someone else admin first"))
-    .on("DELETE /v1/orgs/acme/members/bo", { status: 204 })
-    .on("DELETE /v1/orgs/acme/members/ana", apiError(409, "conflict", "The last admin cannot be removed"));
-  const dir = signedIn().with(api.url);
-  const r = await runCli(["member", "role", "Bo", "ADMIN"], { api, configDir: dir });
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(api.find("PATCH /v1/orgs/acme/members/bo")[0]!.json, { role: "admin" });
-  assert.match(r.out, /bo is now admin in acme/);
-  const last = await runCli(["member", "role", "ana", "member"], { api, configDir: dir });
-  assert.equal(last.code, 3);
-  assert.match(last.err, /last admin cannot be demoted/);
-  assert.equal((await runCli(["member", "role", "bo", "owner"], { api, configDir: dir })).code, 3);
-
-  const rm = await runCli(["member", "remove", "bo"], { api, configDir: dir });
-  assert.equal(rm.code, 0, rm.err);
-  assert.match(rm.out, /Removed bo from acme/);
-  assert.equal((await runCli(["member", "remove", "ana"], { api, configDir: dir })).code, 3);
-}));
-
 test("project list: table and --json", () => withApi(async (api) => {
   const d = { name: "default", default: true, repo: null, repoStatus: "ok", evalBudgetUsd: null, latestCheck: null };
   const p = { name: "shop", repo: { fullName: "acme-gh/shop" }, repoStatus: "ok", evalBudgetUsd: 25, latestCheck: { id: "k", status: "done", results: [{ step: "clone", ok: true }], missing: [] } };
@@ -292,16 +184,44 @@ test("project check --wait: project from the git remote, polls, exit 3 when some
   assert.match(r.out, /Missing: test command/);
 }));
 
-test("project repo set needs --project", () => withApi(async (api) => {
+test("project link: repo from the argument or the git remote; needs --project; github_not_connected is exit 3", () => withApi(async (api) => {
   api.on("PUT /v1/orgs/acme/projects/shop/repo", (r) => {
-    assert.deepEqual(r.json, { repo: "acme-gh/shop2" });
-    return { json: { name: "shop", repo: { fullName: "acme-gh/shop2" }, repoStatus: "ok", evalBudgetUsd: 1, latestCheck: { id: "k", status: "queued" } } };
+    const repo = (r.json as { repo: string }).repo;
+    if (repo === "acme-gh/private") return apiError(409, "github_not_connected", "The Orcanaut GitHub App cannot see acme-gh/private");
+    return { json: { name: "shop", repo: { fullName: repo }, repoStatus: "ok", evalBudgetUsd: 1, latestCheck: { id: "k", status: "queued" } } };
   });
   const dir = signedIn().with(api.url);
-  assert.equal((await runCli(["project", "repo", "set", "acme-gh/shop2"], { api, configDir: dir })).code, 3);
-  const r = await runCli(["project", "repo", "set", "acme-gh/shop2", "--project", "shop"], { api, configDir: dir });
+  const noProject = await runCli(["project", "link", "acme-gh/shop2"], { api, configDir: dir });
+  assert.equal(noProject.code, 3);
+  assert.match(noProject.err, /--project <name>/);
+  const r = await runCli(["project", "link", "acme-gh/shop2", "--project", "shop"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /now uses acme-gh\/shop2/);
+  assert.deepEqual(api.find("PUT /v1/orgs/acme/projects/shop/repo")[0]!.json, { repo: "acme-gh/shop2" });
+  assert.match(r.out, /Project shop is linked to acme-gh\/shop2; its eval history stays/);
+
+  const fromRemote = await runCli(["project", "link", "--project", "shop", "--json"], { api, configDir: dir, deps: { gitRepo: () => "acme-gh/shop" } });
+  assert.equal(fromRemote.code, 0, fromRemote.err);
+  assert.equal(JSON.parse(fromRemote.out).repo.fullName, "acme-gh/shop");
+
+  const sent = api.find("PUT /v1/orgs/acme/projects/shop/repo").length;
+  const noRepo = await runCli(["project", "link", "--project", "shop"], { api, configDir: dir });
+  assert.equal(noRepo.code, 3);
+  assert.match(noRepo.err, /orcanaut project link <owner\/repo>/);
+  assert.equal((await runCli(["project", "link", "not-a-repo", "--project", "shop"], { api, configDir: dir })).code, 3);
+  assert.equal(api.find("PUT /v1/orgs/acme/projects/shop/repo").length, sent);
+
+  const hidden = await runCli(["project", "link", "acme-gh/private", "--project", "shop"], { api, configDir: dir });
+  assert.equal(hidden.code, 3);
+  assert.match(hidden.err, /cannot see acme-gh\/private/);
+}));
+
+test("a folder whose remote is no project: says to pass --project, link one or create one on the web", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/projects", { json: { items: [], nextCursor: null } });
+  const r = await runCli(["project", "check"], { api, configDir: signedIn().with(api.url), deps: { gitRepo: () => "acme-gh/new" } });
+  assert.equal(r.code, 3);
+  assert.match(r.err, /acme-gh\/new is not linked to a project in acme/);
+  assert.match(r.err, /orcanaut project link --project <name>/);
+  assert.match(r.err, /https:\/\/cloud\.orcanaut\.com\/acme\/projects/);
 }));
 
 test("push: precheck, tarball with Idempotency-Key and the content hash", () => withApi(async (api) => {
@@ -664,7 +584,17 @@ test("unknown command and --help", () => withApi(async (api) => {
   assert.equal((await runCli(["run"], { api })).code, 3);
   const h = await runCli(["--help"], { api });
   assert.equal(h.code, 0);
-  for (const c of ["login", "logout", "whoami", "org", "connect", "project", "push", "skill", "eval", "status", "report"]) assert.match(h.out, new RegExp(`\\b${c}\\b`));
+  for (const c of ["login", "logout", "whoami", "org", "project", "push", "skill", "pack", "eval", "status", "report"]) assert.match(h.out, new RegExp(`\\b${c}\\b`));
+  assert.match(h.out, /cloud\.orcanaut\.com\/<org>\/settings/);
+}));
+
+test("organization administration is not in the CLI: members, GitHub connection, new projects", () => withApi(async (api) => {
+  const dir = signedIn().with(api.url);
+  for (const args of [["member", "list"], ["member", "add", "bo"], ["connect", "github"], ["project", "add"], ["project", "repo", "set", "a/b"], ["token", "create"], ["billing"]]) {
+    const r = await runCli(args, { api, configDir: dir });
+    assert.equal(r.code, 3, args.join(" "));
+  }
+  assert.equal(api.requests.length, 0);
 }));
 
 test("login: stores defaultOrg from the API when no org is set, even with several orgs", () => withApi(async (api) => {

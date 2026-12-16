@@ -9,7 +9,7 @@ The Orcanaut CLI is the command line client for Orcanaut Cloud. You push a new v
 
 ## How an eval works
 
-1. **A project per repository.** `orcanaut connect github` installs the Orcanaut GitHub App on the repositories you pick; `orcanaut project add` makes one of them a project. See [Projects and skills](/concepts/projects-and-skills/).
+1. **A project per repository.** On the web you install the Orcanaut GitHub App on the repositories you pick and make one of them a project; `orcanaut project link` links an existing project to another repository. See [Projects and skills](/concepts/projects-and-skills/).
 2. **Versions of a skill.** `orcanaut push` uploads a skill folder. Each new content is a new version; the same content is the same version.
 3. **Task packs.** The cloud generates the tasks from the project's repository and checks each one. See [Task packs](/concepts/task-packs/).
 4. **Evals in the cloud.** `orcanaut eval` runs the new version and its baseline on every task of the pack, 3 runs per task by default, in sandboxes. See [Evals](/concepts/evals/).
