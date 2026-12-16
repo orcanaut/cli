@@ -568,6 +568,19 @@ test("eval --wait: prints each phase as it changes ([1/5] Task pack, [3/5] Run a
   assert.doesNotMatch(r.err, /^run$/m);
 }));
 
+test("eval --wait: a terminal status event prints the last phase lines (the verdict) before the wait ends", () => withApi(async (api) => {
+  const final = PH({ status: "done", done: 2, total: 2, costUsd: 0.23 }, { status: "done", done: 2, total: 2, passed: 1 }, { status: "done", verdict: "inconclusive" });
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 1\nevent: status\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 } } });
+  const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 2, r.err);
+  assert.match(r.err, /^\[5\/5\] Verdict  INCONCLUSIVE \(done\)$/m);
+}));
+
 test("eval --wait: an eval that ends in error is exit 4; pass without exitCode is 0", () => withApi(async (api) => {
   let final: Record<string, unknown> = { status: "error", verdict: null };
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })

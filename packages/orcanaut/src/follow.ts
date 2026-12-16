@@ -68,6 +68,9 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
           const s = data as T;
           say(o.statusLine(s));
           if (o.terminal.includes(s.status)) {
+            // the eval as it ended: its last phase lines (the verdict) before waiting stops
+            const ph = (s as { phases?: Progress["phases"] | null }).phases;
+            if (ph) phases({ phases: ph });
             final = s;
             return true;
           }
