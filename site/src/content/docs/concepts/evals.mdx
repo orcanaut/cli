@@ -1,0 +1,8 @@
+---
+title: Evals
+description: A version of a skill against its baseline, on the project's repository, in the cloud.
+---
+
+`orcanaut eval <skill>` starts an eval on the skill's project: by default the latest version against the previous one (`--version`, `--against vM` or `--against none` change that). The cloud pins the head commit of the repository's default branch, builds the environment, takes the skill's current [task pack](/concepts/task-packs/) (or makes one first), runs the agent with each version on every task in sandboxes, checks the work with the hidden tests and scores it. Each task runs 3 times per version by default; `--runs <n>` changes that, and fewer than 3 runs is only allowed for a trial with `--limit <tasks>`, which checks the setup rather than whether the change is better.
+
+The command prints the estimate, the budget and a link to the eval on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>`), and returns. With `--wait` it follows the progress (phase, tasks done, spend) and exits with the gate's code. `orcanaut status` lists running and recent evals; `--dry-run` checks and estimates without starting anything.

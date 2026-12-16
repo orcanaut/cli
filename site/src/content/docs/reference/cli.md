@@ -1,0 +1,314 @@
+---
+title: CLI reference
+description: Every command, option, exit code and setting of the Orcanaut CLI.
+---
+
+Every command talks to the Orcanaut API (`https://api.orcanaut.com`); nothing runs on your machine.
+`orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
+`login` and `logout`, before or after the command name; `--json` prints the API's answer as JSON on
+stdout (messages and progress always go to stderr).
+
+## Sign-in and organizations
+
+### `orcanaut login`
+
+Sign in with GitHub through the device flow: the CLI prints a one-time code and opens
+`https://github.com/login/device`; enter the code there. The user token (`orc_u_…`) is stored in
+`credentials.json` in the config folder, mode 0600. Your first sign-in creates an organization
+named after your GitHub login; when no organization is chosen, `login` selects the API's default,
+so you need no `org use`.
+
+| Option | Meaning |
+|---|---|
+| `--no-browser` | Print the link only; do not open the browser |
+
+### `orcanaut logout`
+
+Revoke the token on the server and delete it locally. API tokens (`ORCANAUT_TOKEN`) are revoked on
+the web.
+
+### `orcanaut whoami`
+
+Who is signed in, your organizations and the one in use (marked `(default)` when it is the API's
+default). With an API token: that it is one and the organization from `--org` or `ORCANAUT_ORG`.
+
+### `orcanaut org use <org>`
+
+Choose the organization for later commands (stored in `config.json`). `--org` and `ORCANAUT_ORG`
+win over it.
+
+### `orcanaut org list`
+
+Your organizations with your role; `*` marks the one in use.
+
+## Members
+
+Members are added by GitHub login. Someone who has not signed in to Orcanaut yet is pending and
+joins at their first sign-in, without an organization of their own. Everyone in the organization
+lists members; only admins add, change and remove them. The last admin who has signed in stays (a
+pending admin does not count).
+
+### `orcanaut member list`
+
+Members with their name, role and state (`joined` or `pending`).
+
+### `orcanaut member add <github-login>`
+
+Add someone (admins). The API checks that GitHub has the login.
+
+| Option | Meaning |
+|---|---|
+| `--role <role>` | `admin` or `member` (default `member`) |
+
+### `orcanaut member role <github-login> <role>`
+
+Change a member's role to `admin` or `member` (admins).
+
+### `orcanaut member remove <github-login>`
+
+Remove a member (admins).
+
+## GitHub and projects
+
+A project is one test repository with its settings (eval budget, thresholds of the gate, the
+agent). Every organization starts with a project `default` without a repository.
+
+### `orcanaut connect github`
+
+Print (and open) the install link of the Orcanaut GitHub App, wait until you have installed it on
+the repositories you pick, then list them.
+
+| Option | Meaning |
+|---|---|
+| `--no-browser` | Do not open the browser |
+| `--no-wait` | Print the link and exit |
+| `--timeout <minutes>` | How long to wait for the installation (default 15) |
+
+### `orcanaut project add [name]`
+
+Add a project for a repository and queue a repo check. The repository is this folder's
+`git remote origin` on GitHub unless `--repo` names it; the name defaults to one derived from the repository name.
+
+| Option | Meaning |
+|---|---|
+| `--repo <owner/repo>` | The repository |
+| `--wait` | Wait for the repo check and print it (exit 3 when something is missing) |
+| `--timeout <minutes>` | How long `--wait` waits (default 15) |
+
+### `orcanaut project list`
+
+Projects with their repository, repository status, latest check and eval budget. The default
+project is marked; a project without a repository shows `-`.
+
+### `orcanaut project check`
+
+Run the repo check again: it clones the repository, looks for install and test commands
+(`AGENTS.md`, `CLAUDE.md`) and runs the tests at the head commit. It prints each step and what is
+missing; exit 0 when all is well, 3 when something is missing, 4 when the check could not run.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (default: `ORCANAUT_PROJECT`, else the project of this folder's `git remote origin`) |
+| `--wait` | Wait for the result and print it |
+| `--timeout <minutes>` | How long `--wait` waits (default 15) |
+
+### `orcanaut project repo set <owner/repo>`
+
+Connect a project's repository (the default project starts without one) or point it at another;
+its eval history stays and a new repo check is queued.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (required, or `ORCANAUT_PROJECT`) |
+
+## Skills
+
+A skill is a folder with `SKILL.md` at the top (the Agent Skills format: `name` and `description`
+in the YAML frontmatter). Each new content is a new version with the previous one as its parent.
+
+### `orcanaut push <folder>`
+
+Check `SKILL.md`, hash the folder and upload it as a new version. Content that is already a
+version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 50 MB
+unpacked and 10 MB compressed. Without `--project` a new skill goes to the organization's default
+project; in a terminal the CLI offers the project of this folder's git remote instead. Push never
+starts an eval.
+
+| Option | Meaning |
+|---|---|
+| `--name <name>` | Skill name (default: `name` in `SKILL.md`) |
+| `--project <name>` | Assign the skill to this project in the same request |
+
+### `orcanaut skill list`
+
+Skills with their latest version and project.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | Only this project's skills (`none`: skills without a project) |
+
+### `orcanaut skill assign <skill>`
+
+Assign a skill to a project, or move it; its evals run there. Earlier evals stay with the old
+project.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (required) |
+
+### `orcanaut skill unassign <skill>`
+
+Remove a skill's project. A skill without a project runs its evals on the default project.
+
+### `orcanaut skill show <skill>`
+
+A version as it was pushed: prints `SKILL.md`, or another file, or the list of files. The text
+goes to stdout and the version line to stderr, so it pipes cleanly. Binary files and files over
+512 KB are not printed (exit 3).
+
+| Option | Meaning |
+|---|---|
+| `--version <vN>` | The version (`v3`, `3` or `latest`; default `latest`) |
+| `--file <path>` | This file instead of `SKILL.md` (a path inside the skill folder) |
+| `--files` | List the version's files with their size |
+
+### `orcanaut skill diff <skill> <vA> <vB>`
+
+Unified diff of every changed file from version `vA` to `vB` (`v3`, `3` or `latest`). A binary
+or too large file is named without a diff; the summary (files changed, lines added and removed)
+goes to stderr.
+
+## Task packs
+
+A task pack is the set of tasks an eval runs, stored in Orcanaut Cloud per project and skill. The
+cloud generates it from the project's repository and checks every task (its tests fail without the
+reference solution and pass with it). The current pack is the newest ready one; evals on the same
+pack compare.
+
+### `orcanaut pack list`
+
+The skill's packs on its project, newest first: number (the current one marked), source
+(`generated`, or `repo` for an import), status, tasks, commit, hash and when it was made.
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill (required) |
+
+### `orcanaut pack show`
+
+The skill's current pack: its tasks, the commit it was made on and when; and a pack being made,
+with its progress.
+
+A generated pack is calibrated in the cloud: the agent without the skill runs every task a few
+times (3 by default), and only tasks it solves in a band of the runs (20-80% by default) stay, so an
+eval can tell two versions apart. For such a pack `pack show` prints a `Calibrated:` line (runs per
+task, the band, how many tasks were dropped as too easy or too hard, rounds of replacements, cost)
+and a `SOLVED W/O SKILL` column with each task's measured solves, e.g. `2/3`.
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill (required) |
+
+### `orcanaut pack generate`
+
+Make a pack in the cloud. The first eval of a skill does this on its own when there is no pack;
+run it yourself to see the tasks before an eval. It is refused when the skill has a pack already,
+unless `--regenerate`.
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill (required) |
+| `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
+| `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
+| `--timeout <minutes>` | How long `--wait` waits (default 120) |
+
+## Evals and reports
+
+### `orcanaut eval <skill>`
+
+Start an eval on the skill's project in the cloud: by default the latest version against the
+previous one. The cloud pins the head commit of the repository's default branch, runs the agent
+with each version on every task of the current pack in sandboxes, checks the work with the tests
+and lets the gate decide PASS, FAIL or INCONCLUSIVE. Without a pack the eval makes one first,
+within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval on
+the web, and returns.
+
+| Option | Meaning |
+|---|---|
+| `--version <vN>` | The version under test (default: latest) |
+| `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all) |
+| `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better |
+| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
+| `--dry-run` | Check and estimate only; start nothing |
+| `--wait` | Follow the progress and exit with the gate's code |
+| `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
+
+### `orcanaut status [skill]`
+
+Running and recent evals of the skill, or of the organization: versions, project, status,
+progress (phase, tasks, spend), verdict.
+
+| Option | Meaning |
+|---|---|
+| `--eval <id>` | One eval, with its result when it has finished |
+| `--limit <n>` | How many evals (1 to 200, default 10) |
+
+### `orcanaut report [skill] [version]`
+
+The report of the latest finished eval of the skill (or of that version): what was compared, the
+verdict with its reasons, success rate and tokens per verified task for each version, and the link
+to the full report on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
+
+| Option | Meaning |
+|---|---|
+| `--eval <id>` | The report of this eval |
+| `--json` | The whole report (schema `orcanaut.report/v1`) |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Pass, or the command did what it was asked |
+| 1 | Fail: the gate found a regression (`eval --wait`) |
+| 2 | Inconclusive (`eval --wait`) |
+| 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
+| 4 | Infrastructure: the API cannot be reached or failed, the eval or pack ended in error or was canceled, a timeout while waiting |
+
+## Configuration
+
+| Setting | Meaning |
+|---|---|
+| `ORCANAUT_TOKEN` | API token (`orc_…`) for CI; wins over `orcanaut login` |
+| `ORCANAUT_ORG` | Organization (like `--org`); required with an API token |
+| `ORCANAUT_PROJECT` | Project for `project check` and `project repo set` (like `--project`) |
+| `ORCANAUT_API_URL` | API address (default `https://api.orcanaut.com`) |
+| `ORCANAUT_CONFIG_DIR` | Config folder (default `$XDG_CONFIG_HOME/orcanaut`, else `~/.config/orcanaut`; `%APPDATA%\orcanaut` on Windows) |
+
+The config folder holds `config.json` (the organization from `login` or `org use`) and
+`credentials.json` (the token, mode 0600). Nothing is written into your repository. Every request
+sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it answers
+`426 client_too_old` and the CLI says which version to install.
+
+## CI
+
+Create an API token on the web: Settings → API tokens
+(`https://cloud.orcanaut.com/<org>/settings/tokens`, admins). Its value is shown once. A token
+belongs to one project by default and carries permissions: `skills:push` to push, `evals:start`
+and `evals:read` to run and follow evals. Store it as a CI secret and set the organization:
+
+```yaml
+jobs:
+  skill-eval:
+    runs-on: ubuntu-latest
+    env:
+      ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
+      ORCANAUT_ORG: acme
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx orcanaut push ./skills/db-migrations
+      - run: npx orcanaut eval db-migrations --wait
+```
+
+`eval --wait` exits 1 on a regression, so the job fails the pull request.

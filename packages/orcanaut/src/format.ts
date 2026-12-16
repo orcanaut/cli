@@ -1,0 +1,111 @@
+// Plain text output: tables, numbers, verdicts and the text form of a report.
+import type { Estimate, Eval, Progress, EvalSummary, Verdict } from "./types.js";
+
+export function table(head: string[], rows: string[][]): string {
+  const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
+  const line = (r: string[]) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ").trimEnd();
+  return [line(head), ...rows.map(line)].join("\n");
+}
+
+export const usd = (n: number | null | undefined) => (n == null ? "-" : `$${n.toFixed(2)}`);
+
+const value = (x: Estimate | number | null | undefined): number | null =>
+  x == null ? null : typeof x === "number" ? x : typeof x.value === "number" ? x.value : null;
+
+export const pct = (x: Estimate | number | null | undefined) => {
+  const v = value(x);
+  return v == null ? "n/a" : `${Math.round(v * 100)}%`;
+};
+
+const interval = (x: Estimate | number | null | undefined, f: (n: number) => string) =>
+  x && typeof x === "object" && typeof x.ciLow === "number" && typeof x.ciHigh === "number" ? ` [${f(x.ciLow)}, ${f(x.ciHigh)}]` : "";
+
+export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
+  `v${e.candidate.version} vs ${e.baseline.kind === "version" ? `v${e.baseline.version}` : "none"}`;
+
+export function progressText(p: Progress | undefined): string {
+  if (!p) return "";
+  const parts: string[] = [];
+  if (p.phase) parts.push(p.phase);
+  if (typeof p.tasksTotal === "number") parts.push(`${p.tasksDone ?? 0}/${p.tasksTotal} tasks`);
+  if (typeof p.spentUsd === "number") parts.push(`${usd(p.spentUsd)} spent`);
+  if (p.message) parts.push(p.message);
+  return parts.join(", ");
+}
+
+export const verdictWord = (v: Verdict | null | undefined) => (v ? v.verdict.toUpperCase() : "-");
+
+/** The lines `eval --wait` prints for a finished eval. */
+export function evalResult(e: Eval): string[] {
+  const out: string[] = [];
+  if (e.status === "done" && e.verdict) {
+    out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
+    for (const r of e.verdict.reasons) out.push(`  - ${r}`);
+  } else {
+    out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
+  }
+  out.push(...summaryLines(e.summary));
+  if (e.webUrl) out.push(`Report: ${e.webUrl}`);
+  return out;
+}
+
+export function summaryLines(s: EvalSummary | null | undefined): string[] {
+  if (!s) return [];
+  const out: string[] = [];
+  if (s.successRate != null) {
+    let line = `Success rate: ${pct(s.successRate)}${interval(s.successRate, (n) => pct(n))}`;
+    if (s.baselineSuccessRate != null) line += ` (baseline ${pct(s.baselineSuccessRate)})`;
+    out.push(line);
+  }
+  const d = value(s.successDelta);
+  if (d != null) out.push(`Success change: ${d >= 0 ? "+" : ""}${(d * 100).toFixed(1)} pp${interval(s.successDelta, (n) => `${(n * 100).toFixed(1)}`)}`);
+  const t = value(s.tokensPerVerifiedTask);
+  if (t != null) out.push(`Tokens per verified task: ${Math.round(t).toLocaleString("en-US")}`);
+  const ti = value(s.tokensIncreasePct);
+  if (ti != null) out.push(`Token change: ${ti >= 0 ? "+" : ""}${ti.toFixed(1)}%`);
+  if (typeof s.tasks === "number") out.push(`Tasks: ${s.tasks}${typeof s.runs === "number" ? `, runs: ${s.runs}` : ""}`);
+  return out;
+}
+
+type Json = Record<string, unknown>;
+const obj = (x: unknown): Json | undefined => (x && typeof x === "object" && !Array.isArray(x) ? (x as Json) : undefined);
+
+/**
+ * The text form of an `orcanaut.report/v1` report: what was compared, the verdict and its reasons,
+ * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
+ */
+export function reportText(report: unknown): string[] {
+  const r = obj(report) ?? {};
+  const out: string[] = [];
+  const versions = obj(r.versions);
+  if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
+  const decision = obj(obj(r.verdict)?.decision);
+  if (decision && typeof decision.verdict === "string") {
+    out.push(`Verdict: ${decision.verdict.toUpperCase()}`);
+    if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${String(x)}`);
+  }
+  const questions = obj(obj(r.verdict)?.questions);
+  const gate = obj(questions?.gate);
+  if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);
+  const success = obj(obj(r.testSuccess)?.byVersion);
+  if (success) {
+    out.push("", "Test success");
+    for (const [label, v] of Object.entries(success)) {
+      const sr = obj(v)?.successRate as Estimate | undefined;
+      out.push(`  ${label}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
+    }
+    const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
+    if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} pp${interval(delta, (n) => (n * 100).toFixed(1))}`);
+  }
+  const tokens = obj(obj(r.tokens)?.byVersion);
+  if (tokens) {
+    out.push("", "Tokens per verified task");
+    for (const [label, v] of Object.entries(tokens)) {
+      const t = value(obj(v)?.tokensPerVerifiedTask as Estimate | number | null | undefined);
+      out.push(`  ${label}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
+    }
+  }
+  const env = obj(r.environment);
+  if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
+  return out;
+}

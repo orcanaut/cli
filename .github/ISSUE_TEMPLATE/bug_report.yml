@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in the orcanaut CLI does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran. Remove tokens.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Terminal output (with `--json` where it helps).
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: orcanaut (`orcanaut --version`), Node, OS
+    validations:
+      required: true

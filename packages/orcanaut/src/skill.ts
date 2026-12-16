@@ -1,0 +1,193 @@
+// A skill folder on disk: its SKILL.md frontmatter (Agent Skills format), its files, the content
+// hash the API checks (per folder level the entries sorted with localeCompare, each file as
+// `<relative path>\0<bytes>\0`, one SHA-256) and the .tar.gz the API takes.
+import { createHash } from "node:crypto";
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { EXIT, ExitError } from "./errors.js";
+
+/** Org and skill names in API paths (openapi.yaml `Name`). */
+export const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const NAME_MAX = 63;
+/** Limits of the API (413 payload_too_large above them). */
+export const MAX_COMPRESSED = 10 * 1024 * 1024;
+export const MAX_UNPACKED = 50 * 1024 * 1024;
+
+export interface SkillFile {
+  path: string;
+  data: Buffer;
+}
+
+export interface Frontmatter {
+  name?: string;
+  description?: string;
+}
+
+/** The `name` and `description` of a SKILL.md's YAML frontmatter (plain, quoted or block scalars). */
+export function parseFrontmatter(text: string): Frontmatter | null {
+  const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
+  if (!m) return null;
+  const lines = m[1]!.split(/\r?\n/);
+  const out: Frontmatter = {};
+  for (let i = 0; i < lines.length; i++) {
+    const kv = /^(name|description):\s*(.*)$/.exec(lines[i]!);
+    if (!kv) continue;
+    const key = kv[1] as keyof Frontmatter;
+    let value = kv[2]!.trim();
+    if (/^[|>][+-]?$/.test(value)) {
+      const block: string[] = [];
+      while (i + 1 < lines.length && (/^\s+/.test(lines[i + 1]!) || lines[i + 1] === "")) block.push(lines[++i]!.trim());
+      value = block.join(value.startsWith(">") ? " " : "\n").trim();
+    } else if (/^(["']).*\1$/.test(value)) {
+      value = value.slice(1, -1);
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Every regular file under dir, paths relative with `/`. Symbolic links and special files are refused. */
+export function listFiles(dir: string): SkillFile[] {
+  const out: SkillFile[] = [];
+  const walk = (abs: string, rel: string) => {
+    for (const e of readdirSync(abs, { withFileTypes: true })) {
+      const p = join(abs, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a skill holds regular files and folders only`);
+      if (e.isDirectory()) walk(p, r);
+      else if (e.isFile()) out.push({ path: r, data: readFileSync(p) });
+      else throw new ExitError(EXIT.config, `${r} is not a regular file; a skill holds regular files and folders only`);
+    }
+  };
+  walk(dir, "");
+  return out;
+}
+
+/** The SHA-256 the API recomputes from the unpacked tarball. */
+export function hashFiles(files: SkillFile[]): string {
+  interface Dir { dirs: Map<string, Dir>; files: Map<string, Buffer> }
+  const root: Dir = { dirs: new Map(), files: new Map() };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    let d = root;
+    for (const p of parts.slice(0, -1)) {
+      if (!d.dirs.has(p)) d.dirs.set(p, { dirs: new Map(), files: new Map() });
+      d = d.dirs.get(p)!;
+    }
+    d.files.set(parts.at(-1)!, f.data);
+  }
+  const h = createHash("sha256");
+  const walk = (d: Dir, rel: string) => {
+    for (const n of [...d.dirs.keys(), ...d.files.keys()].sort((a, b) => a.localeCompare(b))) {
+      const sub = d.dirs.get(n);
+      if (sub) walk(sub, `${rel}${n}/`);
+      else h.update(`${rel}${n}\0`).update(d.files.get(n)!).update("\0");
+    }
+  };
+  walk(root, "");
+  return h.digest("hex");
+}
+
+// ---- tar (POSIX ustar, with a pax header for long paths), gzipped
+
+function octal(n: number, width: number): string {
+  return n.toString(8).padStart(width - 1, "0") + "\0";
+}
+
+function header(name: string, size: number, type: "0" | "x", prefix = ""): Buffer {
+  const b = Buffer.alloc(512);
+  b.write(name, 0, 100, "utf8");
+  b.write(octal(0o644, 8), 100, "ascii");
+  b.write(octal(0, 8), 108, "ascii");
+  b.write(octal(0, 8), 116, "ascii");
+  b.write(octal(size, 12), 124, "ascii");
+  b.write(octal(0, 12), 136, "ascii"); // mtime 0: the same folder gives the same bytes
+  b.fill(" ", 148, 156);
+  b.write(type, 156, "ascii");
+  b.write("ustar\0", 257, "ascii");
+  b.write("00", 263, "ascii");
+  b.write(prefix, 345, 155, "utf8");
+  let sum = 0;
+  for (const x of b) sum += x;
+  b.write(octal(sum, 7) + " ", 148, "ascii");
+  return b;
+}
+
+const pad = (n: number) => Buffer.alloc((512 - (n % 512)) % 512);
+
+/** A ustar name/prefix split for paths that fit, else null (needs a pax header). */
+function split(path: string): { name: string; prefix: string } | null {
+  if (Buffer.byteLength(path) <= 100) return { name: path, prefix: "" };
+  for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) {
+    const prefix = path.slice(0, i);
+    const name = path.slice(i + 1);
+    if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return { name, prefix };
+  }
+  return null;
+}
+
+function paxRecord(key: string, value: string): string {
+  const body = ` ${key}=${value}\n`;
+  let len = Buffer.byteLength(body) + 1;
+  while (String(len).length + Buffer.byteLength(body) !== len) len = String(len).length + Buffer.byteLength(body);
+  return `${len}${body}`;
+}
+
+export function tarFiles(files: SkillFile[]): Buffer {
+  const parts: Buffer[] = [];
+  for (const f of [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
+    const s = split(f.path);
+    if (s) parts.push(header(s.name, f.data.length, "0", s.prefix));
+    else {
+      const pax = Buffer.from(paxRecord("path", f.path));
+      parts.push(header("PaxHeader", pax.length, "x"), pax, pad(pax.length));
+      parts.push(header(f.path.slice(-100).replace(/^[^/]*\//, ""), f.data.length, "0"));
+    }
+    parts.push(f.data, pad(f.data.length));
+  }
+  parts.push(Buffer.alloc(1024));
+  return Buffer.concat(parts);
+}
+
+export const tarGz = (files: SkillFile[]) => gzipSync(tarFiles(files));
+
+export interface SkillFolder {
+  name: string;
+  files: SkillFile[];
+  sha256: string;
+  warnings: string[];
+}
+
+/** Reads and checks a skill folder (Agent Skills format: SKILL.md with `name` and `description`). */
+export function readSkill(dir: string, nameOverride?: string): SkillFolder {
+  let st;
+  try {
+    st = statSync(dir);
+  } catch {
+    throw new ExitError(EXIT.config, `${dir} does not exist`);
+  }
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push takes the skill's folder (with SKILL.md at the top)`);
+  try {
+    if (!lstatSync(join(dir, "SKILL.md")).isFile()) throw new Error();
+  } catch {
+    throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top; a skill folder needs one (Agent Skills format)`);
+  }
+  const fm = parseFrontmatter(readFileSync(join(dir, "SKILL.md"), "utf8"));
+  if (!fm) throw new ExitError(EXIT.config, "SKILL.md must start with YAML frontmatter (--- name: …, description: … ---)");
+  const warnings: string[] = [];
+  if (!fm.description) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no description");
+  if (fm.description.length > 1024) throw new ExitError(EXIT.config, `SKILL.md description is ${fm.description.length} characters; at most 1024`);
+  const name = nameOverride ?? fm.name;
+  if (!name) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no name; add one or pass --name");
+  if (!NAME_RE.test(name) || name.length > NAME_MAX) {
+    throw new ExitError(EXIT.config, `Skill name "${name}" is not allowed: lowercase letters, digits and single dashes, at most ${NAME_MAX} characters`);
+  }
+  if (nameOverride && fm.name && fm.name !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in SKILL.md (${fm.name})`);
+  const folder = basename(dir.replace(/[\\/]+$/, "")) || dir;
+  if (!nameOverride && fm.name && folder !== fm.name) warnings.push(`The folder name (${folder}) differs from the skill name (${fm.name}); the Agent Skills format expects them to match`);
+  const files = listFiles(dir);
+  const size = files.reduce((n, f) => n + f.data.length, 0);
+  if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The skill is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
+  return { name, files, sha256: hashFiles(files), warnings };
+}

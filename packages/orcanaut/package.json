@@ -1,0 +1,33 @@
+{
+  "name": "orcanaut",
+  "version": "0.0.0",
+  "description": "Command line client for Orcanaut Cloud: push skills, run evals in the cloud, read verdicts and reports",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/orcanaut/cli.git",
+    "directory": "packages/orcanaut"
+  },
+  "type": "module",
+  "bin": {
+    "orcanaut": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/test"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node ../../scripts/test.mjs --test-timeout=30000 dist/*.test.js"
+  },
+  "dependencies": {
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8"
+  }
+}

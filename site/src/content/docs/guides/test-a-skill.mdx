@@ -1,0 +1,13 @@
+---
+title: Test a skill change
+description: Is the new version of a skill better than the previous one?
+---
+
+```sh
+orcanaut push ./skills/db-migrations          # v3, parent v2
+orcanaut skill diff db-migrations v2 v3       # what changed
+orcanaut eval db-migrations --wait            # v3 against v2 on the skill's project
+orcanaut report db-migrations v3
+```
+
+The baseline is the previous version of the skill in the registry. Compare with an older one with `--against v1`, or with no skill at all with `--against none`. Each task runs 3 times per version (`--runs 5` for more). `--limit 3 --runs 1` runs a cheap trial on three tasks; it checks that everything works, not whether the change is better. Both versions run the same [task pack](/concepts/task-packs/); the full report is on the web, linked from `orcanaut report`.

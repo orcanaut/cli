@@ -1,0 +1,119 @@
+// eval, status, report.
+import { randomUUID } from "node:crypto";
+import { seg } from "../api.js";
+import { count, minutes, parseAgainst, parseVersion } from "../args.js";
+import type { Ctx } from "../context.js";
+import { EXIT, ExitError } from "../errors.js";
+import { follow } from "../follow.js";
+import { evalResult, progressText, reportText, table, usd, verdictWord, versionLabel } from "../format.js";
+import { TERMINAL, type Eval, type Verdict } from "../types.js";
+
+/** The exit code of a finished eval: the gate's (0 pass, 1 fail, 2 inconclusive), 4 for error or cancel. */
+export function evalExitCode(e: Eval): number {
+  if (e.status !== "done") return EXIT.infra;
+  return verdictExit(e.verdict);
+}
+
+function verdictExit(v: Verdict | null): number {
+  if (!v) return EXIT.infra;
+  if (typeof v.exitCode === "number") return v.exitCode;
+  return { pass: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra }[v.verdict] ?? EXIT.infra;
+}
+
+export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+
+export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
+  const org = await ctx.org();
+  const body: Record<string, unknown> = {};
+  if (o.version) body.version = parseVersion(o.version, "--version");
+  if (o.against) body.against = parseAgainst(o.against);
+  if (o.limit) body.limit = count(o.limit, "--limit", "a positive number of tasks");
+  if (o.runs) {
+    const n = count(o.runs, "--runs", "1 to 20 runs of each task", 1, 20);
+    // the gate needs 3 runs per task; fewer is for a trial with --limit (the API says the same)
+    if (n < 3 && !body.limit) throw new ExitError(EXIT.config, "--runs below 3 is only for a trial run: add --limit <tasks>");
+    body.runs = n;
+  }
+  if (o.dryRun) body.dryRun = true;
+  const timeoutMs = minutes(o.timeout, 180) * 60_000;
+  const api = ctx.api();
+  const e = await api.request<Eval>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, {
+    body,
+    retry: true, // safe: the same Idempotency-Key returns the eval already started
+    headers: { "idempotency-key": randomUUID() },
+  });
+
+  if (o.dryRun) {
+    if (o.json) return ctx.json(e);
+    ctx.out(`Dry run: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+    ctx.out(`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}. Nothing was started.`);
+    return;
+  }
+  if (!o.wait) {
+    if (o.json) return ctx.json(e);
+    ctx.out(`Eval ${e.id} ${e.status}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+    ctx.out(`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`);
+    if (e.webUrl) ctx.out(e.webUrl);
+    ctx.out(`Follow it: orcanaut status ${e.skill}`);
+    return;
+  }
+
+  ctx.info(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.webUrl ? ` (${e.webUrl})` : ""}`);
+  const final = await waitEval(ctx, org, e, timeoutMs);
+  if (o.json) ctx.json(final);
+  else for (const l of evalResult(final)) ctx.out(l);
+  return evalExitCode(final);
+}
+
+/** Follows the eval until it ends; prints status and progress changes to stderr. */
+export function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number): Promise<Eval> {
+  return follow(ctx, e, {
+    path: `/v1/orgs/${seg(org)}/evals/${seg(e.id)}`,
+    terminal: TERMINAL,
+    timeoutMs,
+    onTimeout: `the eval goes on in the cloud: orcanaut status ${e.skill}`,
+    statusLine: (s) => `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim(),
+  });
+}
+
+export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: string; limit?: string; json?: boolean }) {
+  const org = await ctx.org();
+  const api = ctx.api();
+  if (o.eval) {
+    const e = await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(o.eval)}`);
+    if (o.json) return ctx.json(e);
+    ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
+    ctx.out(`Status: ${e.status}${e.progress && Object.keys(e.progress).length ? ` (${progressText(e.progress)})` : ""}`);
+    if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
+    else if (e.webUrl) ctx.out(e.webUrl);
+    return;
+  }
+  const limit = o.limit ? count(o.limit, "--limit", "1 to 200 evals", 1, 200) : 10;
+  const path = skill ? `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals` : `/v1/orgs/${seg(org)}/evals`;
+  const page = await api.request<{ items: Eval[] }>("GET", path, { query: { limit } });
+  if (o.json) return ctx.json(page.items);
+  if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
+  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
+    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
+}
+
+export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean }) {
+  const org = await ctx.org();
+  const api = ctx.api();
+  let id = o.eval;
+  let e: Eval | undefined;
+  if (!id) {
+    if (!skill) throw new ExitError(EXIT.config, "Name the skill (orcanaut report <skill> [version]) or pass --eval <id>");
+    const n = version ? parseVersion(version, "version") : undefined;
+    const page = await api.request<{ items: Eval[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, { query: { version: n, status: "done", limit: 1 } });
+    e = page.items[0];
+    if (!e) throw new ExitError(EXIT.config, `No finished eval of ${skill}${n ? ` v${n}` : ""} yet: orcanaut status ${skill}`);
+    id = e.id;
+  }
+  const r = await api.request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}/report`);
+  if (o.json) return ctx.json(r);
+  e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
+  ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+  for (const l of reportText(r)) ctx.out(l);
+  if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
+}

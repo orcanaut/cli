@@ -1,0 +1,68 @@
+---
+title: Quickstart
+description: Sign in, connect GitHub, add a project and compare a new version of a skill with the previous one.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+You need Node.js 22 or later; see [Installation](/get-started/installation/).
+
+<Steps>
+
+1. Sign in with GitHub.
+
+   ```sh
+   orcanaut login
+   ```
+
+2. Check your organization. The first sign-in creates one named after your GitHub login and `login` selects it; to work in another one, run `orcanaut org use <org>`.
+
+   ```sh
+   orcanaut whoami
+   ```
+
+3. Once per organization, install the Orcanaut GitHub App on the repositories you want to test.
+
+   ```sh
+   orcanaut connect github
+   ```
+
+4. In a clone of one of them, add a project. Its repository comes from `git remote origin`.
+
+   ```sh
+   orcanaut project add
+   orcanaut project check --wait
+   ```
+
+   The check clones the repository and looks for install and test commands in `AGENTS.md` or `CLAUDE.md` and for tests that pass at HEAD. It lists what is missing.
+
+5. Push the skill and assign it to the project.
+
+   ```sh
+   orcanaut push ./skills/db-migrations --project shop
+   ```
+
+6. Optional: make the skill's task pack and look at its tasks. The first eval does this on its own when there is none.
+
+   ```sh
+   orcanaut pack generate --skill db-migrations --wait
+   orcanaut pack show --skill db-migrations
+   ```
+
+7. Compare its latest version with the previous one. Each task runs 3 times per version.
+
+   ```sh
+   orcanaut eval db-migrations --wait
+   ```
+
+   For a cheap trial first: `orcanaut eval db-migrations --limit 3 --runs 1 --wait`.
+
+8. Read the report. The full report is on the web, at the link it prints (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
+
+   ```sh
+   orcanaut report db-migrations
+   ```
+
+</Steps>
+
+<Aside type="caution">Set the project's eval budget on the web (`https://cloud.orcanaut.com/<org>/projects/<project>/settings`) before the first eval; without one the API does not start it.</Aside>

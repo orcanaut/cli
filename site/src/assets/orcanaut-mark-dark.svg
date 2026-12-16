@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Orcanaut">
+  <title>Orcanaut</title>
+  <!-- Small-size mark (16-32 px: favicon, avatars): the same O with 7 thicker lines instead of 11. -->
+  <defs></defs>
+  
+  <path d="M24.67 7.40h50.65v8.40h-50.65ZM11.78 20.20h76.44v8.40h-76.44ZM5.82 33.00h31.53v8.40h-31.53ZM62.66 33.00h31.53v8.40h-31.53ZM4.00 45.80h28.00v8.40h-28.00ZM68.00 45.80h28.00v8.40h-28.00ZM5.82 58.60h31.53v8.40h-31.53ZM62.66 58.60h31.53v8.40h-31.53Z" fill="#FFFFFF"/>
+  <path d="M11.78 71.40h76.44v8.40h-76.44ZM24.67 84.20h50.65v8.40h-50.65Z" fill="#A9B3C0"/>
+</svg>

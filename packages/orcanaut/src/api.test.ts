@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Api, followEvents, SseParser, type SseEvent } from "./api.js";
+import { ApiError, ExitError } from "./errors.js";
+import { apiError, FakeApi } from "./test/fake-api.js";
+
+const api = (f: FakeApi, token = "orc_u_test") => new Api({ baseUrl: f.url, token, version: "1.2.3", sleep: async () => {} });
+
+test("sends the token and Orcanaut-Client header; parses JSON", async () => {
+  const f = await new FakeApi().on("GET /v1/me", { json: { user: { githubLogin: "ana" }, orgs: [] } }).start();
+  try {
+    const me = await api(f).request<{ user: { githubLogin: string } }>("GET", "/v1/me");
+    assert.equal(me.user.githubLogin, "ana");
+    const r = f.requests[0]!;
+    assert.equal(r.headers.authorization, "Bearer orc_u_test");
+    assert.equal(r.headers["orcanaut-client"], "cli/1.2.3");
+  } finally {
+    await f.stop();
+  }
+});
+
+test("error shape → ApiError with code, message, details and exit code", async () => {
+  const f = await new FakeApi()
+    .on("GET /a", apiError(409, "skill_not_assigned", "Skill x is not assigned"))
+    .on("GET /b", apiError(500, "internal", "boom"))
+    .on("GET /c", apiError(426, "client_too_old", "orcanaut 1.2.3 is too old; update to 2.0.0 or newer", { minimum: "2.0.0" }))
+    .on("GET /d", { status: 418, json: "teapot" })
+    .start();
+  try {
+    await assert.rejects(api(f).request("GET", "/a"), (e: unknown) =>
+      e instanceof ApiError && e.apiCode === "skill_not_assigned" && e.code === 3 && e.message === "Skill x is not assigned");
+    await assert.rejects(api(f).request("GET", "/b"), (e: unknown) => e instanceof ApiError && e.code === 4);
+    await assert.rejects(api(f).request("GET", "/c"), (e: unknown) =>
+      e instanceof ApiError && e.code === 3 && /too old.*2\.0\.0 or newer.*npm install -g orcanaut@latest/.test(e.message));
+    await assert.rejects(api(f).request("GET", "/d"), (e: unknown) => e instanceof ApiError && e.apiCode === "http_418");
+  } finally {
+    await f.stop();
+  }
+});
+
+test("GET retries 503; POST without Idempotency-Key does not", async () => {
+  let n = 0;
+  const f = await new FakeApi()
+    .on("GET /flaky", () => (++n < 3 ? { status: 503 } : { json: { ok: true } }))
+    .on("POST /once", { status: 503 })
+    .start();
+  try {
+    assert.deepEqual(await api(f).request("GET", "/flaky"), { ok: true });
+    assert.equal(n, 3);
+    await assert.rejects(api(f).request("POST", "/once"), (e: unknown) => e instanceof ApiError && e.code === 4);
+    assert.equal(f.find("POST /once").length, 1);
+  } finally {
+    await f.stop();
+  }
+});
+
+test("unreachable API is exit 4; no token is exit 3", async () => {
+  const a = new Api({ baseUrl: "http://127.0.0.1:1", token: "orc_u_x", version: "1.0.0", sleep: async () => {} });
+  await assert.rejects(a.request("GET", "/v1/me"), (e: unknown) => e instanceof ExitError && e.code === 4 && /Cannot reach/.test(e.message));
+  const none = new Api({ baseUrl: "http://127.0.0.1:1", version: "1.0.0" });
+  await assert.rejects(none.request("GET", "/v1/me"), (e: unknown) => e instanceof ExitError && e.code === 3 && /orcanaut login/.test(e.message));
+});
+
+test("SSE parser: fields, multi-line data, comments, split chunks", () => {
+  const p = new SseParser();
+  const got: SseEvent[] = [];
+  got.push(...p.push(": heartbeat\n\nid: 1\nevent: status\nda"));
+  got.push(...p.push("ta: {\"a\":1}\n\nid: 2\r\nevent: progress\r\ndata: x\r\ndata: y\r\n\r\n"));
+  assert.deepEqual(got, [
+    { id: "1", event: "status", data: "{\"a\":1}" },
+    { id: "2", event: "progress", data: "x\ny" },
+  ]);
+});
+
+test("followEvents resumes with Last-Event-ID after a dropped stream", async () => {
+  let calls = 0;
+  const f = await new FakeApi().on("GET /events", (r, res) => {
+    calls++;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    if (calls === 1) {
+      res.write("id: 5\nevent: progress\ndata: {}\n\n");
+      setTimeout(() => res.destroy(), 50); // drop mid-stream
+      return;
+    }
+    assert.equal(r.headers["last-event-id"], "5");
+    res.end("id: 6\nevent: done\ndata: {}\n\n");
+  }).start();
+  try {
+    const seen: string[] = [];
+    const reconnects: (string | undefined)[] = [];
+    await followEvents(api(f), "/events", {
+      onEvent: (e) => {
+        seen.push(`${e.id}:${e.event}`);
+        return e.event === "done";
+      },
+      onReconnect: (_n, last) => reconnects.push(last),
+    });
+    assert.deepEqual(seen, ["5:progress", "6:done"]);
+    assert.deepEqual(reconnects, ["5"]);
+  } finally {
+    await f.stop();
+  }
+});
+
+test("followEvents stops on a 4xx", async () => {
+  const f = await new FakeApi().on("GET /events", apiError(404, "not_found", "Eval x not found")).start();
+  try {
+    await assert.rejects(followEvents(api(f), "/events", { onEvent: () => true }), (e: unknown) => e instanceof ApiError && e.code === 3);
+    assert.equal(f.requests.length, 1);
+  } finally {
+    await f.stop();
+  }
+});

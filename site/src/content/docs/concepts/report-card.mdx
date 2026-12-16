@@ -1,0 +1,6 @@
+---
+title: Report card
+description: The report of an eval, in the terminal and as JSON.
+---
+
+Every finished eval has a report (schema `orcanaut.report/v1`). `orcanaut report <skill> [version]` prints what was compared, the verdict with its reasons, the success rate and tokens per verified task for each version, and a link to the full report on the web at `https://cloud.orcanaut.com/<org>/evals/<eval id>`, with every section. `orcanaut report --json` prints the whole report for your own tools.

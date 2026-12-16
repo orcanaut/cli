@@ -1,0 +1,98 @@
+# Architecture
+
+`orcanaut` is a client of the Orcanaut API. Everything that evaluates an agent (task packs,
+sandboxes, running the agents, scoring, the gate, the report) runs in Orcanaut Cloud; the CLI signs
+in, sends skill versions, starts evals and reads their state and reports.
+
+## Principles
+
+- **No local runs.** No Docker, Python or model keys. The only dependency is `commander`.
+- **Nothing in the repository.** The CLI reads the current folder's `git remote origin` to find the
+  project, and writes only to its config folder (`~/.config/orcanaut`).
+- **The API is the contract.** Requests and responses follow the Orcanaut OpenAPI contract;
+  errors are `{ "error": { "code", "message", "details" } }` and the CLI prints the message as is.
+  The report (`orcanaut.report/v1`) is read as JSON: `report --json` passes it through, the text
+  output picks the fields it knows and ignores the rest.
+
+## Modules (`packages/orcanaut/src`)
+
+| File | What |
+|---|---|
+| `index.ts` | Entry point: process I/O, then `main` |
+| `cli.ts` | The command tree (commander): commands, options, `--org`/`--json`, exit codes |
+| `context.ts` | Shared per command: config, token, API client, organization and project choice |
+| `api.ts` | HTTP client: headers, errors, retries, pagination, server-sent events with resume |
+| `follow.ts` | Waiting for an eval or a pack: its events until it ends, progress on stderr |
+| `args.ts` | Option values: minutes, versions, counts |
+| `config.ts` | Config folder, `config.json`, `credentials.json` (0600), token precedence |
+| `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
+| `git.ts` | `owner/repo` of the GitHub remote |
+| `format.ts` | Tables, verdicts and the text form of a report |
+| `types.ts` | The API objects the CLI reads (only the fields it uses) |
+| `commands/*.ts` | One file per area: account (sign-in, organizations, GitHub), members, projects, skills, packs, evals |
+| `test/fake-api.ts` | The fake API the tests run against |
+| `docs.test.ts` | The docs against the command tree: `docs/cli.md`, the site's copy, the README |
+
+## Requests
+
+- Every request sends `Orcanaut-Client: cli/<version>`; `426 client_too_old` becomes a message with
+  the minimum version.
+- Authentication: `Authorization: Bearer <token>`. `ORCANAUT_TOKEN` (an API token `orc_…` for CI)
+  wins over the token from `orcanaut login` (`orc_u_…`). The stored token is used only for the API
+  address it came from.
+- `GET`s are retried on network errors and 502/503/504. `push` and `eval` send an
+  `Idempotency-Key` (a random UUID per command) and are retried the same way with the same key, so
+  a retry never makes a second version or a second eval.
+- Lists follow `nextCursor` until the end (`project list`, `skill list`, `member list`).
+
+## Push
+
+`push` checks `SKILL.md` (frontmatter `name`, `description`; the name is the API's `Name`), refuses
+symbolic links and special files, and hashes the folder the way the server does: at each folder
+level the entries are sorted with `localeCompare`, and each file adds `<relative path>\0<bytes>\0`
+to one SHA-256. It asks `…/versions/precheck` first and uploads nothing when the content is already
+a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
+`X-Content-SHA256`; the server unpacks it, hashes it again and refuses a mismatch.
+
+## Waiting for an eval or a pack
+
+`eval --wait` and `pack generate --wait` read `GET …/evals/:id/events` or `…/packs/:id/events`
+(server-sent events: `status`, `progress`, `done`). A dropped stream is opened again with
+`Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or pack
+once more. An eval exits with the verdict's `exitCode` (0, 1, 2), or 4 when it ended in error or
+was canceled; a pack exits 0 when it is ready, else 4. `--timeout` (180 minutes for an eval, 120
+for a pack) stops waiting, not the work in the cloud. `connect github --wait` and
+`project check --wait` poll every 3 seconds instead.
+
+## API paths
+
+| Command | Requests |
+|---|---|
+| `login` | `POST /v1/auth/device`, `POST /v1/auth/device/token` (polled), `GET /v1/me` |
+| `logout` | `POST /v1/auth/logout` |
+| `whoami`, `org list` | `GET /v1/me` |
+| `org use` | `GET /v1/orgs/:org` |
+| `member …` | `GET`, `POST /v1/orgs/:org/members`; `PATCH`, `DELETE …/members/:githubLogin` |
+| `connect github` | `GET /v1/orgs/:org/connections`, `POST …/connections/github`, `GET /v1/orgs/:org/repositories` |
+| `project add`, `project list` | `POST`, `GET /v1/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
+| `project check` | `POST …/projects/:project/checks`, `GET …/checks/:checkId` |
+| `project repo set` | `PUT …/projects/:project/repo` |
+| `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
+| `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
+| `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
+| `pack list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
+| `eval` | `POST …/skills/:skill/evals`, `GET /v1/orgs/:org/evals/:evalId[/events]` |
+| `status` | `GET /v1/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
+| `report` | `GET …/skills/:skill/evals?status=done`, `GET …/evals/:evalId/report` |
+
+`…` is `/v1/orgs/:org`. The API documents them in `app/docs/api.md` of Orcanaut Cloud.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Pass, or the command did what it was asked |
+| 1 | Fail (`eval --wait`) |
+| 2 | Inconclusive (`eval --wait`) |
+| 3 | Fix something on your side: any 4xx from the API, local checks (no `SKILL.md`, bad name), a repo check that found something missing |
+| 4 | Infrastructure: network, 5xx, 429, an eval that ended in error or was canceled, a timeout |

@@ -1,0 +1,279 @@
+/* Orcanaut CLI docs: the landing page's look (../web/DESIGN.md) on Starlight.
+   Light is the main theme: white page, navy ink, one blue accent, rules instead of cards.
+   Dark keeps the same accent on a navy page. */
+
+:root {
+	--sl-font: 'Geist', system-ui, sans-serif;
+	--sl-font-mono: 'Geist Mono', ui-monospace, monospace;
+	--oa-display: 'Unbounded', 'Geist', system-ui, sans-serif;
+
+	/* Dark theme */
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #e6ebf1;
+	--sl-color-gray-2: #c3ccd7;
+	--sl-color-gray-3: #8d99a9;
+	--sl-color-gray-4: #4a5b70;
+	--sl-color-gray-5: #1c2e44;
+	--sl-color-gray-6: #0e2035;
+	--sl-color-black: #07121f;
+	--sl-color-accent-low: #0f2c55;
+	--sl-color-accent: #4c8ee8;
+	--sl-color-accent-high: #a8cbff;
+	--sl-hue-green: 153;
+	--sl-hue-red: 6;
+	--sl-hue-orange: 36;
+
+	--sl-text-h1: 2.25rem;
+	--sl-text-h2: 1.5rem;
+	--sl-text-h3: 1.1875rem;
+	--sl-text-h4: 1rem;
+	--sl-line-height: 1.65;
+	--sl-content-width: 46rem;
+}
+
+:root[data-theme='light'] {
+	--sl-color-white: #0b1b2e; /* ink: headings and strongest text */
+	--sl-color-gray-1: #14263b;
+	--sl-color-gray-2: #26384c; /* body text */
+	--sl-color-gray-3: #4f5d6e; /* muted */
+	--sl-color-gray-4: #7d8999;
+	--sl-color-gray-5: #d3dae3; /* line */
+	--sl-color-gray-6: #f3f6f9; /* surface */
+	--sl-color-gray-7: #f8fafc;
+	--sl-color-black: #ffffff;
+	--sl-color-accent-low: #e4f0ff;
+	--sl-color-accent: #1e6fd9;
+	--sl-color-accent-high: #1858b0;
+	--sl-color-bg-nav: #ffffff;
+	--sl-color-bg-sidebar: #ffffff;
+	--sl-color-hairline-light: #e3e8ee;
+	--sl-color-hairline: #d3dae3;
+	--sl-color-hairline-shade: #c3ccd7;
+	--sl-color-bg-inline-code: #eef3f9;
+	--sl-color-green: #1d7a52;
+	--sl-color-green-low: #e3f3ea;
+	--sl-color-green-high: #145a3c;
+	--sl-color-red: #c0392b;
+	--sl-color-red-low: #fbe9e7;
+	--sl-color-red-high: #8e2a20;
+	--sl-color-orange: #9a6410;
+	--sl-color-orange-low: #fbf0dc;
+	--sl-color-orange-high: #6e470b;
+	--sl-color-blue: #1e6fd9;
+	--sl-color-blue-low: #e4f0ff;
+	--sl-color-blue-high: #1858b0;
+}
+
+/* Header: the Sken mark, the lowercase wordmark and a mono DOCS label. */
+.site-title {
+	gap: 0.55rem;
+	font-family: var(--oa-display);
+	font-size: 1.0625rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	text-transform: lowercase;
+	color: var(--sl-color-white);
+}
+.site-title img {
+	height: 1.5rem;
+	width: auto;
+}
+.site-title::after {
+	content: 'DOCS';
+	margin-left: 0.15rem;
+	padding: 0.05rem 0.4rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 2px;
+	font: 500 0.625rem/1.4 var(--sl-font-mono);
+	letter-spacing: 0.12em;
+	color: var(--sl-color-gray-3);
+	text-transform: none;
+}
+header.header {
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+/* Sidebar: group labels are rail labels, an 8 px accent tick and a mono uppercase word. */
+.sidebar-content .group-label .large {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6rem;
+	font: 500 0.75rem/1.4 var(--sl-font-mono);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--sl-color-white);
+}
+.sidebar-content .group-label .large::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	background: var(--sl-color-accent);
+}
+.sidebar-content a {
+	font-size: 0.875rem;
+	border-radius: 2px;
+}
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-accent-high);
+	font-weight: 500;
+	box-shadow: inset 2px 0 0 var(--sl-color-accent);
+}
+:root:not([data-theme='light']) .sidebar-content a[aria-current='page'] {
+	color: var(--sl-color-white);
+}
+
+/* Headings in Unbounded, tight like the landing page. */
+h1#_top,
+.sl-markdown-content :is(h2, h3),
+.hero h1 {
+	font-family: var(--oa-display);
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+h1#_top {
+	letter-spacing: -0.03em;
+	line-height: 1.12;
+}
+.sl-markdown-content h2 {
+	letter-spacing: -0.02em;
+}
+/* A section starts with a full-width rule, like the landing page's rails. */
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content h3 {
+	letter-spacing: -0.01em;
+}
+.sl-markdown-content h4 {
+	font-weight: 600;
+}
+
+/* Tables are ruled lists: mono column heads, 1 px lines, no zebra. */
+.sl-markdown-content table {
+	border-collapse: collapse;
+	font-size: 0.9rem;
+}
+.sl-markdown-content :is(th, td) {
+	border: 0;
+	border-bottom: 1px solid var(--sl-color-hairline);
+	padding: 0.6rem 1rem 0.6rem 0;
+}
+.sl-markdown-content th {
+	font: 400 0.6875rem/1.4 var(--sl-font-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--sl-color-gray-3);
+	background: transparent;
+}
+.sl-markdown-content tr:nth-child(even) {
+	background: transparent;
+}
+
+/* Inline code in Geist Mono on a pale blue chip. */
+.sl-markdown-content :not(pre) > code {
+	border: 1px solid var(--sl-color-hairline-light);
+	border-radius: 2px;
+	padding: 0.05rem 0.3rem;
+	font-size: 0.85em;
+}
+
+/* Asides: square, with a left bar, like the gate's verdict colours. */
+.starlight-aside {
+	border-radius: 2px;
+	border-inline-start-width: 3px;
+}
+
+/* Cards: flat, ruled, square corners; no shadows. */
+.card,
+.sl-link-card {
+	border-radius: 4px !important;
+	box-shadow: none !important;
+	border-color: var(--sl-color-hairline) !important;
+}
+.sl-link-card:hover {
+	border-color: var(--sl-color-accent) !important;
+	background: transparent !important;
+}
+.sl-link-card .title {
+	font-family: var(--oa-display);
+	font-weight: 500;
+	letter-spacing: -0.01em;
+}
+
+/* Steps: the number in a square tick instead of a circle. */
+.sl-steps > li::before {
+	border-radius: 2px !important;
+	font-family: var(--sl-font-mono) !important;
+}
+
+/* The home hero: the slogan as a big Unbounded title next to the sidebar. */
+.hero {
+	padding-block: 1.5rem 1rem;
+}
+.hero h1 {
+	font-size: clamp(2rem, 3.6vw, 2.75rem);
+	letter-spacing: -0.035em;
+	line-height: 1.06;
+}
+.hero .tagline {
+	color: var(--sl-color-gray-3);
+}
+.hero .sl-link-button {
+	border-radius: 6px;
+	font: 500 0.75rem/1 var(--sl-font-mono);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.oa-eyebrow {
+	font: 500 0.75rem/1.4 var(--sl-font-mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--sl-color-accent-high);
+}
+
+/* Pagination: a small ruled row at the end of the page, not two big cards. */
+.pagination-links {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-top: 2.5rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--sl-color-hairline);
+}
+.pagination-links a {
+	flex: 0 1 auto;
+	width: auto;
+	gap: 0.4rem;
+	padding: 0.25rem 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	font: 400 0.6875rem/1.3 var(--sl-font-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--sl-color-gray-3);
+}
+.pagination-links [rel='next'] {
+	margin-left: auto;
+}
+.pagination-links a br {
+	display: none;
+}
+.pagination-links .link-title {
+	margin-left: 0.5rem;
+	font: 500 0.875rem/1.3 var(--sl-font);
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--sl-color-white);
+}
+.pagination-links a:hover .link-title {
+	color: var(--sl-color-accent-high);
+}
+.pagination-links svg {
+	width: 0.9rem !important;
+	height: 0.9rem !important;
+}

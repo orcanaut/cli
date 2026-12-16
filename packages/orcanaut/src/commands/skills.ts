@@ -1,0 +1,137 @@
+// push, skill assign | unassign | list | show | diff.
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { seg } from "../api.js";
+import { versionParam } from "../args.js";
+import type { Ctx } from "../context.js";
+import { EXIT, ExitError } from "../errors.js";
+import { table } from "../format.js";
+import { MAX_COMPRESSED, readSkill, tarGz } from "../skill.js";
+import type { PushResult, Skill, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+
+export interface PushOptions { name?: string; project?: string; json?: boolean }
+
+export async function push(ctx: Ctx, dir: string, o: PushOptions) {
+  const s = readSkill(resolve(ctx.deps.cwd, dir), o.name);
+  for (const w of s.warnings) ctx.info(`warning: ${w}`);
+  const org = await ctx.org();
+  const api = ctx.api();
+  const base = `/v1/orgs/${seg(org)}/skills/${seg(s.name)}`;
+
+  let result: PushResult | undefined;
+  if (!o.project) {
+    // Ask first: an unchanged skill uploads nothing.
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion }>("POST", `${base}/versions/precheck`, { body: { sha256: s.sha256 } });
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version };
+  }
+  if (!result) {
+    const gz = tarGz(s.files);
+    if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The skill is ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);
+    result = await api.request<PushResult>("POST", `${base}/versions`, {
+      raw: gz,
+      retry: true, // safe: the server replays the stored response for the same Idempotency-Key
+      headers: {
+        "content-type": "application/gzip",
+        "idempotency-key": randomUUID(),
+        "x-content-sha256": s.sha256,
+        "x-source": "cli-push",
+        ...(o.project ? { "x-assign-project": o.project } : {}),
+      },
+    });
+  }
+
+  let skill = await api.request<Skill>("GET", base);
+  if (!o.project && !o.json && ctx.deps.interactive) {
+    // Without --project the API puts a new skill in the organization's default project. Offer (never
+    // require) the project of the current repo instead, while the skill has no project or the default one.
+    const repo = ctx.gitRepo();
+    const project = repo ? await ctx.projectOfRepo(org, repo) : null;
+    const movable = project && project !== skill.project
+      && (!skill.project || skill.project === (await api.request<{ defaultProject?: string | null }>("GET", `/v1/orgs/${seg(org)}`)).defaultProject);
+    if (movable && (await ctx.confirm(`Assign ${s.name} to project ${project} (from git remote)?`))) {
+      skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project } });
+    }
+  }
+
+  if (o.json) return ctx.json({ ...result, skill });
+  const v = result.version;
+  if (result.status === "unchanged") ctx.out(`unchanged, ${s.name} v${v.version}`);
+  else ctx.out(`new version: ${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
+  if (skill.project) ctx.out(`Project: ${skill.project}`);
+  else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
+}
+
+export async function skillAssign(ctx: Ctx, name: string, o: { project: string; json?: boolean }) {
+  const org = await ctx.org();
+  const api = ctx.api();
+  const base = `/v1/orgs/${seg(org)}/skills/${seg(name)}`;
+  const before = await api.request<Skill>("GET", base);
+  const skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project: o.project } });
+  if (o.json) return ctx.json(skill);
+  if (before.project && before.project !== skill.project) {
+    ctx.out(`Moved ${name} from ${before.project} to ${skill.project}. Earlier evals stay with ${before.project}.`);
+  } else {
+    ctx.out(`${name} is assigned to ${skill.project}.`);
+  }
+}
+
+export async function skillUnassign(ctx: Ctx, name: string, o: { json?: boolean }) {
+  const org = await ctx.org();
+  const skill = await ctx.api().request<Skill>("DELETE", `/v1/orgs/${seg(org)}/skills/${seg(name)}/project`);
+  if (o.json) return ctx.json(skill);
+  ctx.out(`${name} is not assigned to a project any more.`);
+}
+
+export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean }) {
+  const org = await ctx.org();
+  const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
+  if (o.json) return ctx.json(items);
+  if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder>");
+  ctx.out(table(["NAME", "LATEST", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.project ?? "-"])));
+}
+
+export interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }
+
+/** `skill show`: SKILL.md (or `--file`) of a version as it was pushed, or its files with `--files`. */
+export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
+  const org = await ctx.org();
+  const api = ctx.api();
+  const v = versionParam(o.version, "--version");
+  const base = `/v1/orgs/${seg(org)}/skills/${seg(name)}/versions/${v}`;
+  if (o.files) {
+    const list = await api.request<SkillFiles>("GET", `${base}/files`);
+    if (o.json) return ctx.json(list);
+    ctx.info(`${name} v${list.version}, ${list.files.length} file${list.files.length === 1 ? "" : "s"}`);
+    return ctx.out(table(["PATH", "SIZE", ""], list.files.map((f) => [f.path, bytes(f.size), f.binary ? "binary" : ""])));
+  }
+  const path = o.file ?? "SKILL.md";
+  const f = await api.request<SkillFile>("GET", `${base}/file`, { query: { path } });
+  if (o.json) return ctx.json(f);
+  if (f.content === null) {
+    throw new ExitError(EXIT.config, f.omitted === "binary"
+      ? `${path} in ${name} v${f.version} is a binary file (${bytes(f.size)}); only text files are shown`
+      : `${path} in ${name} v${f.version} is ${bytes(f.size)}; files over 512 KB are not shown`);
+  }
+  ctx.info(`${name} v${f.version}: ${path}`);
+  ctx.out(f.content.replace(/\n$/, ""));
+}
+
+/** `skill diff`: unified diff of every changed file from version `a` to version `b`. */
+export async function skillDiff(ctx: Ctx, name: string, a: string, b: string, o: { json?: boolean }) {
+  const org = await ctx.org();
+  const d = await ctx.api().request<SkillDiff>("GET", `/v1/orgs/${seg(org)}/skills/${seg(name)}/diff`, {
+    query: { from: versionParam(a, "first version"), to: versionParam(b, "second version") },
+  });
+  if (o.json) return ctx.json(d);
+  const pair = `${name} v${d.from.version} and v${d.to.version}`;
+  if (d.files.length === 0) return ctx.info(`${pair} have the same content`);
+  for (const f of d.files) {
+    if (f.patch) ctx.out(f.patch.replace(/\n$/, ""));
+    else ctx.out(f.omitted === "binary" ? `Binary file ${f.path} ${f.status}` : `${f.path} ${f.status}: too large to compare`);
+  }
+  const add = d.files.reduce((s, f) => s + f.additions, 0);
+  const del = d.files.reduce((s, f) => s + f.deletions, 0);
+  ctx.info(`${pair}: ${d.files.length} file${d.files.length === 1 ? "" : "s"} changed, +${add} -${del}${d.unchanged ? `, ${d.unchanged} unchanged` : ""}`);
+}
+
+const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

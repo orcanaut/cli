@@ -1,0 +1,8 @@
+---
+title: The gate
+description: Thresholds you set turn the numbers into PASS, FAIL or INCONCLUSIVE.
+---
+
+The gate reads the comparison of the candidate with the baseline and decides. A floor sets the lowest acceptable success rate, a maximum drop the largest acceptable drop against the baseline; token limits work the same way. Thresholds are set on the organization as defaults and on the project, one threshold at a time.
+
+The verdict is also the exit code of `orcanaut eval --wait`: 0 PASS, 1 FAIL, 2 INCONCLUSIVE, so CI can block a pull request. See [Exit codes](/reference/cli/#exit-codes).

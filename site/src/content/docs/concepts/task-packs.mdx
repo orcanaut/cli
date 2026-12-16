@@ -1,0 +1,17 @@
+---
+title: Task packs
+description: The tasks an eval runs, generated from your repository and stored in Orcanaut Cloud.
+---
+
+A task pack is the set of tasks an eval runs. It belongs to a project and a skill and lives in Orcanaut Cloud: the cloud generates it from the project's repository, aimed at the skill's newest version, and checks every task in a sandbox (its tests fail without the reference solution and pass with it). Only tasks that pass that check are kept. Each pack records the commit it was made on and a hash of its tasks.
+
+The **current** pack is the newest one that is ready, and every eval runs it, so evals on the same pack compare. When a skill has no pack yet, its first eval makes one first, within the eval's budget. A pack is never replaced silently: only `--regenerate` makes a new one, and the current pack stays until the new one is ready.
+
+```sh
+orcanaut pack generate --skill db-migrations --wait   # make the first pack and follow it
+orcanaut pack show --skill db-migrations              # its tasks, commit and hash
+orcanaut pack list --skill db-migrations              # every pack, the current one marked
+orcanaut pack generate --skill db-migrations --regenerate
+```
+
+See the [CLI reference](/reference/cli/#task-packs) for every option.

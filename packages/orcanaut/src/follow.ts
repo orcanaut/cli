@@ -1,0 +1,71 @@
+// Waiting for something that runs in the cloud (an eval, a task pack): follow its server-sent events
+// (`status`, `progress`, `done`) until it ends, print changes to stderr, then read it once more so the
+// result is complete. `--timeout` stops the waiting, never the work in the cloud.
+import { followEvents } from "./api.js";
+import type { Ctx } from "./context.js";
+import { EXIT, ExitError } from "./errors.js";
+import { progressText } from "./format.js";
+import type { Progress } from "./types.js";
+
+export interface Followed {
+  id: string;
+  status: string;
+  progress?: Progress;
+}
+
+export interface FollowOptions<T> {
+  /** `…/:id/events`; the object itself is read from the same path without `/events`. */
+  path: string;
+  terminal: readonly string[];
+  timeoutMs: number;
+  /** What to tell the user when waiting stops, e.g. how to look later. */
+  onTimeout: string;
+  /** The line printed for a `status` event. */
+  statusLine: (s: T) => string;
+}
+
+export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOptions<T>): Promise<T> {
+  if (o.terminal.includes(start.status)) return start;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new ExitError(EXIT.infra,
+    `Stopped waiting after ${Math.round(o.timeoutMs / 60_000)} minutes; ${o.onTimeout}`)), o.timeoutMs);
+  let final: T | undefined;
+  let last = "";
+  const say = (line: string) => {
+    if (line && line !== last) ctx.info(line);
+    last = line;
+  };
+  try {
+    await followEvents(ctx.api(), `${o.path}/events`, {
+      signal: ac.signal,
+      onReconnect: (n) => ctx.info(`(progress stream dropped; reconnecting, attempt ${n})`),
+      onEvent: (ev) => {
+        let data: unknown;
+        try {
+          data = JSON.parse(ev.data);
+        } catch {
+          return false;
+        }
+        if (ev.event === "done") {
+          final = data as T;
+          return true;
+        }
+        if (ev.event === "status") {
+          const s = data as T;
+          say(o.statusLine(s));
+          if (o.terminal.includes(s.status)) {
+            final = s;
+            return true;
+          }
+        } else if (ev.event === "progress") {
+          say(progressText(data as Progress));
+        }
+        return false;
+      },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  // The done event carries the object; read it again so the verdict, summary or tasks are complete.
+  return await ctx.api().request<T>("GET", o.path).catch(() => final ?? start);
+}

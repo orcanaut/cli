@@ -1,0 +1,38 @@
+# AGENTS.md
+
+Guidance for coding agents (and humans) working in this repository.
+
+## What this is
+
+The `orcanaut` CLI: a thin client over the Orcanaut Cloud API (sign-in, organizations, members,
+`connect github`, projects, `push` and skills, task packs, `eval`, `status`, `report`). Evals and
+task packs run in the cloud; this repository has no eval engine. pnpm workspace with one package
+(`packages/orcanaut`), TypeScript (strict, ESM, `NodeNext`), Node >= 22. See
+[docs/architecture.md](docs/architecture.md); the commands are in [docs/cli.md](docs/cli.md).
+
+## Commands
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build        # must pass
+pnpm test         # must pass; no network: tests use a fake API on localhost
+pnpm typecheck
+```
+
+## Rules
+
+- The contract is the Orcanaut API (`app/docs/api.md` and the OpenAPI of Orcanaut Cloud,
+  `api.orcanaut.com`). The CLI keeps no copy of engine code: a report is read as JSON and printed
+  defensively.
+- A new or changed command or option goes into `docs/cli.md` (a ``### `orcanaut …` `` section with
+  every option) and the README's command table in the same change; then `pnpm run docs:sync`
+  copies it to the docs site. `src/docs.test.ts` fails until they match the command tree.
+- Tests use `node:test` and `node:assert/strict`, live next to the code as `src/*.test.ts` and run
+  from `dist/`. HTTP is tested against `src/test/fake-api.ts`, never the real API. Every behavior
+  change comes with a test.
+- Keep dependencies minimal (today only `commander`); prefer the Node standard library.
+- English only in code, comments, CLI messages and docs.
+- Never print, log or store secret values except the user's own token in `credentials.json` (0600).
+  This repository is public: no internal URLs, project IDs or credentials.
+- Conventional Commits; add a changeset (`pnpm changeset`) for user-facing changes.
+- Do not edit `dist/` or `pnpm-lock.yaml` by hand.

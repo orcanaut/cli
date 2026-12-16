@@ -1,0 +1,38 @@
+---
+title: Orcanaut CLI
+description: Evals for coding agents on your own repo. Measure whether a change made your agent better or worse.
+hero:
+  title: Measure before you merge.
+  tagline: Push a new version of a skill; Orcanaut Cloud runs it against the previous one on tasks from your repository, checks the work with your tests and lets a gate decide whether it may ship.
+  actions:
+    - text: Quickstart
+      link: /get-started/quickstart/
+      icon: right-arrow
+    - text: CLI on GitHub
+      link: https://github.com/orcanaut/cli
+      icon: external
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<p class="oa-eyebrow">What an eval looks like</p>
+
+```text title="Illustrative output"
+$ orcanaut eval db-migrations --wait
+Eval 01JF…: db-migrations v3 vs v2 on project shop
+status: running
+run, 12/20 tasks, $3.10 spent
+...
+Verdict: PASS (db-migrations v3 vs v2 on shop)
+Success rate: 85% [74%, 93%] (baseline 80%)
+```
+
+<p class="oa-eyebrow">Start here</p>
+
+<CardGrid>
+	<LinkCard title="Quickstart" description="Sign in, connect GitHub, add a project and run your first eval." href="/get-started/quickstart/" />
+	<LinkCard title="Test a skill change" description="Is the new version of a skill better, not worse or worse than the previous one?" href="/guides/test-a-skill/" />
+	<LinkCard title="Fail a PR in CI" description="Block a pull request that makes your agent worse, with exit codes your CI understands." href="/guides/ci/" />
+	<LinkCard title="CLI reference" description="Every command, option and exit code." href="/reference/cli/" />
+</CardGrid>

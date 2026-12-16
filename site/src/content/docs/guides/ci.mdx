@@ -1,0 +1,23 @@
+---
+title: Fail a PR in CI
+description: Block a pull request that makes your agent worse.
+---
+
+Create an API token on the web: Settings → API tokens (`https://cloud.orcanaut.com/<org>/settings/tokens`, admins). Its value is shown once. A token belongs to one project by default and carries permissions: `skills:push` to push, `evals:start` and `evals:read` to run and follow evals. Store it as a CI secret and set the organization:
+
+```yaml
+jobs:
+  skill-eval:
+    runs-on: ubuntu-latest
+    env:
+      ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
+      ORCANAUT_ORG: acme
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx orcanaut push ./skills/db-migrations
+      - run: npx orcanaut eval db-migrations --wait
+```
+
+`eval --wait` exits 0 for PASS, 1 for FAIL, 2 for INCONCLUSIVE, 3 for something to fix in the setup and 4 for an infrastructure problem. See [Exit codes](/reference/cli/#exit-codes).
