@@ -171,7 +171,7 @@ A generated pack is calibrated in the cloud: the agent without the skill runs ev
 times (3 by default), and only tasks it solves in a band of the runs (20-80% by default) stay, so an
 eval can tell two versions apart. For such a pack `pack show` prints a `Calibrated:` line (runs per
 task, the band, how many tasks were dropped as too easy or too hard, rounds of replacements, cost)
-and a `SOLVED W/O SKILL` column with each task's measured solves, e.g. `2/3`.
+and a `SOLVED W/O SKILL` column with each task's measured solve rate and runs, e.g. `67% (2/3)`.
 
 | Option | Meaning |
 |---|---|

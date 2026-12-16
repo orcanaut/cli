@@ -498,7 +498,7 @@ test("pack show and list: the current pack's tasks and commit, the one being mad
 }));
 
 test("pack show: a calibrated pack prints how it was calibrated and each task's solves without the skill", () => withApi(async (api) => {
-  const cal = { ...PACK, tasks: [{ id: "t1", title: "Add a column", difficulty: "hard", baseCommit: "abcdef1", solveRate: { passed: 2, runs: 3 } }, { id: "t2", title: "Drop an index", baseCommit: "abcdef1" }],
+  const cal = { ...PACK, tasks: [{ id: "t1", title: "Add a column", difficulty: "hard", baseCommit: "abcdef1", solveRate: 0.6667, solved: { passed: 2, runs: 3 } }, { id: "t2", title: "Drop an index", baseCommit: "abcdef1" }],
     meta: { calibration: { runs: 3, band: { min: 0.2, max: 0.8 }, model: "claude-sonnet-5-5", rounds: 1, costUsd: 1.2,
       dropped: [{ id: "x", fit: "too-easy", passed: 3, runs: 3 }, { id: "y", fit: "too-easy", passed: 3, runs: 3 }, { id: "z", fit: "too-hard", passed: 0, runs: 3 }] } } };
   api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: cal, inProgress: null } });
@@ -507,7 +507,7 @@ test("pack show: a calibrated pack prints how it was calibrated and each task's 
   assert.equal(show.code, 0, show.err);
   assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task 3x; kept tasks it solved in 20%-80% of runs; dropped 3 \(2 too easy, 1 too hard\), 1 round\(s\) of replacements, \$1\.20/);
   assert.match(show.out, /SOLVED W\/O SKILL/);
-  assert.match(show.out, /t1\s+Add a column\s+hard\s+2\/3/);
+  assert.match(show.out, /t1\s+Add a column\s+hard\s+67% \(2\/3\)/);
   assert.match(show.out, /t2\s+Drop an index\s+-\s+-/);
 }));
 
