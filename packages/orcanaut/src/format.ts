@@ -40,7 +40,7 @@ const interval = (x: Estimate | number | null | undefined, f: (n: number) => str
   x && typeof x === "object" && typeof x.ciLow === "number" && typeof x.ciHigh === "number" ? ` [${f(x.ciLow)}, ${f(x.ciHigh)}]` : "";
 
 export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
-  `v${e.candidate.version} vs ${e.baseline.kind === "version" ? `v${e.baseline.version}` : "none"}`;
+  e.baseline.kind === "version" ? `v${e.baseline.version} → v${e.candidate.version}` : `v${e.candidate.version} alone`;
 
 export function progressText(p: Progress | undefined): string {
   if (!p) return "";
@@ -56,6 +56,8 @@ export const PHASE_NAMES: Record<EvalPhase["id"], string> = {
   pack: "Task pack", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
 };
 const ARM = { candidate: "new", baseline: "previous" } as const;
+/** The previous version first, then the new one. */
+const ARM_ORDER: Record<string, number> = { baseline: 0, candidate: 1 };
 
 /** "2m 05s", "41s". */
 export function seconds(ms: number): string {
@@ -64,8 +66,8 @@ export function seconds(ms: number): string {
 }
 
 /**
- * One phase as a line: `[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48 (new 16/24, previous
- * 15/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
+ * One phase as a line: `[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
+ * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
  * ended phase took.
  */
 export function phaseLine(p: EvalPhase, i: number, n: number): string {
@@ -75,7 +77,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number): string {
     : (p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
-  if (p.id === "run" && p.arms?.length) extra.push(p.arms.map((a) => `${ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
+  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
   if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
   if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt)));
@@ -135,7 +137,7 @@ export function summaryLines(s: EvalSummary | null | undefined): string[] {
     out.push(line);
   }
   const d = value(s.successDelta);
-  if (d != null) out.push(`Success change: ${d >= 0 ? "+" : ""}${(d * 100).toFixed(1)} pp${interval(s.successDelta, (n) => `${(n * 100).toFixed(1)}`)}`);
+  if (d != null) out.push(`Success change: ${d >= 0 ? "+" : ""}${(d * 100).toFixed(1)} points${interval(s.successDelta, (n) => `${(n * 100).toFixed(1)}`)}`);
   const t = value(s.tokensPerVerifiedTask);
   if (t != null) out.push(`Tokens per verified task: ${Math.round(t).toLocaleString("en-US")}`);
   const ti = value(s.tokensIncreasePct);
@@ -172,7 +174,7 @@ export function reportText(report: unknown): string[] {
       out.push(`  ${label}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
     }
     const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
-    if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} pp${interval(delta, (n) => (n * 100).toFixed(1))}`);
+    if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} points${interval(delta, (n) => (n * 100).toFixed(1))}`);
   }
   const tokens = obj(obj(r.tokens)?.byVersion);
   if (tokens) {
