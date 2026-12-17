@@ -34,7 +34,7 @@ endpoints.
 | `types.ts` | The API objects the CLI reads (only the fields it uses) |
 | `commands/*.ts` | One file per area: account (sign-in, organizations), projects, skills, packs, evals |
 | `test/fake-api.ts` | The fake API the tests run against |
-| `docs.test.ts` | The docs against the command tree: `docs/cli.md`, the site's copy, the README |
+| `docs.test.ts` | The docs against the command tree: the site's CLI reference and every `orcanaut …` in the docs |
 
 ## Requests
 

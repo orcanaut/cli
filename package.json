@@ -11,7 +11,6 @@
     "typecheck": "pnpm -r exec tsc --noEmit",
     "test": "pnpm -r --if-present test",
     "link": "node scripts/link-cli.mjs",
-    "docs:sync": "node scripts/sync-cli-reference.mjs",
     "changeset": "changeset",
     "release": "pnpm build && changeset publish"
   },

@@ -9,7 +9,7 @@ projects, `push` and skills, task packs, `eval`, `status`, `report`). It is for 
 and evals; organization administration (members, API tokens, the GitHub connection, billing, new
 projects) is on the web and stays out of the CLI. Evals and task packs run in the cloud; this
 repository has no eval engine. pnpm workspace with one package (`packages/orcanaut`), TypeScript
-(strict, ESM, `NodeNext`), Node >= 22. See [docs/architecture.md](docs/architecture.md); the commands are in [docs/cli.md](docs/cli.md).
+(strict, ESM, `NodeNext`), Node >= 22. See [docs/architecture.md](docs/architecture.md); the commands are in the docs site's CLI reference, `site/src/content/docs/reference/cli.md`.
 
 ## Commands
 
@@ -25,9 +25,9 @@ pnpm typecheck
 - The contract is the Orcanaut API (`app/docs/api.md` and the OpenAPI of Orcanaut Cloud,
   `api.orcanaut.com`). The CLI keeps no copy of engine code: a report is read as JSON and printed
   defensively.
-- A new or changed command or option goes into `docs/cli.md` (a ``### `orcanaut …` `` section with
-  every option) and the README's command table in the same change; then `pnpm run docs:sync`
-  copies it to the docs site. `src/docs.test.ts` fails until they match the command tree.
+- A new or changed command or option goes into `site/src/content/docs/reference/cli.md` (a
+  ``### `orcanaut …` `` section with every option) in the same change. `src/docs.test.ts` fails
+  until it matches the command tree. User docs live only in `site/` (docs.orcanaut.com).
 - Tests use `node:test` and `node:assert/strict`, live next to the code as `src/*.test.ts` and run
   from `dist/`. HTTP is tested against `src/test/fake-api.ts`, never the real API. Every behavior
   change comes with a test.

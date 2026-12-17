@@ -16,7 +16,6 @@ pnpm build        # tsc in every package
 pnpm test         # node --test
 pnpm typecheck
 pnpm run link     # optional: an `orcanaut` launcher in ~/.local/bin that runs your build
-pnpm run docs:sync  # after editing docs/cli.md: copies it to the docs site
 ```
 
 To try a build against a local API: `ORCANAUT_API_URL=http://localhost:8787 orcanaut whoami`.
@@ -26,9 +25,9 @@ To try a build against a local API: `ORCANAUT_API_URL=http://localhost:8787 orca
 | Path | What |
 |---|---|
 | `packages/orcanaut` | The `orcanaut` command: API client, commands, tests |
-| `docs/` | CLI reference (`cli.md`), installation and architecture |
-| `site/` | The docs site; its CLI reference is copied from `docs/cli.md` |
-| `scripts/` | `link`, `docs:sync` and the test runner |
+| `docs/` | Architecture (developer docs); user docs are only in `site/` |
+| `site/` | The docs site (https://docs.orcanaut.com), the only place for user docs; the CLI reference is `site/src/content/docs/reference/cli.md` |
+| `scripts/` | `link` and the test runner |
 
 Read [docs/architecture.md](docs/architecture.md) first. The CLI is a client of the Orcanaut API;
 the eval engine lives in Orcanaut Cloud.
@@ -39,8 +38,9 @@ the eval engine lives in Orcanaut Cloud.
 - Add or update tests next to the code (`src/*.test.ts`, `node:test`). A bug fix comes with a test
   that fails without it.
 - Keep code, comments, messages and docs in English.
-- A command or option change updates `docs/cli.md` and the README in the same pull request
-  (`pnpm test` checks them against the command tree).
+- A command or option change updates the CLI reference (`site/src/content/docs/reference/cli.md`)
+  in the same pull request (`pnpm test` checks it against the command tree). User docs go only to
+  `site/`, never to `docs/` or the README.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for every commit (CI checks it): `feat(push): ...`,
   `fix(eval): ...`, `docs: ...`, `chore: ...`.
 - If the change affects users of a published package, add a changeset:
