@@ -14,7 +14,7 @@ One page, top to bottom:
   limit and runs on the project's current settings; it asks first, because it starts a paid eval),
   **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title:
   project, agent and model, tasks × runs × versions, commit, task pack (and whether this eval made
-  it), settings version, when and where it was started (web, CLI or CI), how long it took and what it
+  it), settings version, when and where it was started (Orcanaut Cloud, CLI or CI), how long it took and what it
   spent of its budget.
 - **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, what happened,
   and duration · cost. While the eval runs a line under them says what happens now; if the live

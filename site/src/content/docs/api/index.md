@@ -1,9 +1,9 @@
 ---
 title: API overview
-description: The Orcanaut API at api.orcanaut.com, used by the web app, the CLI and your own tools.
+description: The Orcanaut API at api.orcanaut.com, used by Orcanaut Cloud, the CLI and your own tools.
 ---
 
-Everything the web app and the CLI do goes through the Orcanaut API, and you can call it too: to
+Everything Orcanaut Cloud and the CLI do goes through the Orcanaut API, and you can call it too: to
 start evals from your own tooling, export reports or build dashboards.
 
 - **Base URL**: `https://api.orcanaut.com`, every path starts with `/v1`.

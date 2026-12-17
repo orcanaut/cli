@@ -22,7 +22,7 @@ skills/db-migrations/
 - **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
 - **The same content** is the same version; nothing is uploaded and the CLI says `unchanged`.
 
-Versions never change. In the web app a version page shows `SKILL.md`, every file, who pushed it
+Versions never change. In Orcanaut Cloud a version page shows `SKILL.md`, every file, who pushed it
 and when; **Compare versions** shows a file-by-file diff (`orcanaut skill diff` in the terminal).
 What push uploads and what it leaves out is in [Security and data](/security/#what-push-uploads).
 
@@ -38,4 +38,4 @@ evals run there:
   old project.
 - A skill without a project runs its evals on the [default project](/concepts/projects/#the-default-project).
 
-The skill's page in the web app does the same with its project selector.
+The skill's page in Orcanaut Cloud does the same with its project selector.

@@ -28,11 +28,11 @@ keeps working and no one else can take it.
 | **Admin** | Everything: members, API tokens, GitHub connections, the monthly budget, organization settings |
 | **Member** | Work with projects, skills, packs and evals; see members, tokens and billing without changing them |
 
-An organization always keeps at least one admin who has signed in. See [Members](/web/members/).
+An organization always keeps at least one admin who has signed in. See [Members](/cloud/members/).
 
 ## More organizations
 
-Create another one from the organization switcher in the web app's menu (**New organization…**).
+Create another one from the organization switcher in Orcanaut Cloud's menu (**New organization…**).
 Each organization has its own plan and budget; a GitHub account can found one organization on the
 Free plan. See [Plans and limits](/plans/).
 

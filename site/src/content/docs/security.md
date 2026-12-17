@@ -7,13 +7,13 @@ description: What Orcanaut reads, what the sandboxes can reach, and what push up
 
 Orcanaut reads repositories through the Orcanaut GitHub App, with **read-only** access to contents
 and metadata of the repositories you choose when you install it. It never writes to them. You can
-change or remove that access on GitHub at any time. See [Connections](/web/connections/).
+change or remove that access on GitHub at any time. See [Connections](/cloud/connections/).
 
 ## Signing in
 
 Sign-in is only through GitHub. Orcanaut never sees your GitHub password; the CLI never sees a
 GitHub token, only its own Orcanaut token. API tokens are shown once, can be limited to one project
-and to the permissions they need, and can be revoked at once. See [API tokens](/web/api-tokens/).
+and to the permissions they need, and can be revoked at once. See [API tokens](/cloud/api-tokens/).
 
 ## The sandboxes
 

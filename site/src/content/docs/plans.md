@@ -33,8 +33,8 @@ To move to a paid plan, write to [info@orcanaut.com](mailto:info@orcanaut.com?su
 
 ## What each plan allows
 
-Orcanaut Cloud checks these limits on every request, in the API, so they apply the same in the web
-app, the CLI and CI:
+The Orcanaut API checks these limits on every request, so they apply the same in Orcanaut Cloud,
+the CLI and CI:
 
 | Limit | Free | Individual | Team | Enterprise | What is refused |
 |---|---|---|---|---|---|
@@ -68,7 +68,7 @@ the plan and links to this page; `details` has the limit's name (the first colum
 }
 ```
 
-The CLI prints the message and exits with code 3. The web app greys out an action the plan does not
+The CLI prints the message and exits with code 3. Orcanaut Cloud greys out an action the plan does not
 allow and says why; **Settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns
 the same limits as `plan.limits`.
 
@@ -97,7 +97,7 @@ charged:
 | `budget_exceeded` | Its budget does not fit into the month | Wait for the renewal date in the message, lower the eval budget or use `--limit`, ask an admin to raise the monthly budget up to the plan's included usage, or move to a larger plan |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by
-running evals and when the month renews. The web app shows the same.
+running evals and when the month renews. Orcanaut Cloud shows the same.
 
 A running eval is never stopped because the month ran out; it stops only at its own eval budget.
 Then it **pauses** and keeps its finished runs, and you can continue it with a new budget (see

@@ -24,7 +24,7 @@ Every error has the same shape:
 |---|---|---|
 | 400 | `bad_request` | The request is malformed |
 | 400 | `validation_failed` | A field is missing or invalid; the message names it |
-| 400 | `invalid_state` | The web sign-in link expired, was used, or was started in another browser |
+| 400 | `invalid_state` | The Orcanaut Cloud sign-in link expired, was used, or was started in another browser |
 | 400 | `authorization_pending` | Device sign-in: the code was not entered on GitHub yet; poll again |
 | 400 | `slow_down` | Device sign-in: poll less often (`details.interval`) |
 | 400 | `expired_token` | Device sign-in: the code expired or was used; start again |

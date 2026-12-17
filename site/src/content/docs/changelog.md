@@ -14,4 +14,4 @@ The first release of the Orcanaut CLI, the command line client of Orcanaut Cloud
 - `pack list`, `pack show` and `pack generate` manage the task packs evals run.
 - `eval` starts an eval in the cloud (`--runs`, `--limit`, `--dry-run`, `--wait`); `status` and `report` follow it.
 - `ORCANAUT_TOKEN` and `ORCANAUT_ORG` for CI, with exit codes for the gate.
-- Organization administration (members, API tokens, the GitHub connection, billing, new projects) is on the web, in the organization's settings (`https://cloud.orcanaut.com/<org>/settings`), not in the CLI.
+- Organization administration (members, API tokens, the GitHub connection, billing, new projects) is in Orcanaut Cloud, in the organization's settings (`https://cloud.orcanaut.com/<org>/settings`), not in the CLI.

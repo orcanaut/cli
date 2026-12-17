@@ -17,13 +17,13 @@ const OUT = join(import.meta.dirname, '..', 'public', 'openapi', 'orcanaut-api.y
 export const DOCS = 'https://docs.orcanaut.com';
 
 const DESCRIPTION = `The API of Orcanaut Cloud: organizations, projects, skills and their versions, task packs,
-evals, reports and usage. The web app (cloud.orcanaut.com) and the Orcanaut CLI use the same API.
+evals, reports and usage. Orcanaut Cloud (cloud.orcanaut.com) and the Orcanaut CLI use the same API.
 
 - **Base URL** \`https://api.orcanaut.com\`, paths start with \`/v1\`. JSON everywhere except skill
   tarballs (\`application/gzip\`) and progress streams (\`text/event-stream\`).
 - **Authentication**: \`Authorization: Bearer <token>\` with a user token (\`orc_u_…\`, from
-  \`orcanaut login\`) or an API token (\`orc_…\`, created in the web app under Settings → API tokens).
-  The web app uses a session cookie. See ${DOCS}/api/authentication/.
+  \`orcanaut login\`) or an API token (\`orc_…\`, created in Orcanaut Cloud under Settings → API tokens).
+  Orcanaut Cloud uses a session cookie. See ${DOCS}/api/authentication/.
 - **Names**: organizations, projects and skills are addressed by name; evals, packs, checks,
   connections and tokens by id.
 - **Lists** use cursor pagination: \`?cursor=&limit=\` and \`{ items, nextCursor }\`.

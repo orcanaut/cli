@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Connect GitHub so Orcanaut can read your repositories. Web only.
+description: Connect GitHub so Orcanaut can read your repositories. Cloud only.
 ---
 
 Orcanaut reads repositories through the **Orcanaut GitHub App**. **Settings → Connections** lists

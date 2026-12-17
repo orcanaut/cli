@@ -1,6 +1,6 @@
 ---
 title: Members
-description: Add teammates by GitHub login, change roles, remove members. Web only.
+description: Add teammates by GitHub login, change roles, remove members. Cloud only.
 ---
 
 **Settings → Members** lists the members with their GitHub login, name, role and state.

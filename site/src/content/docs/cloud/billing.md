@@ -1,6 +1,6 @@
 ---
 title: Billing
-description: This month's spend, the plan, the monthly budget and project budgets. Web only.
+description: This month's spend, the plan, the monthly budget and project budgets. Cloud only.
 ---
 
 **Settings → Billing** shows:

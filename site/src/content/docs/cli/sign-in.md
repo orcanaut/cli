@@ -39,7 +39,7 @@ is this folder's `git remote origin`.
 
 ## In CI: an API token
 
-In CI there is nobody to enter a code. Create an [API token](/web/api-tokens/) in the web app and
+In CI there is nobody to enter a code. Create an [API token](/cloud/api-tokens/) in Orcanaut Cloud and
 set two variables:
 
 ```sh
