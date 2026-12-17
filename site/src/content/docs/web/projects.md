@@ -31,7 +31,8 @@ have no project yet are offered.
 - **Repository**: **Connect repository** or **Change repository**. The eval history stays.
 - **Settings (JSON)**: **Edit settings**, then **Save new version**. If someone saved a newer
   version meanwhile, your save is refused and your edit stays, so you can load the newest and
-  apply it again.
+  apply it again. Under the field, **Gate rules** shows the `"gate"` block to add and links to
+  [The gate](/concepts/gate/).
 - The settings history: every version with who saved it and when.
 
 The keys are described in [Projects](/concepts/projects/#settings).

@@ -42,7 +42,7 @@ records the version it used, and the history stays in the web app. Common keys:
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
-| `thresholds.gate.…` | The gate's thresholds; see [Verdicts](/concepts/verdicts/#the-gate) |
+| `gate` | The gate rules: `success.maxDrop` and `costPerRun.maxIncreasePct`; see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 Edit them in the project's **Settings** in the web app, or with `orcanaut project settings`. The

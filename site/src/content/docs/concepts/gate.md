@@ -1,0 +1,58 @@
+---
+title: The gate
+description: The two gate rules (success rate and cost per run), how to set them as JSON, and the CI exit codes.
+---
+
+The gate turns an eval into a yes or no for CI. Without it, an eval only shows what was measured
+and the eval page says **NO GATE**. With it, the eval page shows **YOUR GATE · Passed** or
+**Not passed**, the rule that decided, and the exit code of `orcanaut eval --wait`.
+
+## The two rules
+
+| Rule | Key | Meaning |
+|---|---|---|
+| Success rate | `gate.success.maxDrop` | The success rate of the new version may drop by at most this share. `0.05` = 5 points (71 % → 66 % is −5 points) |
+| Cost per run | `gate.costPerRun.maxIncreasePct` | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
+
+Both compare the new version with the previous one **in the same eval**, task by task, with a 95 %
+confidence interval around the difference. Cost per run is what the agent's model calls cost at
+Orcanaut's LLM proxy, so it needs no setup.
+
+- **Not passed** when a rule is clearly broken: the whole interval is past the limit (for cost, on at
+  least 5 tasks).
+- **Passed** when every rule rules out a change past its limit.
+- **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks or
+  more runs per task narrow the interval.
+
+A run that changed protected files is always **Not passed**, and an eval where more than 10 % of the
+runs never reached the agent (infrastructure errors) is **invalid**.
+
+## Set it
+
+The gate has no form. Add a `"gate"` block to the project's settings JSON (the project's
+**Settings → Settings (JSON)** in the web app, then **Save new version**):
+
+```json
+{
+  "gate": {
+    "success": { "maxDrop": 0.05 },
+    "costPerRun": { "maxIncreasePct": 20 }
+  }
+}
+```
+
+Either rule alone is fine. The API checks the block when you save. An eval records the settings
+version it ran with, so changing the gate does not change the result of earlier evals.
+
+## Exit codes in CI
+
+`orcanaut eval --wait` exits with the gate's result:
+
+| Exit code | Means |
+|---|---|
+| `0` | Passed |
+| `1` | Not passed |
+| `2` | Inconclusive |
+
+Other codes are not about the gate: `3` something to fix on your side (settings, sign-in), `4` the
+eval was invalid or the infrastructure failed. See [CI](/guides/ci/) and [Exit codes](/reference/cli/#exit-codes).

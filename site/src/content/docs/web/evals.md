@@ -8,13 +8,25 @@ verdict. Filter by status, project and skill; **Show older** pages back.
 
 ## An eval's page
 
-- **Facts**: project, settings version, commit, the task pack (and whether this eval made it),
-  runs per task, budget and spend.
-- **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, time and cost.
-  They update live while the eval runs; if the live connection drops, **Reconnect**.
-- **Cancel eval** while it runs.
-- When it ends: the [verdict](/concepts/verdicts/) next to the title and the exit code the CLI
-  would return.
-- When it is done: the **Report** and **Runs** tabs. See [Reports](/concepts/reports/).
+One page, top to bottom:
+
+- **Header**: the versions compared ("db-migrations v3 vs v2"), **Run again** (the same versions, task
+  limit and runs on the project's current settings; it asks first, because it starts a paid eval),
+  **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title:
+  project, agent and model, tasks × runs × versions, commit, task pack (and whether this eval made
+  it), settings version, when and where it was started (web, CLI or CI), how long it took and what it
+  spent of its budget.
+- **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, what happened,
+  and duration · cost. While the eval runs a line under them says what happens now; if the live
+  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here.
+- **Task success rate**: the previous and the new version's success rate and the change in points.
+  Color only shows the direction. Under it the [gate](/concepts/gate/): **YOUR GATE · Passed** or
+  **Not passed**, the rule that decided and the CI exit code; or **NO GATE** when the project has no
+  gate rules, with a link to set them.
+- **Scores**, **AI review**, **Skill usage** and **What changed in the skill**. See
+  [Reports](/concepts/reports/).
+
+A section without data is left out, so a running eval shows the header and phases only. An eval
+that failed or was canceled shows its reasons under **Verdict**.
 
 `orcanaut eval` and `orcanaut report` print the link to this page.
