@@ -256,14 +256,36 @@ unless `--regenerate`.
 
 ## Evals and reports
 
-### `orcanaut eval <skill>`
+### `orcanaut eval <skill> [id]`
 
 Start an eval on the skill's project in the cloud: by default the latest version against the
-previous one. The cloud pins the head commit of the repository's default branch, runs the agent
+previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
+instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every task of the current pack in sandboxes, checks the work with the tests
 and lets the gate decide PASS, FAIL or INCONCLUSIVE. Without a pack the eval makes one first,
 within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval on
 the web, and returns.
+
+The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier
+runs of the skill on the project (else of the organization, else a cautious default), plus the task
+pack when the eval makes it first. When it is above the eval's budget or what is left of the
+month, it prints a warning with how many tasks likely fit; use `--limit` for fewer.
+
+```text
+Estimate: $7.20 for 48 runs (8 tasks x 3 runs x 2 versions) at about $0.15 a run (from earlier runs of this skill on this project); budget $5.00
+Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget.
+```
+
+If the LLM budget runs out while the agents run, the eval **pauses**: the finished runs are kept,
+the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
+until it is continued. `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
+default the project's eval budget): only the missing runs run, on the same commit and task pack.
+Like a start, it is refused when the plan does not allow it (`403 plan_limit`) or the new budget
+does not fit into the month (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
+
+```sh
+orcanaut eval resume 4f1c2d9e --budget 3 --wait
+```
 
 With `--wait` it prints the eval's five phases to stderr as they change, one line each:
 
@@ -288,7 +310,8 @@ the report.
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
 | `--dry-run` | Check and estimate only; start nothing |
-| `--wait` | Follow the progress and exit with the gate's code |
+| `--wait` | Follow the progress and exit with the gate's code (2 when the eval paused) |
+| `--budget <usd>` | `eval resume` only: the new budget for the missing runs (default: the project's eval budget) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 
 ### `orcanaut status [skill]`

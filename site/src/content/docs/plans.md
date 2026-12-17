@@ -84,7 +84,7 @@ Three limits keep spending predictable:
 
 Before an eval or a task pack starts, Orcanaut checks that its budget fits into what is left of
 the month. Evals and packs still running count with their whole budget until they finish; finished
-ones count with what they actually spent, including canceled ones.
+ones count with what they actually spent, including canceled and paused ones.
 
 ## When a budget runs out
 
@@ -100,3 +100,6 @@ The CLI exits with code 3 and prints the message, which says what was spent, wha
 running evals and when the month renews. The web app shows the same.
 
 A running eval is never stopped because the month ran out; it stops only at its own eval budget.
+Then it **pauses** and keeps its finished runs, and you can continue it with a new budget (see
+[Paused evals](/concepts/evals/#paused-evals)). Continuing is checked like a start: the new budget
+must fit into the month (`402`) and the plan must allow it (`403`).

@@ -30,7 +30,10 @@ The pack records the commit it was made on and a hash of its tasks.
   pack stays in use until the new one is ready.
 
 A pack generated on its own counts toward the organization's monthly budget and costs at most
-$5 (`packs.budgetUsd` can lower that).
+$5 (`packs.budgetUsd` can lower that). When its budget runs out before it has all its tasks, the
+pack **pauses** and keeps the tasks it made; continuing it generates only the missing ones (see
+[Paused evals](/concepts/evals/#paused-evals)). While a pack of the skill is paused, a new eval or
+pack that would make one is refused (`pack_paused`): continue the paused one.
 
 ## Calibration
 

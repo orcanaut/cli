@@ -3,7 +3,7 @@
 // tree (the docs test walks it).
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
-import { report, startEval, status } from "./commands/evals.js";
+import { evalCommand, report, status } from "./commands/evals.js";
 import { packGenerate, packList, packShow } from "./commands/packs.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
@@ -110,14 +110,15 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
     .option("--wait", "follow progress until the pack is ready")
     .option("--timeout <minutes>", "how long --wait waits", "120"), packGenerate, { json: true });
-  run(program.command("eval <skill>").description("start an eval of a skill on its project in the cloud")
+  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues a paused one")
     .option("--version <vN>", "version under test (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial)")
     .option("--runs <n>", "runs of each task per version (default 3; fewer only with --limit)")
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--wait", "follow progress and exit with the gate's code")
-    .option("--timeout <minutes>", "how long --wait waits", "180"), startEval, { json: true });
+    .option("--budget <usd>", "eval resume: a new budget for the missing runs (default: the project's eval budget)")
+    .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });
   run(program.command("status [skill]").description("running and recent evals (of a skill, or of the organization)")
     .option("--eval <id>", "one eval")
     .option("--limit <n>", "how many evals", "10"), status, { json: true });

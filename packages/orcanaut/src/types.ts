@@ -42,11 +42,14 @@ export interface SkillFileDiff { path: string; status: "added" | "removed" | "mo
 export interface SkillDiff { skill: string; from: SkillVersion; to: SkillVersion; files: SkillFileDiff[]; unchanged: number }
 export interface PushResult { status: "created" | "unchanged"; version: SkillVersion }
 
-export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled";
+/** paused: its LLM budget ran out mid-run; the finished runs are kept and `orcanaut eval resume <id>` runs the rest */
+export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
 /** One of the five phases of an eval (task pack, prepare, run agents, verify, verdict), as the API returns it. */
 export interface EvalPhase {
   id: "pack" | "prepare" | "run" | "verify" | "verdict";
-  status: "waiting" | "running" | "done" | "skipped" | "failed";
+  status: "waiting" | "running" | "done" | "skipped" | "failed" | "paused";
+  /** how many times the eval was resumed while this phase was paused or still to come */
+  resumed?: number;
   startedAt?: string;
   finishedAt?: string;
   costUsd?: number;
@@ -88,7 +91,13 @@ export interface Eval {
   /** The five phases (null for evals from before phases). */
   phases?: EvalPhase[] | null;
   estimateUsd: number | null;
+  /** the estimate's details, on the answer of a start or a dry run */
+  estimate?: EvalEstimate;
   budgetUsd?: number;
+  /** status paused: why (budget: the LLM budget ran out) */
+  pauseReason?: "budget" | null;
+  /** how many times it was resumed */
+  resumes?: number;
   verdict: Verdict | null;
   summary: EvalSummary | null;
   webUrl?: string;
@@ -96,10 +105,25 @@ export interface Eval {
   finishedAt?: string | null;
 }
 
-export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled"];
+/** What an eval would cost, before it starts (the API's EvalEstimate). */
+export interface EvalEstimate {
+  usd: number;
+  perRunUsd: number;
+  basis: "project" | "organization" | "default";
+  tasks: number;
+  runs: number;
+  totalRuns: number;
+  packUsd: number;
+  budgetUsd: number;
+  monthLeftUsd: number | null;
+  fitsTasks: number | null;
+  warnings: string[];
+}
+
+export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled", "paused"];
 
 /** A task pack (stored per project × skill in Orcanaut Cloud; an eval runs the current one). */
-export type PackStatus = "queued" | "generating" | "ready" | "error" | "cancelled";
+export type PackStatus = "queued" | "generating" | "ready" | "error" | "cancelled" | "paused";
 export interface Pack {
   id: string;
   number: number;
@@ -138,4 +162,4 @@ export interface PackCalibration {
 }
 /** GET …/skills/:skill/pack: the current pack on the skill's project and the one being made. */
 export interface SkillPack { project: string; current: Pack | null; inProgress: Pack | null }
-export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled"];
+export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
