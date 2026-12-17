@@ -29,19 +29,22 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const cur = r.current;
   if (!cur) ctx.out(`${o.skill} has no pack on project ${r.project} yet. The first eval makes one, or: orcanaut pack generate --skill ${o.skill}`);
   else {
-    ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${cur.taskCount ?? 0} tasks, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}`);
+    ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
-      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "SOLVED W/O SKILL"], cur.tasks.map((t) => [t.id, t.title, t.difficulty ?? "-", solved(t)]))
-        : table(["TASK", "TITLE", "DIFFICULTY"], cur.tasks.map((t) => [t.id, t.title, t.difficulty ?? "-"])));
+      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "SOLVED W/O SKILL"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-", solved(t)]))
+        : table(["TASK", "TITLE", "DIFFICULTY"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-"])));
     }
   }
   const next = r.inProgress;
   if (next) ctx.out(`Pack ${next.number} is ${next.status}${next.evalId ? ` for eval ${next.evalId}` : ""}${next.progress?.message ? `: ${next.progress.message}` : ""}`);
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A table cell of at most `max` characters (titles in full: --json). */
+export const cell = (s: string, max = 60) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** A task's measured solves without the skill: 67% (2/3); - before calibration. */
 const solved = (t: NonNullable<Pack["tasks"]>[number]) =>
@@ -55,8 +58,8 @@ export function calibrationLine(c: PackCalibration): string {
   for (const d of dropped) counts.set(label(d.fit), (counts.get(label(d.fit)) ?? 0) + 1);
   const why = [...counts].map(([l, k]) => `${k} ${l}`).join(", ");
   return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task up to ${c.runs}x; dropped tasks it solved in more than ${pct(c.band.max)} of runs, kept the ones it fails`
-    + `${dropped.length ? `; dropped ${dropped.length} (${why})` : ""}${c.rounds ? `, ${c.rounds} round(s) of replacements` : ""}`
-    + `${c.costUsd != null ? `, ${usd(c.costUsd)}` : ""}${c.note ? `. ${c.note}` : ""}`;
+    + `${dropped.length ? `; dropped ${dropped.length} (${why})` : ""}${c.rounds ? `, ${plural(c.rounds, "round")} of replacements` : ""}`
+    + `${c.costUsd != null ? `, ${usd(c.costUsd)}` : ""}.${c.note ? `\nNote: ${c.note}` : ""}`;
 }
 
 export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
@@ -74,7 +77,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   ctx.info(`Pack ${p.number} of ${o.skill} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
   const final = await waitPack(ctx, org, p, minutes(o.timeout, 120) * 60_000, o.skill);
   if (o.json) ctx.json(final);
-  else if (final.status === "ready") ctx.out(`Pack ${final.number} is ready: ${final.taskCount ?? 0} tasks on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
+  else if (final.status === "ready") ctx.out(`Pack ${final.number} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
   else ctx.out(`Pack ${final.number} ${final.status}${final.error ? `: ${final.error}` : ""}`);
   return final.status === "ready" ? EXIT.ok : EXIT.infra;
 }

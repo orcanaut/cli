@@ -6,6 +6,7 @@ import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { EXIT, ExitError } from "./errors.js";
+import { defaultRules, IGNORE_FILES, isIgnored, parseIgnore } from "./ignore.js";
 
 /** Org and skill names in API paths (openapi.yaml `Name`). */
 export const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -62,6 +63,45 @@ export function listFiles(dir: string): SkillFile[] {
   };
   walk(dir, "");
   return out;
+}
+
+/**
+ * The files push uploads: every regular file except what the default ignore list, the folder's
+ * .gitignore files and .orcanautignore leave out (`ignored`: those paths, folders with a trailing `/`).
+ * The top SKILL.md is always kept. Symbolic links and special files that are not ignored are refused.
+ */
+export function collectFiles(dir: string): { files: SkillFile[]; ignored: string[] } {
+  const files: SkillFile[] = [];
+  const ignored: string[] = [];
+  const rules = defaultRules();
+  const walk = (abs: string, rel: string) => {
+    for (const name of IGNORE_FILES) {
+      if (name === ".orcanautignore" && rel) continue; // only at the top
+      try {
+        const st = lstatSync(join(abs, name));
+        if (st.isFile()) rules.push(...parseIgnore(readFileSync(join(abs, name), "utf8"), rel));
+      } catch {
+        // no such file
+      }
+    }
+    const entries = readdirSync(abs, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of entries) {
+      const p = join(abs, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      const isDir = e.isDirectory();
+      const keep = r === "SKILL.md" || (!(isDir && e.name === ".git") && !isIgnored(rules, r, isDir));
+      if (!keep) {
+        ignored.push(isDir ? `${r}/` : r);
+        continue;
+      }
+      if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a skill holds regular files and folders only (or leave it out with .orcanautignore)`);
+      if (isDir) walk(p, r);
+      else if (e.isFile()) files.push({ path: r, data: readFileSync(p) });
+      else throw new ExitError(EXIT.config, `${r} is not a regular file; a skill holds regular files and folders only`);
+    }
+  };
+  walk(dir, "");
+  return { files, ignored };
 }
 
 /** The SHA-256 the API recomputes from the unpacked tarball. */
@@ -157,6 +197,8 @@ export interface SkillFolder {
   files: SkillFile[];
   sha256: string;
   warnings: string[];
+  /** Paths left out by the ignore rules (folders end with `/`). */
+  ignored: string[];
 }
 
 /** Reads and checks a skill folder (Agent Skills format: SKILL.md with `name` and `description`). */
@@ -186,8 +228,8 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
   if (nameOverride && fm.name && fm.name !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in SKILL.md (${fm.name})`);
   const folder = basename(dir.replace(/[\\/]+$/, "")) || dir;
   if (!nameOverride && fm.name && folder !== fm.name) warnings.push(`The folder name (${folder}) differs from the skill name (${fm.name}); the Agent Skills format expects them to match`);
-  const files = listFiles(dir);
+  const { files, ignored } = collectFiles(dir);
   const size = files.reduce((n, f) => n + f.data.length, 0);
   if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The skill is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
-  return { name, files, sha256: hashFiles(files), warnings };
+  return { name, files, sha256: hashFiles(files), warnings, ignored };
 }

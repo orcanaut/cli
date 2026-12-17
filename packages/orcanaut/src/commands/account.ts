@@ -80,6 +80,18 @@ export async function whoami(ctx: Ctx, o: { json?: boolean }) {
   if (!t) throw new ExitError(EXIT.config, "Not signed in: run `orcanaut login` (in CI set ORCANAUT_TOKEN)");
   const org = ctx.global.org || ctx.deps.env.ORCANAUT_ORG || ctx.store.settings().org || null;
   if (t.kind === "api") {
+    // Check the token, so a CI step with a revoked token fails here (exit 3), not later in push.
+    // An API token may read its organization; without one, /v1/me tells a valid token (403: users
+    // only) from an invalid one (401).
+    const api = ctx.api(t);
+    if (org) await api.request("GET", `/v1/orgs/${seg(org)}`);
+    else {
+      try {
+        await api.request("GET", "/v1/me");
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 403)) throw e;
+      }
+    }
     const info = { kind: "api-token", source: t.source, org, apiUrl: ctx.apiUrl };
     if (o.json) return ctx.json(info);
     ctx.out(`API token from ${t.source === "env" ? "ORCANAUT_TOKEN" : "the stored sign-in"} (CI)`);

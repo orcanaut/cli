@@ -61,3 +61,33 @@ test("readSkill checks SKILL.md, the name and links", () => {
   symlinkSync("SKILL.md", join(dir, "link.md"));
   assert.throws(() => readSkill(dir), (e: unknown) => e instanceof ExitError && e.code === 3 && /symbolic link/.test(e.message));
 });
+
+test("push leaves out .git, node_modules, OS junk and secrets by default; SKILL.md always stays", () => {
+  const dir = skillDir({
+    "SKILL.md": SKILL, "scripts/run.sh": "echo hi\n", ".env": "SECRET=1", ".env.local": "X=1", ".env.example": "X=",
+    ".git/config": "[core]", "node_modules/x/i.js": "x", ".DS_Store": "junk", "sub/.DS_Store": "junk",
+    "keys/server.pem": "-----BEGIN", ".npmrc": "//registry/:_authToken=x", ".gitignore": "",
+  });
+  symlinkSync("../x", join(dir, "node_modules", "link")); // a symlink in an ignored folder is not refused
+  const s = readSkill(dir);
+  assert.deepEqual(s.files.map((f) => f.path).sort(), [".env.example", ".gitignore", "SKILL.md", "scripts/run.sh"]);
+  assert.deepEqual(s.ignored.sort(), [".DS_Store", ".env", ".env.local", ".git/", ".npmrc", "keys/server.pem", "node_modules/", "sub/.DS_Store"]);
+  assert.equal(s.sha256, hashFiles(s.files));
+});
+
+test("push respects .gitignore at any level and .orcanautignore, with negation", () => {
+  const dir = skillDir({
+    "SKILL.md": SKILL,
+    ".gitignore": "# comment\n*.log\n/build/\ncache\n!keep.log\n",
+    ".orcanautignore": "drafts/**\n!.env.example\nSKILL.md\n",
+    "a.log": "x", "keep.log": "k", "build/out.js": "x", "src/build/kept.js": "y", "src/cache": "c",
+    "drafts/one/two.md": "d", "docs/.gitignore": "secret.md\n/local.md\n", "docs/secret.md": "s", "docs/local.md": "l",
+    "docs/deep/local.md": "kept", "docs/deep/secret.md": "s",
+  });
+  const s = readSkill(dir);
+  assert.deepEqual(s.files.map((f) => f.path).sort(), [
+    ".gitignore", ".orcanautignore", "SKILL.md", "docs/.gitignore", "docs/deep/local.md", "keep.log", "src/build/kept.js",
+  ]);
+  assert.ok(s.ignored.includes("build/"));
+  assert.ok(s.ignored.includes("docs/deep/secret.md"));
+});

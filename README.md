@@ -92,7 +92,7 @@ command.
 |---|---|
 | 0 | Pass, or the command did what it was asked |
 | 1 | Fail: the gate found a regression (`eval --wait`) |
-| 2 | Inconclusive (`eval --wait`) |
+| 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression; the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side (sign-in, organization, project, skill, budget, an option, an old client) |
 | 4 | Infrastructure: the API cannot be reached or failed, the eval ended in error, a timeout while waiting |
 

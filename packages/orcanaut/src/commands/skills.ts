@@ -14,6 +14,10 @@ export interface PushOptions { name?: string; project?: string; json?: boolean }
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   const s = readSkill(resolve(ctx.deps.cwd, dir), o.name);
   for (const w of s.warnings) ctx.info(`warning: ${w}`);
+  if (s.ignored.length) {
+    const shown = s.ignored.slice(0, 10).join(", ");
+    ctx.info(`Left out (default ignore list, .gitignore, .orcanautignore): ${shown}${s.ignored.length > 10 ? `, and ${s.ignored.length - 10} more` : ""}`);
+  }
   const org = await ctx.org();
   const api = ctx.api();
   const base = `/v1/orgs/${seg(org)}/skills/${seg(s.name)}`;
@@ -53,7 +57,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
     }
   }
 
-  if (o.json) return ctx.json({ ...result, skill });
+  if (o.json) return ctx.json({ ...result, skill, ignored: s.ignored });
   const v = result.version;
   if (result.status === "unchanged") ctx.out(`unchanged, ${s.name} v${v.version}`);
   else ctx.out(`new version: ${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);

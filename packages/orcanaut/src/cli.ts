@@ -9,6 +9,7 @@ import { projectCheck, projectLink, projectList, projectUse, settingsGet, settin
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, exitCodeOf } from "./errors.js";
+import { terminalSafe } from "./format.js";
 
 type Action = (ctx: Ctx, ...args: never[]) => Promise<number | void>;
 
@@ -135,7 +136,8 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       if (e.code === "commander.helpDisplayed" || e.code === "commander.version" || e.code === "commander.help") return EXIT.ok;
       return EXIT.config;
     }
-    deps.io.err(`error: ${(e as Error).message}`);
+    const msg = `error: ${(e as Error).message}`; // API error messages are server text
+    deps.io.err(deps.tty?.err ? terminalSafe(msg) : msg);
     return exitCodeOf(e);
   }
 }

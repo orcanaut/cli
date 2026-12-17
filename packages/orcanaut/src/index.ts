@@ -10,6 +10,7 @@ const code = await main(process.argv.slice(2), {
   cwd: process.cwd(),
   version: pkg.version,
   io: { out: (s) => process.stdout.write(s + "\n"), err: (s) => process.stderr.write(s + "\n") },
+  tty: { out: Boolean(process.stdout.isTTY), err: Boolean(process.stderr.isTTY) },
   interactive: Boolean(process.stdin.isTTY && process.stderr.isTTY),
   ask: askTerminal,
 });

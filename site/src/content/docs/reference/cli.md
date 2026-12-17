@@ -30,7 +30,8 @@ the web.
 ### `orcanaut whoami`
 
 Who is signed in, your organizations and the one in use (marked `(default)` when it is the API's
-default). With an API token: that it is one and the organization from `--org` or `ORCANAUT_ORG`.
+default). With an API token: that it is one and the organization from `--org` or `ORCANAUT_ORG`;
+the token is checked with the API first, so a revoked or expired token exits 3.
 
 ### `orcanaut org use <org>`
 
@@ -152,7 +153,13 @@ in the YAML frontmatter). Each new content is a new version with the previous on
 
 Check `SKILL.md`, hash the folder and upload it as a new version. Content that is already a
 version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 50 MB
-unpacked and 10 MB compressed. Without `--project` a new skill goes to the organization's default
+unpacked and 10 MB compressed.
+
+Push leaves out what does not belong in a skill and says what it left out: `.git/`, `node_modules/`
+and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
+`.env.example`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, SSH keys), and everything the folder's
+`.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
+`!pattern` brings a file back). `SKILL.md` at the top is always uploaded. Without `--project` a new skill goes to the organization's default
 project; in a terminal the CLI offers the project of this folder's git remote instead. Push never
 starts an eval.
 
@@ -312,7 +319,7 @@ to the full report on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>
 |---|---|
 | 0 | Pass, or the command did what it was asked |
 | 1 | Fail: the gate found a regression (`eval --wait`) |
-| 2 | Inconclusive (`eval --wait`) |
+| 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression; the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
 | 4 | Infrastructure: the API cannot be reached or failed, the eval or pack ended in error or was canceled, a timeout while waiting |
 
