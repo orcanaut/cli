@@ -8,22 +8,24 @@ is and why, and where the difference comes from.
 
 ## In the web app
 
-The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) has two tabs.
+The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
+[phases](/web/evals/):
 
-**Report**
-
-- **Header**: the verdict, the versions compared ("new vs previous"), the project, the commit and
-  the task pack.
-- **Why**: the gate's reasons in plain sentences, for example "Success rate +6 pp: a drop larger
-  than 5 pp is ruled out."
-- **Scores**: success rate, reliability (all runs of a task pass), tokens per verified task, time
-  and steps, for each version and the difference with its 95% confidence interval. Differences of
-  rates are in percentage points (66% → 72% is +6 pp); ratios as a change in percent.
-- **What changed**: the skill's files between the two versions and whether the agent used the skill.
-- **Environment**: the agent, its model and the sandbox.
-
-**Runs**: every task with the result of each run per version, so you can open the tasks that got
-better or worse.
+- **Task success rate**: previous → new and the change in points (66 % → 72 % is +6 points), with
+  the [gate](/concepts/gate/) under it.
+- **Scores**: one table in three groups. **Result**: success rate, all runs of a task pass, runs
+  that broke other tests. **Cost and effort**: time, cost and steps per run, cost per verified task
+  (as a change in percent). **Rules and scope**: rules followed (open **which rules** for each rule,
+  where it stands and how often each version followed it) and runs outside the task's scope. Each
+  row has both versions, the change with its 95 % confidence interval drawn as a bar, and a
+  reading: **difference** when the interval leaves out 0, **no proven difference** when it does
+  not.
+- **AI review**: a model compares one run of each version per task without knowing which is which,
+  twice with the order swapped. The share of tasks where it preferred the new version, by
+  criterion, its summary and the reasons for each pair. It never changes the gate.
+- **Skill usage**: how often the agent loaded the skill, and the success rate when it did and when
+  it did not, per version.
+- **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
 ## In the terminal
 
@@ -38,8 +40,8 @@ The JSON has the schema `orcanaut.report/v1`, the same document the web app draw
 ## Statistics
 
 Orcanaut never compares single runs. It compares per task, over several runs, and gives each
-difference a 95% confidence interval. A difference is called better, not worse, worse or
-inconclusive only by where that interval lies. That is why a small change on a few tasks is often
+difference a 95% confidence interval. A difference is called a difference only when
+that interval leaves out 0. That is why a small change on a few tasks is often
 [INCONCLUSIVE](/concepts/verdicts/): more runs or more tasks narrow the interval.
 
 ## History

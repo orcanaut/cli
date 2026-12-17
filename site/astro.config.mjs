@@ -67,6 +67,7 @@ export default defineConfig({
 						{ label: 'Task packs', slug: 'concepts/task-packs' },
 						{ label: 'Evals', slug: 'concepts/evals' },
 						{ label: 'Verdicts', slug: 'concepts/verdicts' },
+						{ label: 'The gate', slug: 'concepts/gate' },
 						{ label: 'Reports', slug: 'concepts/reports' },
 					],
 				},
