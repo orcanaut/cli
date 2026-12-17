@@ -38,12 +38,38 @@ records the version it used, and the history stays in the cloud. Common keys:
 | Key | Meaning |
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
-| `agent.model` | The model of the agent (the agent is Claude Code) |
+| `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
 | `gate` | The gate rules: `success.maxDrop` and `costPerRun.maxIncreasePct`; see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
+
+### The agent
+
+An eval runs one agent, the same for both versions: **Claude Code** with a Claude model, or
+**Codex** with an OpenAI model. The project's `agent` block chooses it; without it the agent is
+Claude Code with `claude-sonnet-5-5`.
+
+```json
+"agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" }
+```
+
+```json
+"agent": { "harness": "codex", "model": "gpt-5.5" }
+```
+
+| Harness | Models |
+|---|---|
+| `claude-code` | Claude models, e.g. `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5` |
+| `codex` | OpenAI models: `gpt-5.5` (default), `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.3-codex`, `gpt-5.2`, `gpt-5.1` |
+
+A model of the other provider is refused when you save, with the harness that runs it. One eval
+can use another agent with `orcanaut eval --harness` and `--model`; **Run again** keeps the
+project's. Spend of both providers counts against the same eval budget and plan limits. Codex
+runs without web search. Orcanaut's own model (writing task packs, calibrating them, the blind
+review) stays on Claude. For Codex, skill usage comes from the commands that read a skill's
+`SKILL.md`; when the runs do not show that, the report says "not measured for Codex".
 
 Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. The
 full list is in the [CLI reference](/reference/cli/#orcanaut-project-settings-set-key-value).

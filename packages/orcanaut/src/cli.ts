@@ -115,6 +115,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--against <vM|previous|none>", "baseline (default: previous)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial)")
     .option("--runs <n>", "runs of each task per version (default 3; fewer only with --limit)")
+    .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
+    .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--wait", "follow progress and exit with the gate's code")
     .option("--budget <usd>", "eval resume: a new budget for the missing runs (default: the project's eval budget)")

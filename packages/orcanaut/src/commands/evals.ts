@@ -30,7 +30,7 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; dryRun?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues a paused one. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -66,6 +66,13 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
   return evalExitCode(final);
 }
 
+/** The agents the cloud runs (the API checks the model against the harness). */
+const HARNESSES = ["claude-code", "codex"];
+
+/** What both versions run: "codex · gpt-5.5" (an API without the fields: nothing). */
+export const agentLabel = (e: Pick<Eval, "harness" | "model">) => [e.harness, e.model].filter(Boolean).join(" · ");
+const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
+
 export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
   const org = await ctx.org();
   const body: Record<string, unknown> = {};
@@ -78,6 +85,11 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
     if (n < 3 && !body.limit) throw new ExitError(EXIT.config, "--runs below 3 is only for a trial run: add --limit <tasks>");
     body.runs = n;
   }
+  if (o.harness) {
+    if (!HARNESSES.includes(o.harness)) throw new ExitError(EXIT.config, `--harness: ${HARNESSES.join(" or ")} (Claude models with claude-code, OpenAI models with codex)`);
+    body.harness = o.harness;
+  }
+  if (o.model) body.model = o.model;
   if (o.dryRun) body.dryRun = true;
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const api = ctx.api();
@@ -89,21 +101,21 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
 
   if (o.dryRun) {
     if (o.json) return ctx.json(e);
-    ctx.out(`Dry run: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+    ctx.out(`Dry run: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}${agentText(e)}`);
     for (const l of estimateLines(e)) ctx.out(l);
     ctx.out("Nothing was started.");
     return;
   }
   if (!o.wait) {
     if (o.json) return ctx.json(e);
-    ctx.out(`Eval ${e.id} ${e.status}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+    ctx.out(`Eval ${e.id} ${e.status}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}${agentText(e)}`);
     for (const l of estimateLines(e)) ctx.out(l);
     if (e.webUrl) ctx.out(e.webUrl);
     ctx.out(`Follow it: orcanaut status ${e.skill}`);
     return;
   }
 
-  ctx.info(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.webUrl ? ` (${e.webUrl})` : ""}`);
+  ctx.info(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${agentText(e)}${e.webUrl ? ` (${e.webUrl})` : ""}`);
   for (const l of estimateLines(e)) ctx.info(l);
   const final = await waitEval(ctx, org, e, timeoutMs);
   if (o.json) ctx.json(final);
@@ -129,6 +141,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     const e = await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(o.eval)}`);
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
+    if (e.harness || e.model) ctx.out(`Agent: ${agentLabel(e)}`);
     // a finished eval's progress is its last message ("Storing the report"): not shown
     const live = !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
     ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);

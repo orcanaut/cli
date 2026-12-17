@@ -94,6 +94,9 @@ export interface Eval {
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;
   budgetUsd?: number;
+  /** the agent both versions run: claude-code (Claude models) or codex (OpenAI models), and its model */
+  harness?: string;
+  model?: string | null;
   /** status paused: why (budget: the LLM budget ran out) */
   pauseReason?: "budget" | null;
   /** how many times it was resumed */

@@ -309,6 +309,8 @@ the report.
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all) |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
+| `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
+| `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Check and estimate only; start nothing |
 | `--wait` | Follow the progress and exit with the gate's code (2 when the eval paused) |
 | `--budget <usd>` | `eval resume` only: the new budget for the missing runs (default: the project's eval budget) |
