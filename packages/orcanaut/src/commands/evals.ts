@@ -5,11 +5,13 @@ import { count, minutes, parseAgainst, parseVersion } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { currentPhase, evalResult, phaseLines, progressText, reportText, table, usd, verdictWord, versionLabel } from "../format.js";
+import { currentPhase, estimateLines, evalResult, phaseLines, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
-/** The exit code of a finished eval: 0 pass, 1 fail, 2 inconclusive (README, --help, OpenAPI); 4 for error or cancel. */
+/** The exit code of a finished eval: 0 pass, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is paused;
+ * 4 for error or cancel. */
 export function evalExitCode(e: Eval): number {
+  if (e.status === "paused") return EXIT.inconclusive;
   if (e.status !== "done") return EXIT.infra;
   return verdictExit(e.verdict);
 }
@@ -28,7 +30,41 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; dryRun?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+
+/** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues a paused one. */
+export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
+  if (skill === "resume" && id) return resumeEval(ctx, id, o);
+  if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue a paused one with orcanaut eval resume <id>`);
+  if (o.budget) throw new ExitError(EXIT.config, "--budget is for orcanaut eval resume <id>; a new eval runs within its project's eval budget");
+  return startEval(ctx, skill, o);
+}
+
+/** Continues a paused eval: only its missing runs, on the same commit and pack, within a new budget. */
+export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
+  const org = await ctx.org();
+  const body: Record<string, unknown> = {};
+  if (o.budget) {
+    const n = Number(o.budget);
+    if (!(n > 0) || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
+    body.budgetUsd = n;
+  }
+  const timeoutMs = minutes(o.timeout, 180) * 60_000;
+  const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });
+  if (!o.wait) {
+    if (o.json) return ctx.json(e);
+    ctx.out(`Eval ${e.id} ${e.status} again (resume ${e.resumes ?? 1}): ${e.skill} ${versionLabel(e)} on project ${e.project}; only its missing runs run`);
+    for (const l of estimateLines(e)) ctx.out(l);
+    if (e.webUrl) ctx.out(e.webUrl);
+    ctx.out(`Follow it: orcanaut status --eval ${e.id}`);
+    return;
+  }
+  ctx.info(`Eval ${e.id} resumed: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.webUrl ? ` (${e.webUrl})` : ""}`);
+  const final = await waitEval(ctx, org, e, timeoutMs);
+  if (o.json) ctx.json(final);
+  else for (const l of evalResult(final)) ctx.out(l);
+  return evalExitCode(final);
+}
 
 export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
   const org = await ctx.org();
@@ -54,19 +90,21 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
   if (o.dryRun) {
     if (o.json) return ctx.json(e);
     ctx.out(`Dry run: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
-    ctx.out(`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}. Nothing was started.`);
+    for (const l of estimateLines(e)) ctx.out(l);
+    ctx.out("Nothing was started.");
     return;
   }
   if (!o.wait) {
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id} ${e.status}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
-    ctx.out(`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`);
+    for (const l of estimateLines(e)) ctx.out(l);
     if (e.webUrl) ctx.out(e.webUrl);
     ctx.out(`Follow it: orcanaut status ${e.skill}`);
     return;
   }
 
   ctx.info(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.webUrl ? ` (${e.webUrl})` : ""}`);
+  for (const l of estimateLines(e)) ctx.info(l);
   const final = await waitEval(ctx, org, e, timeoutMs);
   if (o.json) ctx.json(final);
   else for (const l of evalResult(final)) ctx.out(l);

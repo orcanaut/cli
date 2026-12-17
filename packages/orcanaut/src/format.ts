@@ -77,6 +77,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number): string {
   if (p.status !== "running") extra.push(p.status);
   if (p.id === "run" && p.arms?.length) extra.push(p.arms.map((a) => `${ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
+  if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
   if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt)));
   const tail = [what, extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
@@ -93,6 +94,18 @@ export function currentPhase(phases: EvalPhase[] | null | undefined): string {
   return phaseLine(phases[i]!, i, phases.length).replace(/^\[(\d+\/\d+)\] /, "$1 ").replace(/  /, " ");
 }
 
+const BASIS = { project: "from earlier runs of this skill on this project", organization: "from earlier runs in this organization", default: "no runs yet, a cautious default" } as const;
+
+/** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
+export function estimateLines(e: Eval): string[] {
+  const x = e.estimate;
+  if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
+  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  for (const w of x.warnings) out.push(`Warning: ${w}`);
+  if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
+  return out;
+}
+
 export const verdictWord = (v: Verdict | null | undefined) => (v ? v.verdict.toUpperCase() : "-");
 
 /** The lines `eval --wait` prints for a finished eval. */
@@ -101,6 +114,10 @@ export function evalResult(e: Eval): string[] {
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
+  } else if (e.status === "paused") {
+    out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; the verdict is INCONCLUSIVE until it is resumed.`);
+    for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
+    out.push(`Continue it (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
   }

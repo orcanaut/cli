@@ -665,6 +665,57 @@ test("eval --wait: an eval that ends in error is exit 4; pass without exitCode i
   assert.equal(JSON.parse(ok.out).verdict.verdict, "pass");
 }));
 
+test("eval --dry-run: the estimate's runs, price per run and its basis; a warning when it does not fit", () => withApi(async (api) => {
+  const estimate = { usd: 7.2, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 5,
+    warnings: ["The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget."] };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, id: "", estimateUsd: 7.2, budgetUsd: 5, estimate } });
+  const r = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Estimate: \$7\.20 for 48 runs \(8 tasks x 3 runs x 2 versions\) at about \$0\.15 a run \(from earlier runs of this skill on this project\); budget \$5\.00/);
+  assert.match(r.out, /^Warning: The estimate \(\$7\.20\) is above this eval's budget/m);
+  assert.match(r.out, /pauses and keeps its finished runs/);
+  assert.match(r.out, /Nothing was started\./);
+}));
+
+test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
+  let final: Record<string, unknown> = { status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("POST /v1/orgs/acme/evals/ev1/resume", (r) => ({ status: 202, json: { ...EVAL, status: "queued", resumes: 1, echo: r.json } }))
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+  assert.equal(r.code, 2, r.err);
+  assert.match(r.out, /The eval paused: its LLM budget ran out/);
+  assert.match(r.out, /orcanaut eval resume ev1/);
+
+  const bad = await runCli(["eval", "resume", "ev1", "--budget", "-1"], { api, configDir: dir });
+  assert.equal(bad.code, 3);
+  assert.equal(api.find("POST /v1/orgs/acme/evals/ev1/resume").length, 0);
+  assert.equal((await runCli(["eval", "db-migrations", "--budget", "3"], { api, configDir: dir })).code, 3);
+
+  const quick = await runCli(["eval", "resume", "ev1", "--budget", "3"], { api, configDir: dir });
+  assert.equal(quick.code, 0, quick.err);
+  assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[0]!.json, { budgetUsd: 3 });
+  assert.match(quick.out, /Eval ev1 queued again \(resume 1\)/);
+
+  final = { status: "done", verdict: { verdict: "pass", reasons: [] } };
+  const done = await runCli(["eval", "resume", "ev1", "--wait"], { api, configDir: dir });
+  assert.equal(done.code, 0, done.err);
+  assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[1]!.json, {});
+  assert.match(done.out, /Verdict: PASS/);
+}));
+
+test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(402, "budget_exceeded", "The eval ($5) would take acme over its monthly budget"));
+  const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 3);
+  assert.match(r.err, /monthly budget/);
+}));
+
 const PACK = {
   id: "pk1", number: 1, project: "shop", skill: "db-migrations", source: "generated", status: "ready", current: true, commit: "abcdef1234", sha256: "c".repeat(64),
   taskCount: 2, tasks: [{ id: "t1", title: "Add a column", difficulty: "easy" }, { id: "t2", title: "Rename a table" }], meta: {}, progress: {},

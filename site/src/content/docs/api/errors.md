@@ -45,7 +45,8 @@ Every error has the same shape:
 | 409 | `skill_not_assigned` | The skill has no project and there is no default project |
 | 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
 | 409 | `pack_in_progress` | A pack for the skill is being made |
-| 409 | `eval_not_finished` | The eval has no report yet |
+| 409 | `pack_paused` | A pack of the skill paused when its budget ran out; continue it (or the eval that makes it, `details.evalId`) instead of starting another |
+| 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `settings_invalid` | The project settings are invalid; the message names the key |

@@ -15,7 +15,10 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   setup, not whether the change is better.
 - **The commit**: the head of the repository's default branch when the eval starts.
 - **The budget**: the project's eval budget is the most the eval may spend. **Estimate** (or
-  `--dry-run`) shows the expected cost first.
+  `--dry-run`) shows the expected cost first: the runs (tasks × runs × 2 versions) at the price of a
+  run from earlier runs of the skill (or a cautious default before any), plus the task pack when the
+  eval makes it. It warns when that is above the eval's budget or what is left of the month, with how
+  many tasks likely fit.
 
 Start one from the skill's page (**Start eval**) or with `orcanaut eval <skill>`.
 
@@ -42,8 +45,31 @@ one line per change:
 
 ## Status
 
-An eval is `queued`, then `building` and `running`, and ends `done`, `error` or `cancelled`. An
+An eval is `queued`, then `building` and `running`, and ends `done`, `error`, `cancelled` or
+`paused`. An
 organization runs a limited number of evals at once (see [Plans and limits](/plans/)); others wait
 in the queue. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
 
 A running eval is never stopped because the month's budget ran out: it stops at its own budget.
+
+## Paused evals
+
+When the eval's LLM budget runs out while the agents run, the eval does not fail: it **pauses**
+(`paused`, reason `budget`). Nothing it paid for is lost:
+
+- Every run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
+  budget covers it (estimated from the dearest run so far), so a run is rarely cut short; one that
+  is cut short anyway is not counted and runs again later.
+- The report covers the tasks that have all their runs (3 per version by default). A task with
+  fewer runs gives no verdict, so the eval's verdict is **inconclusive** (exit code 2) while it is
+  paused.
+- The phases show where it stopped (`paused`), with what each cost so far.
+- A paused eval holds nothing of the month's budget; it counts what it spent.
+
+**Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
+a new budget, the project's eval budget unless you give one. Only the missing runs run, on the same
+commit and task pack; the phases say `resumed` and their time and cost count every attempt. As
+for a start, Orcanaut first checks the plan and that the new budget fits into the month.
+
+A task pack whose generation runs out of budget pauses the same way and keeps the tasks it already
+made; continuing it (with its eval, or on its own) generates only the missing tasks.
