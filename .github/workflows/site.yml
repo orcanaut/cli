@@ -1,4 +1,5 @@
-# Publishes the docs site (site/) to Cloudflare Pages at https://cli.orcanaut.com.
+# Publishes the docs site (site/) to Cloudflare Pages (project orcanaut-cli) at https://docs.orcanaut.com;
+# cli.orcanaut.com redirects there with the path kept (a Cloudflare redirect rule).
 name: Site
 on:
   push:

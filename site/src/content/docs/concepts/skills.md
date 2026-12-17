@@ -1,0 +1,41 @@
+---
+title: Skills and versions
+description: A skill is a folder with SKILL.md; every push of new content is a new version.
+---
+
+A **skill** is a folder with `SKILL.md` at the top, in the
+Agent Skills format: YAML frontmatter with `name` and `description`, then
+the instructions. The folder can hold more files (scripts, references, examples) that the agent
+reads when it needs them.
+
+```text
+skills/db-migrations/
+├── SKILL.md
+├── reference.md
+└── scripts/check-migration.sh
+```
+
+## Versions
+
+`orcanaut push <folder>` uploads the folder. Orcanaut hashes its content:
+
+- **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
+- **The same content** is the same version; nothing is uploaded and the CLI says `unchanged`.
+
+Versions never change. In the web app a version page shows `SKILL.md`, every file, who pushed it
+and when; **Compare versions** shows a file-by-file diff (`orcanaut skill diff` in the terminal).
+What push uploads and what it leaves out is in [Security and data](/security/#what-push-uploads).
+
+A push never starts an eval.
+
+## Skills and projects
+
+A skill's name is unique in the organization. A skill belongs to **at most one project**, and its
+evals run there:
+
+- `orcanaut push --project <name>` assigns it in the same step.
+- `orcanaut skill assign <skill> --project <name>` assigns or moves it; earlier evals stay with the
+  old project.
+- A skill without a project runs its evals on the [default project](/concepts/projects/#the-default-project).
+
+The skill's page in the web app does the same with its project selector.

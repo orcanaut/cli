@@ -1,64 +1,66 @@
 ---
 title: Quickstart
-description: Sign in, set up a project on the web and compare a new version of a skill with the previous one.
+description: Sign in with GitHub, connect a repository, create a project and run your first eval.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 
-You need Node.js 22 or later; see [Installation](/get-started/installation/).
+This takes about ten minutes plus the eval itself. You need a GitHub account, a repository with
+tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
 <Steps>
 
-1. Sign in with GitHub.
+1. **Sign in with GitHub.** Open [cloud.orcanaut.com](https://cloud.orcanaut.com/) and choose
+   **Sign in with GitHub**. There is no separate account or password.
+
+2. **Your organization is ready.** The first sign-in creates an organization named after your
+   GitHub login, with you as its admin and an empty project called `default`. Someone who added
+   you by GitHub login before your first sign-in puts you in their organization instead. See
+   [Organizations](/concepts/organizations/).
+
+3. **Connect a repository.** On **Projects**, choose **Connect GitHub**. GitHub asks where to
+   install the Orcanaut GitHub App; pick the repositories Orcanaut may read. Back in the app, each
+   repository the app reaches has a **Use** button: it links that repository to the `default`
+   project. You can manage this later in **Settings → Connections**.
+
+4. **Or create a project.** To keep several repositories apart, choose **Add project** on
+   **Projects** and pick a repository. A project is one repository; see
+   [Projects](/concepts/projects/).
+
+5. **Set the two things every eval needs.** Open the project's **Settings**:
+   - **Eval budget** in US dollars: the most one eval may spend, for example `20`.
+   - **Eval settings** (JSON): `tests.command`, the command that runs your repository's tests,
+     for example `{"tests": {"command": "npm test"}}`. Add `tests.install` when dependencies need
+     installing first.
+
+   Choose **Save new version**, then **Check repository** on the project page. The check says what is still missing.
+
+6. **Push your skill.** With the [CLI](/cli/), from a clone of the repository:
 
    ```sh
    orcanaut login
-   ```
-
-2. Check your organization. The first sign-in creates one named after your GitHub login and `login` selects it; to work in another one, run `orcanaut org use <org>`.
-
-   ```sh
-   orcanaut whoami
-   ```
-
-3. On the web, install the Orcanaut GitHub App on the repositories you want to test (`https://cloud.orcanaut.com/<org>/settings/connections`) and create a project for one of them (`https://cloud.orcanaut.com/<org>/projects`). Organization administration (members, API tokens, billing) is on the web too.
-
-4. In a clone of the repository, run the project's repo check. The CLI finds the project from `git remote origin`.
-
-   ```sh
-   orcanaut project list
-   orcanaut project check --wait
-   ```
-
-   The check clones the repository and looks for install and test commands in `AGENTS.md` or `CLAUDE.md` and for tests that pass at HEAD. It lists what is missing.
-
-5. Push the skill and assign it to the project.
-
-   ```sh
    orcanaut push ./skills/db-migrations --project shop
    ```
 
-6. Optional: make the skill's task pack and look at its tasks. The first eval does this on its own when there is none.
+   Push it again after you change it: each push of new content is a new version.
 
-   ```sh
-   orcanaut pack generate --skill db-migrations --wait
-   orcanaut pack show --skill db-migrations
-   ```
-
-7. Compare its latest version with the previous one. Each task runs 3 times per version.
+7. **Run the first eval.** On the skill's page in the web app choose **Start eval** (use
+   **Estimate** first to see the expected cost), or from the CLI:
 
    ```sh
    orcanaut eval db-migrations --wait
    ```
 
-   For a cheap trial first: `orcanaut eval db-migrations --limit 3 --runs 1 --wait`.
+   The first eval of a skill also makes its [task pack](/concepts/task-packs/), so it takes longer
+   than later ones. For a cheap first trial that only checks the setup, run
+   `orcanaut eval db-migrations --limit 3 --runs 1 --wait`.
 
-8. Read the report. The full report is on the web, at the link it prints (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
-
-   ```sh
-   orcanaut report db-migrations
-   ```
+8. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
+   the verdict and the [report](/concepts/reports/). In the terminal: `orcanaut report db-migrations`.
 
 </Steps>
 
-<Aside type="caution">Set the project's eval budget before the first eval: `orcanaut project settings set evalBudgetUsd 20 --project shop`, or on the web (`https://cloud.orcanaut.com/<org>/projects/<project>/settings`); without one the API does not start it.</Aside>
+<Aside>With only one version of a skill, the eval compares it with the agent working without the
+skill. From the second version on, the default baseline is the previous version.</Aside>
+
+Next: put the same eval in your pull requests with [CI and GitHub Actions](/guides/ci/).

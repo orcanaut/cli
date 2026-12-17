@@ -11,7 +11,7 @@ sandboxes, checks the work with your tests, and a gate decides pass, fail or inc
 runs nothing locally (no Docker, no Python, no model keys): it talks to the Orcanaut API
 (`https://api.orcanaut.com`) only, and the reports are on the web at `https://cloud.orcanaut.com`.
 
-Docs: **https://cli.orcanaut.com** · Full command reference: [docs/cli.md](docs/cli.md)
+Docs: **https://docs.orcanaut.com** · Full command reference: [docs/cli.md](docs/cli.md)
 
 ## Install
 
@@ -133,7 +133,7 @@ organization and the sign-in token (mode 0600); nothing is written into your rep
 |---|---|
 | `packages/orcanaut` | The `orcanaut` command: API client, commands, tests against a fake API |
 | `docs/` | CLI reference, installation and architecture |
-| `site/` | The docs site (https://cli.orcanaut.com); its CLI reference is copied from `docs/cli.md` |
+| `site/` | The docs site (https://docs.orcanaut.com) for Orcanaut Cloud, the web app, the CLI and the API; its CLI reference is copied from `docs/cli.md` |
 | `scripts/` | `pnpm run link` (a local launcher), `pnpm run docs:sync` (the site's CLI reference), the test runner |
 
 The evaluation engine (task packs, sandboxes, scoring, the gate, the report format) runs in

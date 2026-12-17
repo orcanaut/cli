@@ -1,0 +1,27 @@
+---
+title: API tokens
+description: Tokens for CI and scripts, with a scope and permissions. Web only.
+---
+
+API tokens let CI and scripts use Orcanaut without a person signing in. **Settings → API tokens**
+lists them with their label, scope, permissions, who created them, when, and their last use.
+
+## Create a token (admins)
+
+1. **Create a token**.
+2. Give it a **Label**, a **Scope** (one project, which is the default project at first, or the whole
+   organization) and its **Permissions**:
+
+   | Permission | Allows |
+   |---|---|
+   | `skills:push` | Push skill versions |
+   | `evals:start` | Start evals |
+   | `evals:read` | Follow evals and read reports |
+
+3. Copy the token (`orc_…`). **It is shown once.** Store it as a secret in your CI.
+
+**Revoke** stops a token at once. Members see the list but cannot create or revoke tokens.
+
+Use the token as `ORCANAUT_TOKEN` together with `ORCANAUT_ORG`; see
+[CI and GitHub Actions](/guides/ci/), or send it as `Authorization: Bearer orc_…` to the
+[API](/api/authentication/).

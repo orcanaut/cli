@@ -1,23 +1,66 @@
 ---
-title: Fail a PR in CI
-description: Block a pull request that makes your agent worse.
+title: CI and GitHub Actions
+description: Run an eval on every pull request that changes a skill, and fail the check when the change makes your agent worse.
 ---
 
-Create an API token on the web: Settings → API tokens (`https://cloud.orcanaut.com/<org>/settings/tokens`, admins). Its value is shown once. A token belongs to one project by default and carries permissions: `skills:push` to push, `evals:start` and `evals:read` to run and follow evals. Store it as a CI secret and set the organization:
+In CI the CLI signs in with an API token instead of `orcanaut login`, and `orcanaut eval --wait`
+exits with the verdict, so the job fails on a regression.
 
-```yaml
+## 1. Create an API token
+
+In the web app: **Settings → API tokens → Create a token** (admins). Limit it to the project and
+give it `skills:push`, `evals:start` and `evals:read`. Copy the value: it is shown once. See
+[API tokens](/web/api-tokens/).
+
+## 2. Set three variables
+
+| Variable | Value |
+|---|---|
+| `ORCANAUT_TOKEN` | The API token (`orc_…`). Store it as a secret |
+| `ORCANAUT_ORG` | The organization's name. Required with an API token |
+| `ORCANAUT_PROJECT` | The project, for `project` commands (optional when the repository's `origin` is the project's repository) |
+
+## 3. GitHub Actions
+
+```yaml title=".github/workflows/skill-eval.yml"
+name: Skill eval
+on:
+  pull_request:
+    paths: ["skills/db-migrations/**"]
 jobs:
   skill-eval:
     runs-on: ubuntu-latest
+    timeout-minutes: 200
     env:
       ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
       ORCANAUT_ORG: acme
+      ORCANAUT_PROJECT: shop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx orcanaut push ./skills/db-migrations
+      - run: npx orcanaut push ./skills/db-migrations --project shop
       - run: npx orcanaut eval db-migrations --wait
+      - if: always()
+        run: npx orcanaut report db-migrations
 ```
 
-`eval --wait` exits 0 for PASS, 1 for FAIL, 2 for INCONCLUSIVE, 3 for something to fix in the setup and 4 for an infrastructure problem. See [Exit codes](/reference/cli/#exit-codes).
+`push` uploads the pull request's version of the skill; `eval` compares it with the previous
+version and waits for the verdict.
+
+## Exit codes
+
+| Code | Verdict or problem | The job |
+|---|---|---|
+| 0 | PASS | Passes |
+| 1 | FAIL: the change made the agent worse | Fails |
+| 2 | INCONCLUSIVE: not enough data to tell | Fails; allow it with `continue-on-error` or by checking for `2` if you prefer |
+| 3 | Something to fix in the setup: token, organization, project, budget | Fails |
+| 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
+
+`--timeout <minutes>` (default 180) is how long `--wait` waits; the eval goes on in the cloud
+either way. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
+
+## Other CI systems
+
+The same three variables and two commands work anywhere with Node.js 22.

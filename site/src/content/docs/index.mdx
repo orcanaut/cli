@@ -1,38 +1,38 @@
 ---
-title: Orcanaut CLI
-description: Evals for coding agents on your own repo. Measure whether a change made your agent better or worse.
+title: Orcanaut docs
+description: Evals for coding agents on your own repository. Docs for Orcanaut Cloud, the web app, the CLI and the API.
 hero:
   title: Measure before you merge.
-  tagline: Push a new version of a skill; Orcanaut Cloud runs it against the previous one on tasks from your repository, checks the work with your tests and lets a gate decide whether it may ship.
+  tagline: Push a new version of a skill; Orcanaut Cloud runs your coding agent with it and with the previous version on tasks from your repository, checks the work with hidden tests and tells you whether the change is better, worse or not yet clear.
   actions:
     - text: Quickstart
       link: /get-started/quickstart/
       icon: right-arrow
-    - text: CLI on GitHub
-      link: https://github.com/orcanaut/cli
+    - text: Open Orcanaut Cloud
+      link: https://cloud.orcanaut.com/
       icon: external
       variant: minimal
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-<p class="oa-eyebrow">What an eval looks like</p>
-
-```text title="Illustrative output"
-$ orcanaut eval db-migrations --wait
-Eval 01JF…: db-migrations v3 vs v2 on project shop
-status: running
-run, 12/20 tasks, $3.10 spent
-...
-Verdict: PASS (db-migrations v3 vs v2 on shop)
-Success rate: 85% [74%, 93%] (baseline 80%)
-```
-
 <p class="oa-eyebrow">Start here</p>
 
 <CardGrid>
-	<LinkCard title="Quickstart" description="Sign in, connect GitHub, add a project and run your first eval." href="/get-started/quickstart/" />
-	<LinkCard title="Test a skill change" description="Is the new version of a skill better, not worse or worse than the previous one?" href="/guides/test-a-skill/" />
-	<LinkCard title="Fail a PR in CI" description="Block a pull request that makes your agent worse, with exit codes your CI understands." href="/guides/ci/" />
-	<LinkCard title="CLI reference" description="Every command, option and exit code." href="/reference/cli/" />
+	<LinkCard title="Quickstart" description="Sign in with GitHub, connect a repository, create a project and run your first eval." href="/get-started/quickstart/" />
+	<LinkCard title="How Orcanaut works" description="Organizations, projects, skills, task packs, evals, verdicts and reports." href="/get-started/introduction/" />
+	<LinkCard title="Web app" description="What each page of cloud.orcanaut.com shows and what you can do there." href="/web/" />
+	<LinkCard title="CLI" description="Install, sign in, every command, exit codes and CI." href="/cli/" />
+	<LinkCard title="Plans and limits" description="Free, Individual, Team and Enterprise; budgets and what happens when one runs out." href="/plans/" />
+	<LinkCard title="API" description="Authentication, error codes and the full API reference." href="/api/" />
 </CardGrid>
+
+<p class="oa-eyebrow">What an eval looks like</p>
+
+```text title="orcanaut eval db-migrations --wait"
+[1/5] Task pack  reused pack 5 (skipped)
+[2/5] Prepare  cached (done, 2m 05s)
+[3/5] Run agents  48/48 (new 24/24, previous 24/24)
+[4/5] Verify  48/48 verified, 41 passed
+[5/5] Verdict  PASS (done)
+```

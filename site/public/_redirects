@@ -1,0 +1,9 @@
+# Pages renamed when cli.orcanaut.com became docs.orcanaut.com (old links keep working).
+/concepts/projects-and-skills /concepts/projects/ 301
+/concepts/projects-and-skills/ /concepts/projects/ 301
+/concepts/gate /concepts/verdicts/#the-gate 301
+/concepts/gate/ /concepts/verdicts/#the-gate 301
+/concepts/report-card /concepts/reports/ 301
+/concepts/report-card/ /concepts/reports/ 301
+/concepts/statistics /concepts/reports/#statistics 301
+/concepts/statistics/ /concepts/reports/#statistics 301

@@ -23,7 +23,9 @@ Environment:
 Organization administration (members, API tokens, GitHub connection, billing, new projects) is on
 the web: https://cloud.orcanaut.com/<org>/settings
 
-Exit codes: 0 pass/ok, 1 fail, 2 inconclusive, 3 fix something on your side, 4 infrastructure`;
+Exit codes: 0 pass/ok, 1 fail, 2 inconclusive, 3 fix something on your side, 4 infrastructure
+
+Docs: https://docs.orcanaut.com`;
 
 /**
  * The command tree. Every command runs its action with a fresh context and passes its exit code to

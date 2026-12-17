@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "description": "Command line client for Orcanaut Cloud: push skills, run evals in the cloud, read verdicts and reports",
   "license": "Apache-2.0",
+  "homepage": "https://docs.orcanaut.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/orcanaut/cli.git",
