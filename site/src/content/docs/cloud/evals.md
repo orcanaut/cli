@@ -10,7 +10,7 @@ verdict. Filter by status, project and skill; **Show older** pages back.
 
 One page, top to bottom:
 
-- **Header**: the versions compared ("db-migrations v3 vs v2"), **Run again** (the same versions, task
+- **Header**: the versions compared ("db-migrations v2 → v3"), **Run again** (the same versions, task
   limit and runs on the project's current settings; it asks first, because it starts a paid eval),
   **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title:
   project, agent and model, tasks × runs × versions, commit, task pack (and whether this eval made
