@@ -94,7 +94,9 @@ function walk(node, f) {
   if (Array.isArray(node)) return node.forEach((n) => walk(n, f));
   if (node && typeof node === 'object') {
     for (const [k, v] of Object.entries(node)) {
-      if (typeof v === 'string' && (k === 'description' || k === 'summary')) node[k] = f(v);
+      // a summary is a page title: no Markdown code marks in it
+      if (typeof v === 'string' && k === 'summary') node[k] = f(v).replace(/`/g, '');
+      else if (typeof v === 'string' && k === 'description') node[k] = f(v);
       else walk(v, f);
     }
   }
