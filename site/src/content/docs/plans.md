@@ -9,16 +9,16 @@ of its price.
 
 |  | Free | Individual | Team | Enterprise |
 |---|---|---|---|---|
-| Price | $0 | $20 / month | $100 / month per organization | From $1,000 / month, by scope |
+| Price | $0 | $20 / month | $100 / month per organization | $1,000–$3,000 / month, by scope (for example on-premises, your own E2B sandboxes or VPC, SSO) |
 | Usage included per month | $5, per GitHub account | Up to $10 | Up to $50 | By agreement |
 | Beyond the included usage | Evals stop until next month | Buy more credits, or use your own Anthropic key | Buy more credits, or use your own Anthropic key | Your own key, your own sandbox infrastructure or VPC |
 | Your own Anthropic key | No | Yes | Yes | Yes |
 | Projects | 1 | Unlimited | Unlimited | Unlimited |
-| Members | 1 | 1 | Up to 20 | Unlimited |
+| Members, invitations included | 1 | 1 | Up to 20 | Unlimited |
 | Eval and report history | 30 days | Unlimited | Unlimited | Unlimited |
-| Task packs | Generated, 1 per skill | Several, regenerate, difficulty calibration | As Individual | As Individual |
-| Runs per task | 3 | More, if you choose | More, if you choose | More, if you choose |
-| Evals at once | 1 | 2 | More | By agreement |
+| Task packs | Generated, 1 per skill, default difficulty | Several, regenerate, difficulty and calibration options | As Individual | As Individual |
+| Runs per task | 3 | 3 by default, or your choice | 3 by default, or your choice | 3 by default, or your choice |
+| Evals at once | 1 | 2 | Up to the service's limit | Up to the service's limit, or by agreement |
 | CI and API tokens | No | Yes | Yes | Yes |
 | SSO, audit log, SLA | No | No | No | Yes |
 
@@ -30,6 +30,47 @@ every Free organization you founded, and a GitHub account can found one Free org
 Included usage renews on the first day of each month; unused usage does not carry over.
 
 To move to a paid plan, write to [info@orcanaut.com](mailto:info@orcanaut.com?subject=Orcanaut%20plan).
+
+## What each plan allows
+
+Orcanaut Cloud checks these limits on every request, in the API, so they apply the same in the web
+app, the CLI and CI:
+
+| Limit | Free | Individual | Team | Enterprise | What is refused |
+|---|---|---|---|---|---|
+| `projects` | 1 | No limit | No limit | No limit | Adding a project. Connecting your project to another repository in its settings is allowed |
+| `members` | 1 | 1 | 20 | No limit | Adding a member. Members who have not signed in yet (pending) count |
+| `historyDays` | 30 | All | All | All | Evals older than 30 days are left out of eval lists; opening one, its report, events or usage is refused; Stats offer at most 30 days |
+| `packsPerSkill` | 1 | No limit | No limit | No limit | A new task pack for a skill that has one, on any project. A pack that failed or was canceled does not count |
+| `packRegeneration` | No | Yes | Yes | Yes | Regenerating a skill's pack |
+| `packCalibration` | No | Yes | Yes | Yes | Saving project settings that add or change `packs.difficulty` or `packs.calibration` (also per skill). Free packs are generated with the default difficulty and calibration |
+| `runsPerTask` | 3 | Your choice | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Free eval always runs each task 3 times |
+| `concurrentEvals` | 1 | 2 | Service limit | Service limit | Nothing: further evals and task packs wait in the queue and start when one finishes |
+| `apiTokens` | No | Yes | Yes | Yes | Creating a CI or API token |
+
+**Nothing is taken away.** When a plan's limit is lower than what an organization already has (for
+example after moving to Free), the projects, members, invitations, tokens, task packs and settings
+stay and keep working; only new ones are refused. Evals and reports older than the history are not
+deleted: they show again on a plan with longer history.
+
+A refused action answers **HTTP 403** with the code `plan_limit`. The message names the limit and
+the plan and links to this page; `details` has the limit's name (the first column above), the
+`plan`, what it allows (`allowed`), what the organization has (`used`, where it applies) and
+`docsUrl`:
+
+```json
+{
+  "error": {
+    "code": "plan_limit",
+    "message": "acme has 1 project; only 1 project is allowed on the Free plan. Connect the repository to an existing project in its settings instead. A paid plan allows more: https://docs.orcanaut.com/plans/#what-each-plan-allows",
+    "details": { "limit": "projects", "plan": "free", "allowed": 1, "used": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows" }
+  }
+}
+```
+
+The CLI prints the message and exits with code 3. The web app greys out an action the plan does not
+allow and says why; **Settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns
+the same limits as `plan.limits`.
 
 ## Budgets
 
