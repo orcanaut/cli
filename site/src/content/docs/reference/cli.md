@@ -292,7 +292,7 @@ With `--wait` it prints the eval's five phases to stderr as they change, one lin
 ```text
 [1/5] Task pack  reused pack 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
-[3/5] Run agents  31/48 (new 16/24, previous 15/24, $1.20)
+[3/5] Run agents  31/48 (previous 15/24, new 16/24, $1.20)
 [4/5] Verify  31/48 verified, 20 passed
 [5/5] Verdict  PASS (done)
 ```

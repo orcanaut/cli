@@ -553,7 +553,7 @@ test("eval: Idempotency-Key, version and baseline, prints estimate and link", ()
   });
   const r = await runCli(["eval", "db-migrations", "--version", "v3", "--against", "none", "--limit", "2"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Eval ev1 queued: db-migrations v3 vs v2 on project shop at abcdef1/);
+  assert.match(r.out, /Eval ev1 queued: db-migrations v2 → v3 on project shop at abcdef1/);
   assert.match(r.out, /Estimate: \$4\.50, budget \$20\.00/);
   assert.match(r.out, /https:\/\/orcanaut\.com\/acme\/evals\/ev1/);
 }));
@@ -567,7 +567,7 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--harness", "codex", "--model", "gpt-5.4"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Eval ev1 queued: db-migrations v3 vs v2 on project shop at abcdef1 with codex · gpt-5\.4/);
+  assert.match(r.out, /Eval ev1 queued: db-migrations v2 → v3 on project shop at abcdef1 with codex · gpt-5\.4/);
   const s = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.match(s.out, /^Agent: codex · gpt-5\.4$/m);
   const bad = await runCli(["eval", "db-migrations", "--harness", "aider"], { api, configDir: dir });
@@ -605,7 +605,7 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
       res.end(`id: 3\nevent: done\ndata: ${sseEval({ status: "done" })}\n\n`);
     })
     .on("GET /v1/orgs/acme/evals/ev1", {
-      json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["success rate dropped by 20 pp"], exitCode: 1 },
+      json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["success rate dropped by 20 points"], exitCode: 1 },
         summary: { successRate: { value: 0.6, ciLow: 0.4, ciHigh: 0.8 }, baselineSuccessRate: 0.8, tasks: 4, runs: 12 } },
     });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
@@ -614,8 +614,8 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
   assert.match(r.err, /run, 1\/4 tasks, \$0\.50 spent/);
   assert.match(r.err, /reconnecting/);
   assert.match(r.err, /run, 4\/4 tasks, \$2\.00 spent/);
-  assert.match(r.out, /Verdict: FAIL \(db-migrations v3 vs v2 on shop\)/);
-  assert.match(r.out, /success rate dropped by 20 pp/);
+  assert.match(r.out, /Verdict: FAIL \(db-migrations v2 → v3 on shop\)/);
+  assert.match(r.out, /success rate dropped by 20 points/);
   assert.match(r.out, /Success rate: 60% \[40%, 80%\] \(baseline 80%\)/);
   assert.equal(streams, 2);
 }));
@@ -641,7 +641,7 @@ test("eval --wait: prints each phase as it changes ([1/5] Task pack, [3/5] Run a
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /^\[1\/5\] Task pack  reused pack 5 \(skipped\)$/m);
   assert.match(r.err, /^\[2\/5\] Prepare  cached \(done, 2m 05s\)$/m);
-  assert.match(r.err, /^\[3\/5\] Run agents  31\/48 \(new 16\/24, previous 15\/24, \$1\.20\)$/m);
+  assert.match(r.err, /^\[3\/5\] Run agents  31\/48 \(previous 15\/24, new 16\/24, \$1\.20\)$/m);
   assert.match(r.err, /^\[4\/5\] Verify  31\/48 verified, 20 passed$/m);
   assert.match(r.err, /^\[5\/5\] Verdict  PASS \(done\)$/m);
   assert.equal(r.err.match(/Run agents  31\/48/g)!.length, 1);
@@ -658,7 +658,7 @@ test("eval --wait: a terminal status event prints the last phase lines (the verd
       res.end(`id: 1\nevent: status\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
     .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", // production sends the engine gate's exitCode 1 for inconclusive (onInconclusive: fail); the CLI exits 2
-    verdict: { verdict: "inconclusive", reasons: ["a drop larger than 10 pp cannot be ruled out"], exitCode: 1 } } });
+    verdict: { verdict: "inconclusive", reasons: ["a drop larger than 10 points cannot be ruled out"], exitCode: 1 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 2, r.err);
   assert.match(r.err, /^\[5\/5\] Verdict  INCONCLUSIVE \(done\)$/m);
@@ -847,7 +847,7 @@ test("status: table of a skill's evals; --json", () => withApi(async (api) => {
   const r = await runCli(["status", "db-migrations"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /EVAL\s+SKILL\s+VERSIONS/);
-  assert.match(r.out, /ev1\s+db-migrations\s+v3 vs v2\s+shop\s+running\s+run, 2\/5 tasks, \$1\.00 spent/);
+  assert.match(r.out, /ev1\s+db-migrations\s+v2 → v3\s+shop\s+running\s+run, 2\/5 tasks, \$1\.00 spent/);
   const j = await runCli(["status", "db-migrations", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out)[0].id, "ev1");
 }));
@@ -861,7 +861,7 @@ test("status: an eval's phases as [i/5] lines with --eval; the running phase in 
   const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.equal(one.code, 0, one.err);
   assert.match(one.out, /^\[1\/5\] Task pack  reused pack 5 \(skipped\)$/m);
-  assert.match(one.out, /^\[3\/5\] Run agents  31\/48 \(new 16\/24, previous 15\/24\)$/m);
+  assert.match(one.out, /^\[3\/5\] Run agents  31\/48 \(previous 15\/24, new 16\/24\)$/m);
   assert.match(one.out, /^\[5\/5\] Verdict  \(waiting\)$/m);
   const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
   assert.match(list.out, /running\s+3\/5 Run agents 31\/48/);
@@ -872,7 +872,7 @@ test("status: an eval's phases as [i/5] lines with --eval; the running phase in 
 
 test("report: latest finished eval of a version; text and --json", () => withApi(async (api) => {
   const report = {
-    schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v3 (new) vs v2 (previous)" },
+    schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v2 (previous) → v3 (new)" },
     verdict: { decision: { verdict: "pass", reasons: ["no regression"] } },
     testSuccess: { byVersion: { v3: { successRate: { value: 0.9, ciLow: 0.8, ciHigh: 1 } }, v2: { successRate: { value: 0.85, ciLow: 0.7, ciHigh: 0.95 } } } },
     tokens: { byVersion: { v3: { tokensPerVerifiedTask: 12000 } } }, environment: { hash: "env123" },
@@ -886,7 +886,7 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   const dir = signedIn().with(api.url);
   const r = await runCli(["report", "db-migrations", "v3"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Compared: db-migrations v3 \(new\) vs v2 \(previous\)/);
+  assert.match(r.out, /Compared: db-migrations v2 \(previous\) → v3 \(new\)/);
   assert.match(r.out, /Verdict: PASS/);
   assert.match(r.out, /v3: 90% \[80%, 100%\]/);
   assert.match(r.out, /v3: 12,000/);
