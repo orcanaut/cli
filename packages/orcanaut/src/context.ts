@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises";
 import { Api, defaultSleep, seg, type Fetch } from "./api.js";
 import { apiUrl, configDir, findToken, Store, type Token } from "./config.js";
 import { EXIT, ExitError } from "./errors.js";
-import { webUrl } from "./format.js";
+import { terminalSafe, webUrl } from "./format.js";
 import { originRepo } from "./git.js";
 import type { Me, Project } from "./types.js";
 
@@ -34,6 +34,8 @@ export interface Deps {
   /** Interactive terminal (questions are asked only then). */
   interactive?: boolean;
   ask?: (question: string) => Promise<string>;
+  /** stdout / stderr is a terminal: control and escape characters are stripped from what is written there. */
+  tty?: { out?: boolean; err?: boolean };
   /** `owner/repo` of the current folder's git remote. */
   gitRepo?: (cwd: string) => string | null;
 }
@@ -83,13 +85,18 @@ export class Ctx {
     this.now = deps.now ?? Date.now;
   }
 
+  /**
+   * Text output. Server text (skill files, diffs, task titles, progress, reasons) can hold escape
+   * sequences, so a terminal gets it without them; a pipe or file gets the bytes unchanged.
+   */
   out(text = "") {
-    this.deps.io.out(text);
+    this.deps.io.out(this.deps.tty?.out ? terminalSafe(text) : text);
   }
   /** Messages and progress: stderr, so stdout stays clean for --json. */
   info(text = "") {
-    this.deps.io.err(text);
+    this.deps.io.err(this.deps.tty?.err ? terminalSafe(text) : text);
   }
+  /** JSON as is (`--json` stays raw; JSON escapes C0 control characters). */
   json(data: unknown) {
     this.deps.io.out(JSON.stringify(data, null, 2));
   }
@@ -102,7 +109,7 @@ export class Ctx {
     const hint = !token ? undefined
       : token.source === "env" ? "The token in ORCANAUT_TOKEN is not valid (revoked or expired)"
       : "Your sign-in expired or was revoked: run `orcanaut login`";
-    return new Api({ baseUrl: this.apiUrl, token: token?.value, version: this.deps.version, fetch: this.deps.fetch, sleep: this.sleep, unauthenticatedHint: hint });
+    return new Api({ baseUrl: this.apiUrl, token: token?.value, version: this.deps.version, fetch: this.deps.fetch, sleep: this.sleep, unauthenticatedHint: hint, unauthenticatedHintOnly: token?.source === "env" });
   }
 
   async me(): Promise<Me> {

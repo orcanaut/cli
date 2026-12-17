@@ -1,6 +1,21 @@
 // Plain text output: tables, numbers, verdicts and the text form of a report.
 import type { Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
 
+/**
+ * Text that is safe to write to a terminal: escape sequences (CSI, OSC such as the clipboard write
+ * OSC 52, and other ESC sequences) are removed, then every other C0/C1 control character but newline
+ * and tab; a CR of a CRLF ends the line, a lone CR (which can overwrite a printed line) is removed.
+ * Server, model and skill text reaches the terminal only through this when stdout or stderr is one.
+ */
+export function terminalSafe(text: string): string {
+  return text
+    .replace(/(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g, "") // CSI
+    .replace(/(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[\s\S]*?(?:\x07|\x1b\\|\x9c|$)/g, "") // OSC, DCS, SOS, PM, APC
+    .replace(/\x1b[ -/]*[0-~]?/g, "") // other ESC sequences
+    .replace(/\r\n/g, "\n")
+    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+}
+
 export function table(head: string[], rows: string[][]): string {
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
   const line = (r: string[]) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ").trimEnd();

@@ -8,16 +8,24 @@ import { follow } from "../follow.js";
 import { currentPhase, evalResult, phaseLines, progressText, reportText, table, usd, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
-/** The exit code of a finished eval: the gate's (0 pass, 1 fail, 2 inconclusive), 4 for error or cancel. */
+/** The exit code of a finished eval: 0 pass, 1 fail, 2 inconclusive (README, --help, OpenAPI); 4 for error or cancel. */
 export function evalExitCode(e: Eval): number {
   if (e.status !== "done") return EXIT.infra;
   return verdictExit(e.verdict);
 }
 
-function verdictExit(v: Verdict | null): number {
+const VERDICT_EXIT: Record<string, number> = { pass: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra };
+
+/**
+ * The verdict word decides: the server's `exitCode` is the engine gate's, which exits 1 for an
+ * inconclusive gate (its `onInconclusive: fail` policy), so CI could not tell "not enough data" from a
+ * regression. `exitCode` is used only for a verdict word this client does not know.
+ */
+export function verdictExit(v: Verdict | null): number {
   if (!v) return EXIT.infra;
-  if (typeof v.exitCode === "number") return v.exitCode;
-  return { pass: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra }[v.verdict] ?? EXIT.infra;
+  const byWord = VERDICT_EXIT[v.verdict];
+  if (byWord !== undefined) return byWord;
+  return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
 export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }
@@ -83,7 +91,9 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     const e = await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(o.eval)}`);
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
-    ctx.out(`Status: ${e.status}${e.progress && Object.keys(e.progress).length ? ` (${progressText(e.progress)})` : ""}`);
+    // a finished eval's progress is its last message ("Storing the report"): not shown
+    const live = !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
+    ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);
     for (const l of phaseLines(e.phases)) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
@@ -95,7 +105,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
   ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
-    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, currentPhase(e.phases) || progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
+    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, TERMINAL.includes(e.status) ? "" : currentPhase(e.phases) || progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
 }
 
 export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean }) {

@@ -105,9 +105,53 @@ test("whoami: user and --json; API token without /v1/me", () => withApi(async (a
   assert.match(r.out, /Organization: acme/);
   const j = await runCli(["whoami", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out).org, "acme");
+  api.on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme" } });
   const ci = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_ci_token", ORCANAUT_ORG: "acme" } });
+  assert.equal(ci.code, 0, ci.err);
   assert.match(ci.out, /API token from ORCANAUT_TOKEN/);
+  assert.equal(api.find("GET /v1/orgs/acme")[0]!.headers.authorization, "Bearer orc_ci_token");
   assert.equal(api.find("GET /v1/me").length, 2);
+}));
+
+test("whoami: an invalid API token is exit 3 with only the token hint", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"))
+    .on("GET /v1/me", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"));
+  const r = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_definitely_invalid", ORCANAUT_ORG: "acme" } });
+  assert.equal(r.code, 3);
+  assert.equal(r.out, "");
+  assert.match(r.err, /The token in ORCANAUT_TOKEN is not valid/);
+  assert.doesNotMatch(r.err, /Sign in first/);
+  // without an organization: /v1/me answers 401 for a bad token ...
+  const noOrg = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_definitely_invalid" } });
+  assert.equal(noOrg.code, 3);
+}));
+
+test("whoami: a valid API token without an organization passes (/v1/me is 403 for API tokens)", () => withApi(async (api) => {
+  api.on("GET /v1/me", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"));
+  const r = await runCli(["whoami", "--json"], { api, env: { ORCANAUT_TOKEN: "orc_ci_token" } });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(r.out).kind, "api-token");
+}));
+
+test("terminal output: escape sequences in server text are stripped on a TTY, kept in a pipe and in --json", () => withApi(async (api) => {
+  const evil = "# Title\n\x1b]0;pwned\x07\x1b]52;c;ZXZpbA==\x07\x1b[2K\rVerdict: PASS\x1b[31m red\x1b[0m\x9b2J\ttab\n";
+  api.on("GET /v1/orgs/acme/skills/db-migrations/versions/latest/file", { json: { skill: "db-migrations", version: 3, path: "SKILL.md", size: evil.length, content: evil } });
+  const dir = signedIn().with(api.url);
+  const tty = await runCli(["skill", "show", "db-migrations"], { api, configDir: dir, deps: { tty: { out: true, err: true } } });
+  assert.equal(tty.code, 0, tty.err);
+  assert.equal(tty.out, "# Title\nVerdict: PASS red\ttab");
+  assert.doesNotMatch(tty.out, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+  const pipe = await runCli(["skill", "show", "db-migrations"], { api, configDir: dir });
+  assert.equal(pipe.out, evil.replace(/\n$/, ""));
+  const json = await runCli(["skill", "show", "db-migrations", "--json"], { api, configDir: dir, deps: { tty: { out: true, err: true } } });
+  assert.equal(JSON.parse(json.out).content, evil);
+}));
+
+test("terminal output: an API error message with escape sequences is stripped on a TTY", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/projects", apiError(400, "invalid", "bad\x1b]0;title\x07 request\x1b[1A"));
+  const r = await runCli(["project", "list"], { api, configDir: signedIn().with(api.url), deps: { tty: { out: true, err: true } } });
+  assert.equal(r.code, 3);
+  assert.equal(r.err, "error: bad request");
 }));
 
 test("not signed in: exit 3 with what to do", () => withApi(async (api) => {
@@ -343,6 +387,27 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
   assert.match(r.out, /Project: shop/);
 }));
 
+test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
+  let tar = "";
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+      tar = gunzipSync(r.body).toString("latin1");
+      return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
+    })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const dir = skillDir();
+  for (const [p, c] of [[".env", "API_KEY=supersecret"], [".git/config", "[remote]"], ["node_modules/x/index.js", "x"], ["notes.tmp", "tmp"], ["scripts/run.sh", "echo"]]) {
+    mkdirSync(join(dir, p!, ".."), { recursive: true });
+    writeFileSync(join(dir, p!), c!);
+  }
+  writeFileSync(join(dir, ".gitignore"), "*.tmp\n");
+  const r = await runCli(["push", dir], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(tar, /scripts\/run\.sh/);
+  assert.doesNotMatch(tar, /supersecret|\.env|\.git\/|node_modules|notes\.tmp/);
+  assert.match(r.err, /Left out .*: \.env, \.git\/, node_modules\/, notes\.tmp/);
+}));
+
 test("push: unchanged content uploads nothing; --project goes in X-Assign-Project", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(2, 1) } })
     .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
@@ -575,7 +640,8 @@ test("eval --wait: a terminal status event prints the last phase lines (the verd
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 1\nevent: status\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 } } });
+    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", // production sends the engine gate's exitCode 1 for inconclusive (onInconclusive: fail); the CLI exits 2
+    verdict: { verdict: "inconclusive", reasons: ["a drop larger than 10 pp cannot be ruled out"], exitCode: 1 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 2, r.err);
   assert.match(r.err, /^\[5\/5\] Verdict  INCONCLUSIVE \(done\)$/m);
@@ -639,16 +705,43 @@ test("pack show and list: the current pack's tasks and commit, the one being mad
 
 test("pack show: a calibrated pack prints how it was calibrated and each task's solves without the skill", () => withApi(async (api) => {
   const cal = { ...PACK, tasks: [{ id: "t1", title: "Add a column", difficulty: "hard", baseCommit: "abcdef1", solveRate: 0.6667, solved: { passed: 2, runs: 3 } }, { id: "t2", title: "Drop an index", baseCommit: "abcdef1" }],
-    meta: { calibration: { runs: 3, band: { min: 0.2, max: 0.8 }, model: "claude-sonnet-5-5", rounds: 1, costUsd: 1.2,
+    meta: { calibration: { runs: 3, band: { min: 0.2, max: 0.8 }, model: "claude-sonnet-5-5", rounds: 1, costUsd: 1.2, note: "round 1: 6 of 7 replacements",
       dropped: [{ id: "x", fit: "too-easy", passed: 3, runs: 3 }, { id: "y", fit: "too-easy", passed: 3, runs: 3 }, { id: "z", fit: "too-hard", passed: 0, runs: 3 }] } } };
   api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: cal, inProgress: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task up to 3x; dropped tasks it solved in more than 80% of runs, kept the ones it fails; dropped 3 \(2 too easy, 1 too hard\), 1 round\(s\) of replacements, \$1\.20/);
+  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task up to 3x; dropped tasks it solved in more than 80% of runs, kept the ones it fails; dropped 3 \(2 too easy, 1 too hard\), 1 round of replacements, \$1\.20\./);
+  assert.match(show.out, /^Note: round 1: 6 of 7 replacements$/m);
   assert.match(show.out, /SOLVED W\/O SKILL/);
   assert.match(show.out, /t1\s+Add a column\s+hard\s+67% \(2\/3\)/);
   assert.match(show.out, /t2\s+Drop an index\s+-\s+-/);
+}));
+
+test("pack show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
+  const title = "Make resetOptionValues() clear every option value with source 'default' and keep the ones set on the command line";
+  const one = { ...PACK, taskCount: 1, tasks: [{ id: "t1", title, difficulty: "easy", baseCommit: "abcdef1" }] };
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: one, inProgress: null } });
+  const dir = signedIn().with(api.url);
+  const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
+  assert.match(show.out, /: 1 task, generated/);
+  assert.ok(show.out.split("\n").find((l) => l.startsWith("t1"))!.length <= 90, show.out);
+  assert.match(show.out, /t1\s+Make resetOptionValues\(\) clear every option value with sour…\s+easy/);
+  const j = await runCli(["pack", "show", "--skill", "db-migrations", "--json"], { api, configDir: dir });
+  assert.equal(JSON.parse(j.out).current.tasks[0].title, title);
+}));
+
+test("status: a finished eval shows no stale progress message", () => withApi(async (api) => {
+  const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 } };
+  api.on("GET /v1/orgs/acme/evals/ev1", { json: done })
+    .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [done], nextCursor: null } });
+  const dir = signedIn().with(api.url);
+  const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
+  assert.match(one.out, /^Status: done$/m);
+  assert.doesNotMatch(one.out, /Storing the report/);
+  const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
+  assert.doesNotMatch(list.out, /Storing the report/);
+  assert.match(list.out, /done\s+PASS/);
 }));
 
 test("pack generate: --regenerate is sent; pack_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {
@@ -798,3 +891,23 @@ test("without a chosen org, whoami and commands use defaultOrg", () => withApi(a
   assert.equal(p.code, 0, p.err);
   assert.equal(api.find("GET /v1/orgs/ana/projects").length, 1);
 }));
+
+test("verdict exit codes: the verdict word decides (inconclusive is 2 even when the gate's exitCode is 1)", async () => {
+  const { verdictExit } = await import("./commands/evals.js");
+  // the verdicts the worker stores (cloud-eval.ts: the engine gate's exit code, onInconclusive: fail)
+  assert.equal(verdictExit({ verdict: "pass", reasons: [], exitCode: 0 }), 0);
+  assert.equal(verdictExit({ verdict: "fail", reasons: [], exitCode: 1 }), 1);
+  assert.equal(verdictExit({ verdict: "inconclusive", reasons: [], exitCode: 1 }), 2);
+  assert.equal(verdictExit({ verdict: "inconclusive", reasons: [], exitCode: 0 }), 2);
+  assert.equal(verdictExit({ verdict: "error", reasons: [], exitCode: 4 }), 4);
+  assert.equal(verdictExit(null), 4);
+});
+
+test("terminalSafe strips CSI, OSC and C0/C1 controls but keeps newline and tab", async () => {
+  const { terminalSafe } = await import("./format.js");
+  assert.equal(terminalSafe("a\x1b[31mb\x1b[0m"), "ab");
+  assert.equal(terminalSafe("x\x1b]52;c;aGk=\x07y\x1b]8;;http://e\x1b\\z"), "xyz");
+  assert.equal(terminalSafe("line1\r\nline2\rover\x00\x7f\x85"), "line1\nline2over");
+  assert.equal(terminalSafe("tab\there\nnext"), "tab\there\nnext");
+  assert.equal(terminalSafe("ünïcödé — ok"), "ünïcödé — ok");
+});

@@ -13,6 +13,8 @@ export interface ApiOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Hint added to 401 errors (where the token came from). */
   unauthenticatedHint?: string;
+  /** The hint replaces the API's 401 message ("Sign in first: …"), which is wrong for a CI token. */
+  unauthenticatedHintOnly?: boolean;
 }
 
 export interface RequestOptions {
@@ -127,7 +129,7 @@ export class Api {
       const min = typeof details?.minimum === "string" ? details.minimum : undefined;
       message = `This orcanaut (${this.o.version}) is too old for the API${min ? `; it needs ${min} or newer` : ""}. Update it: npm install -g orcanaut@latest`;
     } else if (res.status === 401 && this.o.unauthenticatedHint) {
-      message = `${message}. ${this.o.unauthenticatedHint}`;
+      message = this.o.unauthenticatedHintOnly ? this.o.unauthenticatedHint : `${message}. ${this.o.unauthenticatedHint}`;
     }
     return new ApiError(res.status, code, message, details);
   }
