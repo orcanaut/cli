@@ -837,6 +837,7 @@ test("unknown command and --help", () => withApi(async (api) => {
   assert.equal(h.code, 0);
   for (const c of ["login", "logout", "whoami", "org", "project", "push", "skill", "pack", "eval", "status", "report"]) assert.match(h.out, new RegExp(`\\b${c}\\b`));
   assert.match(h.out, /cloud\.orcanaut\.com\/<org>\/settings/);
+  assert.match(h.out, /Docs: https:\/\/docs\.orcanaut\.com/);
 }));
 
 test("organization administration is not in the CLI: members, GitHub connection, new projects", () => withApi(async (api) => {

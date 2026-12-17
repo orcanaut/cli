@@ -57,9 +57,10 @@ project is marked; a project without a repository shows `-`.
 
 ### `orcanaut project check`
 
-Run the repo check again: it clones the repository, looks for install and test commands
-(`AGENTS.md`, `CLAUDE.md`) and runs the tests at the head commit. It prints each step and what is
-missing; exit 0 when all is well, 3 when something is missing, 4 when the check could not run.
+Run the repo check again: it checks that the GitHub App can read the repository's default branch,
+that the project's settings are valid and that `tests.command` is set, and lists what an eval still
+needs (`tests.command`, `evalBudgetUsd`). It prints each step and what is missing; exit 0 when all
+is well, 3 when something is missing, 4 when the check could not run.
 
 | Option | Meaning |
 |---|---|
@@ -157,7 +158,7 @@ unpacked and 10 MB compressed.
 
 Push leaves out what does not belong in a skill and says what it left out: `.git/`, `node_modules/`
 and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
-`.env.example`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, SSH keys), and everything the folder's
+`.env.example`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys), and everything the folder's
 `.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
 `!pattern` brings a file back). `SKILL.md` at the top is always uploaded. Without `--project` a new skill goes to the organization's default
 project; in a terminal the CLI offers the project of this folder's git remote instead. Push never

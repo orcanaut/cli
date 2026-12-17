@@ -1,0 +1,31 @@
+---
+title: CLI overview
+description: What the Orcanaut CLI does, how to install it and where everything is documented.
+---
+
+The Orcanaut CLI (`orcanaut`) is the command line client of Orcanaut Cloud: push skills, run
+evals, follow them and read reports, from a terminal or in CI. It runs nothing on your machine (no
+Docker, no Python, no model keys) and needs only Node.js 22 or later. It is open source
+([orcanaut/cli](https://github.com/orcanaut/cli), Apache-2.0).
+
+```sh
+orcanaut login                                   # sign in with GitHub
+orcanaut push ./skills/db-migrations --project shop
+orcanaut eval db-migrations --wait               # exit 0 pass, 1 fail, 2 inconclusive
+orcanaut report db-migrations
+```
+
+| Page | What is there |
+|---|---|
+| [Installation](/get-started/installation/) | Install and update |
+| [Sign in](/cli/sign-in/) | `login`, organizations, API tokens |
+| [Command reference](/reference/cli/) | Every command with its options |
+| [Examples](/cli/examples/) | Common tasks, command by command |
+| [Exit codes](/reference/cli/#exit-codes) | 0 to 4, for scripts and CI |
+| [Configuration](/reference/cli/#configuration) | Environment variables and files |
+| [CI and GitHub Actions](/guides/ci/) | Gate pull requests |
+
+`orcanaut --help` and `orcanaut <command> --help` print the same options.
+
+Members, API tokens, GitHub connections, billing and new projects are managed in the
+[web app](/web/), not in the CLI.

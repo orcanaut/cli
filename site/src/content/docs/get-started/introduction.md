@@ -1,22 +1,33 @@
 ---
-title: Introduction
-description: What the Orcanaut CLI does and how an eval works.
+title: How Orcanaut works
+description: What Orcanaut does and the few ideas behind it.
 ---
 
-**Evals for coding agents on your own repo: measure whether a change made your agent better or worse.**
+Orcanaut tells you whether a change to your coding agent made it better or worse **on your own
+repository**. You change a skill (the instructions and files your agent reads), push the new
+version, and Orcanaut Cloud runs the agent with the new version and with the previous one on the
+same tasks. Hidden tests check the work, and a gate turns the numbers into a verdict: PASS, FAIL or
+INCONCLUSIVE.
 
-The Orcanaut CLI is the command line client for Orcanaut Cloud. You push a new version of a skill; the cloud runs the agent with it and with the previous version on tasks from your repository, checks the work with your tests and lets a gate decide pass, fail or inconclusive. The CLI runs nothing on your machine: no Docker, no Python, no model keys.
+You use Orcanaut in two places:
 
-## How an eval works
+- **The web app** at [cloud.orcanaut.com](https://cloud.orcanaut.com/): sign in, connect GitHub,
+  create projects, start evals, read reports, and administer the organization (members, API
+  tokens, connections, billing).
+- **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. It
+  runs nothing on your machine; everything happens in Orcanaut Cloud.
 
-1. **A project per repository.** On the web you install the Orcanaut GitHub App on the repositories you pick and make one of them a project; `orcanaut project link` links an existing project to another repository. See [Projects and skills](/concepts/projects-and-skills/).
-2. **Versions of a skill.** `orcanaut push` uploads a skill folder. Each new content is a new version; the same content is the same version.
-3. **Task packs.** The cloud generates the tasks from the project's repository and checks each one. See [Task packs](/concepts/task-packs/).
-4. **Evals in the cloud.** `orcanaut eval` runs the new version and its baseline on every task of the pack, 3 runs per task by default, in sandboxes. See [Evals](/concepts/evals/).
-5. **Statistics, not vibes.** Success rate, pass^k, tokens and time, each with a confidence interval. See [Statistics](/concepts/statistics/).
-6. **The gate.** Thresholds set on the project turn the numbers into PASS, FAIL or INCONCLUSIVE, with an exit code for CI. See [The gate](/concepts/gate/).
-7. **The report.** `orcanaut report` prints the summary; the full report is on the web at `https://cloud.orcanaut.com`. See [Report card](/concepts/report-card/).
+## The pieces
 
-The Orcanaut CLI is open source (Apache-2.0).
+1. **[Organization](/concepts/organizations/).** Your team's space. Your first sign-in creates one.
+2. **[Project](/concepts/projects/).** One GitHub repository and its eval settings.
+3. **[Skill](/concepts/skills/).** A folder with `SKILL.md`. Each push of new content is a new version.
+4. **[Task pack](/concepts/task-packs/).** Tasks generated from your repository, each with hidden
+   tests. Made once per project and skill and reused, so evals compare.
+5. **[Eval](/concepts/evals/).** One version against a baseline on every task of the pack, several
+   runs each, in sandboxes.
+6. **[Verdict](/concepts/verdicts/).** PASS, FAIL or INCONCLUSIVE, from the gate's thresholds.
+7. **[Report](/concepts/reports/).** What was compared, why the verdict, success rate, tokens and
+   time, task by task.
 
 Next: [Quickstart](/get-started/quickstart/).

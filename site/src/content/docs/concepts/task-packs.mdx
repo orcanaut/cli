@@ -1,17 +1,54 @@
 ---
 title: Task packs
-description: The tasks an eval runs, generated from your repository and stored in Orcanaut Cloud.
+description: The tasks an eval runs, generated once from your repository and reused, each with hidden tests.
 ---
 
-A task pack is the set of tasks an eval runs. It belongs to a project and a skill and lives in Orcanaut Cloud: the cloud generates it from the project's repository, aimed at the skill's newest version, and checks every task in a sandbox (its tests fail without the reference solution and pass with it). Only tasks that pass that check are kept. Each pack records the commit it was made on and a hash of its tasks.
+A **task pack** is the set of tasks an eval runs. There is one per **project and skill**: Orcanaut
+generates it once from the project's repository, aimed at what the skill is about, and every later
+eval of that skill reuses it, so evals compare like with like.
 
-The **current** pack is the newest one that is ready, and every eval runs it, so evals on the same pack compare. When a skill has no pack yet, its first eval makes one first, within the eval's budget. A pack is never replaced silently: only `--regenerate` makes a new one, and the current pack stays until the new one is ready.
+## What a task is
+
+Each task has:
+
+- **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
+- **Hidden tests**: test files the agent never sees. They fail on the repository before the task is
+  done and pass with the reference solution; a task that does not behave like that is not kept.
+- **Gherkin scenarios**: one `Scenario` per test case, describing in plain words what the hidden
+  tests check (`Given … When … Then …`). Members can read them, and the tests, on the task's page.
+- **A difficulty** (easy, medium, hard) and, after calibration, a **solve rate**.
+
+The pack records the commit it was made on and a hash of its tasks.
+
+## Generated once, reused
+
+- The skill's **first eval** makes the pack when there is none, inside that eval's budget.
+- You can make it ahead of time to look at the tasks: **Generate pack** on the skill's page, or
+  `orcanaut pack generate --skill <skill> --wait`.
+- The **current** pack is the newest ready one; every eval uses it.
+- A pack is never replaced silently. **Regenerate** (`--regenerate`) makes a new one; the current
+  pack stays in use until the new one is ready.
+
+A pack generated on its own counts toward the organization's monthly budget and costs at most
+$5 (`packs.budgetUsd` can lower that).
+
+## Calibration
+
+A task the agent already solves every time without the skill cannot show whether the skill helps.
+So after generating a pack, Orcanaut runs the agent **without the skill** on every task, up to 2
+times by default, and replaces tasks it solves more than 80% of the time with harder ones. Tasks
+it fails stay: that is where a skill can make a difference.
+
+The pack then shows each task's **solve rate without the skill**, for example `67% (2 of 3)`, and
+how it was calibrated. Change it with the project setting `packs.calibration`, for example
+`{"runs": 3, "max": 0.7}`, or turn it off with `false`.
+
+## Importing your own tasks
+
+Instead of generating, a pack can come from a folder of the repository: set `packs.<skill>.dir`, or
+commit tasks at `.orcanaut/packs/<skill>/`. Imported tasks get the same check.
 
 ```sh
-orcanaut pack generate --skill db-migrations --wait   # make the first pack and follow it
-orcanaut pack show --skill db-migrations              # its tasks, commit and hash
-orcanaut pack list --skill db-migrations              # every pack, the current one marked
-orcanaut pack generate --skill db-migrations --regenerate
+orcanaut pack show --skill db-migrations   # tasks, commit, solve rates
+orcanaut pack list --skill db-migrations   # every pack, the current one marked
 ```
-
-See the [CLI reference](/reference/cli/#task-packs) for every option.

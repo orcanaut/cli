@@ -1,8 +1,49 @@
 ---
 title: Evals
-description: A version of a skill against its baseline, on the project's repository, in the cloud.
+description: A version of a skill against a baseline, on every task of the pack, in five phases.
 ---
 
-`orcanaut eval <skill>` starts an eval on the skill's project: by default the latest version against the previous one (`--version`, `--against vM` or `--against none` change that). The cloud pins the head commit of the repository's default branch, builds the environment, takes the skill's current [task pack](/concepts/task-packs/) (or makes one first), runs the agent with each version on every task in sandboxes, checks the work with the hidden tests and scores it. Each task runs 3 times per version by default; `--runs <n>` changes that, and fewer than 3 runs is only allowed for a trial with `--limit <tasks>`, which checks the setup rather than whether the change is better.
+An **eval** runs your agent with two versions of a skill on every task of the skill's
+[task pack](/concepts/task-packs/), checks every run with the hidden tests and decides a
+[verdict](/concepts/verdicts/).
 
-The command prints the estimate, the budget and a link to the eval on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>`), and returns. With `--wait` it follows the progress (phase, tasks done, spend) and exits with the gate's code. `orcanaut status` lists running and recent evals; `--dry-run` checks and estimates without starting anything.
+- **The version under test**: the latest one by default.
+- **The baseline**: the previous version by default. You can pick any older version, or **no
+  skill** at all. The first version of a skill is compared with no skill.
+- **Runs**: every task runs 3 times per version by default, so one lucky or unlucky run does not
+  decide. Fewer than 3 runs is only allowed for a trial on a few tasks (`--limit`), which checks the
+  setup, not whether the change is better.
+- **The commit**: the head of the repository's default branch when the eval starts.
+- **The budget**: the project's eval budget is the most the eval may spend. **Estimate** (or
+  `--dry-run`) shows the expected cost first.
+
+Start one from the skill's page (**Start eval**) or with `orcanaut eval <skill>`.
+
+## Phases
+
+Every eval goes through five phases. The eval page shows them live; `orcanaut eval --wait` prints
+one line per change:
+
+| Phase | What happens |
+|---|---|
+| **1. Task pack** | The current pack is reused (`skipped`), or the first pack is made |
+| **2. Prepare** | Clone the repository, install dependencies and prepare the sandboxes (`cached` when nothing changed) |
+| **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
+| **4. Verify** | The hidden tests run on each run's result, with no network |
+| **5. Verdict** | The gate decides and the report is written |
+
+```text
+[1/5] Task pack  reused pack 5 (skipped)
+[2/5] Prepare  cached (done, 2m 05s)
+[3/5] Run agents  31/48 (new 16/24, previous 15/24, $1.20)
+[4/5] Verify  31/48 verified, 20 passed
+[5/5] Verdict  PASS (done)
+```
+
+## Status
+
+An eval is `queued`, then `building` and `running`, and ends `done`, `error` or `cancelled`. An
+organization runs a limited number of evals at once (see [Plans and limits](/plans/)); others wait
+in the queue. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
+
+A running eval is never stopped because the month's budget ran out: it stops at its own budget.

@@ -1,5 +1,5 @@
 {
-  "name": "orcanaut-cli-site",
+  "name": "orcanaut-docs-site",
   "type": "module",
   "version": "0.0.1",
   "scripts": {
@@ -8,13 +8,16 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "node scripts/check-copy.mjs"
+    "check": "node scripts/check-copy.mjs && node scripts/sync-openapi.mjs check",
+    "openapi:sync": "node scripts/sync-openapi.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.3",
     "astro": "^7.3.6",
     "sharp": "^0.35.3",
-    "starlight-links-validator": "^0.27.2"
+    "starlight-links-validator": "^0.27.2",
+    "starlight-openapi": "^0.27.2",
+    "yaml": "^2.9.1"
   },
   "private": true
 }

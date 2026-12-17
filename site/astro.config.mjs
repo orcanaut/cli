@@ -2,20 +2,33 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
-// Orcanaut CLI docs: Starlight with the look of the landing page (orcanaut/cloud web/DESIGN.md).
+// The Orcanaut docs (Orcanaut Cloud, the web app, the CLI and the API): Starlight with the look of
+// the landing page (orcanaut/cloud web/DESIGN.md). Published at docs.orcanaut.com by
+// .github/workflows/site.yml; cli.orcanaut.com redirects here.
 export default defineConfig({
-	// The docs site of the Orcanaut CLI, published at cli.orcanaut.com (.github/workflows/site.yml).
-	site: 'https://cli.orcanaut.com',
+	site: 'https://docs.orcanaut.com',
 	integrations: [
 		starlight({
-			// Fails the build on a link to a missing page or a missing #heading.
-			plugins: [starlightLinksValidator()],
-			title: 'Orcanaut CLI',
-			description: 'Docs for the Orcanaut CLI, the client of Orcanaut Cloud: evals for coding agents. Measure before you merge.',
+			plugins: [
+				// The API reference, generated from public/openapi/orcanaut-api.yaml (npm run openapi:sync).
+				starlightOpenAPI([
+					{
+						base: 'api/reference',
+						schema: './public/openapi/orcanaut-api.yaml',
+						sidebar: { label: 'API reference', collapsed: true, operations: { badges: true } },
+					},
+				]),
+				// Fails the build on a link to a missing page or a missing #heading.
+				starlightLinksValidator({ errorOnLocalLinks: false, exclude: ['/openapi/**', '/api/reference/**'] }),
+			],
+			title: 'Orcanaut',
+			description: 'Docs for Orcanaut: evals for coding agents on your own repository. Orcanaut Cloud, the web app, the CLI and the API. Measure before you merge.',
 			logo: { light: './src/assets/orcanaut-mark.svg', dark: './src/assets/orcanaut-mark-dark.svg', alt: '' },
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'Orcanaut CLI on GitHub', href: 'https://github.com/orcanaut/cli' }],
+			editLink: { baseUrl: 'https://github.com/orcanaut/cli/edit/main/site/' },
 			customCss: ['./src/styles/orcanaut.css'],
 			head: [
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
@@ -43,35 +56,62 @@ export default defineConfig({
 				{
 					label: 'Get started',
 					items: [
-						{ label: 'Introduction', slug: 'get-started/introduction' },
+						{ label: 'How Orcanaut works', slug: 'get-started/introduction' },
 						{ label: 'Quickstart', slug: 'get-started/quickstart' },
-						{ label: 'Installation', slug: 'get-started/installation' },
 					],
 				},
 				{
 					label: 'Concepts',
 					items: [
-						{ label: 'Projects and skills', slug: 'concepts/projects-and-skills' },
+						{ label: 'Organizations', slug: 'concepts/organizations' },
+						{ label: 'Projects', slug: 'concepts/projects' },
+						{ label: 'Skills and versions', slug: 'concepts/skills' },
 						{ label: 'Task packs', slug: 'concepts/task-packs' },
 						{ label: 'Evals', slug: 'concepts/evals' },
-						{ label: 'Statistics', slug: 'concepts/statistics' },
-						{ label: 'The gate', slug: 'concepts/gate' },
-						{ label: 'Report card', slug: 'concepts/report-card' },
+						{ label: 'Verdicts', slug: 'concepts/verdicts' },
+						{ label: 'Reports', slug: 'concepts/reports' },
 					],
 				},
 				{
-					label: 'Guides',
+					label: 'Web app',
 					items: [
+						{ label: 'Overview', slug: 'web' },
+						{ label: 'Projects', slug: 'web/projects' },
+						{ label: 'Skills', slug: 'web/skills' },
+						{ label: 'Evals', slug: 'web/evals' },
+						{ label: 'Stats', slug: 'web/stats' },
+						{ label: 'General settings', slug: 'web/settings' },
+						{ label: 'Members', slug: 'web/members' },
+						{ label: 'Connections', slug: 'web/connections' },
+						{ label: 'API tokens', slug: 'web/api-tokens' },
+						{ label: 'Billing', slug: 'web/billing' },
+					],
+				},
+				{
+					label: 'CLI',
+					items: [
+						{ label: 'Overview', slug: 'cli' },
+						{ label: 'Installation', slug: 'get-started/installation' },
+						{ label: 'Sign in', slug: 'cli/sign-in' },
+						{ label: 'Command reference', slug: 'reference/cli' },
+						{ label: 'Examples', slug: 'cli/examples' },
+						{ label: 'Exit codes', link: '/reference/cli/#exit-codes' },
+						{ label: 'Configuration', link: '/reference/cli/#configuration' },
+						{ label: 'CI and GitHub Actions', slug: 'guides/ci' },
 						{ label: 'Test a skill change', slug: 'guides/test-a-skill' },
-						{ label: 'Fail a PR in CI', slug: 'guides/ci' },
 					],
 				},
+				{ label: 'Plans and limits', slug: 'plans' },
 				{
-					label: 'Reference',
+					label: 'API',
 					items: [
-						{ label: 'CLI', slug: 'reference/cli' },
+						{ label: 'Overview', slug: 'api' },
+						{ label: 'Authentication', slug: 'api/authentication' },
+						{ label: 'Errors', slug: 'api/errors' },
+						...openAPISidebarGroups,
 					],
 				},
+				{ label: 'Security and data', slug: 'security' },
 				{ label: 'Changelog', slug: 'changelog' },
 			],
 		}),
