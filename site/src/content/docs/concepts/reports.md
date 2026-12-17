@@ -17,7 +17,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   that broke other tests. **Cost and effort**: time, cost and steps per run, cost per verified task
   (as a change in percent). **Rules and scope**: rules followed (open **which rules** for each rule,
   where it stands and how often each version followed it) and runs outside the task's scope. Each
-  row has both versions, the change with its 95 % confidence interval drawn as a bar, and a
+  row has both versions (previous, then new), the change with its 95 % confidence interval drawn as a bar, and a
   reading: **difference** when the interval leaves out 0, **no proven difference** when it does
   not.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
