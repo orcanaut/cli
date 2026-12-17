@@ -558,6 +558,23 @@ test("eval: Idempotency-Key, version and baseline, prints estimate and link", ()
   assert.match(r.out, /https:\/\/orcanaut\.com\/acme\/evals\/ev1/);
 }));
 
+test("eval --harness/--model: sent for this eval; harness · model printed; a harness the cloud does not run is refused here", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+    assert.deepEqual(r.json, { harness: "codex", model: "gpt-5.4" });
+    return { status: 202, json: { ...EVAL, harness: "codex", model: "gpt-5.4" } };
+  });
+  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, harness: "codex", model: "gpt-5.4" } }));
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--harness", "codex", "--model", "gpt-5.4"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Eval ev1 queued: db-migrations v3 vs v2 on project shop at abcdef1 with codex · gpt-5\.4/);
+  const s = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
+  assert.match(s.out, /^Agent: codex · gpt-5\.4$/m);
+  const bad = await runCli(["eval", "db-migrations", "--harness", "aider"], { api, configDir: dir });
+  assert.equal(bad.code, 3);
+  assert.match(bad.err, /claude-code or codex/);
+}));
+
 test("eval: skill_not_assigned and budget_required are exit 3 with the API's message", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", apiError(409, "skill_not_assigned", "Skill db-migrations is not assigned to a project. Assign it with `orcanaut skill assign db-migrations --project <project>` or on the skill page."));
   const r = await runCli(["eval", "db-migrations"], { api, configDir: signedIn().with(api.url) });
