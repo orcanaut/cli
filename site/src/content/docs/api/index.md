@@ -6,7 +6,8 @@ description: The Orcanaut API at api.orcanaut.com, used by Orcanaut Cloud, the C
 Everything Orcanaut Cloud and the CLI do goes through the Orcanaut API, and you can call it too: to
 start evals from your own tooling, export reports or build dashboards.
 
-- **Base URL**: `https://api.orcanaut.com`, every path starts with `/v1`.
+- **Base URL**: `https://api.orcanaut.com/v1`; every path starts with the API version `/v1`
+  (see [Versions](#versions)).
 - **Format**: JSON, except skill tarballs (`application/gzip`) and live progress
   (`text/event-stream`, server-sent events).
 - **Addresses**: organizations, projects and skills by name
@@ -14,12 +15,30 @@ start evals from your own tooling, export reports or build dashboards.
 - **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`.
 - **Idempotency**: send `Idempotency-Key` when you upload a version or start an eval; a retry with
   the same key and body returns the first answer for 24 hours.
-- **Client header**: the CLI sends `Orcanaut-Client: cli/<version>`.
+- **Client header**: the CLI sends `Orcanaut-Client: cli/<version>` and
+  `User-Agent: orcanaut-cli/<version>`.
 
 ```sh
 curl -s https://api.orcanaut.com/v1/orgs/acme/evals?limit=5 \
   -H "Authorization: Bearer $ORCANAUT_TOKEN"
 ```
+
+## Versions
+
+The API is versioned in the path; the current version is **v1** (`https://api.orcanaut.com/v1/…`).
+The CLI and the API are released separately, so the version is what keeps your tools and older CLIs
+working when the API changes.
+
+- **Within v1** the API only grows: new endpoints, new optional fields, new values in lists of
+  states or codes. Write clients that ignore fields they do not know.
+- **A breaking change** (a field removed or renamed, a different meaning, a required parameter)
+  comes as **v2** under `/v2`, next to `/v1`. v1 keeps answering; before it is retired it is
+  announced here and its answers carry a `Deprecation` header (and `Sunset` with the date).
+- **Paths without a version** (`https://api.orcanaut.com/orgs`) are not part of the API and answer
+  `404`. Only the liveness check `/health` is outside `/v1`.
+- **Old CLIs**: when a CLI is too old for the API, every call answers `426 client_too_old` with the
+  minimum version in `details`, and the CLI tells you to update it
+  (`npm install -g orcanaut@latest`).
 
 | Page | What is there |
 |---|---|

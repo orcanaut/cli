@@ -8,3 +8,5 @@
 # The "Web app" section became "Orcanaut Cloud" (/web/ → /cloud/).
 /web /cloud/ 301
 /web/* /cloud/:splat 301
+# API reference pages before the contract moved its server to /v1 (operation slugs lost the "v1" prefix).
+/api/reference/operations/v1* /api/reference/operations/:splat 301

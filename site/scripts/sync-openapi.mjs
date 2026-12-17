@@ -19,7 +19,8 @@ export const DOCS = 'https://docs.orcanaut.com';
 const DESCRIPTION = `The API of Orcanaut Cloud: organizations, projects, skills and their versions, task packs,
 evals, reports and usage. Orcanaut Cloud (cloud.orcanaut.com) and the Orcanaut CLI use the same API.
 
-- **Base URL** \`https://api.orcanaut.com\`, paths start with \`/v1\`. JSON everywhere except skill
+- **Base URL** \`https://api.orcanaut.com/v1\` (API v1): the paths below are relative to it, so
+  \`/orgs\` is \`https://api.orcanaut.com/v1/orgs\`. See ${DOCS}/api/#versions. JSON everywhere except skill
   tarballs (\`application/gzip\`) and progress streams (\`text/event-stream\`).
 - **Authentication**: \`Authorization: Bearer <token>\` with a user token (\`orc_u_…\`, from
   \`orcanaut login\`) or an API token (\`orc_…\`, created in Orcanaut Cloud under Settings → API tokens).
@@ -49,7 +50,11 @@ const TAGS = {
 };
 
 /** Paths users cannot call: GitHub's webhook and the GitHub App's setup redirect. */
-const DROP_PATHS = new Set(['/v1/webhooks/github', '/v1/connections/github/setup']);
+const DROP_PATHS = new Set(['/webhooks/github', '/connections/github/setup']);
+
+/** The public server: API v1. Contract paths are relative to it; a stray `/v1` prefix is dropped. */
+export const SERVER = 'https://api.orcanaut.com/v1';
+const relative = (path) => path.replace(/^\/v1(?=\/)/, '');
 
 /** Words that must not reach the public reference. */
 export const FORBIDDEN = [
@@ -106,10 +111,12 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head', 'tr
 
 export function publicSpec(source) {
   const api = YAML.parse(source);
-  api.info = { title: 'Orcanaut API', version: 'v1', description: DESCRIPTION };
-  api.servers = [{ url: 'https://api.orcanaut.com', description: 'Orcanaut Cloud' }];
+  api.info = { title: 'Orcanaut API', version: api.info?.version ?? '1.0.0', description: DESCRIPTION };
+  api.servers = [{ url: SERVER, description: 'Orcanaut Cloud, API v1' }];
+  api.paths = Object.fromEntries(Object.entries(api.paths).map(([path, item]) => [relative(path), item]));
   api.externalDocs = { description: 'Orcanaut docs', url: `${DOCS}/api/` };
   for (const [path, item] of Object.entries(api.paths)) {
+    delete item.servers;
     if (DROP_PATHS.has(path)) {
       delete api.paths[path];
       continue;
