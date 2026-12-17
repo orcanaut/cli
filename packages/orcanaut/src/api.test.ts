@@ -6,7 +6,7 @@ import { apiError, FakeApi } from "./test/fake-api.js";
 
 const api = (f: FakeApi, token = "orc_u_test") => new Api({ baseUrl: f.url, token, version: "1.2.3", sleep: async () => {} });
 
-test("sends the token and Orcanaut-Client header; parses JSON", async () => {
+test("sends the token, Orcanaut-Client and User-Agent with the version; parses JSON", async () => {
   const f = await new FakeApi().on("GET /v1/me", { json: { user: { githubLogin: "ana" }, orgs: [] } }).start();
   try {
     const me = await api(f).request<{ user: { githubLogin: string } }>("GET", "/v1/me");
@@ -14,6 +14,7 @@ test("sends the token and Orcanaut-Client header; parses JSON", async () => {
     const r = f.requests[0]!;
     assert.equal(r.headers.authorization, "Bearer orc_u_test");
     assert.equal(r.headers["orcanaut-client"], "cli/1.2.3");
+    assert.equal(r.headers["user-agent"], "orcanaut-cli/1.2.3");
   } finally {
     await f.stop();
   }
