@@ -1,6 +1,6 @@
-// The docs against the real command tree: every command and option is in docs/cli.md, the site's
-// CLI reference is a copy of it, the README lists every command, and every `orcanaut …` the docs
-// mention exists.
+// The docs against the real command tree: every command and option is in the docs site's CLI
+// reference (site/src/content/docs/reference/cli.md, the one source; docs.orcanaut.com/reference/cli/),
+// and every `orcanaut …` the docs mention exists.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -27,31 +27,22 @@ function leaves(c: Command, prefix: string[] = []): Leaf[] {
 }
 
 const commands = leaves(tree);
-const cliMd = read("docs/cli.md");
+const REFERENCE = "site/src/content/docs/reference/cli.md";
+const cliMd = read(REFERENCE);
 
-/** The `### \`orcanaut …\`` sections of docs/cli.md: usage → text up to the next heading. */
+/** The `### \`orcanaut …\`` sections of the CLI reference: usage → text up to the next heading. */
 const sections = new Map<string, string>();
 for (const m of cliMd.matchAll(/^### `([^`]+)`\n([\s\S]*?)(?=^#{2,3} )/gm)) sections.set(m[1]!, m[2]!);
 
-test("docs/cli.md has a section for every command, with every option", () => {
+test("the CLI reference has a section for every command, with every option", () => {
   assert.ok(commands.length >= 18, `only ${commands.length} commands found`);
   for (const c of commands) {
     const text = sections.get(c.usage);
-    assert.ok(text !== undefined, `docs/cli.md: no section "### \`${c.usage}\`"`);
-    for (const o of c.options) assert.match(text, new RegExp(`\`${o}[\` ]`), `docs/cli.md: ${c.usage} does not describe ${o}`);
+    assert.ok(text !== undefined, `${REFERENCE}: no section "### \`${c.usage}\`"`);
+    for (const o of c.options) assert.match(text, new RegExp(`\`${o}[\` ]`), `${REFERENCE}: ${c.usage} does not describe ${o}`);
   }
   const real = new Set(commands.map((c) => c.usage));
-  for (const usage of sections.keys()) assert.ok(real.has(usage), `docs/cli.md: "${usage}" is not a command`);
-});
-
-test("the site's CLI reference is docs/cli.md (pnpm run docs:sync)", async () => {
-  const { sitePage } = (await import(join(ROOT, "scripts/sync-cli-reference.mjs"))) as { sitePage: (md: string) => string };
-  assert.equal(read("site/src/content/docs/reference/cli.md"), sitePage(cliMd), "run pnpm run docs:sync");
-});
-
-test("the README lists every command", () => {
-  const readme = read("README.md");
-  for (const c of commands) assert.ok(readme.includes(`\`${c.path}`), `README.md does not list ${c.path}`);
+  for (const usage of sections.keys()) assert.ok(real.has(usage), `${REFERENCE}: "${usage}" is not a command`);
 });
 
 test("every `orcanaut <command>` in the docs exists", () => {

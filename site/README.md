@@ -34,10 +34,10 @@ npm run build     # static site in dist/; fails on a broken link or #heading
 
 ## Keeping it in sync with the CLI
 
-`src/content/docs/reference/cli.md` is written from `docs/cli.md` by `pnpm run docs:sync` (in the
-repository root); edit `docs/cli.md`, not the copy. The CLI's tests fail while the copy differs, and
-while any page names an `orcanaut` command that does not exist. Installation copies text from
-`docs/installation.md`; change both together.
+This site is the only place for user documentation; `docs/` in the repository root keeps only
+developer docs. `src/content/docs/reference/cli.md` is the CLI reference itself: the CLI's tests
+fail while it misses a command or option, and while any page names an `orcanaut` command that does
+not exist.
 
 ## The API reference
 

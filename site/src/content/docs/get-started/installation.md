@@ -27,4 +27,4 @@ The CLI prints a one-time code; enter it at github.com/login/device. The token i
 
 ## Updating
 
-When the API needs a newer client, every command says which version to install.
+When the API needs a newer client, every command says which version to install. Update with `npm install -g orcanaut@latest`, or pull and rebuild from source.
