@@ -34,6 +34,7 @@ Every error has the same shape:
 | 402 | `budget_exceeded` | The eval or pack does not fit into the month's budget; `details` has the plan, the budgets, what was spent and held, and `renewsOn` |
 | 403 | `forbidden` | Not allowed: not an admin, a token without the permission, or a token limited to another project |
 | 403 | `free_org_limit` | This GitHub account already founded a Free organization |
+| 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `conflict` | It conflicts with the current state (a name taken, the last admin) |
 | 409 | `idempotency_conflict` | The `Idempotency-Key` was used with a different body |
