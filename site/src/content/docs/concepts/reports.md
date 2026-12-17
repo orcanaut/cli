@@ -1,12 +1,12 @@
 ---
 title: Reports
-description: What an eval's report shows, in the web app, the terminal and as JSON.
+description: What an eval's report shows, in Orcanaut Cloud, the terminal and as JSON.
 ---
 
 Every finished eval has a report. It answers three questions: what was compared, what the verdict
 is and why, and where the difference comes from.
 
-## In the web app
+## In Orcanaut Cloud
 
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
 [phases](/web/evals/):
@@ -35,7 +35,7 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The JSON has the schema `orcanaut.report/v1`, the same document the web app draws.
+The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut Cloud draws.
 
 ## Statistics
 

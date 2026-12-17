@@ -7,3 +7,6 @@
 /concepts/report-card/ /concepts/reports/ 301
 /concepts/statistics /concepts/reports/#statistics 301
 /concepts/statistics/ /concepts/reports/#statistics 301
+# The "Web app" section became "Orcanaut Cloud" (/web/ → /cloud/).
+/web /cloud/ 301
+/web/* /cloud/:splat 301

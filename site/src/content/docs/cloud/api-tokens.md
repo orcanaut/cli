@@ -1,6 +1,6 @@
 ---
 title: API tokens
-description: Tokens for CI and scripts, with a scope and permissions. Web only.
+description: Tokens for CI and scripts, with a scope and permissions. Cloud only.
 ---
 
 API tokens let CI and scripts use Orcanaut without a person signing in. **Settings → API tokens**

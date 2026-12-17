@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
-// The Orcanaut docs (Orcanaut Cloud, the web app, the CLI and the API): Starlight with the look of
+// The Orcanaut docs (Orcanaut Cloud, the CLI and the API): Starlight with the look of
 // the landing page (orcanaut/cloud web/DESIGN.md). Published at docs.orcanaut.com by
 // .github/workflows/site.yml; cli.orcanaut.com redirects here.
 export default defineConfig({
@@ -24,7 +24,7 @@ export default defineConfig({
 				starlightLinksValidator({ errorOnLocalLinks: false, exclude: ['/openapi/**', '/api/reference/**'] }),
 			],
 			title: 'Orcanaut',
-			description: 'Docs for Orcanaut: evals for coding agents on your own repository. Orcanaut Cloud, the web app, the CLI and the API. Measure before you merge.',
+			description: 'Docs for Orcanaut: evals for coding agents on your own repository. Orcanaut Cloud, the CLI and the API. Measure before you merge.',
 			logo: { light: './src/assets/orcanaut-mark.svg', dark: './src/assets/orcanaut-mark-dark.svg', alt: '' },
 			favicon: '/favicon.svg',
 			customCss: ['./src/styles/orcanaut.css'],
@@ -72,18 +72,18 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Web app',
+					label: 'Cloud',
 					items: [
-						{ label: 'Overview', slug: 'web' },
-						{ label: 'Projects', slug: 'web/projects' },
-						{ label: 'Skills', slug: 'web/skills' },
-						{ label: 'Evals', slug: 'web/evals' },
-						{ label: 'Stats', slug: 'web/stats' },
-						{ label: 'General settings', slug: 'web/settings' },
-						{ label: 'Members', slug: 'web/members' },
-						{ label: 'Connections', slug: 'web/connections' },
-						{ label: 'API tokens', slug: 'web/api-tokens' },
-						{ label: 'Billing', slug: 'web/billing' },
+						{ label: 'Overview', slug: 'cloud' },
+						{ label: 'Projects', slug: 'cloud/projects' },
+						{ label: 'Skills', slug: 'cloud/skills' },
+						{ label: 'Evals', slug: 'cloud/evals' },
+						{ label: 'Stats', slug: 'cloud/stats' },
+						{ label: 'General settings', slug: 'cloud/settings' },
+						{ label: 'Members', slug: 'cloud/members' },
+						{ label: 'Connections', slug: 'cloud/connections' },
+						{ label: 'API tokens', slug: 'cloud/api-tokens' },
+						{ label: 'Billing', slug: 'cloud/billing' },
 					],
 				},
 				{

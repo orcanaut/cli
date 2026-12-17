@@ -24,8 +24,8 @@ so you need no `org use`.
 
 ### `orcanaut logout`
 
-Revoke the token on the server and delete it locally. API tokens (`ORCANAUT_TOKEN`) are revoked on
-the web.
+Revoke the token on the server and delete it locally. API tokens (`ORCANAUT_TOKEN`) are revoked in
+Orcanaut Cloud.
 
 ### `orcanaut whoami`
 
@@ -46,7 +46,7 @@ Your organizations with your role; `*` marks the one in use.
 
 A project is one test repository with its settings (eval budget, thresholds of the gate, the
 agent). Every organization starts with a project `default` without a repository. Projects are
-created on the web, where you pick the repository the Orcanaut GitHub App can see
+created in Orcanaut Cloud, where you pick the repository the Orcanaut GitHub App can see
 (`https://cloud.orcanaut.com/<org>/projects`); the CLI lists them, runs their repo check and links
 an existing project to a repository.
 
@@ -72,8 +72,8 @@ is well, 3 when something is missing, 4 when the check could not run.
 
 Link an existing project to a repository (the default project starts without one) or point it at
 another; its eval history stays and a new repo check is queued. The repository is this folder's
-`git remote origin` on GitHub unless named. The Orcanaut GitHub App must see it: install the app on
-the web (`https://cloud.orcanaut.com/<org>/settings/connections`).
+`git remote origin` on GitHub unless named. The Orcanaut GitHub App must see it: install the app in
+Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/settings/connections`).
 
 | Option | Meaning |
 |---|---|
@@ -97,7 +97,7 @@ a dotted key with its value, with the settings version on stderr. With a key, on
 
 ### `orcanaut project settings set <key> <value>`
 
-Set one key and save the settings as a new version (the history stays on the web). The value is
+Set one key and save the settings as a new version (the history stays in the cloud). The value is
 read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
 again. `evalBudgetUsd` (or `budget`) sets the eval budget in US dollars instead, which every eval
@@ -130,9 +130,9 @@ evalBudgetUsd` clears the eval budget.
 |---|---|
 | `--project <name>` | The project (default: as for `project check`) |
 
-## Organization administration (on the web)
+## Organization administration (in Orcanaut Cloud)
 
-The CLI is for working with skills and evals. The organization is administered on the web, in its
+The CLI is for working with skills and evals. The organization is administered in Orcanaut Cloud, in its
 settings; the CLI has no commands for it:
 
 | Task | Where |
@@ -263,8 +263,8 @@ previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every task of the current pack in sandboxes, checks the work with the tests
 and lets the gate decide PASS, FAIL or INCONCLUSIVE. Without a pack the eval makes one first,
-within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval on
-the web, and returns.
+within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval in
+Orcanaut Cloud, and returns.
 
 The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier
 runs of the skill on the project (else of the organization, else a cautious default), plus the task
@@ -330,7 +330,7 @@ none).
 
 The report of the latest finished eval of the skill (or of that version): what was compared, the
 verdict with its reasons, success rate and tokens per verified task for each version, and the link
-to the full report on the web (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
+to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 | Option | Meaning |
 |---|---|
@@ -365,7 +365,7 @@ sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it ans
 
 ## CI
 
-Create an API token on the web: Settings → API tokens
+Create an API token in Orcanaut Cloud: Settings → API tokens
 (`https://cloud.orcanaut.com/<org>/settings/tokens`, admins). Its value is shown once. A token
 belongs to one project by default and carries permissions: `skills:push` to push, `evals:start`
 and `evals:read` to run and follow evals. Store it as a CI secret and set the organization:

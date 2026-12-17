@@ -11,7 +11,7 @@ INCONCLUSIVE.
 
 You use Orcanaut in two places:
 
-- **The web app** at [cloud.orcanaut.com](https://cloud.orcanaut.com/): sign in, connect GitHub,
+- **Orcanaut Cloud** at [cloud.orcanaut.com](https://cloud.orcanaut.com/): sign in, connect GitHub,
   create projects, start evals, read reports, and administer the organization (members, API
   tokens, connections, billing).
 - **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. It

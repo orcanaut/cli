@@ -12,9 +12,9 @@ Authorization: Bearer orc_…
 | Token | Starts with | Where it comes from | Acts as |
 |---|---|---|---|
 | **User token** | `orc_u_` | `orcanaut login` (GitHub device flow) | You, in every organization you belong to |
-| **API token** | `orc_` | Web app, [Settings → API tokens](/web/api-tokens/) | Itself: one organization, one project or all, only its permissions |
+| **API token** | `orc_` | Orcanaut Cloud, [Settings → API tokens](/cloud/api-tokens/) | Itself: one organization, one project or all, only its permissions |
 
-The web app uses a session cookie instead, set by the GitHub sign-in.
+Orcanaut Cloud uses a session cookie instead, set by the GitHub sign-in.
 
 ## Permissions of API tokens
 

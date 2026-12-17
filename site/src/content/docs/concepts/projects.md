@@ -15,8 +15,8 @@ An admin can make another project the default in **Settings → General**.
 
 ## Creating a project
 
-Projects are created in the web app: **Projects → Add project**, then pick a repository the
-Orcanaut GitHub App can read (see [Connections](/web/connections/)). The CLI lists projects and can
+Projects are created in Orcanaut Cloud: **Projects → Add project**, then pick a repository the
+Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
 ## What a project needs before an eval
@@ -33,7 +33,7 @@ settings are valid and `tests.command` is set, and lists what is missing.
 ## Settings
 
 The project's settings are a JSON document, saved as a new **version** on every change; each eval
-records the version it used, and the history stays in the web app. Common keys:
+records the version it used, and the history stays in the cloud. Common keys:
 
 | Key | Meaning |
 |---|---|
@@ -45,5 +45,5 @@ records the version it used, and the history stays in the web app. Common keys:
 | `gate` | The gate rules: `success.maxDrop` and `costPerRun.maxIncreasePct`; see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
-Edit them in the project's **Settings** in the web app, or with `orcanaut project settings`. The
+Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. The
 full list is in the [CLI reference](/reference/cli/#orcanaut-project-settings-set-key-value).

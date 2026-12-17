@@ -1,6 +1,6 @@
 # Orcanaut docs site
 
-The public documentation of Orcanaut (Orcanaut Cloud, the web app at cloud.orcanaut.com, the CLI
+The public documentation of Orcanaut (Orcanaut Cloud at cloud.orcanaut.com, the CLI
 and the API at api.orcanaut.com), built with [Starlight](https://starlight.astro.build) (Astro) and
 published at **https://docs.orcanaut.com** by [`.github/workflows/site.yml`](../.github/workflows/site.yml)
 on every push to `main` that changes `site/` (Cloudflare Pages project `orcanaut-cli`).

@@ -27,4 +27,4 @@ orcanaut report db-migrations
 `orcanaut --help` and `orcanaut <command> --help` print the same options.
 
 Members, API tokens, GitHub connections, billing and new projects are managed in the
-[web app](/web/), not in the CLI.
+[Orcanaut Cloud](/cloud/), not in the CLI.
