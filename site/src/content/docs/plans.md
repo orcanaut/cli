@@ -4,13 +4,13 @@ description: Free, Individual, Team and Enterprise; included usage, budgets and 
 ---
 
 Plans are per **organization**, not per member. Every plan includes usage: the runs of evals and
-task packs (the agent's model tokens and sandbox time). A paid subscription includes usage up to 50%
-of its price.
+task packs (the agent's model tokens and sandbox time).
+
+**Pricing: coming soon.**
 
 |  | Free | Individual | Team | Enterprise |
 |---|---|---|---|---|
-| Price | $0 | $20 / month | $100 / month per organization | $1,000–$3,000 / month, by scope (for example on-premises, your own E2B sandboxes or VPC, SSO) |
-| Usage included per month | $5, per GitHub account | Up to $10 | Up to $50 | By agreement |
+| Price and included usage | Pricing: coming soon | Pricing: coming soon | Pricing: coming soon | Pricing: coming soon |
 | Beyond the included usage | Evals stop until next month | Buy more credits, or use your own Anthropic key | Buy more credits, or use your own Anthropic key | Your own key, your own sandbox infrastructure or VPC |
 | Your own Anthropic key | No | Yes | Yes | Yes |
 | Projects | 1 | Unlimited | Unlimited | Unlimited |
@@ -22,10 +22,8 @@ of its price.
 | CI and API tokens | No | Yes | Yes | Yes |
 | SSO, audit log, SLA | No | No | No | Yes |
 
-Prices are in US dollars, excluding tax.
-
-**Free usage belongs to your GitHub account**, not to an organization: the $5 a month are shared by
-every Free organization you founded, and a GitHub account can found one Free organization.
+**Free usage belongs to your GitHub account**, not to an organization: it is shared by every Free
+organization you founded, and a GitHub account can found one Free organization.
 
 Included usage renews on the first day of each month; unused usage does not carry over.
 
