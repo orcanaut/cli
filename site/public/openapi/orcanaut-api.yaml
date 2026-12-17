@@ -110,7 +110,7 @@ paths:
       tags:
         - auth
       security: []
-      summary: CLI sign-in (`orcanaut login`), step 1 — start a device flow
+      summary: CLI sign-in (orcanaut login), step 1 — start a device flow
       description: |
         The API starts GitHub's device flow for the Orcanaut GitHub App (`POST https://github.com/login/device/code`)
         and returns its user code; the GitHub device code stays on the server, the CLI gets an Orcanaut
@@ -337,7 +337,7 @@ paths:
     get:
       tags:
         - me
-      summary: Current user and their organizations (for `org use` and the web switcher)
+      summary: Current user and their organizations (for org use and the web switcher)
       description: |
         A user who signs in (web or CLI) while in no organization gets one at once: named after
         their GitHub login (lowercase, other characters as `-`, then `-2`, `-3`, … when taken),
@@ -645,7 +645,7 @@ paths:
     post:
       tags:
         - connections
-      summary: Start `connect github` — get the install URL (admins)
+      summary: Start connect github — get the install URL (admins)
       description: |
         Returns `https://github.com/apps/<app>/installations/new` with a one-time `state` bound to the
         user and org. The CLI opens it in the browser and polls `GET /connections` until a new
@@ -693,7 +693,7 @@ paths:
     delete:
       tags:
         - connections
-      summary: Forget the connection in Orcanaut (admins; uninstalling stays on GitHub); it becomes `deleted` and its projects `connection lost`
+      summary: Forget the connection in Orcanaut (admins; uninstalling stays on GitHub); it becomes deleted and its projects connection lost
       responses:
         "204":
           description: Removed
@@ -707,7 +707,7 @@ paths:
     get:
       tags:
         - connections
-      summary: Repos reachable through all installations (picker for `project add` and the web)
+      summary: Repos reachable through all installations (picker for project add and the web)
       parameters:
         - name: q
           in: query
@@ -729,7 +729,7 @@ paths:
     get:
       tags:
         - projects
-      summary: "`project list` (with the latest check); `?repo=owner/repo` finds the project of the current git remote"
+      summary: project list (with the latest check); ?repo=owner/repo finds the project of the current git remote
       parameters:
         - name: repo
           in: query
@@ -748,7 +748,7 @@ paths:
     post:
       tags:
         - projects
-      summary: "`project add [<name>] [--repo owner/repo]` — create and start a check"
+      summary: project add [<name>] [--repo owner/repo] — create and start a check
       description: |
         The repo must be in one of the org's installations (else `422 repo_not_in_installation`
         with the installations' settings links in `details.settingsUrls`); no active connection at all is
@@ -837,7 +837,7 @@ paths:
     put:
       tags:
         - projects
-      summary: "`project repo set <owner/repo> --project <name>` — connect or swap the repo; eval history stays"
+      summary: project repo set <owner/repo> --project <name> — connect or swap the repo; eval history stays
       description: Same repo checks as `POST …/projects`; a repo another project uses is `409 conflict`. Sets `repoStatus` to `ok` and queues a check.
       requestBody:
         required: true
@@ -871,7 +871,7 @@ paths:
     post:
       tags:
         - projects
-      summary: "`project check` — run the repo check again"
+      summary: project check — run the repo check again
       responses:
         "202":
           description: Queued
@@ -900,7 +900,7 @@ paths:
     get:
       tags:
         - projects
-      summary: A check (poll until `done` or `error`)
+      summary: A check (poll until done or error)
       responses:
         "200":
           description: Check
@@ -1009,7 +1009,7 @@ paths:
     get:
       tags:
         - skills
-      summary: Skills of the organization (latest version each); `?project=` = skills assigned to a project (project page), `?project=none` = unassigned
+      summary: Skills of the organization (latest version each); ?project= = skills assigned to a project (project page), ?project=none = unassigned
       parameters:
         - name: project
           in: query
@@ -1051,7 +1051,7 @@ paths:
     put:
       tags:
         - skills
-      summary: "`skill assign <skill> --project p` — assign or move the skill to a project"
+      summary: skill assign <skill> --project p — assign or move the skill to a project
       description: |
         A skill belongs to at most one project. Assigning an assigned skill moves it: evals already
         run stay with the project they ran on (an eval keeps its project); new evals run on the new
@@ -1079,7 +1079,7 @@ paths:
     delete:
       tags:
         - skills
-      summary: "`skill unassign <skill>` — the skill stays in the registry without a project (users only)"
+      summary: skill unassign <skill> — the skill stays in the registry without a project (users only)
       responses:
         "200":
           description: Unassigned
@@ -1096,7 +1096,7 @@ paths:
     get:
       tags:
         - evals
-      summary: Evals of the skill, newest first, on whatever project each ran (`status <skill>`, skill page)
+      summary: Evals of the skill, newest first, on whatever project each ran (status <skill>, skill page)
       parameters:
         - name: version
           in: query
@@ -1118,7 +1118,7 @@ paths:
     post:
       tags:
         - evals
-      summary: "`eval <skill> [--version] [--against]` — run the skill on the project it is assigned to"
+      summary: eval <skill> [--version] [--against] — run the skill on the project it is assigned to
       description: |
         One eval = one skill version × baseline × the skill's project. Started from the
         skill, not from the project, because the skill determines the project: the CLI command has
@@ -1207,7 +1207,7 @@ paths:
     post:
       tags:
         - skills
-      summary: "`push`, step 1 — is this content already a version?"
+      summary: push, step 1 — is this content already a version?
       description: The CLI computes the SHA-256 of the folder (`hashPath`) and asks before uploading.
       requestBody:
         required: true
@@ -1263,7 +1263,7 @@ paths:
     post:
       tags:
         - skills
-      summary: "`push`, step 2 — upload the tarball"
+      summary: push, step 2 — upload the tarball
       description: |
         Body is the gzipped tar of the skill folder, sent directly, at most 10 MB
         compressed and 50 MB unpacked, otherwise `413 payload_too_large`. The server unpacks it, recomputes the
@@ -1342,7 +1342,7 @@ paths:
     get:
       tags:
         - skills
-      summary: "`pull` — download the tarball"
+      summary: pull — download the tarball
       responses:
         "200":
           description: Tarball; `X-Content-SHA256` carries the hash
@@ -1363,7 +1363,7 @@ paths:
     get:
       tags:
         - skills
-      summary: Files of a version, read from its tarball (web version view, `skill show`)
+      summary: Files of a version, read from its tarball (web version view, skill show)
       description: SKILL.md first, then by path. A file is binary when it has a NUL byte in its first 8000 bytes or is not valid UTF-8.
       responses:
         "200":
@@ -1411,7 +1411,7 @@ paths:
     get:
       tags:
         - skills
-      summary: Unified diff per file between two versions of the skill (web compare view, `skill diff`)
+      summary: Unified diff per file between two versions of the skill (web compare view, skill diff)
       description: |
         Only changed files are listed; `unchanged` counts the rest. `from` may be newer than `to`.
         A binary file, one over 512 KB or one whose edit is longer than 5000 lines has no patch (`omitted`).
@@ -1450,7 +1450,7 @@ paths:
     get:
       tags:
         - packs
-      summary: The project's task packs, newest first, the current one of each skill marked (`current`)
+      summary: The project's task packs, newest first, the current one of each skill marked (current)
       parameters:
         - name: skill
           in: query
@@ -1760,7 +1760,7 @@ paths:
     get:
       tags:
         - evals
-      summary: Progress stream (SSE); `eval --wait` and the web use it
+      summary: Progress stream (SSE); eval --wait and the web use it
       description: |
         `text/event-stream`. Events: `status` (data = `Eval`), `progress` (data = `EvalProgress`),
         `done` (data = final `Eval`, then the server closes). Each event has an `id`; reconnect with
@@ -1792,7 +1792,7 @@ paths:
     get:
       tags:
         - evals
-      summary: The report (`orcanaut.report/v1`)
+      summary: The report (orcanaut.report/v1)
       responses:
         "200":
           description: Report
@@ -1813,7 +1813,7 @@ paths:
     post:
       tags:
         - evals
-      summary: Cancel (sets `cancelRequested` and `cancelled`, cancels the job execution and the pack the eval was making; terminal evals → 409)
+      summary: Cancel (sets cancelRequested and cancelled, cancels the job execution and the pack the eval was making; terminal evals → 409)
       responses:
         "202":
           description: Cancel requested
@@ -1881,7 +1881,7 @@ paths:
     get:
       tags:
         - stats
-      summary: Statistics of evals over the last `days` (organization by project, or a project by skill)
+      summary: Statistics of evals over the last days (organization by project, or a project by skill)
       description: |
         Counts the evals created in the last `days` UTC days (today included). For the totals and for
         each group: evals, how many are active (queued, building, running), done, errors and
