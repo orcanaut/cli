@@ -27,8 +27,6 @@ export default defineConfig({
 			description: 'Docs for Orcanaut: evals for coding agents on your own repository. Orcanaut Cloud, the web app, the CLI and the API. Measure before you merge.',
 			logo: { light: './src/assets/orcanaut-mark.svg', dark: './src/assets/orcanaut-mark-dark.svg', alt: '' },
 			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'Orcanaut CLI on GitHub', href: 'https://github.com/orcanaut/cli' }],
-			editLink: { baseUrl: 'https://github.com/orcanaut/cli/edit/main/site/' },
 			customCss: ['./src/styles/orcanaut.css'],
 			head: [
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
