@@ -9,7 +9,7 @@ is and why, and where the difference comes from.
 ## In Orcanaut Cloud
 
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
-[phases](/web/evals/):
+[phases](/cloud/evals/):
 
 - **Task success rate**: previous → new and the change in points (66 % → 72 % is +6 points), with
   the [gate](/concepts/gate/) under it.

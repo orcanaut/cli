@@ -30,7 +30,7 @@ runs never reached the agent (infrastructure errors) is **invalid**.
 ## Set it
 
 The gate has no form. Add a `"gate"` block to the project's settings JSON (the project's
-**Settings → Settings (JSON)** in the web app, then **Save new version**):
+**Settings → Settings (JSON)** in Orcanaut Cloud, then **Save new version**):
 
 ```json
 {
