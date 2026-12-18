@@ -106,14 +106,14 @@
         "budget": 3,
         "target": 4,
         "difficulty": {
-          "easy": 0.2,
-          "medium": 0.4,
-          "hard": 0.4
+          "easy": 20,
+          "medium": 40,
+          "hard": 40
         },
         "calibration": {
           "runs": 2,
-          "min": 0.2,
-          "max": 0.8,
+          "min": 20,
+          "max": 80,
           "rounds": 1
         }
       }
@@ -160,7 +160,7 @@
           "id": "better",
           "metric": "resolved",
           "test": "superiority",
-          "minEffect": 0.1
+          "minEffect": 10
         },
         {
           "id": "cheap",
@@ -168,9 +168,47 @@
             "passHatK": 3
           },
           "test": "threshold",
-          "atLeast": 0.5
+          "atLeast": 50
         }
       ]
+    },
+    {
+      "questions": [
+        {
+          "id": "fewer-tokens",
+          "metric": "tokens",
+          "test": "superiority",
+          "minEffect": 10
+        },
+        {
+          "id": "short",
+          "metric": "time",
+          "test": "threshold",
+          "atMost": 600
+        },
+        {
+          "id": "tokens-diff",
+          "metric": "tokens",
+          "compare": "diff",
+          "test": "non-inferiority",
+          "margin": 5000
+        }
+      ]
+    },
+    {
+      "packs": {
+        "ef-migrations": {
+          "difficulty": {
+            "easy": 0,
+            "medium": 50,
+            "hard": 50
+          },
+          "calibration": {
+            "min": 0,
+            "max": 100
+          }
+        }
+      }
     }
   ],
   "invalid": [
@@ -392,23 +430,30 @@
           "minConformance": 120
         }
       }
+    },
+    {
+      "packs": {
+        "calibration": {
+          "min": 120
+        }
+      }
     }
   ],
   "zodOnly": [
     {
       "packs": {
         "difficulty": {
-          "easy": 0.5,
-          "medium": 0.5,
-          "hard": 0.5
+          "easy": 50,
+          "medium": 50,
+          "hard": 50
         }
       }
     },
     {
       "packs": {
         "calibration": {
-          "min": 0.9,
-          "max": 0.1
+          "min": 90,
+          "max": 10
         }
       }
     },
@@ -432,6 +477,33 @@
       "tests": {
         "command": "   "
       }
+    },
+    {
+      "packs": {
+        "calibration": {
+          "min": 0.2,
+          "max": 0.8
+        }
+      }
+    },
+    {
+      "packs": {
+        "difficulty": {
+          "easy": 0.2,
+          "medium": 0.4,
+          "hard": 0.4
+        }
+      }
+    },
+    {
+      "questions": [
+        {
+          "id": "q",
+          "metric": "resolved",
+          "test": "superiority",
+          "minEffect": 0.1
+        }
+      ]
     }
   ]
 }

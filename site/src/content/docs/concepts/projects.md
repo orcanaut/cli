@@ -49,7 +49,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Free 2 vCPU / 4 GB, Individual, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
-| `packs.difficulty` | The mix of easy, medium and hard tasks |
+| `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
 | `gate` | The gate rules in percent: `success.maxDrop` (points) and `costPerRun.maxIncrease` (%); see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |

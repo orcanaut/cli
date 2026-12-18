@@ -32,7 +32,10 @@ JSON Schema aware editors), and check a file before saving it with
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
 (`packs.budget: 3` is $3), sandbox memory in GB (`environment.resources.memory: 8`), and every gate and analysis
 rate in percent: `gate.success.maxDrop: 5` lets the success rate drop by at most 5 percentage points,
-`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20 %.
+`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20 %. No setting is a share (0 to 1): the
+calibration band (`packs.calibration.min: 20`), the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`, adding
+up to 100) and a question's limits for a rate or a relative change (`minEffect: 10`) are percent too; a value
+between 0 and 1 there is refused as a share, with the percent named.
 
 **Schema v2 (18 Dec 2026)** renamed the keys that carried a unit; the API refuses the old names with the new one named
 (`packs.budgetUsd: unknown key: renamed in settings v2; use packs.budget (USD)`). Stored settings were converted.
@@ -47,6 +50,9 @@ rate in percent: `gate.success.maxDrop: 5` lets the success rate drop by at most
 | `gate.maxInfraErrorRate`, `gate.floor.successRate` | the same | percent (0.1 → 10) |
 | `thresholds.analysis.maxInfraErrorRate`, `thresholds.analysis.maxArmImbalance` | the same | percent (0.05 → 5) |
 | `review.gate.minConformance` | the same | percent (0.8 → 80) |
+| `packs.calibration.min`, `packs.calibration.max` (also per skill) | the same | percent (0.2 → 20) |
+| `packs.difficulty.easy`, `.medium`, `.hard` (also per skill) | the same | percent, adding up to 100 (0.4 → 40) |
+| `questions[].minEffect`, `margin`, `atLeast`, `atMost` of a rate or a relative change | the same | percent (0.1 → 10); tokens, seconds and steps stay in their units |
 | the project's `evalBudgetUsd` | `evalBudget` | USD (same number) |
 
 The v1 schema stays published at https://docs.orcanaut.com/schemas/project-settings-v1.json for reference.
@@ -100,7 +106,7 @@ was strict keep running without their unknown keys; the next save must remove th
 | `thresholds.analysis.minTasks` | integer (≥ 2) |  | Fewer valid tasks make the result inconclusive (a count). |
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100). |
 | `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | Largest difference in the share of valid runs between the versions, in percentage points (0 to 100). |
-| `questions` | array of object |  | Pre-registered hypotheses an eval answers (yes, no, inconclusive). |
+| `questions` | array of object |  | Pre-registered hypotheses an eval answers (yes, no, inconclusive). Limits of a rate (resolved, pass^k, a check, a skill used) and of a relative change (compare ratio) are in percent, e.g. minEffect 10 for 10 points or 10 %; tokens, time (seconds) and steps compared as a difference or one version's value are in their own units. |
 | `questions[].id` | string (pattern `^[a-z0-9][a-z0-9-]*$`) |  |  |
 | `questions[].ask` | string |  |  |
 | `questions[].role` | `"primary"`, `"secondary"`, `"guardrail"`, `"diagnostic"` |  |  |
@@ -133,26 +139,26 @@ was strict keep running without their unknown keys; the next save must remove th
 | `packs` | object |  | How task packs are made: for every skill, and per skill under the skill's name. |
 | `packs.budget` | number (≥ 1, ≤ 5) | USD | The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5). |
 | `packs.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 10). |
-| `packs.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only. |
-| `packs.difficulty.easy` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of easy tasks (0 to 1). |
-| `packs.difficulty.medium` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of medium tasks (0 to 1). |
-| `packs.difficulty.hard` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of hard tasks (0 to 1). |
+| `packs.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
+| `packs.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
+| `packs.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
+| `packs.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
 | `packs.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only. |
 | `packs.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `packs.calibration.min` | number (≥ 0, ≤ 1) | share (0 to 1) | Tasks solved less often than this share are too hard (0 to 1, default 0.2). |
-| `packs.calibration.max` | number (≥ 0, ≤ 1) | share (0 to 1) | Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8). |
+| `packs.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20). |
+| `packs.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `packs.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
 | `packs.<skill>` | object |  | Pack settings of one skill (the key is the skill's name); over the ones for every skill. |
 | `packs.<skill>.dir` | string |  | The skill's pack folder in the repository (pack.yaml and one folder per task); evals import it instead of generating a pack. |
 | `packs.<skill>.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 10). |
-| `packs.<skill>.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only. |
-| `packs.<skill>.difficulty.easy` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of easy tasks (0 to 1). |
-| `packs.<skill>.difficulty.medium` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of medium tasks (0 to 1). |
-| `packs.<skill>.difficulty.hard` | number (≥ 0, ≤ 1) | share (0 to 1) | Share of hard tasks (0 to 1). |
+| `packs.<skill>.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
+| `packs.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
+| `packs.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
+| `packs.<skill>.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
 | `packs.<skill>.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only. |
 | `packs.<skill>.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `packs.<skill>.calibration.min` | number (≥ 0, ≤ 1) | share (0 to 1) | Tasks solved less often than this share are too hard (0 to 1, default 0.2). |
-| `packs.<skill>.calibration.max` | number (≥ 0, ≤ 1) | share (0 to 1) | Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8). |
+| `packs.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20). |
+| `packs.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `packs.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
 | `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI review off (default on). |

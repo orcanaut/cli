@@ -336,8 +336,6 @@
       "additionalProperties": false
     },
     "questions": {
-      "title": "Questions",
-      "description": "Pre-registered hypotheses an eval answers (yes, no, inconclusive).",
       "type": "array",
       "items": {
         "type": "object",
@@ -476,7 +474,9 @@
           "test"
         ],
         "additionalProperties": false
-      }
+      },
+      "title": "Questions",
+      "description": "Pre-registered hypotheses an eval answers (yes, no, inconclusive). Limits of a rate (resolved, pass^k, a check, a skill used) and of a relative change (compare ratio) are in percent, e.g. minEffect 10 for 10 points or 10 %; tokens, time (seconds) and steps compared as a difference or one version's value are in their own units."
     },
     "tests": {
       "type": "object",
@@ -626,20 +626,23 @@
             "easy": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of easy tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Easy (%)",
+              "description": "Share of easy tasks, in percent (0 to 100)."
             },
             "medium": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of medium tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Medium (%)",
+              "description": "Share of medium tasks, in percent (0 to 100)."
             },
             "hard": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of hard tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Hard (%)",
+              "description": "Share of hard tasks, in percent (0 to 100)."
             }
           },
           "required": [
@@ -649,7 +652,7 @@
           ],
           "additionalProperties": false,
           "title": "Difficulty mix",
-          "description": "Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only."
+          "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
         },
         "calibration": {
           "anyOf": [
@@ -669,18 +672,18 @@
                   "maximum": 10
                 },
                 "min": {
-                  "title": "Lowest solve rate",
-                  "description": "Tasks solved less often than this share are too hard (0 to 1, default 0.2).",
+                  "title": "Lowest solve rate (%)",
+                  "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 100
                 },
                 "max": {
-                  "title": "Highest solve rate",
-                  "description": "Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8).",
+                  "title": "Highest solve rate (%)",
+                  "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 100
                 },
                 "rounds": {
                   "title": "Replacement rounds",
@@ -718,20 +721,23 @@
               "easy": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of easy tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Easy (%)",
+                "description": "Share of easy tasks, in percent (0 to 100)."
               },
               "medium": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of medium tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Medium (%)",
+                "description": "Share of medium tasks, in percent (0 to 100)."
               },
               "hard": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of hard tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Hard (%)",
+                "description": "Share of hard tasks, in percent (0 to 100)."
               }
             },
             "required": [
@@ -741,7 +747,7 @@
             ],
             "additionalProperties": false,
             "title": "Difficulty mix",
-            "description": "Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only."
+            "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
           },
           "calibration": {
             "anyOf": [
@@ -761,18 +767,18 @@
                     "maximum": 10
                   },
                   "min": {
-                    "title": "Lowest solve rate",
-                    "description": "Tasks solved less often than this share are too hard (0 to 1, default 0.2).",
+                    "title": "Lowest solve rate (%)",
+                    "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1
+                    "maximum": 100
                   },
                   "max": {
-                    "title": "Highest solve rate",
-                    "description": "Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8).",
+                    "title": "Highest solve rate (%)",
+                    "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1
+                    "maximum": 100
                   },
                   "rounds": {
                     "title": "Replacement rounds",
@@ -905,6 +911,6 @@
   },
   "additionalProperties": false,
   "title": "Orcanaut project settings",
-  "description": "Settings of an Orcanaut Cloud project (v2). Unknown keys are refused. Units are in the descriptions, never in a key's name: budgets in USD, memory in GB, gate rates and drops in percent.",
+  "description": "Settings of an Orcanaut Cloud project (v2). Unknown keys are refused. Units are in the descriptions, never in a key's name: budgets in USD, memory in GB, every rate, share and drop in percent.",
   "x-orcanaut-settings-version": 2
 }
