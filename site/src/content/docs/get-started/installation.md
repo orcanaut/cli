@@ -1,21 +1,32 @@
 ---
 title: Installation
-description: Install the Orcanaut CLI and sign in.
+description: Install the Orcanaut CLI from npm, sign in, pin and update its version.
 ---
 
-The CLI needs only Node.js 22 or later. Evals run in Orcanaut Cloud, so there is nothing else to install.
+The CLI is the npm package [`orcanaut`](https://www.npmjs.com/package/orcanaut). It needs only
+Node.js 22 or later: evals run in Orcanaut Cloud, so there is no Docker, Python or model key to
+install.
 
-## From source
+## Install
 
-The package is not on npm yet:
+Install it globally:
 
 ```sh
-git clone https://github.com/orcanaut/cli.git && cd cli
-pnpm install && pnpm build
-pnpm run link               # an `orcanaut` launcher in ~/.local/bin
+npm install -g orcanaut
+orcanaut --version
 ```
 
-Once it is published: `npm install -g orcanaut`, or `npx orcanaut <command>`.
+Or run it without installing; `npx` downloads the package on first use:
+
+```sh
+npx orcanaut --help
+npx orcanaut push ./skills/db-migrations
+```
+
+pnpm, Yarn and Bun work too: `pnpm add -g orcanaut`, `yarn global add orcanaut`, `bun add -g orcanaut`.
+
+To use it in one repository only, add it as a dev dependency (`npm install -D orcanaut`) and run
+`npx orcanaut …` there; everyone on the team then gets the same version.
 
 ## Sign in
 
@@ -25,6 +36,31 @@ orcanaut login
 
 The CLI prints a one-time code; enter it at github.com/login/device. The token is stored in `~/.config/orcanaut/credentials.json`, readable only by you. More in [Sign in](/cli/sign-in/). In CI use an API token instead: see [CI and GitHub Actions](/guides/ci/).
 
+## Versions
+
+The CLI follows [semantic versioning](https://semver.org/). Before 1.0, a minor release (0.1 to
+0.2) may change commands or output; a patch release only fixes things. Every release is listed in
+the [changelog](/changelog/).
+
+- `orcanaut --version` prints the installed version.
+- `npm view orcanaut@latest version` prints the latest published one.
+- Pin a version where it matters, for example in CI: `npx orcanaut@0.1.0 eval db-migrations --wait`,
+  or an exact version in your `devDependencies`.
+
 ## Updating
 
-When the API needs a newer client, every command says which version to install. Update with `npm install -g orcanaut@latest`, or pull and rebuild from source.
+```sh
+npm install -g orcanaut@latest
+```
+
+`npx orcanaut` uses the latest version unless you pin one. When the API needs a newer client, every
+command fails with exit code 3 and says which version to install.
+
+## Uninstall
+
+```sh
+npm uninstall -g orcanaut
+rm -rf ~/.config/orcanaut    # optional: your settings and stored token
+```
+
+Run `orcanaut logout` first to revoke the stored token.

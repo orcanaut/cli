@@ -1,28 +1,55 @@
 {
   "name": "orcanaut",
   "version": "0.0.0",
-  "description": "Command line client for Orcanaut Cloud: push skills, run evals in the cloud, read verdicts and reports",
-  "license": "Apache-2.0",
+  "description": "Command line client for Orcanaut Cloud: push skills, run evals of coding agents in the cloud, read verdicts and reports",
+  "keywords": [
+    "orcanaut",
+    "evals",
+    "eval",
+    "coding-agents",
+    "agent-skills",
+    "skills",
+    "claude-code",
+    "codex",
+    "llm",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Orcanaut",
   "homepage": "https://docs.orcanaut.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/orcanaut/cli.git",
     "directory": "packages/orcanaut"
   },
+  "bugs": {
+    "url": "https://github.com/orcanaut/cli/issues",
+    "email": "info@orcanaut.com"
+  },
   "type": "module",
   "bin": {
-    "orcanaut": "./dist/index.js"
+    "orcanaut": "dist/index.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "!dist/**/*.test.*",
-    "!dist/test"
+    "!dist/test",
+    "!dist/**/*.map",
+    "!dist/**/*.d.ts"
   ],
   "engines": {
     "node": ">=22"
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
-    "build": "tsc -p .",
+    "build": "node ../../scripts/clean.mjs dist && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build",
     "test": "tsc -p . && node ../../scripts/test.mjs --test-timeout=30000 dist/*.test.js"
   },
   "dependencies": {

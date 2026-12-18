@@ -1,0 +1,118 @@
+# Releases the `orcanaut` package with changesets (see CONTRIBUTING.md, "Releases").
+#
+# On every push to main:
+# - pending changesets (.changeset/*.md) → the "version" job opens or updates the
+#   "chore: version packages" pull request (version bump + packages/orcanaut/CHANGELOG.md);
+# - no pending changesets and a version that is not on npm yet (that pull request was merged)
+#   → the "publish" job runs `changeset publish`: npm publish, git tag orcanaut@<version>, GitHub release.
+#
+# The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
+# App token with contents and pull requests write on this repository): the enterprise does not let
+# GITHUB_TOKEN create pull requests, and a pull request opened with GITHUB_TOKEN would not run CI.
+# Without the secret the version job is skipped with a notice; `pnpm version-packages` locally does
+# the same in a normal pull request.
+#
+# Publishing is off until the repository variable NPM_PUBLISH_ENABLED is "true". It uses npm trusted
+# publishing (OIDC, no stored token): npm must trust this workflow (release.yml) and the GitHub
+# environment "npm". If the secret NPM_TOKEN is set, it is the fallback credential.
+# npm adds provenance on its own when the repository is public; it cannot for a private one.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  select:
+    if: github.repository == 'orcanaut/cli'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      has-pr-token: ${{ steps.token.outputs.has }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # "version" (changesets pending), "publish" (a version not on npm yet) or "none"
+      - id: mode
+        uses: changesets/action/select-mode@v2
+      - id: token
+        env:
+          HAS: ${{ secrets.RELEASE_PR_TOKEN != '' }}
+          MODE: ${{ steps.mode.outputs.mode }}
+          PUBLISH: ${{ vars.NPM_PUBLISH_ENABLED }}
+        run: |
+          echo "has=$HAS" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = version ] && [ "$HAS" != true ]; then
+            echo "::notice::Pending changesets, but no RELEASE_PR_TOKEN secret: the version pull request is not opened (see release.yml)."
+          fi
+          if [ "$MODE" = publish ] && [ "$PUBLISH" != true ]; then
+            echo "::notice::A version is ready to publish, but NPM_PUBLISH_ENABLED is not true: nothing is published."
+          fi
+
+  version:
+    needs: select
+    if: needs.select.outputs.mode == 'version' && needs.select.outputs.has-pr-token == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/version@v2
+        with:
+          github-token: ${{ secrets.RELEASE_PR_TOKEN }}
+          script: pnpm version-packages
+          commit-message: "chore: version packages"
+          pr-title: "chore: version packages"
+
+  publish:
+    needs: select
+    if: needs.select.outputs.mode == 'publish' && vars.NPM_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write # git tag and GitHub release
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+      # provenance needs a public repository; trusted publishing adds it there by itself
+      NPM_CONFIG_PROVENANCE: ${{ github.event.repository.visibility == 'public' }}
+      PNPM_CONFIG_PROVENANCE: ${{ github.event.repository.visibility == 'public' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Use the NPM_TOKEN secret (fallback; not needed with trusted publishing)
+        if: env.HAS_NPM_TOKEN == 'true'
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" >> "$HOME/.npmrc"
+      # `pnpm release` builds and runs `changeset publish` (pnpm publish; prepack builds the package again)
+      - uses: changesets/action/publish@v2
+        with:
+          script: pnpm release
+          create-github-releases: true
+          push-git-tags: true

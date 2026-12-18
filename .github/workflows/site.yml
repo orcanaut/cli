@@ -1,12 +1,14 @@
 # Publishes the docs site (site/) to Cloudflare Pages (project orcanaut-cli) at https://docs.orcanaut.com;
 # cli.orcanaut.com redirects there with the path kept (a Cloudflare redirect rule).
+# The changelog page is generated from .changeset/ and packages/orcanaut/CHANGELOG.md, so a
+# release (the merged version pull request) deploys the site too.
 name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", ".changeset/**", "packages/orcanaut/CHANGELOG.md", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", ".changeset/**", "packages/orcanaut/CHANGELOG.md", ".github/workflows/site.yml"]
   workflow_dispatch:
 permissions:
   contents: read

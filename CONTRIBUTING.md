@@ -12,9 +12,11 @@ up). The tests need no network: they run the CLI against a fake API on localhost
 
 ```sh
 pnpm install
-pnpm build        # tsc in every package
-pnpm test         # node --test
+pnpm build        # the package as published: no tests, no source maps
+pnpm lint         # knip (unused files, dependencies, exports), publint, the tarball's files
 pnpm typecheck
+pnpm test         # builds with the tests, then node --test
+pnpm pack:check   # npm pack --dry-run: what would be published
 pnpm run link     # optional: an `orcanaut` launcher in ~/.local/bin that runs your build
 ```
 
@@ -27,7 +29,8 @@ To try a build against a local API: `ORCANAUT_API_URL=http://localhost:8787 orca
 | `packages/orcanaut` | The `orcanaut` command: API client, commands, tests |
 | `docs/` | Architecture (developer docs); user docs are only in `site/` |
 | `site/` | The docs site (https://docs.orcanaut.com), the only place for user docs; the CLI reference is `site/src/content/docs/reference/cli.md` |
-| `scripts/` | `link` and the test runner |
+| `scripts/` | `link`, the test runner, `clean` and `check-package` (the tarball check) |
+| `.changeset/` | Changesets: changes not released yet |
 
 Read [docs/architecture.md](docs/architecture.md) first. The CLI is a client of the Orcanaut API;
 the eval engine lives in Orcanaut Cloud.
@@ -55,17 +58,34 @@ the eval engine lives in Orcanaut Cloud.
 ## Pull requests
 
 - Fill in the pull request template: what changed, why, and how you tested it.
-- CI (`pnpm install`, `pnpm build`, `pnpm test`) must pass.
+- CI (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm pack:check` on Node 22 and 24) must pass.
 - A maintainer reviews every pull request; address the comments or explain why not.
 - Never commit secrets or tokens.
 
 ## Releases
 
-Maintainers release with [changesets](https://github.com/changesets/changesets):
-`pnpm changeset version` bumps versions and writes the changelogs, `pnpm release` builds and
-publishes to npm.
+Releases are automated with [changesets](https://github.com/changesets/changesets) and
+`.github/workflows/release.yml`; nobody publishes from a laptop.
+
+1. Each user-facing pull request adds a changeset (`pnpm changeset`): the bump (patch, minor, major)
+   and one paragraph for the changelog. Before 1.0 a breaking change is a minor bump.
+2. On every push to `main` with pending changesets, the workflow opens or updates the pull request
+   **chore: version packages**: it bumps `packages/orcanaut/package.json` and writes
+   `packages/orcanaut/CHANGELOG.md` from the changesets (`pnpm version-packages`).
+3. Merging that pull request publishes: `pnpm release` builds and runs `changeset publish`
+   (npm publish of `orcanaut`, the git tag `orcanaut@<version>` and a GitHub release). The docs
+   site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
+
+The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
+does not let Actions' own token open pull requests); without it the workflow only leaves a notice,
+and a maintainer runs `pnpm version-packages` and opens that pull request by hand.
+
+Publishing runs only when the repository variable `NPM_PUBLISH_ENABLED` is `true`. It uses npm
+trusted publishing (GitHub OIDC; no npm token is stored) from the `publish` job of `release.yml` in
+the GitHub environment `npm`. If the secret `NPM_TOKEN` (a granular npm token with publish rights)
+is set, it is the fallback. npm adds provenance on its own when the repository is public.
 
 ## License
 
 By contributing you agree that your contributions are licensed under the
-[Apache License 2.0](LICENSE).
+[MIT License](LICENSE).
