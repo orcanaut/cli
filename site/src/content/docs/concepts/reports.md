@@ -20,6 +20,10 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   row has both versions (previous, then new), the change with its 95 % confidence interval drawn as a bar, and a
   reading: **difference** when the interval leaves out 0, **no proven difference** when it does
   not.
+- **Where the time goes**: the mean per run of each version's sandbox setup, model time (the
+  agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
+  and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
+  task**.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate.
@@ -35,7 +39,9 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut Cloud draws.
+The text form prints the verdict, the success rate, tokens and where the runs' time went (per
+version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
+Cloud draws; the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 
 ## Statistics
 

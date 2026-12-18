@@ -106,7 +106,8 @@ orcanaut pack push ../ef-pack --skill ef-migrations --wait
 The pack becomes the skill's next pack on its project, next to generated ones (packs are kept per project and skill,
 and every eval reuses the current one). It is **unverified** at first: Orcanaut checks every task again in the
 project's sandbox, from the same image an eval uses, with the hidden tests run **without network**: they must fail
-without the reference solution and pass with it.
+without the reference solution and pass with it. Tasks are checked at the same time, each in its own sandbox, as many
+at once as an eval's runs (the project's `run.concurrency` within your plan).
 
 - **Verified**: the pack is the skill's current pack, and evals run it.
 - **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs an unverified pack.
