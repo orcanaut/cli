@@ -40,9 +40,9 @@ one line per change:
 | Phase | What happens |
 |---|---|
 | **1. Task pack** | The current pack is reused (`skipped`), or the first pack is made |
-| **2. Prepare** | Clone the repository, install dependencies and prepare the sandboxes (`cached` when nothing changed) |
+| **2. Prepare** | Clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
-| **4. Verify** | The hidden tests run on each run's result, with no network |
+| **4. Verify** | The hidden tests run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built), then the whole test suite |
 | **5. Verdict** | The gate decides and the report is written |
 
 ```text

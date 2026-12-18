@@ -184,7 +184,40 @@ export function reportText(report: unknown): string[] {
       out.push(`  ${label}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
     }
   }
+  out.push(...timeSplitText(r));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
+  return out;
+}
+
+/** Minutes and seconds of a duration in ms ("n/a" when it was not measured). */
+const minSec = (ms: unknown) => {
+  if (typeof ms !== "number" || !Number.isFinite(ms)) return "n/a";
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
+};
+const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], ["testsMs", "hidden tests"]] as const;
+
+/**
+ * Where the runs' time went (report time.byVersion[..].split and each run's time in testSuccess …perTask[..].runs):
+ * per version the mean per run, then every run. Nothing for a report without it (before 2026-12-18).
+ */
+export function timeSplitText(r: Json): string[] {
+  const time = obj(obj(r.time)?.byVersion);
+  if (!time || !Object.values(time).some((v) => obj(obj(v)?.split))) return [];
+  const out = ["", "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · hidden tests"];
+  for (const [label, v] of Object.entries(time)) {
+    const s = obj(obj(v)?.split);
+    if (s) out.push(`  ${label}: ${minSec(obj(v)?.durationMsPerRun)} = ${PARTS.map(([k, n]) => `${n} ${minSec(s[k])}`).join(" · ")}`);
+  }
+  for (const [label, v] of Object.entries(obj(obj(r.testSuccess)?.byVersion) ?? {})) {
+    for (const t of Array.isArray(obj(v)?.perTask) ? (obj(v)!.perTask as unknown[]) : []) {
+      const task = obj(t);
+      (Array.isArray(task?.runs) ? task.runs : []).forEach((run: unknown, k: number) => {
+        const x = obj(obj(run)?.time);
+        if (x) out.push(`  ${label} · ${String(task?.taskId)} run ${k + 1}: ${minSec(obj(run)?.durationMs)} = ${PARTS.map(([key, n]) => `${n} ${minSec(x[key])}`).join(" · ")}`);
+      });
+    }
+  }
   return out;
 }

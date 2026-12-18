@@ -29,6 +29,7 @@ connect your repository to it instead of adding a project.
 | Eval budget (`evalBudgetUsd`) | The most one eval may spend, in US dollars. Without it no eval or pack starts |
 | `tests.command` | The command that runs the repository's tests. It may write JUnit XML to `/logs/verifier/junit.xml`; without that file the exit code decides |
 | `tests.install` | Optional: the command that installs dependencies before the tests |
+| `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the hidden tests') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
 **Check repository** (or `orcanaut project check`) confirms the repository is readable, the
 settings are valid and `tests.command` is set, and lists what is missing.
