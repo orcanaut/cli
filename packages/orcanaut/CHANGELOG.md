@@ -1,4 +1,4 @@
-# orcanaut
+# @orcanaut/cli
 
 ## 0.1.0
 

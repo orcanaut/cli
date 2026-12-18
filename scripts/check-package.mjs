@@ -1,4 +1,4 @@
-// pnpm lint: checks what `npm pack` would put in the orcanaut tarball. Only the built CLI
+// pnpm lint: checks what `npm pack` would put in the @orcanaut/cli tarball. Only the built CLI
 // (dist/**/*.js), README.md, LICENSE and package.json may ship: no tests, source maps, type
 // declarations, sources or config. LICENSE must be the repository's.
 import { execFileSync } from "node:child_process";
@@ -26,4 +26,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`orcanaut ${packed.version}: ${files.length} files, ${(packed.size / 1000).toFixed(1)} kB packed, ${(packed.unpackedSize / 1000).toFixed(1)} kB unpacked`);
+console.log(`${packed.name}@${packed.version}: ${files.length} files, ${(packed.size / 1000).toFixed(1)} kB packed, ${(packed.unpackedSize / 1000).toFixed(1)} kB unpacked`);

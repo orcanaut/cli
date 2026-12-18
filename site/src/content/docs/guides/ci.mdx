@@ -39,10 +39,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx orcanaut push ./skills/db-migrations --project shop
-      - run: npx orcanaut eval db-migrations --wait
+      - run: npx @orcanaut/cli push ./skills/db-migrations --project shop
+      - run: npx @orcanaut/cli eval db-migrations --wait
       - if: always()
-        run: npx orcanaut report db-migrations
+        run: npx @orcanaut/cli report db-migrations
 ```
 
 `push` uploads the pull request's version of the skill; `eval` compares it with the previous

@@ -1,4 +1,4 @@
-# orcanaut
+# @orcanaut/cli
 
 The command line client of [Orcanaut Cloud](https://docs.orcanaut.com): evals for coding agents on
 your own repository. Push a new version of a skill, run an eval against the previous one in the
@@ -12,11 +12,11 @@ no Docker, Python or model keys on your machine.
 Node.js 22 or later:
 
 ```sh
-npm install -g orcanaut
+npm install -g @orcanaut/cli
 orcanaut --version
 ```
 
-Or without installing: `npx orcanaut <command>`.
+The command is `orcanaut`. Or without installing: `npx @orcanaut/cli <command>`.
 
 ## Sign in
 

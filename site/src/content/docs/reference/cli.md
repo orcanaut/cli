@@ -467,8 +467,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx orcanaut push ./skills/db-migrations
-      - run: npx orcanaut eval db-migrations --wait
+      - run: npx @orcanaut/cli push ./skills/db-migrations
+      - run: npx @orcanaut/cli eval db-migrations --wait
 ```
 
 `eval --wait` exits 1 on a regression, so the job fails the pull request.

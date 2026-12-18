@@ -127,7 +127,7 @@ export class Api {
     }
     if (res.status === 426 || code === "client_too_old") {
       const min = typeof details?.minimum === "string" ? details.minimum : undefined;
-      message = `This orcanaut (${this.o.version}) is too old for the API${min ? `; it needs ${min} or newer` : ""}. Update it: npm install -g orcanaut@latest`;
+      message = `This orcanaut (${this.o.version}) is too old for the API${min ? `; it needs ${min} or newer` : ""}. Update it: npm install -g @orcanaut/cli@latest`;
     } else if (res.status === 401 && this.o.unauthenticatedHint) {
       message = this.o.unauthenticatedHintOnly ? this.o.unauthenticatedHint : `${message}. ${this.o.unauthenticatedHint}`;
     }

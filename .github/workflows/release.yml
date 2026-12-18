@@ -1,10 +1,10 @@
-# Releases the `orcanaut` package with changesets (see CONTRIBUTING.md, "Releases").
+# Releases the `@orcanaut/cli` package (command `orcanaut`) with changesets (see CONTRIBUTING.md, "Releases").
 #
 # On every push to main:
 # - pending changesets (.changeset/*.md) → the "version" job opens or updates the
 #   "chore: version packages" pull request (version bump + packages/orcanaut/CHANGELOG.md);
 # - no pending changesets and a version that is not on npm yet (that pull request was merged)
-#   → the "publish" job runs `changeset publish`: npm publish, git tag orcanaut@<version>, GitHub release.
+#   → the "publish" job runs `changeset publish`: npm publish, git tag @orcanaut/cli@<version>, GitHub release.
 #
 # The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
 # App token with contents and pull requests write on this repository): the enterprise does not let
@@ -13,8 +13,8 @@
 # the same in a normal pull request.
 #
 # Publishing is off until the repository variable NPM_PUBLISH_ENABLED is "true". It uses npm trusted
-# publishing (OIDC, no stored token): npm must trust this workflow (release.yml) and the GitHub
-# environment "npm". If the secret NPM_TOKEN is set, it is the fallback credential.
+# publishing (OIDC, no stored token): the npm package @orcanaut/cli must trust this workflow (organization
+# orcanaut, repository cli, workflow release.yml, environment "npm"). If the secret NPM_TOKEN is set, it is the fallback credential.
 # npm adds provenance on its own when the repository is public; it cannot for a private one.
 name: Release
 on:
