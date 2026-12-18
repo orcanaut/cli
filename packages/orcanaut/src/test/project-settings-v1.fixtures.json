@@ -16,6 +16,7 @@
     { "review": { "enabled": true, "pairwise": true, "conformance": true, "model": "claude-sonnet-5-5", "budgetUsd": 0.5, "limit": 10, "gate": { "minConformance": 0.8 } } },
     { "llm": { "model": "claude-sonnet-5-5" } },
     { "review": false },
+    { "review": { "maxTokens": 1000000 } },
     { "questions": [{ "id": "better", "metric": "resolved", "test": "superiority", "minEffect": 0.1 }, { "id": "cheap", "metric": { "passHatK": 3 }, "test": "threshold", "atLeast": 0.5 }] }
   ],
   "invalid": [
@@ -45,6 +46,9 @@
     { "packs": { "calibration": true } },
     { "review": { "enabld": false } },
     { "review": true },
+    { "review": { "maxTokens": 5000 } },
+    { "review": { "maxTokens": 250000.5 } },
+    { "review": { "maxTokens": 6000000 } },
     { "llm": { "model": "x", "baseUrl": "https://example.com" } },
     { "questions": [{ "id": "q", "metric": "resolved", "test": "superiority", "minEfect": 0.1 }] },
     { "tests": { "command": "" } },

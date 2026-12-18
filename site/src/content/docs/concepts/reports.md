@@ -28,7 +28,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
-  It costs at most a fifth of the eval's budget (`review.budgetUsd`, default 1 USD). It is turned
+  It may use up to `review.maxTokens` tokens (default 1,000,000, about $2 of Sonnet 5.5 for 18
+  pairs) and spend at most `review.budgetUsd` (default: what those tokens cost, $4 for Sonnet 5.5),
+  never more than a fifth of the eval's budget: below a $20 budget a Sonnet 5.5 review gets fewer
+  tokens. When it runs out before every pair is judged, a note says how many pairs it judged of how
+  many and which limit stopped it. It is turned
   off with `review: false` in the project settings. When an eval has no AI review, the section says
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).

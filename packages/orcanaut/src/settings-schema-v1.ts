@@ -843,9 +843,16 @@ export const PROJECT_SETTINGS_SCHEMA_V1: JsonSchema = {
             },
             "budgetUsd": {
               "title": "Budget (USD)",
-              "description": "The most the review may spend (default $1), at most 20 % of the eval's budget; 0 turns it off.",
+              "description": "The most the review may spend (default: what maxTokens costs at the reviewer's prices, $4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off.",
               "type": "number",
               "minimum": 0
+            },
+            "maxTokens": {
+              "title": "Max tokens",
+              "description": "The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first.",
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 5000000
             },
             "limit": {
               "title": "Tasks",
