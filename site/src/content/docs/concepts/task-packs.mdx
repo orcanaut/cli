@@ -29,7 +29,7 @@ The pack records the commit it was made on and a hash of its tasks.
 - A pack is never replaced silently. **Regenerate** (`--regenerate`) makes a new one; the current
   pack stays in use until the new one is ready.
 
-A pack generated on its own counts toward the organization's monthly budget and costs at most
+A pack generated on its own counts toward the organization's monthly budget (on Free, its one-time free usage) and costs at most
 $5 (`packs.budget`, in USD, can lower that, to no less than $1; a smaller budget is refused up front
 with `pack_budget_too_small`, which names the minimum). An eval that makes the pack gives it part
 of its budget, so such an eval needs at least $2. When its budget runs out before it has all its tasks, the

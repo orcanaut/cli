@@ -31,7 +31,7 @@ Every error has the same shape:
 | 400 | `access_denied` | Device sign-in: the user declined on GitHub |
 | 401 | `unauthenticated` | No token or session, or it expired or was revoked |
 | 402 | `budget_required` | The project has no eval budget; see [Plans and limits](/plans/#when-a-budget-runs-out) |
-| 402 | `budget_exceeded` | The eval or pack does not fit into the month's budget; `details` has the plan, the budgets, what was spent and held, and `renewsOn` |
+| 402 | `budget_exceeded` | The eval or pack does not fit into the month's budget, or on Free into what is left of the one-time free usage; `details` has the plan, `quotaPeriod` (`month`, or `once` on Free), the budgets, what was spent and held, and `renewsOn` (null on Free, which does not renew) |
 | 403 | `forbidden` | Not allowed: not an admin, a token without the permission, or a token limited to another project |
 | 403 | `free_org_limit` | This GitHub account already founded a Free organization |
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
