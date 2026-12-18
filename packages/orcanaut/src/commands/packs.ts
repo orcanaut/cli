@@ -8,7 +8,7 @@ import type { Ctx } from "../context.js";
 import { EXIT } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackCalibration, type SkillPack } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack } from "../types.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -47,6 +47,8 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
   else {
     ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
+    const rules = cur.meta?.rulesCheck;
+    if (rules) ctx.out(rulesCheckLine(rules));
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
@@ -176,6 +178,13 @@ export function calibrationLine(c: PackCalibration): string {
   return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task up to ${c.runs}x; dropped tasks it solved in more than ${pct(c.band.max)} of runs, kept the ones it fails`
     + `${dropped.length ? `; dropped ${dropped.length} (${why})` : ""}${c.rounds ? `, ${plural(c.rounds, "round")} of replacements` : ""}`
     + `${c.costUsd != null ? `, ${usd(c.costUsd)}` : ""}.${c.note ? `\nNote: ${c.note}` : ""}`;
+}
+
+/** One line on the rules leak check: every instruction checked against the skill's rules, what was sent back. */
+export function rulesCheckLine(c: PackRulesCheck): string {
+  const fixed = [c.rewritten ? `${plural(c.rewritten, "draft")} rewritten` : "", c.rejected ? `${plural(c.rejected, "task")} removed` : ""].filter(Boolean);
+  return `Rules hidden from the tasks: every instruction checked against the skill's rules (names, formats, rule phrases${c.judge ? ", LLM judge" : ""}); only the hidden tests check them. `
+    + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
 export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }

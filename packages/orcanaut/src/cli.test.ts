@@ -786,6 +786,17 @@ test("pack show: a calibrated pack prints how it was calibrated and each task's 
   assert.match(show.out, /t2\s+Drop an index\s+-\s+-/);
 }));
 
+test("pack show: a generated pack says its instructions were checked against the skill's rules, and what the check sent back", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { rulesCheck: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
+  const dir = signedIn().with(api.url);
+  const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
+  assert.equal(show.code, 0, show.err);
+  assert.match(show.out, /^Rules hidden from the tasks: every instruction checked against the skill's rules \(names, formats, rule phrases, LLM judge\); only the hidden tests check them\. 3 drafts rewritten and 1 task removed for revealing a rule\.$/m);
+  // a pack made before the check says nothing about it
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: PACK, inProgress: null } });
+  assert.doesNotMatch((await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);
+}));
+
 test("pack show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
   const title = "Make resetOptionValues() clear every option value with source 'default' and keep the ones set on the command line";
   const one = { ...PACK, taskCount: 1, tasks: [{ id: "t1", title, difficulty: "easy", baseCommit: "abcdef1" }] };

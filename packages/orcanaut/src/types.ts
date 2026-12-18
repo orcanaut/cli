@@ -147,7 +147,7 @@ export interface Pack {
    * the task, solved those runs counted
    */
   tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
-  meta?: { dir?: string; calibration?: PackCalibration; [k: string]: unknown };
+  meta?: { dir?: string; calibration?: PackCalibration; rulesCheck?: PackRulesCheck; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
   budgetUsd?: number | null;
@@ -158,6 +158,9 @@ export interface Pack {
   finishedAt?: string | null;
 }
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
+/** meta.rulesCheck of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
+export interface PackRulesCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
+
 export interface PackCalibration {
   runs: number;
   band: { min: number; max: number };
