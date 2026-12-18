@@ -7,6 +7,14 @@ Plans are per **organization**, not per member. Every plan includes usage: the r
 task packs: the model tokens and the agent runs (their sandbox time, at the sandbox provider's
 price per vCPU-second and GiB-second). An eval's usage shows the two as separate lines.
 
+**Orcanaut is open on the Free plan.** Sign in with GitHub and you get a Free organization.
+Individual, Team and Enterprise are **coming soon**: until then no organization can move to them.
+For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
+
+|  | Free | Individual | Team | Enterprise |
+|---|---|---|---|---|
+| Availability | Available now | Coming soon | Coming soon | Coming soon |
+
 **Pricing: coming soon.**
 
 |  | Free | Individual | Team | Enterprise |
@@ -30,7 +38,9 @@ organization you founded, and a GitHub account can found one Free organization.
 
 Included usage renews on the first day of each month; unused usage does not carry over.
 
-To move to a paid plan, write to [info@orcanaut.com](mailto:info@orcanaut.com?subject=Orcanaut%20plan).
+Paid plans are not available yet, so a plan cannot be changed in Orcanaut Cloud, the CLI or the
+API: `PATCH /v1/orgs/{org}` with another `plan` answers **HTTP 403** with the code
+`plan_not_available`. Organizations already on a paid plan keep it.
 
 ## What each plan allows
 
@@ -57,7 +67,7 @@ stay and keep working; only new ones are refused. Evals and reports older than t
 deleted: they show again on a plan with longer history.
 
 A refused action answers **HTTP 403** with the code `plan_limit`. The message names the limit and
-the plan and links to this page; `details` has the limit's name (the first column above), the
+the plan and links to this page (on Free it says that paid plans are coming soon); `details` has the limit's name (the first column above), the
 `plan`, what it allows (`allowed`), what the organization has (`used`, where it applies) and
 `docsUrl`:
 
@@ -65,7 +75,7 @@ the plan and links to this page; `details` has the limit's name (the first colum
 {
   "error": {
     "code": "plan_limit",
-    "message": "acme has 1 project; only 1 project is allowed on the Free plan. Connect the repository to an existing project in its settings instead. A paid plan allows more: https://docs.orcanaut.com/plans/#what-each-plan-allows",
+    "message": "acme has 1 project; only 1 project is allowed on the Free plan. Connect the repository to an existing project in its settings instead. Paid plans (Individual, Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows",
     "details": { "limit": "projects", "plan": "free", "allowed": 1, "used": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows" }
   }
 }
@@ -102,7 +112,7 @@ charged:
 | Code | Means | What to do |
 |---|---|---|
 | `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudgetUsd 20` |
-| `budget_exceeded` | Its budget does not fit into the month | Wait for the renewal date in the message, lower the eval budget or use `--limit`, ask an admin to raise the monthly budget up to the plan's included usage, or move to a larger plan |
+| `budget_exceeded` | Its budget does not fit into the month | Wait for the renewal date in the message, lower the eval budget or use `--limit`, or ask an admin to raise the monthly budget up to the plan's included usage |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by
 running evals and when the month renews. Orcanaut Cloud shows the same.
