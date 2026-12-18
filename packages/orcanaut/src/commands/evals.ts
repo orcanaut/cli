@@ -71,6 +71,13 @@ const HARNESSES = ["claude-code", "codex"];
 
 /** What both versions run: "codex · gpt-5.5" (an API without the fields: nothing). */
 export const agentLabel = (e: Pick<Eval, "harness" | "model">) => [e.harness, e.model].filter(Boolean).join(" · ");
+/** "8 vCPU · 8 GB": the size of the eval's sandboxes. */
+export const sandboxLabel = (s: { cpus: number; memoryMb: number }) => `${s.cpus} vCPU · ${Number((s.memoryMb / 1024).toFixed(1))} GB`;
+/** The eval's sandbox size, else the report's (environment.sandbox); undefined for an eval from before it was shown. */
+const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number } | undefined => {
+  const ok = (x: unknown) => { const s = x as { cpus?: unknown; memoryMb?: unknown } | null | undefined; return typeof s?.cpus === "number" && typeof s.memoryMb === "number" ? { cpus: s.cpus, memoryMb: s.memoryMb } : undefined; };
+  return ok(e.sandbox) ?? ok((report as { environment?: { sandbox?: unknown } } | null)?.environment?.sandbox);
+};
 const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
 
 export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
@@ -142,6 +149,8 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
     if (e.harness || e.model) ctx.out(`Agent: ${agentLabel(e)}`);
+    const box = sandboxOf(e);
+    if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
     // a finished eval's progress is its last message ("Storing the report"): not shown
     const live = !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
     ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);
@@ -176,6 +185,8 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   if (o.json) return ctx.json(r);
   e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+  const box = sandboxOf(e, r);
+  if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
   for (const l of reportText(r)) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
 }

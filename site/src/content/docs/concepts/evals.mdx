@@ -25,6 +25,10 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   tight for its runs to finish (a run starts only when its worst case fits), with the budget it needs.
 - **Runs at once**: runs go in parallel (`run.concurrency` in the project settings, default 6),
   the two versions interleaved.
+- **Sandbox size**: every run gets the same sandbox, 8 vCPU and 8 GB on paid plans and 2 vCPU and
+  4 GB on Free by default (`environment.resources` in the project settings, up to the plan's
+  largest; see [Sandbox size](/concepts/projects/#sandbox-size)). The estimate and the usage price
+  the sandbox time at that size.
 
 Start one from the skill's page (**Start eval**) or with `orcanaut eval <skill>`.
 
