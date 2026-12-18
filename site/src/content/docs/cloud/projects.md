@@ -16,7 +16,9 @@ While no project has a repository, the page shows the setup:
 ## Add a project
 
 **Add project** creates a project for a repository the GitHub App reaches; only repositories that
-have no project yet are offered.
+have no project yet are offered. It is not shown during the setup above. When the plan's projects
+are reached (Free: 1, the default project included), a note says to change a project's repository
+in its settings instead.
 
 ## A project's page
 

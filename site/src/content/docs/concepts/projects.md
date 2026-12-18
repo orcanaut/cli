@@ -19,6 +19,9 @@ Projects are created in Orcanaut Cloud: **Projects → Add project**, then pick 
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
+The `default` project counts towards the plan's projects. On Free (1 project) it is the only one:
+connect your repository to it instead of adding a project.
+
 ## What a project needs before an eval
 
 | Setting | What it is |

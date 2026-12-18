@@ -161,7 +161,7 @@ and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` 
 `.env.example`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys), and everything the folder's
 `.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
 `!pattern` brings a file back). `SKILL.md` at the top is always uploaded. Without `--project` a new skill goes to the organization's default
-project; in a terminal the CLI offers the project of this folder's git remote instead. Push never
+project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push never
 starts an eval.
 
 | Option | Meaning |

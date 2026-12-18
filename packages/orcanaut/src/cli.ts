@@ -67,7 +67,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(org.command("use <org>").description("choose the organization for later commands"), orgUse);
   run(org.command("list").description("your organizations"), orgList, { json: true });
 
-  const project = program.command("project").description("projects: one test repository each (create them on the web)");
+  const project = program.command("project").description("projects: one test repository each (create them on the web; the default project starts without one)");
   run(project.command("list").description("projects of the organization with their latest check"), projectList, { json: true });
   run(project.command("check").description("run the repo check again")
     .option("--project <name>", "project (default: from this folder's GitHub remote)")
@@ -86,12 +86,12 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
 
   run(program.command("push <folder>").description("upload a skill folder as a new version (never starts an eval)")
     .option("--name <name>", "skill name (default: name in SKILL.md)")
-    .option("--project <name>", "assign the skill to this project in the same request"), push, { json: true });
+    .option("--project <name>", "assign the skill to this project in the same request (without it, a new skill goes to the organization's default project)"), push, { json: true });
 
   const skill = program.command("skill").description("skills of the organization");
   run(skill.command("assign <skill>").description("assign (or move) a skill to a project")
     .requiredOption("--project <name>", "project"), skillAssign, { json: true });
-  run(skill.command("unassign <skill>").description("remove a skill's project"), skillUnassign, { json: true });
+  run(skill.command("unassign <skill>").description("remove a skill's project (its evals then run on the organization's default project)"), skillUnassign, { json: true });
   run(skill.command("list").description("skills with their latest version and project")
     .option("--project <name>", "only this project's skills (`none`: unassigned)"), skillList, { json: true });
   run(skill.command("show <skill>").description("print SKILL.md (or another file) of a version as it was pushed")
