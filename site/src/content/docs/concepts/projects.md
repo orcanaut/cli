@@ -38,6 +38,7 @@ records the version it used, and the history stays in the cloud. Common keys:
 | Key | Meaning |
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
+| `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Free 4, Individual 6, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks |
