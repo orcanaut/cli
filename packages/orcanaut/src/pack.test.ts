@@ -179,3 +179,16 @@ test("pack show: a pushed pack's origin and verification, one being verified, on
     assert.ok(!existsSync(join(tempDir(), "nothing")));
   } finally { await api.stop(); }
 });
+
+test("pack show: the first pushed pack, still being verified, is not called a missing pack", async () => {
+  const api = await new FakeApi().start();
+  try {
+    api.on("GET /v1/orgs/acme/skills/shell-math/pack", { json: { project: "math", current: null,
+      inProgress: { id: "p1", number: 1, project: "math", skill: "shell-math", source: "pushed", status: "verifying", commit: "b".repeat(40), createdAt: "2026-12-18T10:00:00Z", verification: { status: "unverified" } } } });
+    const r = await runCli(["pack", "show", "--skill", "shell-math"], { api, configDir: signedIn(api.url) });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /shell-math has no verified pack on project math yet\./);
+    assert.doesNotMatch(r.out, /first eval makes one/);
+    assert.match(r.out, /Pack 1, pushed from the CLI on commit bbbbbbb, is unverified/);
+  } finally { await api.stop(); }
+});
