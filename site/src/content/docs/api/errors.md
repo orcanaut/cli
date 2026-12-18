@@ -50,7 +50,7 @@ Every error has the same shape:
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `pack_budget_too_small` | The pack's budget is below the minimum ($1, or $2 for an eval that makes the pack); `details.minUsd` has it |
-| 422 | `settings_invalid` | The project settings are invalid; the message names the key |
+| 422 | `settings_invalid` | The project settings are invalid: the message names the first problem (an unknown key with the closest valid one, e.g. `tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one (`path`, `message`, `suggestion`). See the [project settings reference](/reference/project-settings/) |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |
 | 426 | `client_too_old` | The CLI is too old; `details` has the minimum version |

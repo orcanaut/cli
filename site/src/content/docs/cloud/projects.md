@@ -35,6 +35,9 @@ in its settings instead.
   version meanwhile, your save is refused and your edit stays, so you can load the newest and
   apply it again. Under the field, **Gate rules** shows the `"gate"` block to add and links to
   [The gate](/concepts/gate/).
+  The editor suggests keys and values as you type (Ctrl+Space), explains a key on hover and
+  underlines what the API would refuse (an unknown key, with the key you probably meant; a wrong value), listing the
+  problems under it before you save.
 - The settings history: every version with who saved it and when.
 
 The keys are described in [Projects](/concepts/projects/#settings).

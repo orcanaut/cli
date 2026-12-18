@@ -1,0 +1,5 @@
+# The published JSON Schemas: editors and tools read them from anywhere.
+/schemas/*
+  Access-Control-Allow-Origin: *
+  Content-Type: application/schema+json; charset=utf-8
+  Cache-Control: public, max-age=3600

@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Store } from "./config.js";
+import { bundledSettingsSchema, SETTINGS_SCHEMA_URL, validateSettings } from "./settings-schema.js";
+import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
+
+const fixtures = JSON.parse(readFileSync(new URL("../src/test/project-settings-v1.fixtures.json", import.meta.url), "utf8")) as { valid: unknown[]; invalid: unknown[]; zodOnly: unknown[] };
+const schema = bundledSettingsSchema();
+
+test("the bundled schema is v1 and the same file the docs site publishes", () => {
+  assert.equal(schema.$id, SETTINGS_SCHEMA_URL);
+  const site = JSON.parse(readFileSync(new URL("../../../site/public/schemas/project-settings-v1.json", import.meta.url), "utf8"));
+  assert.deepEqual(site, schema);
+});
+
+test("the validator accepts and refuses the API's fixtures as the published JSON Schema does", () => {
+  for (const f of [...fixtures.valid, ...fixtures.zodOnly]) assert.deepEqual(validateSettings(f, schema), [], `refused ${JSON.stringify(f)}`);
+  for (const f of fixtures.invalid) {
+    if (Array.isArray(f)) continue; // the command refuses a non-object before the schema
+    assert.notDeepEqual(validateSettings(f, schema), [], `accepted ${JSON.stringify(f)}`);
+  }
+});
+
+test("unknown keys name the path and the closest valid key, as the API does", () => {
+  assert.deepEqual(validateSettings({ tests: { comand: "npm test" } }, schema),
+    [{ path: "tests.comand", message: "unknown key; did you mean tests.command?", suggestion: "tests.command" }]);
+  assert.equal(validateSettings({ packs: { budgetUSD: 3 } }, schema)[0]!.suggestion, "packs.budgetUsd");
+  assert.equal(validateSettings({ packs: { "ef-migrations": { targt: 3 } } }, schema)[0]!.suggestion, "packs.ef-migrations.target");
+  assert.equal(validateSettings({ review: { enabld: false } }, schema)[0]!.suggestion, "review.enabled");
+  assert.deepEqual(validateSettings({ runs: 0 }, schema), [{ path: "runs", message: "at least 1" }]);
+});
+
+async function withApi(f: (api: FakeApi) => Promise<void>) {
+  const api = await new FakeApi().start();
+  try { await f(api); } finally { await api.stop(); }
+}
+
+test("project settings validate: a file against the API's schema, offline against the bundled one; problems are exit 3", () => withApi(async (api) => {
+  api.on("GET /v1/schemas/project-settings", { json: schema });
+  const dir = tempDir();
+  const file = join(tempDir(), "settings.json");
+  writeFileSync(file, JSON.stringify({ $schema: SETTINGS_SCHEMA_URL, tests: { comand: "npm test" }, runs: 0 }));
+  const bad = await runCli(["project", "settings", "validate", file], { api, configDir: dir });
+  assert.equal(bad.code, 3, bad.err);
+  assert.match(bad.out, /2 problems \(schema from the API\):\n {2}tests\.comand: unknown key; did you mean tests\.command\?\n {2}runs: at least 1/);
+  assert.equal(api.find("GET /v1/schemas/project-settings")[0]!.headers.authorization, undefined);
+
+  writeFileSync(file, JSON.stringify({ tests: { command: "npm test" } }));
+  const ok = await runCli(["project", "settings", "validate", file, "--offline"], { api, configDir: dir });
+  assert.equal(ok.code, 0, ok.err);
+  assert.match(ok.out, /valid \(project settings https:\/\/docs\.orcanaut\.com\/schemas\/project-settings-v1\.json, schema from bundled with orcanaut/);
+  assert.equal(api.find("GET /v1/schemas/project-settings").length, 1);
+
+  const j = await runCli(["project", "settings", "validate", file, "--json"], { api, configDir: dir });
+  assert.deepEqual(JSON.parse(j.out), { valid: true, source: file, schema: { id: SETTINGS_SCHEMA_URL, from: "the API" }, issues: [] });
+
+  writeFileSync(file, "{ runs: ");
+  assert.equal((await runCli(["project", "settings", "validate", file], { api, configDir: dir })).code, 3);
+}));
+
+test("project settings validate: without a file, the project's current settings; the API unreachable falls back to the bundled schema", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/projects/shop/settings", { json: { tests: { command: "t" }, legacy: 1, version: 5, createdAt: "2026-12-18T00:00:00Z", createdBy: "ana" }, headers: { etag: '"5"' } })
+    .on("GET /v1/schemas/project-settings", { status: 503, json: { error: { code: "unavailable", message: "down" } } });
+  const dir = tempDir();
+  const s = new Store(dir);
+  s.saveCredentials({ token: "orc_u_secret", apiUrl: api.url });
+  s.saveSettings({ org: "acme" });
+  const r = await runCli(["project", "settings", "validate", "--project", "shop"], { api, configDir: dir });
+  assert.equal(r.code, 3);
+  assert.match(r.err, /using the one bundled/);
+  assert.match(r.out, /the settings of shop \(version 5\): 1 problem .*\n {2}legacy: unknown key; valid keys here: \$schema, agent/);
+}));

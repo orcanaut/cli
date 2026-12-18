@@ -88,8 +88,8 @@ it; without any of them, project commands use the project of this folder's `git 
 ### `orcanaut project settings get [key]`
 
 The project's settings: its eval budget (`evalBudgetUsd`) and every key of its settings document as
-a dotted key with its value, with the settings version on stderr. With a key, only that value
-(text as is, anything else as JSON); exit 3 when it is not set.
+a dotted key with its value, with the settings version and the settings' JSON Schema on stderr. With a
+key, only that value (text as is, anything else as JSON); exit 3 when it is not set.
 
 | Option | Meaning |
 |---|---|
@@ -103,7 +103,9 @@ read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. T
 again. `evalBudgetUsd` (or `budget`) sets the eval budget in US dollars instead, which every eval
 needs.
 
-Keys the cloud reads include:
+The API checks every save against the [project settings schema v1](/reference/project-settings/): an
+unknown key is refused (exit 3) with the key you probably meant. Every key is in the
+[project settings reference](/reference/project-settings/); the common ones:
 
 | Key | Meaning |
 |---|---|
@@ -120,6 +122,23 @@ Keys the cloud reads include:
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (default: as for `project check`) |
+
+### `orcanaut project settings validate [file]`
+
+Check a settings document against the [project settings schema](/reference/project-settings/) before
+saving it: a JSON file, or without one the project's current settings (useful after the schema became
+strict: keys saved earlier that are no longer accepted show up here). Unknown keys are errors, with the
+closest valid key. The schema is the API's (`GET /v1/schemas/project-settings`, no sign-in needed), or
+the one bundled with this CLI version with `--offline` or when the API cannot be reached. Exit 0 when
+valid, 3 when not; `--json` prints `{ valid, source, schema, issues }`.
+
+For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"`
+at the top of the file; the API accepts the key.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project whose settings to check when no file is given (default: as for `project check`) |
+| `--offline` | Use the schema bundled with this CLI version, not the API's |
 
 ### `orcanaut project settings unset <key>`
 

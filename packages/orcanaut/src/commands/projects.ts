@@ -6,6 +6,9 @@ import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table, usd, webUrl } from "../format.js";
 import type { Project, ProjectCheck, ProjectSettings } from "../types.js";
+import { bundledSettingsSchema, SETTINGS_SCHEMA_URL, validateSettings, type JsonSchema } from "../settings-schema.js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 
@@ -164,7 +167,7 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
     return o.json ? ctx.json(v) : ctx.out(show(v));
   }
   if (o.json) return ctx.json({ project, evalBudgetUsd: p.evalBudgetUsd, version: s.version, settings: s.doc });
-  ctx.info(`Settings of ${project}, version ${s.version}`);
+  ctx.info(`Settings of ${project}, version ${s.version} (schema: ${SETTINGS_SCHEMA_URL}; add "$schema" to a settings file for editor help)`);
   const rows: string[][] = [["evalBudgetUsd", p.evalBudgetUsd == null ? "not set" : String(p.evalBudgetUsd)], ...flatten(s.doc).map(([k, v]) => [k, show(v)])];
   ctx.out(table(["KEY", "VALUE"], rows));
 }
@@ -199,4 +202,46 @@ async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: 
   ctx.out(value === undefined
     ? `Removed ${key} from the settings of ${project} (version ${saved.version}).`
     : `Set ${key} = ${show(value)} in the settings of ${project} (version ${saved.version}).`);
+}
+
+/**
+ * Checks a settings document against the project settings' JSON Schema: a file (JSON), or without one the project's
+ * current settings. The schema is the API's (GET /v1/schemas/project-settings, no sign-in) unless --offline or the
+ * API cannot be reached; then the one bundled with this CLI version.
+ */
+export async function settingsValidate(ctx: Ctx, file: string | undefined, o: { project?: string; offline?: boolean; json?: boolean }) {
+  let doc: unknown, source: string;
+  if (file) {
+    let text: string;
+    try { text = readFileSync(resolve(ctx.deps.cwd, file), "utf8"); } catch (e) { throw new ExitError(EXIT.config, `Cannot read ${file}: ${(e as Error).message}`); }
+    try { doc = JSON.parse(text); } catch (e) { throw new ExitError(EXIT.config, `${file} is not valid JSON: ${(e as Error).message}`); }
+    source = file;
+  } else {
+    const org = await ctx.org();
+    const project = await ctx.project(org, o.project);
+    const s = await readSettings(ctx, org, project);
+    doc = s.doc;
+    source = `the settings of ${project} (version ${s.version})`;
+  }
+  let schema: JsonSchema = bundledSettingsSchema(), from = `bundled with orcanaut ${ctx.deps.version}`;
+  if (!o.offline) {
+    try {
+      schema = await ctx.api(null).request<JsonSchema>("GET", "/v1/schemas/project-settings", { anonymous: true });
+      from = "the API";
+    } catch {
+      ctx.info(`The API's schema could not be read; using the one bundled with orcanaut ${ctx.deps.version}.`);
+    }
+  }
+  const issues = doc && typeof doc === "object" && !Array.isArray(doc) ? validateSettings(doc, schema) : [{ path: "(settings)", message: "the settings are a JSON object" }];
+  if (o.json) {
+    ctx.json({ valid: issues.length === 0, source, schema: { id: schema.$id ?? SETTINGS_SCHEMA_URL, from }, issues });
+    return issues.length ? EXIT.config : undefined;
+  }
+  if (!issues.length) {
+    ctx.out(`${source}: valid (project settings ${schema.$id ?? SETTINGS_SCHEMA_URL}, schema from ${from}).`);
+    return undefined;
+  }
+  ctx.out(`${source}: ${issues.length} problem${issues.length === 1 ? "" : "s"} (schema from ${from}):`);
+  for (const i of issues) ctx.out(`  ${i.path}: ${i.message}`);
+  return EXIT.config;
 }

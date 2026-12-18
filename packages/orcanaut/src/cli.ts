@@ -5,7 +5,7 @@ import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
-import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset } from "./commands/projects.js";
+import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, exitCodeOf } from "./errors.js";
@@ -83,6 +83,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
+  run(settings.command("validate [file]").description("check a settings file (JSON), or the project's current settings, against the settings schema; unknown keys are errors")
+    .option("--project <name>", "project (without a file)")
+    .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
   run(program.command("push <folder>").description("upload a skill folder as a new version (never starts an eval)")
     .option("--name <name>", "skill name (default: name in SKILL.md)")
