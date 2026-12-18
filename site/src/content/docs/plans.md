@@ -83,7 +83,7 @@ the plan and links to this page (on Free it says that paid plans are coming soon
 
 A sandbox size above the plan's largest is a settings error instead: **HTTP 422** with the code
 `settings_invalid`, the message names the size asked for, the plan's largest and (on Free) this
-page, and `details` has `limit: "sandboxMax"`, the `plan` and `allowed` (`{ cpus, memoryMb }`).
+page, and `details` has `limit: "sandboxMax"`, the `plan` and `allowed` (`{ cpus, memoryMb }`, the sandbox size in MB as the API reports it; settings write `memory` in GB).
 Settings saved on a larger plan keep working; their sandboxes run at the plan's largest size.
 
 The CLI prints the message and exits with code 3. Orcanaut Cloud greys out an action the plan does not
@@ -111,7 +111,7 @@ charged:
 
 | Code | Means | What to do |
 |---|---|---|
-| `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudgetUsd 20` |
+| `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudget 20` |
 | `budget_exceeded` | Its budget does not fit into the month | Wait for the renewal date in the message, lower the eval budget or use `--limit`, or ask an admin to raise the monthly budget up to the plan's included usage |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by
