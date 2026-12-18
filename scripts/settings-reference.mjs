@@ -83,9 +83,13 @@ JSON Schema aware editors), and check a file before saving it with
 (\`packs.budget: 3\` is $3), sandbox memory in GB (\`environment.resources.memory: 8\`), and every gate and analysis
 rate in percent: \`gate.success.maxDrop: 5\` lets the success rate drop by at most 5 percentage points,
 \`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20 %. No setting is a share (0 to 1): the
-calibration band (\`packs.calibration.min: 20\`), the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`, adding
-up to 100) and a question's limits for a rate or a relative change (\`minEffect: 10\`) are percent too; a value
-between 0 and 1 there is refused as a share, with the percent named.
+calibration band (\`packs.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,
+adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
+
+**No \`questions\` (18 Dec 2026).** Pre-registered questions are not a project setting: the API refuses the key
+(\`questions: unknown key: pre-registered questions were removed from the settings …\`). Gate a skill with the gate's
+limits instead (\`gate.success.maxDrop\`, \`gate.costPerRun.maxIncrease\`, …). Stored settings that still have it run
+with the key left out.
 
 **Schema v2 (18 Dec 2026)** renamed the keys that carried a unit; the API refuses the old names with the new one named
 (\`packs.budgetUsd: unknown key: renamed in settings v2; use packs.budget (USD)\`). Stored settings were converted.
@@ -102,7 +106,7 @@ between 0 and 1 there is refused as a share, with the percent named.
 | \`review.gate.minConformance\` | the same | percent (0.8 → 80) |
 | \`packs.calibration.min\`, \`packs.calibration.max\` (also per skill) | the same | percent (0.2 → 20) |
 | \`packs.difficulty.easy\`, \`.medium\`, \`.hard\` (also per skill) | the same | percent, adding up to 100 (0.4 → 40) |
-| \`questions[].minEffect\`, \`margin\`, \`atLeast\`, \`atMost\` of a rate or a relative change | the same | percent (0.1 → 10); tokens, seconds and steps stay in their units |
+| \`questions\` | removed (18 Dec 2026) | use the gate's limits |
 | the project's \`evalBudgetUsd\` | \`evalBudget\` | USD (same number) |
 
 The v1 schema stays published at https://docs.orcanaut.com/schemas/project-settings-v1.json for reference.
