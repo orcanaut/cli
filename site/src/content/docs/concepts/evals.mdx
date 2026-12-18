@@ -21,7 +21,8 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   calibration runs, else the organization's, else a default for the agent's model; the less it
   knows, the wider the range. A run's price is its model tokens plus its agent run (sandbox time),
   shown as separate lines. It warns when the estimate is above the eval's budget or what is left of
-  the month, with how many tasks likely fit.
+  the month, with how many tasks likely fit, and when each version's half of the budget is too
+  tight for its runs to finish (a run starts only when its worst case fits), with the budget it needs.
 - **Runs at once**: runs go in parallel (`run.concurrency` in the project settings, default 6),
   the two versions interleaved.
 
@@ -65,6 +66,8 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 - Every run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
   budget covers it (estimated from the dearest run so far), so a run is rarely cut short; one that
   is cut short anyway is not counted and runs again later.
+- The pause message says which version stopped, what its share of the budget was, what it spent
+  and has left, what one more run needs, and the budget a continue needs for the rest.
 - The report covers the tasks that have all their runs (3 per version by default). A task with
   fewer runs gives no verdict, so the eval's verdict is **inconclusive** (exit code 2) while it is
   paused.
