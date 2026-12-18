@@ -394,7 +394,9 @@ none).
 ### `orcanaut report [skill] [version]`
 
 The report of the latest finished eval of the skill (or of that version): what was compared, the
-verdict with its reasons, success rate and tokens per verified task for each version, and the link
+verdict with its reasons, success rate and tokens per verified task for each version, the time per
+run, the AI review (the preference for the new version and the tally, or one line saying why there
+is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 | Option | Meaning |

@@ -40,7 +40,7 @@ const interval = (x: Estimate | number | null | undefined, f: (n: number) => str
   x && typeof x === "object" && typeof x.ciLow === "number" && typeof x.ciHigh === "number" ? ` [${f(x.ciLow)}, ${f(x.ciHigh)}]` : "";
 
 export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
-  e.baseline.kind === "version" ? `v${e.baseline.version} → v${e.candidate.version}` : `v${e.candidate.version} alone`;
+  e.baseline.kind === "version" ? `v${e.baseline.version} → v${e.candidate.version}` : `without skill → v${e.candidate.version}`;
 
 export function progressText(p: Progress | undefined): string {
   if (!p) return "";
@@ -185,8 +185,41 @@ export function reportText(report: unknown): string[] {
     }
   }
   out.push(...timeSplitText(r));
+  out.push(...aiReviewText(r));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
+  return out;
+}
+
+/**
+ * The blind AI review in a few lines: the preference for the new version, the tally and the model's summary; the other
+ * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
+ * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
+ */
+export function aiReviewText(report: unknown): string[] {
+  const r = obj(report) ?? {};
+  const versions = obj(r.versions);
+  const base = obj(versions?.baseline);
+  const without = base?.role === "without" || (base?.role === undefined && /\(without\)/.test(String(versions?.compared ?? "")));
+  const prev = without ? "without skill" : "previous";
+  const p = obj(r.aiReview);
+  const head = ["", "AI review (blind comparison, advisory)"];
+  if (!p) {
+    const why = obj(r.aiReviewSkipped)?.message;
+    if (typeof why === "string") return [...head, `  ${why}`];
+    return base ? [...head, "  This eval has no AI review."] : [];
+  }
+  const s = obj(p.summary);
+  const n = (x: unknown) => (typeof x === "number" ? x : 0);
+  if (!s) {
+    const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
+    return [...head, `  ${notes.length ? notes.join(" ") : "The review compared no pairs."}`];
+  }
+  const est = s.estimate as Estimate | undefined;
+  const out = [...head, `  preference for new: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
+    `  ${prev} preferred in ${n(s.previousWins)} · new in ${n(s.newWins)} · tie in ${n(s.ties)}`];
+  const brief = obj(p.brief);
+  if (typeof brief?.summary === "string") out.push(`  ${brief.summary}`);
   return out;
 }
 
