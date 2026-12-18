@@ -563,13 +563,14 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
     assert.deepEqual(r.json, { harness: "codex", model: "gpt-5.4" });
     return { status: 202, json: { ...EVAL, harness: "codex", model: "gpt-5.4" } };
   });
-  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, harness: "codex", model: "gpt-5.4" } }));
+  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, harness: "codex", model: "gpt-5.4", sandbox: { cpus: 8, memoryMb: 8192 } } }));
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--harness", "codex", "--model", "gpt-5.4"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /Eval ev1 queued: db-migrations v2 → v3 on project shop at abcdef1 with codex · gpt-5\.4/);
   const s = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.match(s.out, /^Agent: codex · gpt-5\.4$/m);
+  assert.match(s.out, /^Sandbox: 8 vCPU · 8 GB$/m);
   const bad = await runCli(["eval", "db-migrations", "--harness", "aider"], { api, configDir: dir });
   assert.equal(bad.code, 3);
   assert.match(bad.err, /claude-code or codex/);
@@ -886,7 +887,7 @@ test("report: latest finished eval of a version; text and --json", () => withApi
     schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v2 (previous) → v3 (new)" },
     verdict: { decision: { verdict: "pass", reasons: ["no regression"] } },
     testSuccess: { byVersion: { v3: { successRate: { value: 0.9, ciLow: 0.8, ciHigh: 1 } }, v2: { successRate: { value: 0.85, ciLow: 0.7, ciHigh: 0.95 } } } },
-    tokens: { byVersion: { v3: { tokensPerVerifiedTask: 12000 } } }, environment: { hash: "env123" },
+    tokens: { byVersion: { v3: { tokensPerVerifiedTask: 12000 } } }, environment: { hash: "env123", sandbox: { cpus: 2, memoryMb: 4096 } },
   };
   api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("version"), "3");
@@ -901,6 +902,8 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   assert.match(r.out, /Verdict: PASS/);
   assert.match(r.out, /v3: 90% \[80%, 100%\]/);
   assert.match(r.out, /v3: 12,000/);
+  // an eval without sandbox (older API): the report's environment.sandbox
+  assert.match(r.out, /^Sandbox: 2 vCPU · 4 GB$/m);
   const j = await runCli(["report", "db-migrations", "3", "--json"], { api, configDir: dir });
   assert.deepEqual(JSON.parse(j.out), report);
 

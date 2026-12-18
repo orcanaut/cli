@@ -42,12 +42,29 @@ records the version it used, and the history stays in the cloud. Common keys:
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Free 4, Individual 6, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
+| `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memoryMb` (an even number, 512 to 8192). Without it the plan's default applies: Free 2 vCPU / 4096 MB, Individual, Team and Enterprise 8 vCPU / 8192 MB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
 | `gate` | The gate rules: `success.maxDrop` and `costPerRun.maxIncreasePct`; see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
+
+### Sandbox size
+
+Every sandbox of an eval or a task pack has the same size, both versions alike: the agent runs,
+their hidden tests, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
+by default, Free **2 vCPU and 4 GB**; that is also the largest size each plan allows.
+
+```json
+"environment": { "resources": { "cpus": 4, "memoryMb": 8192 } }
+```
+
+A smaller size costs less per second (sandbox time is priced per vCPU-second and GiB-second), a
+larger one usually finishes builds and tests sooner. Saving settings that ask for more than the
+plan allows answers **HTTP 422** (`settings_invalid`) with the plan's largest size. An eval shows
+the size it ran on: `Sandbox: 8 vCPU · 8 GB` in `orcanaut status --eval` and `orcanaut report`,
+and on the eval's page.
 
 ### The agent
 

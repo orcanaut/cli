@@ -97,6 +97,8 @@ export interface Eval {
   /** the agent both versions run: claude-code (Claude models) or codex (OpenAI models), and its model */
   harness?: string;
   model?: string | null;
+  /** the size of every sandbox the eval ran (vCPUs, memory in MB), both versions alike; by the plan unless the project settings set environment.resources */
+  sandbox?: { cpus: number; memoryMb: number } | null;
   /** status paused: why (budget: the LLM budget ran out) */
   pauseReason?: "budget" | null;
   /** how many times it was resumed */
