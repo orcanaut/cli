@@ -28,7 +28,7 @@ orcanaut project settings get                  # every setting as key = value
 orcanaut project settings get packs.target     # one value
 orcanaut project settings set evalBudget 20 # the eval budget, in USD
 orcanaut project settings set tests.command "npm test"
-orcanaut project settings set packs.calibration '{"runs":3,"max":0.7}'
+orcanaut project settings set packs.calibration '{"runs":3,"max":70}'
 orcanaut project settings unset packs.target   # back to the default
 ```
 
