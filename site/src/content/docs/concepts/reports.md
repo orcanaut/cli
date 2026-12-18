@@ -26,7 +26,12 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   task**.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
-  criterion, its summary and the reasons for each pair. It never changes the gate.
+  criterion, its summary and the reasons for each pair. It never changes the gate. The first version
+  of a skill is compared with the same agent **without skill**, and the report names that side so.
+  It costs at most a fifth of the eval's budget (`review.budgetUsd`, default 1 USD). It is turned
+  off with `review: false` in the project settings. When an eval has no AI review, the section says
+  why in one line: turned off in the settings, no budget, no task with runs on both sides, the
+  eval is paused, or the review failed (with its error).
 - **Skill usage**: how often the agent loaded the skill, and the success rate when it did and when
   it did not, per version.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
