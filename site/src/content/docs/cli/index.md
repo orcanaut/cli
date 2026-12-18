@@ -5,7 +5,7 @@ description: What the Orcanaut CLI does, how to install it and where everything 
 
 The Orcanaut CLI (`orcanaut`) is the command line client of Orcanaut Cloud: push skills, run
 evals, follow them and read reports, from a terminal or in CI. It runs nothing on your machine (no
-Docker, no Python, no model keys) and needs only Node.js 22 or later. The [npm package](https://www.npmjs.com/package/orcanaut) is MIT licensed.
+Docker, no Python, no model keys) and needs only Node.js 22 or later. The [npm package `@orcanaut/cli`](https://www.npmjs.com/package/@orcanaut/cli) is MIT licensed.
 
 ```sh
 orcanaut login                                   # sign in with GitHub

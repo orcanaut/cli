@@ -32,7 +32,7 @@ test("error shape → ApiError with code, message, details and exit code", async
       e instanceof ApiError && e.apiCode === "skill_not_assigned" && e.code === 3 && e.message === "Skill x is not assigned");
     await assert.rejects(api(f).request("GET", "/b"), (e: unknown) => e instanceof ApiError && e.code === 4);
     await assert.rejects(api(f).request("GET", "/c"), (e: unknown) =>
-      e instanceof ApiError && e.code === 3 && /too old.*2\.0\.0 or newer.*npm install -g orcanaut@latest/.test(e.message));
+      e instanceof ApiError && e.code === 3 && /too old.*2\.0\.0 or newer.*npm install -g @orcanaut\/cli@latest/.test(e.message));
     await assert.rejects(api(f).request("GET", "/d"), (e: unknown) => e instanceof ApiError && e.apiCode === "http_418");
   } finally {
     await f.stop();

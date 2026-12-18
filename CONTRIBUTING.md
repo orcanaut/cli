@@ -26,7 +26,7 @@ To try a build against a local API: `ORCANAUT_API_URL=http://localhost:8787 orca
 
 | Path | What |
 |---|---|
-| `packages/orcanaut` | The `orcanaut` command: API client, commands, tests |
+| `packages/orcanaut` | The `@orcanaut/cli` npm package, command `orcanaut`: API client, commands, tests |
 | `docs/` | Architecture (developer docs); user docs are only in `site/` |
 | `site/` | The docs site (https://docs.orcanaut.com), the only place for user docs; the CLI reference is `site/src/content/docs/reference/cli.md` |
 | `scripts/` | `link`, the test runner, `clean` and `check-package` (the tarball check) |
@@ -73,7 +73,7 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
    **chore: version packages**: it bumps `packages/orcanaut/package.json` and writes
    `packages/orcanaut/CHANGELOG.md` from the changesets (`pnpm version-packages`).
 3. Merging that pull request publishes: `pnpm release` builds and runs `changeset publish`
-   (npm publish of `orcanaut`, the git tag `orcanaut@<version>` and a GitHub release). The docs
+   (npm publish of `@orcanaut/cli`, the git tag `@orcanaut/cli@<version>` and a GitHub release). The docs
    site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
 
 The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
@@ -82,7 +82,9 @@ and a maintainer runs `pnpm version-packages` and opens that pull request by han
 
 Publishing runs only when the repository variable `NPM_PUBLISH_ENABLED` is `true`. It uses npm
 trusted publishing (GitHub OIDC; no npm token is stored) from the `publish` job of `release.yml` in
-the GitHub environment `npm`. If the secret `NPM_TOKEN` (a granular npm token with publish rights)
+the GitHub environment `npm`. On npmjs.com the package `@orcanaut/cli` (npm organization
+`orcanaut`) has a trusted publisher: GitHub Actions, organization or user `orcanaut`, repository
+`cli`, workflow filename `release.yml`, environment `npm`. If the secret `NPM_TOKEN` (a granular npm token with publish rights)
 is set, it is the fallback. npm adds provenance on its own when the repository is public.
 
 ## License

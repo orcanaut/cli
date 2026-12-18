@@ -1,5 +1,5 @@
 {
-  "name": "orcanaut",
+  "name": "@orcanaut/cli",
   "version": "0.1.0",
   "description": "Command line client for Orcanaut Cloud: push skills, run evals of coding agents in the cloud, read verdicts and reports",
   "keywords": [

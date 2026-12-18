@@ -38,7 +38,7 @@ working when the API changes.
   `404`. Only the liveness check `/health` is outside `/v1`.
 - **Old CLIs**: when a CLI is too old for the API, every call answers `426 client_too_old` with the
   minimum version in `details`, and the CLI tells you to update it
-  (`npm install -g orcanaut@latest`).
+  (`npm install -g @orcanaut/cli@latest`).
 
 | Page | What is there |
 |---|---|

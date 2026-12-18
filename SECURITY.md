@@ -13,7 +13,7 @@ and credit you in the advisory unless you prefer otherwise.
 
 ## Scope
 
-This repository is the `orcanaut` command line client. Of special interest:
+This repository is the `orcanaut` command line client (npm package `@orcanaut/cli`). Of special interest:
 
 - the stored token (`credentials.json`) or an `ORCANAUT_TOKEN` reaching output, logs, another
   API address or a pushed skill;
@@ -26,4 +26,4 @@ Problems in Orcanaut Cloud itself (sandboxes, evals, the API) go to the same add
 
 ## Supported versions
 
-Until 1.0, only the latest release on npm gets security fixes.
+Until 1.0, only the latest release of `@orcanaut/cli` on npm gets security fixes.

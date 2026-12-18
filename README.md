@@ -9,7 +9,8 @@ eval against the previous one and gate pull requests on the verdict. Evals run i
 the CLI only talks to the Orcanaut API.
 
 ```sh
-npm install -g orcanaut      # or: npx orcanaut <command>
+npm install -g @orcanaut/cli    # then: orcanaut <command>
+npx @orcanaut/cli <command>     # or one-off, without installing
 orcanaut login
 ```
 
@@ -28,7 +29,7 @@ All user documentation is at **https://docs.orcanaut.com**:
 
 | Path | What |
 |---|---|
-| `packages/orcanaut` | The `orcanaut` npm package: API client, commands, tests against a fake API, the npm README |
+| `packages/orcanaut` | The `@orcanaut/cli` npm package (command `orcanaut`): API client, commands, tests against a fake API, the npm README |
 | `site/` | The docs site (docs.orcanaut.com), the only place for user docs |
 | `docs/` | Developer docs: [architecture](docs/architecture.md) |
 | `scripts/` | `pnpm run link` (a local launcher), the test runner, the tarball check |
