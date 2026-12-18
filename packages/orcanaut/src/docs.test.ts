@@ -46,7 +46,7 @@ test("the CLI reference has a section for every command, with every option", () 
 });
 
 test("every `orcanaut <command>` in the docs exists", () => {
-  const files = ["README.md", "CONTRIBUTING.md", ...readdirSync(join(ROOT, "docs")).map((f) => `docs/${f}`)];
+  const files = ["README.md", "CONTRIBUTING.md", "packages/orcanaut/README.md", ...readdirSync(join(ROOT, "docs")).map((f) => `docs/${f}`)];
   const walk = (dir: string) => {
     for (const name of readdirSync(join(ROOT, dir))) {
       const p = `${dir}/${name}`;

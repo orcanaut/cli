@@ -8,6 +8,11 @@
 eval against the previous one and gate pull requests on the verdict. Evals run in Orcanaut Cloud;
 the CLI only talks to the Orcanaut API.
 
+```sh
+npm install -g orcanaut      # or: npx orcanaut <command>
+orcanaut login
+```
+
 ## Documentation
 
 All user documentation is at **https://docs.orcanaut.com**:
@@ -16,20 +21,22 @@ All user documentation is at **https://docs.orcanaut.com**:
 - [Installation](https://docs.orcanaut.com/get-started/installation/)
 - [CLI reference](https://docs.orcanaut.com/reference/cli/): every command, option, exit code and setting
 - [CI and GitHub Actions](https://docs.orcanaut.com/guides/ci/)
+- [Changelog](https://docs.orcanaut.com/changelog/)
 - [Plans and limits](https://docs.orcanaut.com/plans/)
 
 ## This repository
 
 | Path | What |
 |---|---|
-| `packages/orcanaut` | The `orcanaut` command: API client, commands, tests against a fake API |
+| `packages/orcanaut` | The `orcanaut` npm package: API client, commands, tests against a fake API, the npm README |
 | `site/` | The docs site (docs.orcanaut.com), the only place for user docs |
 | `docs/` | Developer docs: [architecture](docs/architecture.md) |
-| `scripts/` | `pnpm run link` (a local launcher) and the test runner |
+| `scripts/` | `pnpm run link` (a local launcher), the test runner, the tarball check |
+| `.changeset/` | Changes not released yet; they become the changelog of the next release |
 
 Build and test: `pnpm install && pnpm build && pnpm test`. See [CONTRIBUTING.md](CONTRIBUTING.md)
-and [AGENTS.md](AGENTS.md); security issues: [SECURITY.md](SECURITY.md).
+(including how releases work) and [AGENTS.md](AGENTS.md); security issues: [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache-2.0](LICENSE)
+[MIT](LICENSE)

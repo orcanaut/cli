@@ -9,7 +9,9 @@ endpoints.
 
 ## Principles
 
-- **No local runs.** No Docker, Python or model keys. The only dependency is `commander`.
+- **No eval engine.** No Docker, Python or model keys; no agent runs on your machine. The
+  dependencies are `commander` and `yaml` (task packs). The one local check is `pack validate`: it runs
+  a pack's tests in a temporary git worktree of your checkout before you push the pack.
 - **Nothing in the repository.** The CLI reads the current folder's `git remote origin` to find the
   project, and writes only to its config folder (`~/.config/orcanaut`).
 - **The API is the contract.** Requests and responses follow the Orcanaut OpenAPI contract;
@@ -29,6 +31,9 @@ endpoints.
 | `args.ts` | Option values: minutes, versions, counts |
 | `config.ts` | Config folder, `config.json`, `credentials.json` (0600), token precedence |
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
+| `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
+| `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `pack spec` |
+| `pack-check.ts` | `pack validate`: every task in a temporary worktree, without and with its reference solution |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `format.ts` | Tables, verdicts and the text form of a report |
 | `types.ts` | The API objects the CLI reads (only the fields it uses) |
@@ -84,11 +89,20 @@ every 3 seconds instead.
 | `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
 | `pack list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
+| `pack push` | `POST …/skills/:skill/packs/push` (`pack spec` and `pack validate` are local) |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v1/orgs/:org/evals/:evalId[/events]` |
+| `eval resume` | `POST …/evals/:evalId/resume` |
 | `status` | `GET /v1/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
 | `report` | `GET …/skills/:skill/evals?status=done`, `GET …/evals/:evalId/report` |
 
-`…` is `/v1/orgs/:org`. The API documents them in `app/docs/api.md` of Orcanaut Cloud.
+`…` is `/v1/orgs/:org`. The API reference is at https://docs.orcanaut.com/api/.
+
+## Package and release
+
+`packages/orcanaut` is published to npm as `orcanaut`. `pnpm build` (`tsconfig.build.json`) emits
+only the CLI's JavaScript; `pnpm test` builds again with the tests and source maps. The tarball has
+`dist/**/*.js`, `README.md`, `LICENSE` and `package.json`, checked by `scripts/check-package.mjs`
+(`pnpm lint`). Releases: changesets and `.github/workflows/release.yml`, see CONTRIBUTING.md.
 
 ## Exit codes
 

@@ -10,13 +10,18 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "test": "pnpm -r --if-present test",
+    "lint": "knip && publint packages/orcanaut --strict && node scripts/check-package.mjs",
+    "pack:check": "cd packages/orcanaut && npm pack --dry-run",
     "link": "node scripts/link-cli.mjs",
     "changeset": "changeset",
+    "version-packages": "changeset version",
     "release": "pnpm build && changeset publish"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
+    "knip": "^5.88.1",
+    "publint": "^0.3.25",
     "typescript": "^5.6.0"
   },
-  "license": "Apache-2.0"
+  "license": "MIT"
 }

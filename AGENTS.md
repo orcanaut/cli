@@ -16,6 +16,7 @@ repository has no eval engine. pnpm workspace with one package (`packages/orcana
 ```sh
 pnpm install --frozen-lockfile
 pnpm build        # must pass
+pnpm lint         # must pass: knip, publint, the npm tarball's files
 pnpm test         # must pass; no network: tests use a fake API on localhost
 pnpm typecheck
 ```
@@ -34,6 +35,8 @@ pnpm typecheck
 - Keep dependencies minimal (today `commander`, and `yaml` to read task packs); prefer the Node standard library.
 - English only in code, comments, CLI messages and docs.
 - Never print, log or store secret values except the user's own token in `credentials.json` (0600).
-  This repository is public: no internal URLs, project IDs or credentials.
-- Conventional Commits; add a changeset (`pnpm changeset`) for user-facing changes.
-- Do not edit `dist/` or `pnpm-lock.yaml` by hand.
+  The package and its README are public on npm: no internal URLs, project IDs or credentials.
+- Conventional Commits; add a changeset (`pnpm changeset`) for user-facing changes. Releases are
+  automated (`.github/workflows/release.yml`); never run `npm publish` or `changeset publish` yourself.
+- Do not edit `dist/`, `pnpm-lock.yaml`, `packages/orcanaut/CHANGELOG.md` or the generated
+  `site/src/content/docs/changelog.md` by hand. `packages/orcanaut/LICENSE` is a copy of `LICENSE`.
