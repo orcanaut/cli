@@ -16,8 +16,8 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
 - **The commit**: the head of the repository's default branch when the eval starts.
 - **The budget**: the project's eval budget is the most the eval may spend. **Estimate** (or
   `--dry-run`) shows the expected cost first, as a range: the runs (tasks × runs × 2 versions) at
-  the price of a run, plus the task pack when the eval makes it and the AI review when there is a
-  previous version. The price of a run comes from the project's earlier runs, else the pack's
+  the price of a run, plus the task pack when the eval makes it and the AI review (also for a
+  first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the pack's
   calibration runs, else the organization's, else a default for the agent's model; the less it
   knows, the wider the range. A run's price is its model tokens plus its agent run (sandbox time),
   shown as separate lines. It warns when the estimate is above the eval's budget or what is left of
