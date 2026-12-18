@@ -31,7 +31,7 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const org = await ctx.org();
   const page = await ctx.api().request<{ items: Pack[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { query: { limit: 50 } });
   if (o.json) return ctx.json(page.items);
-  if (!page.items.length) return ctx.out(`No packs of ${o.skill} yet. The first eval makes one, or: orcanaut pack generate --skill ${o.skill}`);
+  if (!page.items.length) return ctx.out(`No packs of ${o.skill} yet. The first eval makes one, or: orcanaut pack generate --skill ${o.skill} (or write one: orcanaut pack push)`);
   ctx.out(table(["PACK", "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
     page.items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
       short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt)])));
@@ -42,7 +42,8 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const r = await ctx.api().request<SkillPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/pack`);
   if (o.json) return ctx.json(r);
   const cur = r.current;
-  if (!cur) ctx.out(`${o.skill} has no pack on project ${r.project} yet. The first eval makes one, or: orcanaut pack generate --skill ${o.skill}`);
+  if (!cur && (r.inProgress?.source === "pushed" || r.failed?.source === "pushed")) ctx.out(`${o.skill} has no verified pack on project ${r.project} yet.`);
+  else if (!cur) ctx.out(`${o.skill} has no pack on project ${r.project} yet. The first eval makes one, or: orcanaut pack generate --skill ${o.skill} (or write one: orcanaut pack push)`);
   else {
     ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
