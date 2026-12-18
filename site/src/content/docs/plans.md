@@ -4,7 +4,8 @@ description: Free, Individual, Team and Enterprise; included usage, budgets and 
 ---
 
 Plans are per **organization**, not per member. Every plan includes usage: the runs of evals and
-task packs (the agent's model tokens and sandbox time).
+task packs: the model tokens and the agent runs (their sandbox time, at the sandbox provider's
+price per vCPU-second and GiB-second). An eval's usage shows the two as separate lines.
 
 **Pricing: coming soon.**
 
@@ -18,6 +19,7 @@ task packs (the agent's model tokens and sandbox time).
 | Eval and report history | 30 days | Unlimited | Unlimited | Unlimited |
 | Task packs | Generated, 1 per skill, default difficulty | Several, regenerate, difficulty and calibration options | As Individual | As Individual |
 | Runs per task | 3 | 3 by default, or your choice | 3 by default, or your choice | 3 by default, or your choice |
+| Runs at once in an eval | 4 | 6 | 8 | 8 |
 | Evals at once | 1 | 2 | Up to the service's limit | Up to the service's limit, or by agreement |
 | CI and API tokens | No | Yes | Yes | Yes |
 | SSO, audit log, SLA | No | No | No | Yes |
@@ -43,6 +45,7 @@ the CLI and CI:
 | `packRegeneration` | No | Yes | Yes | Yes | Regenerating a skill's pack |
 | `packCalibration` | No | Yes | Yes | Yes | Saving project settings that add or change `packs.difficulty` or `packs.calibration` (also per skill). Free packs are generated with the default difficulty and calibration |
 | `runsPerTask` | 3 | Your choice | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Free eval always runs each task 3 times |
+| `runsAtOnce` | 4 | 6 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
 | `concurrentEvals` | 1 | 2 | Service limit | Service limit | Nothing: further evals and task packs wait in the queue and start when one finishes |
 | `apiTokens` | No | Yes | Yes | Yes | Creating a CI or API token |
 

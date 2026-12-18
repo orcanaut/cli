@@ -49,6 +49,7 @@ Every error has the same shape:
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
+| 422 | `pack_budget_too_small` | The pack's budget is below the minimum ($1, or $2 for an eval that makes the pack); `details.minUsd` has it |
 | 422 | `settings_invalid` | The project settings are invalid; the message names the key |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |
