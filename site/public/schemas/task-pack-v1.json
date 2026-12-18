@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.orcanaut.com/schemas/task-pack-v1.json",
+  "title": "Orcanaut task pack, format version 1",
+  "description": "pack.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  "$defs": {
+    "manifest": {
+      "title": "pack.yaml",
+      "type": "object",
+      "required": [
+        "formatVersion",
+        "skill",
+        "repo",
+        "commit"
+      ],
+      "properties": {
+        "formatVersion": {
+          "const": 1,
+          "description": "The version of this format: 1"
+        },
+        "skill": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "The skill the tasks are written for (its name in Orcanaut)"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[\\w.-]+/[\\w.-]+$",
+          "description": "The project's GitHub repository, owner/name"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The repository commit the pack was written at"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The pack's name (default: the skill)"
+        },
+        "source": {
+          "enum": [
+            "authored",
+            "targeted",
+            "git"
+          ],
+          "description": "authored: written outside Orcanaut; targeted and git: made by Orcanaut's generator"
+        },
+        "generatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "When it was written (ISO 8601)"
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many tasks the pack aims for"
+        },
+        "author": {
+          "type": "object",
+          "description": "Who wrote it: free text for people, never read by the engine",
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "task": {
+      "title": "<task>/task.yaml",
+      "type": "object",
+      "required": [
+        "id",
+        "baseCommit"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+          "description": "The task's id: the same as its folder's name"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "A short title"
+        },
+        "source": {
+          "enum": [
+            "authored",
+            "generated",
+            "history"
+          ],
+          "description": "How the task was made"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "baseCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The starting state: the agent starts from this commit, and the hidden tests must fail there"
+        },
+        "sourceCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "A full commit id (40 hex characters) of the project's repository, pushed to GitHub"
+        },
+        "testArgs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Arguments appended to the project's test command that run only this task's tests (the run without the solution uses them; the run with it runs the whole suite)"
+        },
+        "why": {
+          "type": "string",
+          "description": "Why the task exercises the skill"
+        },
+        "behaviours": {
+          "type": "array",
+          "description": "What the hidden tests check",
+          "items": {
+            "type": "object",
+            "required": [
+              "behaviour"
+            ],
+            "properties": {
+              "behaviour": {
+                "type": "string",
+                "minLength": 1
+              },
+              "implicit": {
+                "type": "boolean"
+              },
+              "from": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "score": {
+          "type": "number"
+        },
+        "signals": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Free metadata, kept with the task"
+        }
+      }
+    }
+  }
+}

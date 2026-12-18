@@ -54,6 +54,10 @@ how it was calibrated. Change it with the project setting `packs.calibration`, f
 Instead of generating, a pack can come from a folder of the repository: set `packs.<skill>.dir`, or
 commit tasks at `.orcanaut/packs/<skill>/`. Imported tasks get the same check.
 
+Or write the pack on your own machine, with your own coding agent, check it with `orcanaut pack validate` and push it
+with `orcanaut pack push`: see [Author a task pack locally](/guides/author-a-task-pack/). A pushed pack is verified in
+our sandbox before any eval runs it.
+
 ```sh
 orcanaut pack show --skill db-migrations   # tasks, commit, solve rates
 orcanaut pack list --skill db-migrations   # every pack, the current one marked

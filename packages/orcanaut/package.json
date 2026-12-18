@@ -26,7 +26,8 @@
     "test": "tsc -p . && node ../../scripts/test.mjs --test-timeout=30000 dist/*.test.js"
   },
   "dependencies": {
-    "commander": "^15.1.0"
+    "commander": "^15.1.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.8"
