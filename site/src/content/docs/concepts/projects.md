@@ -37,7 +37,9 @@ settings are valid and `tests.command` is set, and lists what is missing.
 ## Settings
 
 The project's settings are a JSON document, saved as a new **version** on every change; each eval
-records the version it used, and the history stays in the cloud. Common keys:
+records the version it used, and the history stays in the cloud. The API checks every save against the
+[project settings schema v1](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
+`settings_invalid`, with the key you probably meant). Common keys:
 
 | Key | Meaning |
 |---|---|
@@ -93,5 +95,7 @@ runs without web search. Orcanaut's own model (writing task packs, calibrating t
 review) stays on Claude. For Codex, skill usage comes from the commands that read a skill's
 `SKILL.md`; when the runs do not show that, the report says "not measured for Codex".
 
-Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. The
-full list is in the [CLI reference](/reference/cli/#orcanaut-project-settings-set-key-value).
+Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. Every
+key is in the [project settings reference](/reference/project-settings/); add
+`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"` to a settings file for help in your
+editor, and check it with `orcanaut project settings validate <file>`.

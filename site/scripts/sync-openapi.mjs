@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import YAML from 'yaml';
 
 const OUT = join(import.meta.dirname, '..', 'public', 'openapi', 'orcanaut-api.yaml');
+const SETTINGS_SCHEMA_FILE = join(import.meta.dirname, '..', 'public', 'schemas', 'project-settings-v1.json');
+const SETTINGS_SCHEMA_URL = 'https://docs.orcanaut.com/schemas/project-settings-v1.json';
 export const DOCS = 'https://docs.orcanaut.com';
 
 const DESCRIPTION = `The API of Orcanaut Cloud: organizations, projects, skills and their versions, task packs,
@@ -77,7 +79,6 @@ const clean = (s) =>
     .replace(/\(the worker's usage, or their LLM keys' spend when more: /g, '(')
     .replace(/The pack is queued and handed to the worker\s+\(`run --pack <id>`\), at most/g, 'The pack is queued and starts when there is room, at most')
     .replace(/the verdicts the worker stored/g, 'the verdicts')
-    .replace(/Same shape as the run configuration[\s\S]*?not redefined here\./g, `The project's eval settings. The keys are listed at ${DOCS}/reference/cli/#orcanaut-project-settings-set-key-value; the API validates them.`)
     .replace(/Commit SHA of orcanaut\/cloud \(worker image tag\)/g, 'Version of Orcanaut Cloud that ran the eval')
     .replace(/\s*(?:Read from|Source:) the eval (?:tables|events table) the worker writes\./g, '')
     .replace(/The worker fills/g, 'Orcanaut Cloud fills')
@@ -129,6 +130,16 @@ export function publicSpec(source) {
   }
   if (api.components?.securitySchemes?.projectToken) {
     delete api.components.securitySchemes.projectToken;
+  }
+  // the settings' JSON Schema (published next to this reference, public/schemas/): inlined, so the reference needs no
+  // network to render; the contract keeps the $ref to the published file
+  const settings = api.components?.schemas?.ProjectSettingsInput;
+  if (settings?.$ref === SETTINGS_SCHEMA_URL) {
+    const { $schema: _s, $id: _i, 'x-orcanaut-settings-version': _v, title: _t, description: _d, ...schema } = JSON.parse(readFileSync(SETTINGS_SCHEMA_FILE, 'utf8'));
+    api.components.schemas.ProjectSettingsInput = {
+      ...schema,
+      description: `A project's settings, schema v1 (${SETTINGS_SCHEMA_URL}). Unknown keys are refused with \`422 settings_invalid\`. Every key: ${DOCS}/reference/project-settings/`,
+    };
   }
   api.tags = api.tags.filter((t) => TAGS[t.name]).map((t) => ({ name: t.name, description: TAGS[t.name] }));
   const { info, ...rest } = api;
