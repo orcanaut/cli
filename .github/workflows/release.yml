@@ -6,6 +6,12 @@
 # - no pending changesets and a version that is not on npm yet (that pull request was merged)
 #   → the "publish" job runs `changeset publish`: npm publish, git tag orcanaut@<version>, GitHub release.
 #
+# The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
+# App token with contents and pull requests write on this repository): the enterprise does not let
+# GITHUB_TOKEN create pull requests, and a pull request opened with GITHUB_TOKEN would not run CI.
+# Without the secret the version job is skipped with a notice; `pnpm version-packages` locally does
+# the same in a normal pull request.
+#
 # Publishing is off until the repository variable NPM_PUBLISH_ENABLED is "true". It uses npm trusted
 # publishing (OIDC, no stored token): npm must trust this workflow (release.yml) and the GitHub
 # environment "npm". If the secret NPM_TOKEN is set, it is the fallback credential.
@@ -27,6 +33,7 @@ jobs:
       contents: read
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
+      has-pr-token: ${{ steps.token.outputs.has }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -38,10 +45,23 @@ jobs:
       # "version" (changesets pending), "publish" (a version not on npm yet) or "none"
       - id: mode
         uses: changesets/action/select-mode@v2
+      - id: token
+        env:
+          HAS: ${{ secrets.RELEASE_PR_TOKEN != '' }}
+          MODE: ${{ steps.mode.outputs.mode }}
+          PUBLISH: ${{ vars.NPM_PUBLISH_ENABLED }}
+        run: |
+          echo "has=$HAS" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = version ] && [ "$HAS" != true ]; then
+            echo "::notice::Pending changesets, but no RELEASE_PR_TOKEN secret: the version pull request is not opened (see release.yml)."
+          fi
+          if [ "$MODE" = publish ] && [ "$PUBLISH" != true ]; then
+            echo "::notice::A version is ready to publish, but NPM_PUBLISH_ENABLED is not true: nothing is published."
+          fi
 
   version:
     needs: select
-    if: needs.select.outputs.mode == 'version'
+    if: needs.select.outputs.mode == 'version' && needs.select.outputs.has-pr-token == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -56,6 +76,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action/version@v2
         with:
+          github-token: ${{ secrets.RELEASE_PR_TOKEN }}
           script: pnpm version-packages
           commit-message: "chore: version packages"
           pr-title: "chore: version packages"

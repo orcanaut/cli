@@ -76,6 +76,10 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
    (npm publish of `orcanaut`, the git tag `orcanaut@<version>` and a GitHub release). The docs
    site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
 
+The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
+does not let Actions' own token open pull requests); without it the workflow only leaves a notice,
+and a maintainer runs `pnpm version-packages` and opens that pull request by hand.
+
 Publishing runs only when the repository variable `NPM_PUBLISH_ENABLED` is `true`. It uses npm
 trusted publishing (GitHub OIDC; no npm token is stored) from the `publish` job of `release.yml` in
 the GitHub environment `npm`. If the secret `NPM_TOKEN` (a granular npm token with publish rights)
