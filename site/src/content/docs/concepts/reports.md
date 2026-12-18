@@ -29,7 +29,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   It may use up to `review.maxTokens` tokens (default 1,000,000, about $2 of Sonnet 5.5 for 18
-  pairs) and spend at most `review.budgetUsd` (default: what those tokens cost, $4 for Sonnet 5.5),
+  pairs) and spend at most `review.budget` (USD; default: what those tokens cost, $4 for Sonnet 5.5),
   never more than a fifth of the eval's budget: below a $20 budget a Sonnet 5.5 review gets fewer
   tokens. When it runs out before every pair is judged, a note says how many pairs it judged of how
   many and which limit stopped it. It is turned

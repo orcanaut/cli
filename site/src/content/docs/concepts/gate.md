@@ -9,10 +9,15 @@ and the eval page says **NO GATE**. With it, the eval page shows **YOUR GATE · 
 
 ## The two rules
 
-| Rule | Key | Meaning |
-|---|---|---|
-| Success rate | `gate.success.maxDrop` | The success rate of the new version may drop by at most this share. `0.05` = 5 points (71 % → 66 % is −5 points) |
-| Cost per run | `gate.costPerRun.maxIncreasePct` | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
+| Rule | Key | Unit | Meaning |
+|---|---|---|---|
+| Success rate | `gate.success.maxDrop` | percentage points | The success rate of the new version may drop by at most this many points. `5` = 5 points (71 % → 66 % is −5 points) |
+| Cost per run | `gate.costPerRun.maxIncrease` | percent | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
+
+Every gate rate is in percent, never a share: `gate.maxInfraErrorRate: 10`, `gate.floor.successRate: 50`,
+`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`. Until settings v2 (18 Dec 2026) `maxDrop` was a share
+(`0.05`) and the increase key was `maxIncreasePct`; the API now refuses `maxIncreasePct` with the new key named, and
+saved settings were converted.
 
 Both compare the new version with the previous one **in the same eval**, task by task, with a 95 %
 confidence interval around the difference. Cost per run is what the agent's model calls cost at
@@ -35,8 +40,8 @@ The gate has no form. Add a `"gate"` block to the project's settings JSON (the p
 ```json
 {
   "gate": {
-    "success": { "maxDrop": 0.05 },
-    "costPerRun": { "maxIncreasePct": 20 }
+    "success": { "maxDrop": 5 },
+    "costPerRun": { "maxIncrease": 20 }
   }
 }
 ```

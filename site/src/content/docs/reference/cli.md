@@ -59,7 +59,7 @@ project is marked; a project without a repository shows `-`.
 
 Run the repo check again: it checks that the GitHub App can read the repository's default branch,
 that the project's settings are valid and that `tests.command` is set, and lists what an eval still
-needs (`tests.command`, `evalBudgetUsd`). It prints each step and what is missing; exit 0 when all
+needs (`tests.command`, `evalBudget`). It prints each step and what is missing; exit 0 when all
 is well, 3 when something is missing, 4 when the check could not run.
 
 | Option | Meaning |
@@ -87,8 +87,8 @@ it; without any of them, project commands use the project of this folder's `git 
 
 ### `orcanaut project settings get [key]`
 
-The project's settings: its eval budget (`evalBudgetUsd`) and every key of its settings document as
-a dotted key with its value, with the settings version and the settings' JSON Schema on stderr. With a
+The project's settings: its eval budget (`evalBudget`) and every key of its settings document as
+a dotted key with its value, numbers with their unit from the schema (`$5`, `8 GB`, `20 %`, `5 points`), with the settings version and the settings' JSON Schema on stderr. With a
 key, only that value (text as is, anything else as JSON); exit 3 when it is not set.
 
 | Option | Meaning |
@@ -100,20 +100,24 @@ key, only that value (text as is, anything else as JSON); exit 3 when it is not 
 Set one key and save the settings as a new version (the history stays in the cloud). The value is
 read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
-again. `evalBudgetUsd` (or `budget`) sets the eval budget in US dollars instead, which every eval
-needs.
+again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead, which every eval
+needs. Keys carry no unit in their names (settings v2): a v1 key such as `evalBudgetUsd`,
+`packs.budgetUsd`, `environment.resources.memoryMb` or `gate.costPerRun.maxIncreasePct` is refused (exit 3) with
+the key to use.
 
-The API checks every save against the [project settings schema v1](/reference/project-settings/): an
+The API checks every save against the [project settings schema v2](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
 [project settings reference](/reference/project-settings/); the common ones:
 
 | Key | Meaning |
 |---|---|
-| `evalBudgetUsd` | The project's eval budget (USD) |
+| `evalBudget` | The project's eval budget (USD) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack as shares, e.g. `{"easy":0.2,"medium":0.5,"hard":0.3}` |
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (shares 0 to 1) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":0.2,"max":0.8,"rounds":1}`; only tasks solved above `max` are dropped) |
-| `packs.budgetUsd` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudgetUsd`) |
+| `packs.budget` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudget`) |
+| `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
+| `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 5 and 20) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
@@ -132,7 +136,7 @@ closest valid key. The schema is the API's (`GET /v1/schemas/project-settings`, 
 the one bundled with this CLI version with `--offline` or when the API cannot be reached. Exit 0 when
 valid, 3 when not; `--json` prints `{ valid, source, schema, issues }`.
 
-For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"`
+For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v2.json"`
 at the top of the file; the API accepts the key.
 
 | Option | Meaning |
@@ -143,7 +147,7 @@ at the top of the file; the API accepts the key.
 ### `orcanaut project settings unset <key>`
 
 Remove one key and save a new settings version (nothing is saved when it is not set). `unset
-evalBudgetUsd` clears the eval budget.
+evalBudget` clears the eval budget.
 
 | Option | Meaning |
 |---|---|

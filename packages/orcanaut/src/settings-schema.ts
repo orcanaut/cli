@@ -1,10 +1,17 @@
-// The project settings' JSON Schema (v1), bundled with this CLI version (settings-schema-v1.ts, a copy of
-// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v1.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
+// The project settings' JSON Schema (v2), bundled with this CLI version (settings-schema-bundled.ts, a copy of
+// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v2.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
 // and a small validator for the keywords it uses, so `orcanaut project settings validate` works offline without a
 // JSON Schema dependency. Unknown keys are refused with the closest valid key, as the API does.
-import { PROJECT_SETTINGS_SCHEMA_V1 } from "./settings-schema-v1.js";
+import { PROJECT_SETTINGS_SCHEMA } from "./settings-schema-bundled.js";
 
-export const SETTINGS_SCHEMA_URL = "https://docs.orcanaut.com/schemas/project-settings-v1.json";
+export const SETTINGS_SCHEMA_URL = PROJECT_SETTINGS_SCHEMA.$id!;
+
+/** v1 keys with a unit in their name (settings v2 renamed them, 18 Dec 2026): the new key and its unit. */
+export const RENAMED_SETTINGS_KEYS: Record<string, { to: string; unit: string }> = {
+  budgetUsd: { to: "budget", unit: "USD" },
+  memoryMb: { to: "memory", unit: "GB, e.g. 8 for 8192 MB" },
+  maxIncreasePct: { to: "maxIncrease", unit: "percent, e.g. 20" },
+};
 
 export interface JsonSchema {
   $id?: string;
@@ -35,7 +42,34 @@ export interface JsonSchema {
 export interface SettingsIssue { path: string; message: string; suggestion?: string }
 
 /** The schema this CLI version was built with. */
-export const bundledSettingsSchema = (): JsonSchema => PROJECT_SETTINGS_SCHEMA_V1;
+export const bundledSettingsSchema = (): JsonSchema => PROJECT_SETTINGS_SCHEMA;
+
+/** The schema of the value at a dotted path (an object option of a union; a skill's pack for packs.<skill>). */
+export function schemaAt(path: readonly string[], schema: JsonSchema = PROJECT_SETTINGS_SCHEMA): JsonSchema | undefined {
+  let cur: JsonSchema | undefined = schema;
+  for (const k of path) {
+    const options: JsonSchema[] = cur?.anyOf ? cur.anyOf : cur ? [cur] : [];
+    const o = options.find((x) => x.properties?.[k] || typeof x.additionalProperties === "object");
+    cur = o?.properties?.[k] ?? (typeof o?.additionalProperties === "object" ? o.additionalProperties : undefined);
+  }
+  return cur;
+}
+
+/** A key's unit from its title ("Budget (USD)", "Memory (GB)", "Largest drop (points)", "… (%)"), else undefined. */
+export function unitAt(path: readonly string[], schema?: JsonSchema): string | undefined {
+  const s = schemaAt(path, schema);
+  const o = s?.anyOf?.find((x) => x.title) ?? s;
+  return /\(([^)]+)\)\s*$/.exec(o?.title ?? "")?.[1];
+}
+
+/** A number with its unit for output: $5, 8 GB, 20 %, 5 points. */
+export function withUnit(value: unknown, unit: string | undefined): string {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  if (typeof value !== "number" || !unit) return text;
+  if (unit === "USD") return `$${value}`;
+  if (unit === "%") return `${value} %`;
+  return `${value} ${unit}`;
+}
 
 function distance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -110,6 +144,12 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
       if (props[k]) { check(x, props[k]!, p, out); continue; }
       const extra = s.additionalProperties;
       const nameOk = !s.propertyNames || (() => { const r: SettingsIssue[] = []; check(k, s.propertyNames!, p, r); return r.length === 0; })();
+      const renamed = Object.entries(RENAMED_SETTINGS_KEYS).find(([old]) => old.toLowerCase() === k.toLowerCase())?.[1];
+      if (renamed && props[renamed.to]) {
+        const to = join(path, renamed.to);
+        out.push({ path: p, message: `unknown key: renamed in settings v2; use ${to} (${renamed.unit})`, suggestion: to });
+        continue;
+      }
       const near = closestKey(k, Object.keys(props));
       // a key the schema has no place for, or (packs.<skill>) one that is not an object but close to a known key
       if (extra === false || !nameOk || (typeof extra === "object" && near && typeName(x) !== "object")) {

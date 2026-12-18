@@ -30,7 +30,7 @@ The pack records the commit it was made on and a hash of its tasks.
   pack stays in use until the new one is ready.
 
 A pack generated on its own counts toward the organization's monthly budget and costs at most
-$5 (`packs.budgetUsd` can lower that, to no less than $1; a smaller budget is refused up front
+$5 (`packs.budget`, in USD, can lower that, to no less than $1; a smaller budget is refused up front
 with `pack_budget_too_small`, which names the minimum). An eval that makes the pack gives it part
 of its budget, so such an eval needs at least $2. When its budget runs out before it has all its tasks, the
 pack **pauses** and keeps the tasks it made (the message says what was spent, what was held for

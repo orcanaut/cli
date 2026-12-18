@@ -26,7 +26,7 @@ connect your repository to it instead of adding a project.
 
 | Setting | What it is |
 |---|---|
-| Eval budget (`evalBudgetUsd`) | The most one eval may spend, in US dollars. Without it no eval or pack starts |
+| Eval budget (`evalBudget`, USD) | The most one eval may spend, in US dollars. Without it no eval or pack starts |
 | `tests.command` | The command that runs the repository's tests. It may write JUnit XML to `/logs/verifier/junit.xml`; without that file the exit code decides |
 | `tests.install` | Optional: the command that installs dependencies before the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the hidden tests') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
@@ -38,19 +38,20 @@ settings are valid and `tests.command` is set, and lists what is missing.
 
 The project's settings are a JSON document, saved as a new **version** on every change; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
-[project settings schema v1](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
-`settings_invalid`, with the key you probably meant). Common keys:
+[project settings schema v2](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
+`settings_invalid`, with the key you probably meant). No key carries a unit in its name: budgets are in US dollars,
+memory in GB and gate rules in percent; the reference lists each key's unit. Common keys:
 
 | Key | Meaning |
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Free 4, Individual 6, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
-| `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memoryMb` (an even number, 512 to 8192). Without it the plan's default applies: Free 2 vCPU / 4096 MB, Individual, Team and Enterprise 8 vCPU / 8192 MB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
+| `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Free 2 vCPU / 4 GB, Individual, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
-| `gate` | The gate rules: `success.maxDrop` and `costPerRun.maxIncreasePct`; see [The gate](/concepts/gate/) |
+| `gate` | The gate rules in percent: `success.maxDrop` (points) and `costPerRun.maxIncrease` (%); see [The gate](/concepts/gate/) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size
@@ -60,7 +61,7 @@ their hidden tests, the task checks and the calibration runs. Paid plans run **8
 by default, Free **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
 ```json
-"environment": { "resources": { "cpus": 4, "memoryMb": 8192 } }
+"environment": { "resources": { "cpus": 4, "memory": 8 } }
 ```
 
 A smaller size costs less per second (sandbox time is priced per vCPU-second and GiB-second), a
@@ -97,5 +98,5 @@ review) stays on Claude. For Codex, skill usage comes from the commands that rea
 
 Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add
-`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"` to a settings file for help in your
+`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v2.json"` to a settings file for help in your
 editor, and check it with `orcanaut project settings validate <file>`.

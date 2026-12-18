@@ -6,7 +6,7 @@ import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table, usd, webUrl } from "../format.js";
 import type { Project, ProjectCheck, ProjectSettings } from "../types.js";
-import { bundledSettingsSchema, SETTINGS_SCHEMA_URL, validateSettings, type JsonSchema } from "../settings-schema.js";
+import { bundledSettingsSchema, RENAMED_SETTINGS_KEYS, SETTINGS_SCHEMA_URL, unitAt, validateSettings, withUnit, type JsonSchema } from "../settings-schema.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -24,7 +24,7 @@ export async function projectList(ctx: Ctx, o: { json?: boolean }) {
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out(`No projects in ${org}. Create one on the web: ${webUrl(`${seg(org)}/projects`)}`);
   ctx.out(table(["NAME", "REPO", "REPO STATUS", "CHECK", "BUDGET"],
-    items.map((p) => [p.default ? `${p.name} (default)` : p.name, p.repo?.fullName ?? "-", p.repo ? p.repoStatus : "no repo yet", checkWord(p.latestCheck), usd(p.evalBudgetUsd)])));
+    items.map((p) => [p.default ? `${p.name} (default)` : p.name, p.repo?.fullName ?? "-", p.repo ? p.repoStatus : "no repo yet", checkWord(p.latestCheck), usd(p.evalBudget)])));
 }
 
 export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boolean; timeout?: string; json?: boolean }) {
@@ -92,8 +92,25 @@ export async function projectUse(ctx: Ctx, name: string) {
 // else is the versioned settings document (GET/PUT …/settings with If-Match), addressed by dotted keys
 // such as `packs.target`, `packs.<skill>.difficulty` or `packs.calibration.runs`.
 
-/** Keys for the project's eval budget (not part of the settings document). */
-const BUDGET_KEYS = new Set(["evalBudgetUsd", "budget"]);
+/** Keys for the project's eval budget in USD (not part of the settings document). */
+const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
+/** The eval budget's name before 18 Dec 2026 (settings v2: no unit in a key's name). */
+const OLD_BUDGET_KEY = "evalBudgetUsd";
+
+/** A v1 key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the v2 key. */
+function refuseRenamed(key: string) {
+  if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD), e.g. orcanaut project settings set evalBudget 5`);
+  const parts = key.split(".");
+  const i = parts.findIndex((p) => RENAMED_SETTINGS_KEYS[p]);
+  if (i >= 0) {
+    const r = RENAMED_SETTINGS_KEYS[parts[i]!]!;
+    const to = [...parts.slice(0, i), r.to, ...parts.slice(i + 1)].join(".");
+    throw new ExitError(EXIT.config, `${key} was renamed in settings v2: use ${to} (${r.unit})`);
+  }
+}
+
+/** A settings value with its unit (from the schema's title): $5, 8 GB, 20 %, 5 points. */
+const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
 /** Fields the API adds to the settings document; not settings. */
 const META = ["version", "createdAt", "createdBy"] as const;
 
@@ -142,7 +159,6 @@ function flatten(doc: Doc, prefix = ""): [string, Json][] {
   return Object.entries(doc).flatMap(([k, v]) => (isObj(v) && Object.keys(v).length ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v] as [string, Json]]));
 }
 
-const show = (v: Json) => (typeof v === "string" ? v : JSON.stringify(v));
 
 async function readSettings(ctx: Ctx, org: string, project: string) {
   const r = await ctx.api().send<ProjectSettings>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
@@ -155,20 +171,21 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
   const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
+  if (key) refuseRenamed(key);
   if (key && BUDGET_KEYS.has(key)) {
     const p = await ctx.api().request<Project>("GET", base);
-    if (o.json) return ctx.json(p.evalBudgetUsd);
-    return ctx.out(p.evalBudgetUsd == null ? "not set" : String(p.evalBudgetUsd));
+    if (o.json) return ctx.json(p.evalBudget);
+    return ctx.out(p.evalBudget == null ? "not set" : usd(p.evalBudget));
   }
   const [p, s] = await Promise.all([ctx.api().request<Project>("GET", base), readSettings(ctx, org, project)]);
   if (key) {
     const v = getAt(s.doc, keyPath(key));
     if (v === undefined) throw new ExitError(EXIT.config, `${key} is not set in the settings of ${project} (v${s.version})`);
-    return o.json ? ctx.json(v) : ctx.out(show(v));
+    return o.json ? ctx.json(v) : ctx.out(showAt(key, v));
   }
-  if (o.json) return ctx.json({ project, evalBudgetUsd: p.evalBudgetUsd, version: s.version, settings: s.doc });
+  if (o.json) return ctx.json({ project, evalBudget: p.evalBudget, version: s.version, settings: s.doc });
   ctx.info(`Settings of ${project}, version ${s.version} (schema: ${SETTINGS_SCHEMA_URL}; add "$schema" to a settings file for editor help)`);
-  const rows: string[][] = [["evalBudgetUsd", p.evalBudgetUsd == null ? "not set" : String(p.evalBudgetUsd)], ...flatten(s.doc).map(([k, v]) => [k, show(v)])];
+  const rows: string[][] = [["evalBudget", p.evalBudget == null ? "not set" : usd(p.evalBudget)], ...flatten(s.doc).map(([k, v]) => [k, showAt(k, v)])];
   ctx.out(table(["KEY", "VALUE"], rows));
 }
 
@@ -181,15 +198,16 @@ export async function settingsUnset(ctx: Ctx, key: string, o: { project?: string
 }
 
 async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: { project?: string; json?: boolean }) {
+  refuseRenamed(key);
   const path = BUDGET_KEYS.has(key) ? null : keyPath(key);
   if (!path && value !== undefined && (typeof value !== "number" || value < 0)) throw new ExitError(EXIT.config, `${key}: a number of US dollars, 0 or more`);
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
   const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
   if (!path) {
-    const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudgetUsd: value ?? null } });
+    const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudget: value ?? null } });
     if (o.json) return ctx.json(p);
-    return ctx.out(`Eval budget of ${p.name}: ${usd(p.evalBudgetUsd)}${p.evalBudgetUsd == null ? " (not set; evals need one)" : ""}.`);
+    return ctx.out(`Eval budget of ${p.name}: ${usd(p.evalBudget)}${p.evalBudget == null ? " (not set; evals need one)" : ""}.`);
   }
   const s = await readSettings(ctx, org, project);
   if (value === undefined && getAt(s.doc, path) === undefined) {
@@ -201,7 +219,7 @@ async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: 
   if (o.json) return ctx.json(saved);
   ctx.out(value === undefined
     ? `Removed ${key} from the settings of ${project} (version ${saved.version}).`
-    : `Set ${key} = ${show(value)} in the settings of ${project} (version ${saved.version}).`);
+    : `Set ${key} = ${showAt(key, value)} in the settings of ${project} (version ${saved.version}).`);
 }
 
 /**

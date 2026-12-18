@@ -47,7 +47,7 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
   if (o.budget) {
     const n = Number(o.budget);
     if (!(n > 0) || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
-    body.budgetUsd = n;
+    body.budget = n;
   }
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });

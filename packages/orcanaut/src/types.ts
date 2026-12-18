@@ -25,7 +25,8 @@ export interface Project {
   /** the organization's default project: where `push` without --project puts a new skill */
   default?: boolean;
   repoStatus: "ok" | "repo unavailable" | "connection lost";
-  evalBudgetUsd: number | null;
+  /** USD per eval; null: not set */
+  evalBudget: number | null;
   settingsVersion?: number;
   latestCheck: ProjectCheck | null;
 }
