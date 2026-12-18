@@ -136,7 +136,8 @@ was strict keep running without their unknown keys; the next save must remove th
 | `review.pairwise` | boolean | The blind comparison of the two versions' changes (default true). |
 | `review.conformance` | boolean | Also checks the changes against the skill's rules (default false). |
 | `review.model` | string | The reviewer's Claude model. Default: Orcanaut's LLM model. |
-| `review.budgetUsd` | number (≥ 0) | The most the review may spend (default $1), at most 20 % of the eval's budget; 0 turns it off. |
+| `review.budgetUsd` | number (≥ 0) | The most the review may spend (default: what maxTokens costs at the reviewer's prices, $4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off. |
+| `review.maxTokens` | integer (≥ 10000, ≤ 5000000) | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) | How many tasks the review reads at most. |
 | `review.gate` | object | Makes the rules check a gate rule. |
 | `review.gate.minConformance` | number (≥ 0, ≤ 1) | The least share of rules met (0 to 1). |
