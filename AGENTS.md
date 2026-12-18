@@ -31,7 +31,7 @@ pnpm typecheck
 - Tests use `node:test` and `node:assert/strict`, live next to the code as `src/*.test.ts` and run
   from `dist/`. HTTP is tested against `src/test/fake-api.ts`, never the real API. Every behavior
   change comes with a test.
-- Keep dependencies minimal (today only `commander`); prefer the Node standard library.
+- Keep dependencies minimal (today `commander`, and `yaml` to read task packs); prefer the Node standard library.
 - English only in code, comments, CLI messages and docs.
 - Never print, log or store secret values except the user's own token in `credentials.json` (0600).
   This repository is public: no internal URLs, project IDs or credentials.

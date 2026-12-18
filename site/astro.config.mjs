@@ -98,6 +98,7 @@ export default defineConfig({
 						{ label: 'Configuration', link: '/reference/cli/#configuration' },
 						{ label: 'CI and GitHub Actions', slug: 'guides/ci' },
 						{ label: 'Test a skill change', slug: 'guides/test-a-skill' },
+						{ label: 'Author a task pack locally', slug: 'guides/author-a-task-pack' },
 					],
 				},
 				{ label: 'Plans and limits', slug: 'plans' },

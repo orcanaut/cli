@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { packGenerate, packList, packShow } from "./commands/packs.js";
+import { packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
@@ -110,6 +110,23 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
     .option("--wait", "follow progress until the pack is ready")
     .option("--timeout <minutes>", "how long --wait waits", "120"), packGenerate, { json: true });
+  run(pack.command("spec").description("print the pack format: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
+    { json: "the JSON Schema only", org: false });
+  run(pack.command("validate <dir>").description("check a pack on this machine: the format, then every task in a temporary worktree of your checkout (fails without the solution, passes with it)")
+    .option("--skill <skill>", "the skill the pack is for (checked against pack.yaml)")
+    .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
+    .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
+    .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
+    .option("--project <name>", "the project whose settings give the commands (default: the project of pack.yaml's repo)")
+    .option("--task <id...>", "only these tasks")
+    .option("--no-run", "check the format only; run nothing")
+    .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
+  run(pack.command("push <dir>").description("upload a pack written on this machine for a skill; Orcanaut verifies every task before evals use it")
+    .requiredOption("--skill <skill>", "skill")
+    .option("--project <name>", "make sure the skill runs on this project")
+    .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
+    .option("--wait", "follow the verification until the pack is verified or failed")
+    .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues a paused one")
     .option("--version <vN>", "version under test (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous)")
