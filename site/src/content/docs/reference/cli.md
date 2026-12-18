@@ -240,6 +240,13 @@ dropped and replaced, while tasks it fails stay: that is where the skill can hel
 of replacements, cost)
 and a `SOLVED W/O SKILL` column with each task's measured solve rate and runs, e.g. `67% (2/3)`.
 
+Both arms of an eval get the same task instruction, so a generated task's instruction describes
+only the change wanted, never the skill's rules: the hidden tests check those. Every instruction is
+checked against the skill's text (its names, formats and rule phrases) and by an LLM judge; one
+that gives a rule away is rewritten, and a task that still does is removed before calibration.
+`pack show` prints a `Rules hidden from the tasks:` line for such a pack, with how many drafts were
+rewritten and tasks removed.
+
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill (required) |
