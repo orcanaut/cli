@@ -155,47 +155,6 @@
       }
     },
     {
-      "questions": [
-        {
-          "id": "better",
-          "metric": "resolved",
-          "test": "superiority",
-          "minEffect": 10
-        },
-        {
-          "id": "cheap",
-          "metric": {
-            "passHatK": 3
-          },
-          "test": "threshold",
-          "atLeast": 50
-        }
-      ]
-    },
-    {
-      "questions": [
-        {
-          "id": "fewer-tokens",
-          "metric": "tokens",
-          "test": "superiority",
-          "minEffect": 10
-        },
-        {
-          "id": "short",
-          "metric": "time",
-          "test": "threshold",
-          "atMost": 600
-        },
-        {
-          "id": "tokens-diff",
-          "metric": "tokens",
-          "compare": "diff",
-          "test": "non-inferiority",
-          "margin": 5000
-        }
-      ]
-    },
-    {
       "packs": {
         "ef-migrations": {
           "difficulty": {
@@ -347,16 +306,6 @@
       }
     },
     {
-      "questions": [
-        {
-          "id": "q",
-          "metric": "resolved",
-          "test": "superiority",
-          "minEfect": 0.1
-        }
-      ]
-    },
-    {
       "tests": {
         "command": ""
       }
@@ -437,6 +386,16 @@
           "min": 120
         }
       }
+    },
+    {
+      "questions": [
+        {
+          "id": "better",
+          "metric": "resolved",
+          "test": "superiority",
+          "minEffect": 10
+        }
+      ]
     }
   ],
   "zodOnly": [
@@ -465,15 +424,6 @@
       }
     },
     {
-      "questions": [
-        {
-          "id": "q",
-          "metric": "resolved",
-          "test": "superiority"
-        }
-      ]
-    },
-    {
       "tests": {
         "command": "   "
       }
@@ -494,16 +444,6 @@
           "hard": 0.4
         }
       }
-    },
-    {
-      "questions": [
-        {
-          "id": "q",
-          "metric": "resolved",
-          "test": "superiority",
-          "minEffect": 0.1
-        }
-      ]
     }
   ]
 }
