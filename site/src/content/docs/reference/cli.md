@@ -101,11 +101,11 @@ Set one key and save the settings as a new version (the history stays in the clo
 read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
 again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead, which every eval
-needs. Keys carry no unit in their names (settings v2): a v1 key such as `evalBudgetUsd`,
+needs. Keys carry no unit in their names: a renamed key such as `evalBudgetUsd`,
 `packs.budgetUsd`, `environment.resources.memoryMb` or `gate.costPerRun.maxIncreasePct` is refused (exit 3) with
 the key to use.
 
-The API checks every save against the [project settings schema v2](/reference/project-settings/): an
+The API checks every save against the [project settings schema v1](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
 [project settings reference](/reference/project-settings/); the common ones:
 
@@ -136,7 +136,7 @@ closest valid key. The schema is the API's (`GET /v1/schemas/project-settings`, 
 the one bundled with this CLI version with `--offline` or when the API cannot be reached. Exit 0 when
 valid, 3 when not; `--json` prints `{ valid, source, schema, issues }`.
 
-For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v2.json"`
+For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"`
 at the top of the file; the API accepts the key.
 
 | Option | Meaning |

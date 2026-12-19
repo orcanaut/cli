@@ -10,3 +10,5 @@
 /web/* /cloud/:splat 301
 # API reference pages before the contract moved its server to /v1 (operation slugs lost the "v1" prefix).
 /api/reference/operations/v1* /api/reference/operations/:splat 301
+# The project settings schema was published as v2 for a day (18 Dec 2026); it is v1, the only version.
+/schemas/project-settings-v2.json /schemas/project-settings-v1.json 301

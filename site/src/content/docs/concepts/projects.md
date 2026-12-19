@@ -38,7 +38,7 @@ settings are valid and `tests.command` is set, and lists what is missing.
 
 The project's settings are a JSON document, saved as a new **version** on every change; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
-[project settings schema v2](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
+[project settings schema v1](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
 `settings_invalid`, with the key you probably meant). No key carries a unit in its name: budgets are in US dollars,
 memory in GB and gate rules in percent; the reference lists each key's unit. Common keys:
 
@@ -98,5 +98,5 @@ review) stays on Claude. For Codex, skill usage comes from the commands that rea
 
 Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add
-`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v2.json"` to a settings file for help in your
+`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"` to a settings file for help in your
 editor, and check it with `orcanaut project settings validate <file>`.

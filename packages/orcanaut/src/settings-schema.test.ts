@@ -9,13 +9,15 @@ import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
 const fixtures = JSON.parse(readFileSync(new URL("../src/test/project-settings.fixtures.json", import.meta.url), "utf8")) as { valid: unknown[]; invalid: unknown[]; zodOnly: unknown[] };
 const schema = bundledSettingsSchema();
 
-test("the bundled schema is v2 and the same file the docs site publishes; v1 stays published", () => {
+test("the bundled schema is v1, the only version, and the same file the docs site publishes", () => {
   assert.equal(schema.$id, SETTINGS_SCHEMA_URL);
-  assert.equal(SETTINGS_SCHEMA_URL, "https://docs.orcanaut.com/schemas/project-settings-v2.json");
-  const site = JSON.parse(readFileSync(new URL("../../../site/public/schemas/project-settings-v2.json", import.meta.url), "utf8"));
+  assert.equal(SETTINGS_SCHEMA_URL, "https://docs.orcanaut.com/schemas/project-settings-v1.json");
+  assert.equal(schema["x-orcanaut-settings-version"], 1);
+  const site = JSON.parse(readFileSync(new URL("../../../site/public/schemas/project-settings-v1.json", import.meta.url), "utf8"));
   assert.deepEqual(site, schema);
-  const v1 = JSON.parse(readFileSync(new URL("../../../site/public/schemas/project-settings-v1.json", import.meta.url), "utf8"));
-  assert.equal(v1.$id, "https://docs.orcanaut.com/schemas/project-settings-v1.json");
+  // the name the schema had for a day (18 Dec 2026) redirects to v1
+  const redirects = readFileSync(new URL("../../../site/public/_redirects", import.meta.url), "utf8");
+  assert.match(redirects, /^\/schemas\/project-settings-v2\.json \/schemas\/project-settings-v1\.json 301$/m);
 });
 
 test("the validator accepts and refuses the API's fixtures as the published JSON Schema does", () => {
@@ -30,9 +32,9 @@ test("unknown keys name the path and the closest valid key, as the API does", ()
   assert.deepEqual(validateSettings({ tests: { comand: "npm test" } }, schema),
     [{ path: "tests.comand", message: "unknown key; did you mean tests.command?", suggestion: "tests.command" }]);
   assert.equal(validateSettings({ packs: { budgetUSD: 3 } }, schema)[0]!.suggestion, "packs.budget");
-  // v1 keys with a unit in the name: the v2 key, as the API says
+  // renamed keys with a unit in the name: the new key, as the API says
   assert.deepEqual(validateSettings({ gate: { costPerRun: { maxIncreasePct: 20 } } }, schema)[0],
-    { path: "gate.costPerRun.maxIncreasePct", message: "unknown key: renamed in settings v2; use gate.costPerRun.maxIncrease (percent, e.g. 20)", suggestion: "gate.costPerRun.maxIncrease" });
+    { path: "gate.costPerRun.maxIncreasePct", message: "unknown key: renamed; use gate.costPerRun.maxIncrease (percent, e.g. 20)", suggestion: "gate.costPerRun.maxIncrease" });
   assert.equal(validateSettings({ packs: { "ef-migrations": { targt: 3 } } }, schema)[0]!.suggestion, "packs.ef-migrations.target");
   assert.equal(validateSettings({ review: { enabld: false } }, schema)[0]!.suggestion, "review.enabled");
   assert.deepEqual(validateSettings({ runs: 0 }, schema), [{ path: "runs", message: "at least 1" }]);
@@ -56,7 +58,7 @@ test("project settings validate: a file against the API's schema, offline agains
   writeFileSync(file, JSON.stringify({ tests: { command: "npm test" } }));
   const ok = await runCli(["project", "settings", "validate", file, "--offline"], { api, configDir: dir });
   assert.equal(ok.code, 0, ok.err);
-  assert.match(ok.out, /valid \(project settings https:\/\/docs\.orcanaut\.com\/schemas\/project-settings-v2\.json, schema from bundled with orcanaut/);
+  assert.match(ok.out, /valid \(project settings https:\/\/docs\.orcanaut\.com\/schemas\/project-settings-v1\.json, schema from bundled with orcanaut/);
   assert.equal(api.find("GET /v1/schemas/project-settings").length, 1);
 
   const j = await runCli(["project", "settings", "validate", file, "--json"], { api, configDir: dir });

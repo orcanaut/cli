@@ -362,13 +362,13 @@ test("project settings set/unset: a new version with If-Match; values as JSON or
   const b = await runCli(["project", "settings", "set", "evalBudget", "25"], { api, configDir: dir });
   assert.equal(b.code, 0, b.err);
   assert.deepEqual(api.find("PATCH /v1/orgs/acme/projects/shop")[0]!.json, { evalBudget: 25 });
-  // v1 keys with a unit in the name: refused before anything is sent, naming the v2 key
+  // renamed keys with a unit in the name: refused before anything is sent, naming the new key
   const oldBudget = await runCli(["project", "settings", "set", "evalBudgetUsd", "25"], { api, configDir: dir });
   assert.equal(oldBudget.code, 3);
   assert.match(oldBudget.err, /evalBudgetUsd was renamed: use evalBudget \(USD\)/);
   const oldMem = await runCli(["project", "settings", "set", "environment.resources.memoryMb", "8192"], { api, configDir: dir });
   assert.equal(oldMem.code, 3);
-  assert.match(oldMem.err, /environment\.resources\.memoryMb was renamed in settings v2: use environment\.resources\.memory \(GB, e\.g\. 8 for 8192 MB\)/);
+  assert.match(oldMem.err, /environment\.resources\.memoryMb was renamed: use environment\.resources\.memory \(GB, e\.g\. 8 for 8192 MB\)/);
   const mem = await runCli(["project", "settings", "set", "environment.resources.memory", "8"], { api, configDir: dir });
   assert.match(mem.out, /Set environment\.resources\.memory = 8 GB in the settings of shop/);
   assert.match(b.out, /Eval budget of shop: \$25\.00/);

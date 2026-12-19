@@ -1,9 +1,9 @@
 {
-  "$comment": "Fixtures of project settings v2. valid and invalid: the zod schema and the published JSON Schema agree. zodOnly: JSON Schema accepts them, the API refuses them (checks JSON Schema cannot express). Used by @orcanaut/core's tests and by the orcanaut CLI's validator.",
+  "$comment": "Fixtures of project settings v1. valid and invalid: the zod schema and the published JSON Schema agree. zodOnly: JSON Schema accepts them, the API refuses them (checks JSON Schema cannot express). Used by @orcanaut/core's tests and by the orcanaut CLI's validator.",
   "valid": [
     {},
     {
-      "$schema": "https://docs.orcanaut.com/schemas/project-settings-v2.json"
+      "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"
     },
     {
       "agent": {
