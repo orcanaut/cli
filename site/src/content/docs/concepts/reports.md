@@ -23,7 +23,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   higher**, **higher, not proven**, **no change**, **lower, not proven** or **proven lower**.
   *Proven* means the interval leaves out 0, whatever the size of the change. When it includes 0, the
   direction is named (with *not proven*) only for a measured change of at least 10 points (rates) or
-  10 % (cost, time, steps); a smaller one reads **no change**. More tasks or runs narrow the interval.
+  10 % (cost, time, steps); a smaller one reads **no change**. More tasks narrow the interval; more runs per task help
+  little, because the interval counts tasks.
   The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
   interval.
 - **Where the time goes**: the mean per run of each version's sandbox setup, model time (the
@@ -63,7 +64,8 @@ Cloud draws; the time split is in `time.byVersion.<version>.split` and in each r
 Orcanaut never compares single runs. It compares per task, over several runs, and gives each
 difference a 95% confidence interval. A difference is called proven only when
 that interval leaves out 0. That is why a small change on a few tasks is often
-[INCONCLUSIVE](/concepts/verdicts/): more runs or more tasks narrow the interval.
+[INCONCLUSIVE](/concepts/verdicts/): more tasks narrow the interval; more runs per task help little,
+because the success interval is paired by task.
 
 ## History
 
