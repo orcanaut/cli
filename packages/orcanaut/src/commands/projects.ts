@@ -94,10 +94,10 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
-/** The eval budget's name before 18 Dec 2026 (settings v2: no unit in a key's name). */
+/** The eval budget's name before 18 Dec 2026 (no unit in a key's name since then). */
 const OLD_BUDGET_KEY = "evalBudgetUsd";
 
-/** A v1 key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the v2 key. */
+/** A renamed key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the new key. */
 function refuseRenamed(key: string) {
   if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD), e.g. orcanaut project settings set evalBudget 5`);
   const parts = key.split(".");
@@ -105,7 +105,7 @@ function refuseRenamed(key: string) {
   if (i >= 0) {
     const r = RENAMED_SETTINGS_KEYS[parts[i]!]!;
     const to = [...parts.slice(0, i), r.to, ...parts.slice(i + 1)].join(".");
-    throw new ExitError(EXIT.config, `${key} was renamed in settings v2: use ${to} (${r.unit})`);
+    throw new ExitError(EXIT.config, `${key} was renamed: use ${to} (${r.unit})`);
   }
 }
 

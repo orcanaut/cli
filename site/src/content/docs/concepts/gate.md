@@ -15,7 +15,7 @@ and the eval page says **NO GATE**. With it, the eval page shows **YOUR GATE · 
 | Cost per run | `gate.costPerRun.maxIncrease` | percent | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
 
 Every gate rate is in percent, never a share: `gate.maxInfraErrorRate: 10`, `gate.floor.successRate: 50`,
-`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`. Until settings v2 (18 Dec 2026) `maxDrop` was a share
+`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`. Before 18 Dec 2026 `maxDrop` was a share
 (`0.05`) and the increase key was `maxIncreasePct`; the API now refuses `maxIncreasePct` with the new key named, and
 saved settings were converted.
 

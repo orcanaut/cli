@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import YAML from 'yaml';
 
 const OUT = join(import.meta.dirname, '..', 'public', 'openapi', 'orcanaut-api.yaml');
-const SETTINGS_SCHEMA_FILE = join(import.meta.dirname, '..', 'public', 'schemas', 'project-settings-v2.json');
-const SETTINGS_SCHEMA_URL = 'https://docs.orcanaut.com/schemas/project-settings-v2.json';
+const SETTINGS_SCHEMA_FILE = join(import.meta.dirname, '..', 'public', 'schemas', 'project-settings-v1.json');
+const SETTINGS_SCHEMA_URL = 'https://docs.orcanaut.com/schemas/project-settings-v1.json';
 export const DOCS = 'https://docs.orcanaut.com';
 
 const DESCRIPTION = `The API of Orcanaut Cloud: organizations, projects, skills and their versions, task packs,

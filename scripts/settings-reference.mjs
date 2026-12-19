@@ -18,7 +18,7 @@ function takes(s) {
 
 /**
  * A key's unit, from its title ("Budget (USD)", "Memory (GB)", "Largest drop (points)", "… (%)") or, for a share,
- * its description ("0 to 1"); settings v2 never puts a unit in a key's name.
+ * its description ("0 to 1"); the settings never put a unit in a key's name.
  */
 function unitOf(v) {
   const o = opts(v).find((x) => x.title || x.description) ?? v;
@@ -91,10 +91,11 @@ adding up to 100) are percent too; a value between 0 and 1 there is refused as a
 limits instead (\`gate.success.maxDrop\`, \`gate.costPerRun.maxIncrease\`, …). Stored settings that still have it run
 with the key left out.
 
-**Schema v2 (18 Dec 2026)** renamed the keys that carried a unit; the API refuses the old names with the new one named
-(\`packs.budgetUsd: unknown key: renamed in settings v2; use packs.budget (USD)\`). Stored settings were converted.
+**Renamed keys (18 Dec 2026).** Keys that carried a unit were renamed before the schema was published as v1; the API
+refuses the old names with the new one named (\`packs.budgetUsd: unknown key: renamed; use packs.budget (USD)\`).
+Stored settings were converted.
 
-| v1 key | v2 key | v2 unit |
+| Old key | Key | Unit |
 |---|---|---|
 | \`packs.budgetUsd\` | \`packs.budget\` | USD (same number) |
 | \`review.budgetUsd\` | \`review.budget\` | USD (same number) |
@@ -108,8 +109,6 @@ with the key left out.
 | \`packs.difficulty.easy\`, \`.medium\`, \`.hard\` (also per skill) | the same | percent, adding up to 100 (0.4 → 40) |
 | \`questions\` | removed (18 Dec 2026) | use the gate's limits |
 | the project's \`evalBudgetUsd\` | \`evalBudget\` | USD (same number) |
-
-The v1 schema stays published at https://docs.orcanaut.com/schemas/project-settings-v1.json for reference.
 
 The eval budget is not a setting: it is a field of the project (on the web under Name and budget, or
 \`orcanaut project settings set evalBudget <usd>\`, in US dollars). Some values are also held to your plan (runs per task, the

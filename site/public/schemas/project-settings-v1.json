@@ -43,15 +43,15 @@
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules, e.g. {\"success\": {\"maxDrop\": 0.05}, \"costPerRun\": {\"maxIncreasePct\": 20}}; over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 5}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "maxInfraErrorRate": {
           "type": "number",
           "minimum": 0,
-          "maximum": 1,
-          "title": "Most infrastructure errors",
-          "description": "The largest share of runs that may end in an infrastructure error (0 to 1)."
+          "maximum": 100,
+          "title": "Most infrastructure errors (%)",
+          "description": "The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10)."
         },
         "floor": {
           "type": "object",
@@ -59,9 +59,9 @@
             "successRate": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Least success rate",
-              "description": "0 to 1."
+              "maximum": 100,
+              "title": "Least success rate (%)",
+              "description": "In percent (0 to 100, e.g. 50)."
             }
           },
           "required": [
@@ -77,9 +77,9 @@
             "maxDrop": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Largest drop",
-              "description": "0 to 1, e.g. 0.05 for 5 points."
+              "maximum": 100,
+              "title": "Largest drop (points)",
+              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %."
             }
           },
           "required": [
@@ -95,9 +95,9 @@
             "maxDrop": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Largest drop",
-              "description": "0 to 1."
+              "maximum": 100,
+              "title": "Largest drop (points)",
+              "description": "In percentage points (0 to 100), e.g. 10."
             }
           },
           "required": [
@@ -110,11 +110,11 @@
         "tokens": {
           "type": "object",
           "properties": {
-            "maxIncreasePct": {
+            "maxIncrease": {
               "type": "number",
               "exclusiveMinimum": 0,
               "title": "Largest increase (%)",
-              "description": "Allowed increase in tokens per verified task, in %."
+              "description": "Allowed increase in tokens per verified task, in percent (e.g. 25)."
             },
             "count": {
               "title": "Token types",
@@ -134,7 +134,7 @@
             }
           },
           "required": [
-            "maxIncreasePct"
+            "maxIncrease"
           ],
           "additionalProperties": false,
           "title": "Tokens",
@@ -143,15 +143,15 @@
         "costPerRun": {
           "type": "object",
           "properties": {
-            "maxIncreasePct": {
+            "maxIncrease": {
               "type": "number",
               "exclusiveMinimum": 0,
               "title": "Largest increase (%)",
-              "description": "Allowed increase in USD per run, in %."
+              "description": "Allowed increase in USD per run, in percent (e.g. 20)."
             }
           },
           "required": [
-            "maxIncreasePct"
+            "maxIncrease"
           ],
           "additionalProperties": false,
           "title": "Cost per run",
@@ -165,7 +165,7 @@
           "type": "integer",
           "minimum": 0,
           "title": "Least tasks using the skill",
-          "description": "Warns when the skill was used in fewer tasks."
+          "description": "Warns when the skill was used in fewer tasks (a count)."
         }
       },
       "additionalProperties": false
@@ -181,9 +181,9 @@
             "maxInfraErrorRate": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Most infrastructure errors",
-              "description": "The largest share of runs that may end in an infrastructure error (0 to 1)."
+              "maximum": 100,
+              "title": "Most infrastructure errors (%)",
+              "description": "The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10)."
             },
             "floor": {
               "type": "object",
@@ -191,9 +191,9 @@
                 "successRate": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1,
-                  "title": "Least success rate",
-                  "description": "0 to 1."
+                  "maximum": 100,
+                  "title": "Least success rate (%)",
+                  "description": "In percent (0 to 100, e.g. 50)."
                 }
               },
               "required": [
@@ -209,9 +209,9 @@
                 "maxDrop": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1,
-                  "title": "Largest drop",
-                  "description": "0 to 1, e.g. 0.05 for 5 points."
+                  "maximum": 100,
+                  "title": "Largest drop (points)",
+                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %."
                 }
               },
               "required": [
@@ -227,9 +227,9 @@
                 "maxDrop": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1,
-                  "title": "Largest drop",
-                  "description": "0 to 1."
+                  "maximum": 100,
+                  "title": "Largest drop (points)",
+                  "description": "In percentage points (0 to 100), e.g. 10."
                 }
               },
               "required": [
@@ -242,11 +242,11 @@
             "tokens": {
               "type": "object",
               "properties": {
-                "maxIncreasePct": {
+                "maxIncrease": {
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "title": "Largest increase (%)",
-                  "description": "Allowed increase in tokens per verified task, in %."
+                  "description": "Allowed increase in tokens per verified task, in percent (e.g. 25)."
                 },
                 "count": {
                   "title": "Token types",
@@ -266,7 +266,7 @@
                 }
               },
               "required": [
-                "maxIncreasePct"
+                "maxIncrease"
               ],
               "additionalProperties": false,
               "title": "Tokens",
@@ -275,15 +275,15 @@
             "costPerRun": {
               "type": "object",
               "properties": {
-                "maxIncreasePct": {
+                "maxIncrease": {
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "title": "Largest increase (%)",
-                  "description": "Allowed increase in USD per run, in %."
+                  "description": "Allowed increase in USD per run, in percent (e.g. 20)."
                 }
               },
               "required": [
-                "maxIncreasePct"
+                "maxIncrease"
               ],
               "additionalProperties": false,
               "title": "Cost per run",
@@ -297,7 +297,7 @@
               "type": "integer",
               "minimum": 0,
               "title": "Least tasks using the skill",
-              "description": "Warns when the skill was used in fewer tasks."
+              "description": "Warns when the skill was used in fewer tasks (a count)."
             }
           },
           "additionalProperties": false,
@@ -313,170 +313,27 @@
               "type": "integer",
               "minimum": 2,
               "title": "Least tasks",
-              "description": "Fewer valid tasks make the result inconclusive."
+              "description": "Fewer valid tasks make the result inconclusive (a count)."
             },
             "maxInfraErrorRate": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Most infrastructure errors",
-              "description": "0 to 1."
+              "maximum": 100,
+              "title": "Most infrastructure errors (%)",
+              "description": "In percent (0 to 100)."
             },
             "maxArmImbalance": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "title": "Largest arm imbalance",
-              "description": "Largest difference in the share of valid runs between the versions (0 to 1)."
+              "maximum": 100,
+              "title": "Largest arm imbalance (points)",
+              "description": "Largest difference in the share of valid runs between the versions, in percentage points (0 to 100)."
             }
           },
           "additionalProperties": false
         }
       },
       "additionalProperties": false
-    },
-    "questions": {
-      "title": "Questions",
-      "description": "Pre-registered hypotheses an eval answers (yes, no, inconclusive).",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "ask": {
-            "type": "string"
-          },
-          "role": {
-            "default": "primary",
-            "type": "string",
-            "enum": [
-              "primary",
-              "secondary",
-              "guardrail",
-              "diagnostic"
-            ]
-          },
-          "tasks": {
-            "default": "all",
-            "type": "string"
-          },
-          "metric": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "resolved",
-                  "tokens",
-                  "time",
-                  "steps",
-                  "brokenTests",
-                  "tokensPerResolved"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "passHatK": {
-                    "type": "integer",
-                    "minimum": 2
-                  }
-                },
-                "required": [
-                  "passHatK"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "check": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "check"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "skillUsed": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "skillUsed"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "trajectoryMatch": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "trajectoryMatch"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          },
-          "compare": {
-            "type": "string",
-            "enum": [
-              "diff",
-              "ratio",
-              "single"
-            ]
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ]
-          },
-          "test": {
-            "type": "string",
-            "enum": [
-              "superiority",
-              "non-inferiority",
-              "threshold"
-            ]
-          },
-          "minEffect": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
-          "margin": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
-          "atLeast": {
-            "type": "number",
-            "minimum": 0
-          },
-          "atMost": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "id",
-          "metric",
-          "test"
-        ],
-        "additionalProperties": false
-      }
     },
     "tests": {
       "type": "object",
@@ -528,13 +385,17 @@
               "minimum": 1,
               "maximum": 8
             },
-            "memoryMb": {
-              "title": "Memory (MB)",
-              "description": "Memory of every sandbox in MB, an even number from 512 to 8192; the plan's cap applies.",
-              "type": "integer",
-              "minimum": 512,
-              "maximum": 8192,
-              "multipleOf": 2
+            "memory": {
+              "title": "Memory (GB)",
+              "description": "Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Free 4 GB, paid 8 GB).",
+              "examples": [
+                8,
+                4,
+                0.5
+              ],
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8
             }
           },
           "additionalProperties": false,
@@ -603,9 +464,9 @@
     "packs": {
       "type": "object",
       "properties": {
-        "budgetUsd": {
+        "budget": {
           "title": "Pack budget (USD)",
-          "description": "The most one pack (generation and calibration) may spend, from $1 to $5 (default $5).",
+          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5).",
           "type": "number",
           "minimum": 1,
           "maximum": 5
@@ -622,20 +483,23 @@
             "easy": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of easy tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Easy (%)",
+              "description": "Share of easy tasks, in percent (0 to 100)."
             },
             "medium": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of medium tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Medium (%)",
+              "description": "Share of medium tasks, in percent (0 to 100)."
             },
             "hard": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
-              "description": "Share of hard tasks (0 to 1)."
+              "maximum": 100,
+              "title": "Hard (%)",
+              "description": "Share of hard tasks, in percent (0 to 100)."
             }
           },
           "required": [
@@ -645,7 +509,7 @@
           ],
           "additionalProperties": false,
           "title": "Difficulty mix",
-          "description": "Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only."
+          "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
         },
         "calibration": {
           "anyOf": [
@@ -665,18 +529,18 @@
                   "maximum": 10
                 },
                 "min": {
-                  "title": "Lowest solve rate",
-                  "description": "Tasks solved less often than this share are too hard (0 to 1, default 0.2).",
+                  "title": "Lowest solve rate (%)",
+                  "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 100
                 },
                 "max": {
-                  "title": "Highest solve rate",
-                  "description": "Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8).",
+                  "title": "Highest solve rate (%)",
+                  "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 100
                 },
                 "rounds": {
                   "title": "Replacement rounds",
@@ -714,20 +578,23 @@
               "easy": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of easy tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Easy (%)",
+                "description": "Share of easy tasks, in percent (0 to 100)."
               },
               "medium": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of medium tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Medium (%)",
+                "description": "Share of medium tasks, in percent (0 to 100)."
               },
               "hard": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 1,
-                "description": "Share of hard tasks (0 to 1)."
+                "maximum": 100,
+                "title": "Hard (%)",
+                "description": "Share of hard tasks, in percent (0 to 100)."
               }
             },
             "required": [
@@ -737,7 +604,7 @@
             ],
             "additionalProperties": false,
             "title": "Difficulty mix",
-            "description": "Share of easy, medium and hard tasks the generator writes; the three add up to 1. Paid plans only."
+            "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
           },
           "calibration": {
             "anyOf": [
@@ -757,18 +624,18 @@
                     "maximum": 10
                   },
                   "min": {
-                    "title": "Lowest solve rate",
-                    "description": "Tasks solved less often than this share are too hard (0 to 1, default 0.2).",
+                    "title": "Lowest solve rate (%)",
+                    "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1
+                    "maximum": 100
                   },
                   "max": {
-                    "title": "Highest solve rate",
-                    "description": "Tasks solved more often than this share are too easy and replaced (0 to 1, default 0.8).",
+                    "title": "Highest solve rate (%)",
+                    "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 1
+                    "maximum": 100
                   },
                   "rounds": {
                     "title": "Replacement rounds",
@@ -795,7 +662,7 @@
         "anyOf": [
           {
             "enum": [
-              "budgetUsd",
+              "budget",
               "target",
               "difficulty",
               "calibration"
@@ -838,9 +705,9 @@
               "type": "string",
               "minLength": 1
             },
-            "budgetUsd": {
+            "budget": {
               "title": "Budget (USD)",
-              "description": "The most the review may spend (default: what maxTokens costs at the reviewer's prices, $4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off.",
+              "description": "The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off.",
               "type": "number",
               "minimum": 0
             },
@@ -865,9 +732,9 @@
                 "minConformance": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 1,
-                  "title": "Least conformance",
-                  "description": "The least share of rules met (0 to 1)."
+                  "maximum": 100,
+                  "title": "Least conformance (%)",
+                  "description": "The least share of rules met, in percent (0 to 100, e.g. 80)."
                 }
               },
               "required": [
@@ -901,6 +768,6 @@
   },
   "additionalProperties": false,
   "title": "Orcanaut project settings",
-  "description": "Settings of an Orcanaut Cloud project (v1). Unknown keys are refused.",
+  "description": "Settings of an Orcanaut Cloud project (schema v1). Unknown keys are refused. Units are in the descriptions, never in a key's name: budgets in USD, memory in GB, every rate, share and drop in percent.",
   "x-orcanaut-settings-version": 1
 }

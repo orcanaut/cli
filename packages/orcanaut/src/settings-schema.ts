@@ -1,12 +1,12 @@
-// The project settings' JSON Schema (v2), bundled with this CLI version (settings-schema-bundled.ts, a copy of
-// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v2.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
+// The project settings' JSON Schema (v1), bundled with this CLI version (settings-schema-bundled.ts, a copy of
+// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v1.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
 // and a small validator for the keywords it uses, so `orcanaut project settings validate` works offline without a
 // JSON Schema dependency. Unknown keys are refused with the closest valid key, as the API does.
 import { PROJECT_SETTINGS_SCHEMA } from "./settings-schema-bundled.js";
 
 export const SETTINGS_SCHEMA_URL = PROJECT_SETTINGS_SCHEMA.$id!;
 
-/** v1 keys with a unit in their name (settings v2 renamed them, 18 Dec 2026): the new key and its unit. */
+/** Keys that had a unit in their name (renamed 18 Dec 2026, before schema v1): the new key and its unit. */
 export const RENAMED_SETTINGS_KEYS: Record<string, { to: string; unit: string }> = {
   budgetUsd: { to: "budget", unit: "USD" },
   memoryMb: { to: "memory", unit: "GB, e.g. 8 for 8192 MB" },
@@ -147,7 +147,7 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
       const renamed = Object.entries(RENAMED_SETTINGS_KEYS).find(([old]) => old.toLowerCase() === k.toLowerCase())?.[1];
       if (renamed && props[renamed.to]) {
         const to = join(path, renamed.to);
-        out.push({ path: p, message: `unknown key: renamed in settings v2; use ${to} (${renamed.unit})`, suggestion: to });
+        out.push({ path: p, message: `unknown key: renamed; use ${to} (${renamed.unit})`, suggestion: to });
         continue;
       }
       const near = closestKey(k, Object.keys(props));

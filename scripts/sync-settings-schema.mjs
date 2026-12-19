@@ -4,7 +4,9 @@
 //   packages/orcanaut/src/test/project-settings.fixtures.json   the shared accept/refuse fixtures
 //   site/public/schemas/project-settings-v<N>.json   published at https://docs.orcanaut.com/schemas/project-settings-v<N>.json
 //   site/src/content/docs/reference/project-settings.md   the settings reference page, generated from the schema
-// Older versions stay in site/public/schemas as they were (v1: units in key names), so their URLs keep serving.
+// Older versions stay in site/public/schemas as they were, so their URLs keep serving. (v1 is the only version so far:
+// the schema published as v2 for a day on 18 Dec 2026 is v1, owner's decision 19 Dec 2026; site/public/_redirects
+// sends project-settings-v2.json to v1.)
 // Usage: node scripts/sync-settings-schema.mjs <path to the orcanaut/cloud checkout>
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
