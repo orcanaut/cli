@@ -35,6 +35,21 @@ for (const file of files) {
   for (const m of text.matchAll(/measure before you merge(.?)/gi)) if (m[1] !== '.') problems.push(`${where}: the slogan needs its full stop`);
   for (const m of text.matchAll(/\bOrcanaut (cloud|Cli|cli)\b/g)) problems.push(`${where}: "${m[0]}" → Orcanaut Cloud / Orcanaut CLI`);
 }
+// SSO and your own model API key are Enterprise only, set up on request (owner, 19 December 2026):
+// on the plans page every row that names them says No for Free, Individual and Team.
+{
+  const plans = readFileSync(join(ROOT, 'plans.md'), 'utf8');
+  for (const row of plans.split('\n').filter((l) => l.startsWith('|'))) {
+    const cells = row.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.length !== 5) continue;
+    for (const [i, name] of ['Free', 'Individual', 'Team'].entries()) {
+      const cell = cells[i + 1];
+      const named = /BYOK|own (model |API |Anthropic )*key|\bSSO\b|SAML|single sign-on/i;
+      if (named.test(cells[0]) && cell !== 'No') problems.push(`plans.md: "${cells[0]}" must be No on ${name}`);
+      if (named.test(cell)) problems.push(`plans.md: ${name} must not offer SSO or your own key ("${cell}")`);
+    }
+  }
+}
 if (files.length < 10) problems.push(`only ${files.length} pages found in ${ROOT}`);
 if (problems.length) {
   console.error(problems.join('\n'));
