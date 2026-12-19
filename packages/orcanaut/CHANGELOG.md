@@ -1,5 +1,19 @@
 # @orcanaut/cli
 
+## 0.2.0
+
+### Minor Changes
+
+- 01383c0: Project settings keys were renamed so that no key carries a unit in its name: `orcanaut project settings set evalBudget 5` (was `evalBudgetUsd`), `packs.budget` and `review.budget` (USD, were `budgetUsd`), `environment.resources.memory` in GB (was `memoryMb`), and every gate rule in percent (`gate.success.maxDrop 5` for 5 points, `gate.costPerRun.maxIncrease 20` for +20 %, was `maxIncreasePct`). `settings get` prints numbers with their unit ($5, 8 GB, 20 %, 5 points). Unknown keys are rejected, and an old key is refused with the new key named, offline in `settings validate` too. `orcanaut eval resume --budget` sends `budget`. The bundled schema is https://docs.orcanaut.com/schemas/project-settings-v1.json.
+
+### Patch Changes
+
+- 3e21256: Project settings no longer have `questions` (pre-registered questions): the bundled settings schema, `project settings
+  validate` and the settings reference refuse the key, as the API does, and point to the gate's limits instead.
+- c0ca5e5: Project settings have no shares left: the calibration band (`packs.calibration.min`/`max`) and the difficulty mix
+  (`packs.difficulty`, adding up to 100) are in percent. The
+  bundled settings schema and the settings reference show the unit; the API refuses a share there with the percent named.
+
 ## 0.1.0
 
 ### Minor Changes
