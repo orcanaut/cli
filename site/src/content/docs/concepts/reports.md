@@ -18,8 +18,14 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   (as a change in percent). **Rules and scope**: rules followed (open **which rules** for each rule,
   where it stands and how often each version followed it) and runs outside the task's scope. Each
   row has both versions (previous, then new), the change with its 95 % confidence interval drawn as a bar, and a
-  reading: **difference** when the interval leaves out 0, **no proven difference** when it does
-  not.
+  reading. Success rate and all runs pass read **proven drop**, **drop, not proven**, **no change**,
+  **gain, not proven** or **proven gain**; cost, time, steps and rules followed read **proven
+  higher**, **higher, not proven**, **no change**, **lower, not proven** or **proven lower**.
+  *Proven* means the interval leaves out 0, whatever the size of the change. When it includes 0, the
+  direction is named (with *not proven*) only for a measured change of at least 10 points (rates) or
+  10 % (cost, time, steps); a smaller one reads **no change**. More tasks or runs narrow the interval.
+  The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
+  interval.
 - **Where the time goes**: the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
   and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
@@ -55,7 +61,7 @@ Cloud draws; the time split is in `time.byVersion.<version>.split` and in each r
 ## Statistics
 
 Orcanaut never compares single runs. It compares per task, over several runs, and gives each
-difference a 95% confidence interval. A difference is called a difference only when
+difference a 95% confidence interval. A difference is called proven only when
 that interval leaves out 0. That is why a small change on a few tasks is often
 [INCONCLUSIVE](/concepts/verdicts/): more runs or more tasks narrow the interval.
 
