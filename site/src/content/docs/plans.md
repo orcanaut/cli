@@ -21,8 +21,8 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 |---|---|---|---|---|
 | Price and included usage | Pricing: coming soon | Pricing: coming soon | Pricing: coming soon | Pricing: coming soon |
 | How included usage works | Free usage, one time: it does not renew | Each month | Each month | By agreement |
-| Beyond the included usage | New evals stop; [write to us](mailto:info@orcanaut.com?subject=Orcanaut%20free%20usage) for more | Buy more credits, or use your own Anthropic key | Buy more credits, or use your own Anthropic key | Your own key, your own sandbox infrastructure or VPC |
-| Your own Anthropic key | No | Yes | Yes | Yes |
+| Beyond the included usage | New evals stop; [write to us](mailto:info@orcanaut.com?subject=Orcanaut%20free%20usage) for more | Buy more usage | Buy more usage | By agreement: more usage, your own model API key or your own sandbox infrastructure, set up with you |
+| Your own model API key (BYOK) | No | No | No | On request, set up with you |
 | Projects | 1 | Unlimited | Unlimited | Unlimited |
 | Members, invitations included | 1 | 1 | Up to 20 | Unlimited |
 | Eval and report history | 30 days | Unlimited | Unlimited | Unlimited |
@@ -32,7 +32,8 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | Sandbox size (default and largest) | 2 vCPU, 4 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
 | Evals at once | 1 | 2 | Up to the service's limit | Up to the service's limit, or by agreement |
 | CI and API tokens | No | Yes | Yes | Yes |
-| SSO, audit log, SLA | No | No | No | Yes |
+| SSO | No | No | No | On request, set up with you |
+| Audit log, SLA | No | No | No | Yes |
 
 **Free usage is one time and belongs to your GitHub account**, not to an organization: it is
 shared by every Free organization you founded (deleted ones too), a GitHub account can found one
@@ -41,6 +42,10 @@ not renew; when it is used up, new evals and task packs stop until paid plans op
 write to [info@orcanaut.com](mailto:info@orcanaut.com?subject=Orcanaut%20free%20usage).
 
 On a paid plan, included usage renews on the first day of each month; unused usage does not carry over.
+
+**SSO and your own model API key are Enterprise only.** Free, Individual and Team sign in with
+GitHub and run on Orcanaut's model access; neither SSO nor your own key is available on them. On
+Enterprise both are set up with you on request; [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
 Paid plans are not available yet, so a plan cannot be changed in Orcanaut Cloud, the CLI or the
 API: `PATCH /v1/orgs/{org}` with another `plan` answers **HTTP 403** with the code
