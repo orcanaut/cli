@@ -57,8 +57,9 @@ one line per change:
 
 An eval is `queued`, then `building` and `running`, and ends `done`, `error`, `cancelled` or
 `paused`. An
-organization runs a limited number of evals at once (see [Plans and limits](/plans/)); others wait
-in the queue. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
+organization runs a limited number of evals at a time (Free 1, Individual 5, Team 10; see
+[Evals at a time](/plans/#evals-at-a-time)): a start while they are all queued or running is
+refused with `409 concurrency_limit`, so wait for one to finish or cancel one. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
 
 A running eval is never stopped because the month's budget (or on Free, the free usage) ran out: it stops at its own budget.
 

@@ -366,7 +366,7 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the finish
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 default the project's eval budget): only the missing runs run, on the same commit and task pack.
-Like a start, it is refused when the plan does not allow it (`403 plan_limit`) or the new budget
+Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month or, on Free, the free usage (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
 
 ```sh

@@ -30,7 +30,7 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | Runs per task | 3 | 3 by default, or your choice | 3 by default, or your choice | 3 by default, or your choice |
 | Runs at once in an eval | 4 | 6 | 8 | 8 |
 | Sandbox size (default and largest) | 2 vCPU, 4 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
-| Evals at once | 1 | 2 | Up to the service's limit | Up to the service's limit, or by agreement |
+| Evals at a time | 1 | 5 | 10 | Unlimited |
 | CI and API tokens | No | Yes | Yes | Yes |
 | SSO | No | No | No | On request, set up with you |
 | Audit log, SLA | No | No | No | Yes |
@@ -67,7 +67,7 @@ the CLI and CI:
 | `runsPerTask` | 3 | Your choice | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Free eval always runs each task 3 times |
 | `runsAtOnce` | 4 | 6 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
 | `sandboxMax` | 2 vCPU, 4096 MB | 8 vCPU, 8192 MB | 8 vCPU, 8192 MB | 8 vCPU, 8192 MB | Saving project settings whose `environment.resources` asks for more (HTTP 422, see below). Without `environment.resources` every sandbox gets this size (`sandboxDefault`, the same values) |
-| `concurrentEvals` | 1 | 2 | Service limit | Service limit | Nothing: further evals and task packs wait in the queue and start when one finishes |
+| `concurrentEvals` | 1 | 5 | 10 | No limit | Starting (or continuing) an eval while the organization already has this many queued or running (HTTP 409 `concurrency_limit`, see below). Finished, failed, canceled and paused evals free their place |
 | `apiTokens` | No | Yes | Yes | Yes | Creating a CI or API token |
 
 **Nothing is taken away.** When a plan's limit is lower than what an organization already has (for
@@ -94,6 +94,27 @@ A sandbox size above the plan's largest is a settings error instead: **HTTP 422*
 `settings_invalid`, the message names the size asked for, the plan's largest and (on Free) this
 page, and `details` has `limit: "sandboxMax"`, the `plan` and `allowed` (`{ cpus, memoryMb }`, the sandbox size in MB as the API reports it; settings write `memory` in GB).
 Settings saved on a larger plan keep working; their sandboxes run at the plan's largest size.
+
+### Evals at a time
+
+An eval holds one of the plan's places while it is queued or running; when it finishes, fails, is
+canceled or pauses (its budget ran out), the place is free again. Starting or continuing an eval
+while all places are taken answers **HTTP 409** with the code `concurrency_limit`, and nothing is
+started or charged. Two starts at the same moment cannot both take the last place. Wait for an
+eval to finish, or cancel one, then start again; an estimate (`--dry-run`) is not refused.
+
+```json
+{
+  "error": {
+    "code": "concurrency_limit",
+    "message": "The Free plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Individual, Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows",
+    "details": { "limit": "concurrentEvals", "plan": "free", "allowed": 1, "active": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows" }
+  }
+}
+```
+
+On a paid plan the message says "Your Individual plan runs up to 5 evals at a time, and 5 are
+queued or running." `GET /v1/orgs/{org}` returns `activeEvals`, the evals queued or running now.
 
 The CLI prints the message and exits with code 3. Orcanaut Cloud greys out an action the plan does not
 allow and says why; **Settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns

@@ -47,6 +47,7 @@ Every error has the same shape:
 | 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
 | 409 | `pack_in_progress` | A pack for the skill is being made |
 | 409 | `pack_paused` | A pack of the skill paused when its budget ran out; continue it (or the eval that makes it, `details.evalId`) instead of starting another |
+| 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Free 1, Individual 5, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
