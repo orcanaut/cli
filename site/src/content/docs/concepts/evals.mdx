@@ -21,12 +21,12 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   calibration runs, else the organization's, else a default for the agent's model; the less it
   knows, the wider the range. A run's price is its model tokens plus its agent run (sandbox time),
   shown as separate lines. It warns when the estimate is above the eval's budget or what is left of
-  the month (on Free, of the one-time free credits), with how many tasks likely fit, and when each version's half of the budget is too
+  the month, with how many tasks likely fit, and when each version's half of the budget is too
   tight for its runs to finish (a run starts only when its worst case fits), with the budget it needs.
 - **Runs at once**: runs go in parallel (`run.concurrency` in the project settings, default 6),
   the two versions interleaved.
 - **Sandbox size**: every run gets the same sandbox, 8 vCPU and 8 GB on paid plans and 2 vCPU and
-  4 GB on Free by default (`environment.resources` in the project settings, up to the plan's
+  4 GB on Developer by default (`environment.resources` in the project settings, up to the plan's
   largest; see [Sandbox size](/concepts/projects/#sandbox-size)). The estimate and the usage price
   the sandbox time at that size.
 
@@ -57,11 +57,11 @@ one line per change:
 
 An eval is `queued`, then `building` and `running`, and ends `done`, `error`, `cancelled` or
 `paused`. An
-organization runs a limited number of evals at a time (Free 1, Individual 5, Team 10; see
+organization runs a limited number of evals at a time (Developer 1, Team 10; see
 [Evals at a time](/plans/#evals-at-a-time)): a start while they are all queued or running is
 refused with `409 concurrency_limit`, so wait for one to finish or cancel one. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
 
-A running eval is never stopped because the month's budget (or on Free, the free credits) ran out: it stops at its own budget.
+A running eval is never stopped because the month's budget ran out: it stops at its own budget.
 
 ## Paused evals
 
@@ -82,7 +82,7 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 **Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
 a new budget, the project's eval budget unless you give one. Only the missing runs run, on the same
 commit and task pack; the phases say `resumed` and their time and cost count every attempt. As
-for a start, Orcanaut first checks the plan and that the new budget fits into the month (on Free, into the free credits).
+for a start, Orcanaut first checks the plan and that the new budget fits into the month.
 
 A task pack whose generation runs out of budget pauses the same way and keeps the tasks it already
 made; continuing it (with its eval, or on its own) generates only the missing tasks.

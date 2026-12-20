@@ -335,7 +335,7 @@ and you push a fixed pack again. The check bills sandbox time only, no model tok
 |---|---|
 | `--skill <skill>` | The skill (required) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--calibrate` | Also have the agent without the skill run every task to measure its solve rate (costs tokens; no task is dropped; not on Free) |
+| `--calibrate` | Also have the agent without the skill run every task to measure its solve rate (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
 | `--json` | The pack as JSON |
@@ -355,7 +355,7 @@ Orcanaut Cloud, and returns.
 The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier
 runs of the skill on the project (else of the organization, else a cautious default), plus the task
 pack when the eval makes it first. When it is above the eval's budget or what is left of the
-month (on Free, of the one-time free credits), it prints a warning with how many tasks likely fit; use `--limit` for fewer.
+month, it prints a warning with how many tasks likely fit; use `--limit` for fewer.
 
 ```text
 Estimate: $7.20 for 48 runs (8 tasks x 3 runs x 2 versions) at about $0.15 a run (from earlier runs of this skill on this project); budget $5.00
@@ -367,7 +367,7 @@ the report covers the tasks that have all their runs, and the verdict is INCONCL
 until it is continued. `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 default the project's eval budget): only the missing runs run, on the same commit and task pack.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
-does not fit into the month or, on Free, the free credits (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
+does not fit into the month (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
 
 ```sh
 orcanaut eval resume 4f1c2d9e --budget 3 --wait

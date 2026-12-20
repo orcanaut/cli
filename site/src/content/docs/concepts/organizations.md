@@ -34,7 +34,7 @@ An organization always keeps at least one admin who has signed in. See [Members]
 
 Create another one from the organization switcher in Orcanaut Cloud's menu (**New organization…**).
 Each organization has its own plan and budget; a GitHub account can found one organization on the
-Free plan. See [Plans and limits](/plans/).
+Developer plan. See [Plans and limits](/plans/).
 
 In the CLI, `orcanaut org list` shows your organizations and `orcanaut org use <org>` picks the one
 later commands use.

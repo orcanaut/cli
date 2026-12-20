@@ -19,7 +19,7 @@ Projects are created in Orcanaut Cloud: **Projects → Add project**, then pick 
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
-The `default` project counts towards the plan's projects. On Free (1 project) it is the only one:
+The `default` project counts towards the plan's projects. On Developer (1 project) it is the only one:
 connect your repository to it instead of adding a project.
 
 ## What a project needs before an eval
@@ -45,8 +45,8 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | Key | Meaning |
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
-| `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Free 4, Individual 6, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
-| `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Free 2 vCPU / 4 GB, Individual, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
+| `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
+| `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
@@ -58,7 +58,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 
 Every sandbox of an eval or a task pack has the same size, both versions alike: the agent runs,
 their hidden tests, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
-by default, Free **2 vCPU and 4 GB**; that is also the largest size each plan allows.
+by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
 ```json
 "environment": { "resources": { "cpus": 4, "memory": 8 } }

@@ -40,7 +40,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "runs": {
       "title": "Runs per task",
-      "description": "Runs of every task per version (at least 3 for a gate; the Free plan fixes 3).",
+      "description": "Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3).",
       "type": "integer",
       "minimum": 1
     },
@@ -390,7 +390,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             },
             "memory": {
               "title": "Memory (GB)",
-              "description": "Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Free 4 GB, paid 8 GB).",
+              "description": "Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Developer 4 GB, paid 8 GB).",
               "examples": [
                 8,
                 4,
@@ -403,7 +403,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           },
           "additionalProperties": false,
           "title": "Sandbox size",
-          "description": "The size of every sandbox of an eval or a pack. Default: the plan's (Free 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
+          "description": "The size of every sandbox of an eval or a pack. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
         }
       },
       "additionalProperties": false,

@@ -73,7 +73,7 @@ was strict keep running without their unknown keys; the next save must remove th
 | `agent` | object |  | The agent an eval runs, with and without the skill (an eval may override it at start). |
 | `agent.harness` | `"claude-code"`, `"codex"` |  | The coding agent both versions run: claude-code (Claude models) or codex (OpenAI models). Default from the model, else claude-code. |
 | `agent.model` | string |  | The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model. |
-| `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Free plan fixes 3). |
+| `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 5}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
 | `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10). |
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
@@ -115,9 +115,9 @@ was strict keep running without their unknown keys; the next save must remove th
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command. |
 | `environment` | object |  | The sandbox the agent and the tests run in. |
 | `environment.base` | string |  | The sandbox's base image, e.g. mcr.microsoft.com/dotnet/sdk:10.0. Default node:22-bookworm. |
-| `environment.resources` | object |  | The size of every sandbox of an eval or a pack. Default: the plan's (Free 2 vCPU / 4 GB, paid 8 vCPU / 8 GB). |
+| `environment.resources` | object |  | The size of every sandbox of an eval or a pack. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB). |
 | `environment.resources.cpus` | integer (≥ 1, ≤ 8) |  | vCPUs of every sandbox (1 to 8); the plan's cap applies. |
-| `environment.resources.memory` | number (≥ 0.5, ≤ 8) | GB | Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Free 4 GB, paid 8 GB). |
+| `environment.resources.memory` | number (≥ 0.5, ≤ 8) | GB | Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Developer 4 GB, paid 8 GB). |
 | `sandbox` | object |  | The agent's network during its runs. |
 | `sandbox.agentHosts` | array of `"registry.npmjs.org"`, `"pypi.org"`, `"files.pythonhosted.org"`, `"registry.yarnpkg.com"`, `"crates.io"`, `"index.crates.io"`, `"static.crates.io"`, `"proxy.golang.org"`, `"sum.golang.org"`, `"rubygems.org"`, `"index.rubygems.org"`, `"repo1.maven.org"`, `"repo.maven.apache.org"`, `"api.nuget.org"`, `"repo.packagist.org"` (at most 20) |  | Package registries the agent may reach, added to the defaults (npm, PyPI). Only hosts from the list. |
 | `run` | object |  | How an eval's runs are scheduled. |
