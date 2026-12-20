@@ -21,7 +21,7 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 |---|---|---|---|
 | Price and included credits | Free, credits included | Pricing: coming soon | Pricing: coming soon |
 | How included credits work | Each month | Each month | By agreement |
-| Beyond the included credits | No extra credits: new evals and task packs wait for the next month, or move to Team | Buy extra credits | By agreement: more credits, your own model API key or your own sandbox infrastructure, set up with you |
+| Beyond the included credits | No extra credits: new evals and task packs wait for the next month, or move to Team | Buy extra credits, billed at model cost plus 6 % | By agreement: extra credits at model cost plus 6 %, your own model API key or your own sandbox infrastructure, set up with you |
 | Your own model API key (BYOK) | No | No | On request, set up with you |
 | Projects | 1 | Unlimited | Unlimited |
 | Members, invitations included | 1 | Up to 20 | Unlimited |
@@ -36,6 +36,12 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | Audit log, SLA | No | No | Yes |
 
 Included credits renew on the first day of each month (UTC); unused credits do not carry over.
+
+**Extra credits are billed at model cost plus 6 %.** Included credits are used at cost; only the
+spend beyond them is billed as extra credits, at what the runs cost plus 6 %, up to the monthly
+budget an admin sets. Team buys them through its subscription; on Enterprise they are part of the
+agreement. With your own model API key (Enterprise), the model tokens go on your account and carry
+no markup. What an eval costs is always shown in dollars, at cost.
 
 **Developer credits belong to your GitHub account**, not to an organization: each month's credits
 are shared by every Developer organization you founded (deleted ones too), and a GitHub account can
