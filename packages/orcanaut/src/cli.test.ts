@@ -605,17 +605,17 @@ test("eval: skill_not_assigned and budget_required are exit 3 with the API's mes
 }));
 
 test("eval and eval resume: 409 concurrency_limit (the plan's evals at a time) prints the API's message and exits 3, without retrying", () => withApi(async (api) => {
-  const msg = "The Free plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Individual, Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows";
+  const msg = "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows";
   let starts = 0;
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", () => { starts++; return apiError(409, "concurrency_limit", msg, { limit: "concurrentEvals", plan: "free", allowed: 1, active: 1 }); });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
-  assert.ok(r.err.includes("The Free plan runs one eval at a time. Wait for the running eval to finish"), r.err);
+  assert.ok(r.err.includes("The Developer plan runs one eval at a time. Wait for the running eval to finish"), r.err);
   assert.equal(starts, 1);
-  api.on("POST /v1/orgs/acme/evals/e-paused/resume", apiError(409, "concurrency_limit", "Your Individual plan runs up to 5 evals at a time, and 5 are queued or running. Wait for one to finish (or cancel one), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows"));
+  api.on("POST /v1/orgs/acme/evals/e-paused/resume", apiError(409, "concurrency_limit", "Your Team plan runs up to 10 evals at a time, and 10 are queued or running. Wait for one to finish (or cancel one), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows"));
   const resumed = await runCli(["eval", "resume", "e-paused"], { api, configDir: signedIn().with(api.url) });
   assert.equal(resumed.code, 3);
-  assert.match(resumed.err, /runs up to 5 evals at a time/);
+  assert.match(resumed.err, /runs up to 10 evals at a time/);
 }));
 
 function sseEval(over: Record<string, unknown>) {

@@ -31,9 +31,9 @@ Every error has the same shape:
 | 400 | `access_denied` | Device sign-in: the user declined on GitHub |
 | 401 | `unauthenticated` | No token or session, or it expired or was revoked |
 | 402 | `budget_required` | The project has no eval budget; see [Plans and limits](/plans/#when-a-budget-runs-out) |
-| 402 | `budget_exceeded` | The eval or pack does not fit into the month's budget, or on Free into what is left of the one-time free credits; `details` has the plan, `quotaPeriod` (`month`, or `once` on Free), the budgets, what was spent and held, and `renewsOn` (null on Free, which does not renew) |
+| 402 | `budget_exceeded` | The eval or pack does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals and packs are refused until `renewsOn` or until the organization moves to Team |
 | 403 | `forbidden` | Not allowed: not an admin, a token without the permission, or a token limited to another project |
-| 403 | `free_org_limit` | This GitHub account already founded a Free organization |
+| 403 | `free_org_limit` | This GitHub account already founded a Developer organization |
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
 | 403 | `plan_not_available` | Another plan was asked for (`PATCH /v1/orgs/{org}` with `plan`); paid plans are coming soon. `details` has `plan`, `requested` and `docsUrl` |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
@@ -47,7 +47,7 @@ Every error has the same shape:
 | 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
 | 409 | `pack_in_progress` | A pack for the skill is being made |
 | 409 | `pack_paused` | A pack of the skill paused when its budget ran out; continue it (or the eval that makes it, `details.evalId`) instead of starting another |
-| 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Free 1, Individual 5, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
+| 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Developer 1, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
