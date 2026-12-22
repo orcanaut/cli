@@ -146,7 +146,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues a paused one")
     .option("--version <vN>", "version under test (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous)")
-    .option("--limit <tasks>", "run only this many tasks (a cheap trial)")
+    .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
     .option("--runs <n>", "runs of each task per version (default 3; fewer only with --limit)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
