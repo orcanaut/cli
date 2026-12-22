@@ -99,6 +99,7 @@ export default defineConfig({
 						{ label: 'Configuration', link: '/reference/cli/#configuration' },
 						{ label: 'CI and GitHub Actions', slug: 'guides/ci' },
 						{ label: 'Test a skill change', slug: 'guides/test-a-skill' },
+						{ label: 'Write a pack with your agent', slug: 'guides/write-a-pack-with-your-agent' },
 						{ label: 'Author a task pack locally', slug: 'guides/author-a-task-pack' },
 					],
 				},

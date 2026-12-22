@@ -21,7 +21,32 @@
         "skill": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "description": "The skill the tasks are written for (its name in Orcanaut)"
+          "description": "The skill or plugin the tasks are written for (its name in Orcanaut)"
+        },
+        "kind": {
+          "enum": [
+            "skill",
+            "plugin"
+          ],
+          "description": "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's pack has one task set per skill of the plugin and boundary tasks (parts)"
+        },
+        "skillVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The uploaded version the pack was last written against (orcanaut pack instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "A plugin's pack: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)"
+        },
+        "part": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Set by Orcanaut on each part of a plugin's pack it stores: the skill, or boundary"
         },
         "repo": {
           "type": "string",
@@ -95,7 +120,7 @@
                 "local",
                 "engine"
               ],
-              "description": "local: orcanaut pack generate --local on the developer's machine"
+              "description": "local: written by the developer's own agent on their machine, following orcanaut pack instructions"
             },
             "agent": {
               "type": "string",
@@ -128,6 +153,14 @@
               },
               "testable": {
                 "type": "string"
+              },
+              "skill": {
+                "type": "string",
+                "description": "A plugin's pack: the skill of the plugin the rule is from"
+              },
+              "removed": {
+                "type": "boolean",
+                "description": "The rule is no longer in the version the pack was last written against; its tasks stay"
               }
             }
           }
@@ -173,6 +206,11 @@
           "type": "string",
           "pattern": "^[0-9a-f]{40}$",
           "description": "The starting state: the agent starts from this commit, and the hidden tests must fail there"
+        },
+        "skillVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The uploaded version of the skill this task was written against"
         },
         "sourceCommit": {
           "type": "string",
@@ -232,6 +270,11 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "The rule in plain words, for people"
+              },
+              "skill": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)"
               },
               "tests": {
                 "type": "array",

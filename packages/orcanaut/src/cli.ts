@@ -5,6 +5,7 @@ import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
+import { packInstructions } from "./pack-instructions.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
@@ -109,23 +110,21 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
   run(pack.command("show").description("the skill's current pack: its tasks, the commit it was made on, when; and one being made")
     .requiredOption("--skill <skill>", "skill"), packShow, { json: true });
-  run(pack.command("generate").description("make a pack in the cloud (the first eval does this on its own), or with --local on this machine with your own agent (no credits)")
+  run(pack.command("generate").description("make a pack in the cloud (the first eval does this on its own); to write one with your own agent: pack instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
     .option("--wait", "follow progress until the pack is ready")
-    .option("--timeout <minutes>", "how long --wait waits; with --local, how long one test command may run (default 15)")
-    .option("--local", "generate and validate the pack on this machine, in a temporary worktree of your checkout, with your own agent (Claude Code); no credits")
-    .option("--skill-dir <path>", "--local: the skill's folder (default: .claude/skills/<skill>, .agents/skills/<skill> or skills/<skill> of the repository)")
-    .option("--out <dir>", "--local: where the pack is written (default: .orcanaut/packs/<skill> of the repository); replaced")
-    .option("--target <n>", "--local: tasks to plan (default: the project's packs.target, else 10)")
-    .option("--repo <path>", "--local: your checkout of the project's repository (default: this folder)")
-    .option("--test-command <cmd>", "--local: the test command (default: the project's tests.command); must write JUnit to /logs/verifier/junit.xml")
-    .option("--install-command <cmd>", "--local: the install command (default: the project's tests.install)")
-    .option("--project <name>", "--local: the project whose settings give the commands (default: the project of the repository)")
-    .option("--rounds <n>", "--local: times a failing task goes back to the agent with the reason", "2")
-    .option("--no-leak-check", "--local: skip the check that no instruction gives a rule away (the agent is the judge)")
-    .option("--agent-command <cmd>", "--local: run this instead of Claude Code: a shell command that reads the prompt on stdin")
-    .option("--agent-timeout <minutes>", "--local: how long one agent session may run", "30"), packGenerate, { json: true });
+    .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
+  run(pack.command("instructions [name]").description("print the document your coding agent follows to write a pack for an uploaded skill or plugin on this machine (no credits)")
+    .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
+    .option("--version <vN>", "the uploaded version to write against (default: latest)")
+    .option("--out <dir>", "the pack folder (default: .orcanaut/packs/<kind>/<name> of the repository)")
+    .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
+    .option("--target <n>", "tasks to aim for (default: the project's packs.target, else 10)")
+    .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
+    .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
+    .option("--project <name>", "the project whose settings give the commands (default: the skill's project)")
+    .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
   run(pack.command("spec").description("print the pack format: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
   run(pack.command("validate <dir>").description("check a pack on this machine: the format, then every task in a temporary worktree of your checkout (fails without the solution, passes with it)")
@@ -135,10 +134,11 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
     .option("--project <name>", "the project whose settings give the commands (default: the project of pack.yaml's repo)")
     .option("--task <id...>", "only these tasks")
-    .option("--no-run", "check the format only; run nothing")
+    .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
+    .option("--no-run", "check the format and the instructions only; run no tests")
     .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
-  run(pack.command("push <dir>").description("upload a pack written on this machine for a skill; Orcanaut verifies every task before evals use it")
-    .requiredOption("--skill <skill>", "skill")
+  run(pack.command("push <dir>").description("upload a pack written on this machine for a skill or plugin; Orcanaut verifies every task before evals use it")
+    .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
     .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the pack is verified or failed")
