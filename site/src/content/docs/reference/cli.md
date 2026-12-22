@@ -346,7 +346,9 @@ Print the task pack format (version 1): the folder layout and the JSON Schema of
 Check a pack on your machine, with no Docker. First the format (every problem named by file, exit
 3). Then every task's instruction is matched against the text of the uploaded skill (its names,
 distinctive tokens, formats and rule phrases; a token or format your repository already has at the
-task's starting commit does not count): an instruction that gives a rule away fails its task. This
+task's starting commit does not count): an instruction that gives a rule away fails its task. A plain
+name that the skill uses only in its example code (`HouseNumber` in an example migration) is only a
+warning that names it, since the task may well ask to build exactly that. This
 match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
 Orcanaut runs it again on push. Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's hidden tests copied in, the test command (with the task's

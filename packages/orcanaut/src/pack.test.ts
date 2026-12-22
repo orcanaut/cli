@@ -345,12 +345,17 @@ test("pack validate: the rules check flags an instruction that gives a rule away
       return { json: { skill: "shell-math", kind: "skill", version: 1, tasks: {
         "add-fix": [{ kind: "phrase", text: "answer NaN for a word", from: "SKILL.md" }],
         "already-ok": [{ kind: "token", text: "mul", from: "SKILL.md" }],
+      }, warnings: {
+        "already-ok": [{ kind: "example", text: "HouseNumber", from: "the skill's example code" }, { kind: "example", text: "mul", from: "the skill's example code" }],
       } } };
     });
     const r = await runCli(["pack", "validate", pack, "--repo", repo, "--no-run", "--json"], { api, configDir: signedIn(api.url) });
     assert.equal(r.code, 1, r.out + r.err);
-    const out = JSON.parse(r.out) as { ok: boolean; tasks: { id: string; reason: string }[]; rulesCheck: { status: string } };
+    const out = JSON.parse(r.out) as { ok: boolean; tasks: { id: string; reason: string }[]; rulesCheck: { status: string; warnings: Record<string, { text: string }[]> } };
     assert.equal(out.rulesCheck.status, "checked");
+    // a name of the skill's example code only warns (never fails the task); one the repository has is dropped
+    assert.deepEqual(Object.fromEntries(Object.entries(out.rulesCheck.warnings).map(([k, v]) => [k, v.map((h) => h.text)])), { "already-ok": ["HouseNumber"] });
+    assert.match(r.err, /warning: already-ok: the instruction uses HouseNumber from the skill's example code/);
     // mul is in the repository at the starting commit: no leak
     assert.deepEqual(out.tasks.map((t) => t.id), ["add-fix"]);
     assert.match(out.tasks[0]!.reason, /gives a rule away: phrase "answer NaN for a word" \(SKILL\.md\)/);
