@@ -108,8 +108,8 @@ only the CLI's JavaScript; `pnpm test` builds again with the tests and source ma
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass, or the command did what it was asked |
+| 0 | Pass, no gate rules (`no_gate`), or the command did what it was asked |
 | 1 | Fail (`eval --wait`) |
-| 2 | Inconclusive (`eval --wait`) |
+| 2 | Inconclusive or paused (`eval --wait`) |
 | 3 | Fix something on your side: any 4xx from the API, local checks (no `SKILL.md`, bad name), a repo check that found something missing |
 | 4 | Infrastructure: network, 5xx, 429, an eval that ended in error or was canceled, a timeout |

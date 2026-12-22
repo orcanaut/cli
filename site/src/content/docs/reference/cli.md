@@ -409,7 +409,8 @@ Start an eval on the skill's project in the cloud: by default the latest version
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every task of the current pack in sandboxes, checks the work with the tests
-and lets the gate decide PASS, FAIL or INCONCLUSIVE. Without a pack the eval makes one first,
+and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
+it is NO GATE, with the measured result. Without a pack the eval makes one first,
 within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
@@ -425,7 +426,8 @@ Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of th
 
 If the LLM budget runs out while the agents run, the eval **pauses**: the finished runs are kept,
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
-until it is continued. `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
+until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
+`orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 default the project's eval budget): only the missing runs run, on the same commit and task pack.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
@@ -459,9 +461,19 @@ the report.
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Check and estimate only; start nothing |
-| `--wait` | Follow the progress and exit with the gate's code (2 when the eval paused) |
+| `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
 | `--budget <usd>` | `eval resume` only: the new budget for the missing runs (default: the project's eval budget) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
+
+Without gate rules the result ends with how to set them, and `--json` has `verdict.verdict: "no_gate"`
+and `gateRules: false`:
+
+```text
+Verdict: NO GATE (db-migrations v3 vs v2 on shop)
+  - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
+  - Success rate +4.2 points (95% CI -6.1 to 14.5).
+To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project shop (https://docs.orcanaut.com/concepts/gate/)
+```
 
 ### `orcanaut status [skill]`
 
@@ -492,9 +504,9 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass, or the command did what it was asked |
+| 0 | Pass, or no gate (`eval --wait` of a project without [gate rules](/concepts/gate/): the result is measured, nothing passes or fails), or the command did what it was asked |
 | 1 | Fail: the gate found a regression (`eval --wait`) |
-| 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression; the verdict word decides, whatever the project's gate policy |
+| 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression, or the eval paused before it finished measuring (with or without gate rules); the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
 | 4 | Infrastructure: the API cannot be reached or failed, the eval or pack ended in error or was canceled, a timeout while waiting |
 

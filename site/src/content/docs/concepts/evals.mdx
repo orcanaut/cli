@@ -75,7 +75,7 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
   and has left, what one more run needs, and the budget a continue needs for the rest.
 - The report covers the tasks that have all their runs (3 per version by default). A task with
   fewer runs gives no verdict, so the eval's verdict is **inconclusive** (exit code 2) while it is
-  paused.
+  paused. Without gate rules the result is partial, and the exit code is 2 as well.
 - The phases show where it stopped (`paused`), with what each cost so far.
 - A paused eval holds nothing of the month's budget; it counts what it spent.
 

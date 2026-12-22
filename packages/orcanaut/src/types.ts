@@ -78,7 +78,7 @@ export interface EvalPhase {
   verdict?: string;
 }
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
-export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "error"; reasons: string[]; exitCode?: number }
+export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number }
 export interface Estimate { value: number; ciLow?: number; ciHigh?: number }
 export interface EvalSummary {
   compared?: string;
@@ -99,6 +99,8 @@ export interface Eval {
   baseline: { kind: "version"; version: number } | { kind: "none" };
   commit?: string;
   status: EvalStatus;
+  /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */
+  gateRules?: boolean;
   progress?: Progress;
   /** The five phases (null for evals from before phases). */
   phases?: EvalPhase[] | null;

@@ -823,6 +823,57 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
   assert.match(done.out, /Verdict: PASS/);
 }));
 
+const NO_GATE = { verdict: "no_gate", reasons: ["No gate: the project has no gate rules, so the result is measured and nothing passes or fails.", "Success rate -12.5 points (95% CI -30.0 to 5.0)."], exitCode: 0 };
+
+test("eval --wait: no gate rules is NO GATE with the measured result, how to set rules, and exit 0", () => withApi(async (api) => {
+  const final = { ...EVAL, status: "done", gateRules: false, verdict: NO_GATE, summary: { successRate: 0.75, baselineSuccessRate: 0.875 },
+    phases: [{ id: "verdict", status: "done", verdict: "no_gate" }] };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: final })
+    .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [final], nextCursor: null } });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^Verdict: NO GATE \(/m);
+  assert.match(r.out, /Success rate -12\.5 points/);
+  assert.match(r.out, /^Success rate: 75/m);
+  assert.match(r.out, /orcanaut project settings set gate\.success\.maxDrop 5 --project \S+/);
+  assert.doesNotMatch(r.out, /no_gate/i);
+
+  const j = await runCli(["eval", "db-migrations", "--wait", "--json"], { api, configDir: dir });
+  assert.equal(j.code, 0, j.err);
+  assert.equal(JSON.parse(j.out).verdict.verdict, "no_gate");
+  assert.equal(JSON.parse(j.out).gateRules, false);
+
+  const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
+  assert.match(one.out, /Verdict  NO GATE \(done\)/);
+  assert.match((await runCli(["status", "db-migrations"], { api, configDir: dir })).out, /NO GATE/);
+}));
+
+test("eval --wait without gate rules: paused is partial and exit 2, error and cancelled are exit 4", () => withApi(async (api) => {
+  let final: Record<string, unknown> = {};
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
+  const dir = signedIn().with(api.url);
+  final = { status: "paused", gateRules: false, verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  const paused = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+  assert.equal(paused.code, 2, paused.err);
+  assert.match(paused.out, /the result is partial until it is resumed/);
+  assert.doesNotMatch(paused.out, /INCONCLUSIVE|Verdict: NO GATE/);
+  for (const end of [{ status: "error", gateRules: false, verdict: { verdict: "error", reasons: ["x"], exitCode: 4 } }, { status: "cancelled", gateRules: false, verdict: null }]) {
+    final = end;
+    assert.equal((await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir })).code, 4, end.status);
+  }
+}));
+
 test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(402, "budget_exceeded", "The eval ($5) would take acme over its monthly budget"));
   const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
@@ -1071,6 +1122,13 @@ test("without a chosen org, whoami and commands use defaultOrg", () => withApi(a
   assert.equal(api.find("GET /v1/orgs/ana/projects").length, 1);
 }));
 
+test("report text: a report without gate rules says NO GATE", async () => {
+  const { reportText } = await import("./format.js");
+  const lines = reportText({ verdict: { decision: NO_GATE } });
+  assert.equal(lines[0], "Verdict: NO GATE");
+  assert.match(lines[1]!, /no gate rules/);
+});
+
 test("verdict exit codes: the verdict word decides (inconclusive is 2 even when the gate's exitCode is 1)", async () => {
   const { verdictExit } = await import("./commands/evals.js");
   // the verdicts the worker stores (cloud-eval.ts: the engine gate's exit code, onInconclusive: fail)
@@ -1078,6 +1136,7 @@ test("verdict exit codes: the verdict word decides (inconclusive is 2 even when 
   assert.equal(verdictExit({ verdict: "fail", reasons: [], exitCode: 1 }), 1);
   assert.equal(verdictExit({ verdict: "inconclusive", reasons: [], exitCode: 1 }), 2);
   assert.equal(verdictExit({ verdict: "inconclusive", reasons: [], exitCode: 0 }), 2);
+  assert.equal(verdictExit({ verdict: "no_gate", reasons: [], exitCode: 0 }), 0);
   assert.equal(verdictExit({ verdict: "error", reasons: [], exitCode: 4 }), 4);
   assert.equal(verdictExit(null), 4);
 });

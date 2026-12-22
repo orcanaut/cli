@@ -24,7 +24,7 @@ Environment:
 Organization administration (members, API tokens, GitHub connection, billing, new projects) is on
 the web: https://cloud.orcanaut.com/<org>/settings
 
-Exit codes: 0 pass/ok, 1 fail, 2 inconclusive, 3 fix something on your side, 4 infrastructure
+Exit codes: 0 pass/ok/no gate, 1 fail, 2 inconclusive or paused, 3 fix something on your side, 4 infrastructure
 
 Docs: https://docs.orcanaut.com`;
 
@@ -151,7 +151,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
-    .option("--wait", "follow progress and exit with the gate's code")
+    .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
     .option("--budget <usd>", "eval resume: a new budget for the missing runs (default: the project's eval budget)")
     .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });
   run(program.command("status [skill]").description("running and recent evals (of a skill, or of the organization)")

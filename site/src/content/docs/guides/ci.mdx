@@ -52,14 +52,14 @@ version and waits for the verdict.
 
 | Code | Verdict or problem | The job |
 |---|---|---|
-| 0 | PASS | Passes |
+| 0 | PASS; or NO GATE: the project has no gate rules, so nothing can fail the job | Passes |
 | 1 | FAIL: the change made the agent worse | Fails |
 | 2 | INCONCLUSIVE: not enough data to tell | Fails; allow it with `continue-on-error` or by checking for `2` if you prefer |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
 | 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
 
 `--timeout <minutes>` (default 180) is how long `--wait` waits; the eval goes on in the cloud
-either way. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
+either way. For a job that fails on a regression, [set gate rules](/concepts/gate/#set-it) first. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
 
 ## Other CI systems
 

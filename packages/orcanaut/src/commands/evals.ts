@@ -8,15 +8,15 @@ import { follow } from "../follow.js";
 import { currentPhase, estimateLines, evalResult, phaseLines, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
-/** The exit code of a finished eval: 0 pass, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is paused;
- * 4 for error or cancel. */
+/** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
+ * paused (with or without gate rules: it did not finish measuring); 4 for error or cancel. */
 export function evalExitCode(e: Eval): number {
   if (e.status === "paused") return EXIT.inconclusive;
   if (e.status !== "done") return EXIT.infra;
   return verdictExit(e.verdict);
 }
 
-const VERDICT_EXIT: Record<string, number> = { pass: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra };
+const VERDICT_EXIT: Record<string, number> = { pass: EXIT.ok, no_gate: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra };
 
 /**
  * The verdict word decides: the server's `exitCode` is the engine gate's, which exits 1 for an
