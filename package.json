@@ -14,8 +14,7 @@
     "pack:check": "cd packages/orcanaut && npm pack --dry-run",
     "link": "node scripts/link-cli.mjs",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "pnpm build && changeset publish"
+    "version-packages": "changeset version"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

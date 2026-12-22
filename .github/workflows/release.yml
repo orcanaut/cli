@@ -1,10 +1,11 @@
 # Releases the `@orcanaut/cli` package (command `orcanaut`) with changesets (see CONTRIBUTING.md, "Releases").
 #
-# On every push to main:
+# On every push to main (or a manual run):
 # - pending changesets (.changeset/*.md) → the "version" job opens or updates the
 #   "chore: version packages" pull request (version bump + packages/orcanaut/CHANGELOG.md);
-# - no pending changesets and a version that is not on npm yet (that pull request was merged)
-#   → the "publish" job runs `changeset publish`: npm publish, git tag @orcanaut/cli@<version>, GitHub release.
+# - the version in packages/orcanaut/package.json is not on npm yet (that pull request was merged)
+#   → the "publish" job runs `npm publish`, pushes the git tag @orcanaut/cli@<version> and creates the
+#   GitHub release from that version's CHANGELOG.md section. Both can run in the same push.
 #
 # The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
 # App token with contents and pull requests write on this repository): the enterprise does not let
@@ -13,9 +14,10 @@
 # the same in a normal pull request.
 #
 # Publishing is off until the repository variable NPM_PUBLISH_ENABLED is "true". It uses npm trusted
-# publishing (OIDC, no stored token): the npm package @orcanaut/cli must trust this workflow (organization
-# orcanaut, repository cli, workflow release.yml, environment "npm"). If the secret NPM_TOKEN is set, it is the fallback credential.
-# npm adds provenance on its own when the repository is public; it cannot for a private one.
+# publishing only (OIDC, no stored token): the npm package @orcanaut/cli trusts this workflow (organization
+# orcanaut, repository cli, workflow release.yml, environment "npm"). The publish runs the npm CLI
+# itself (npm >= 11.5.1 does the OIDC exchange and adds provenance for a public repository), not
+# `changeset publish`, which under pnpm runs `pnpm publish` and hides why an OIDC exchange was skipped.
 name: Release
 on:
   push:
@@ -34,6 +36,8 @@ jobs:
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
       has-pr-token: ${{ steps.token.outputs.has }}
+      unpublished: ${{ steps.npm.outputs.unpublished }}
+      version: ${{ steps.npm.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -45,17 +49,32 @@ jobs:
       # "version" (changesets pending), "publish" (a version not on npm yet) or "none"
       - id: mode
         uses: changesets/action/select-mode@v2
+      # is the version in package.json already on npm?
+      - id: npm
+        run: |
+          version=$(node -p "require('./packages/orcanaut/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if out=$(npm view "@orcanaut/cli@$version" version 2>&1); then
+            [ -n "$out" ] && unpublished=false || unpublished=true
+          elif grep -q E404 <<< "$out"; then
+            unpublished=true
+          else
+            echo "$out"; exit 1
+          fi
+          echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
+          echo "@orcanaut/cli@$version on npm: $([ "$unpublished" = true ] && echo no || echo yes)"
       - id: token
         env:
           HAS: ${{ secrets.RELEASE_PR_TOKEN != '' }}
           MODE: ${{ steps.mode.outputs.mode }}
+          UNPUBLISHED: ${{ steps.npm.outputs.unpublished }}
           PUBLISH: ${{ vars.NPM_PUBLISH_ENABLED }}
         run: |
           echo "has=$HAS" >> "$GITHUB_OUTPUT"
           if [ "$MODE" = version ] && [ "$HAS" != true ]; then
             echo "::notice::Pending changesets, but no RELEASE_PR_TOKEN secret: the version pull request is not opened (see release.yml)."
           fi
-          if [ "$MODE" = publish ] && [ "$PUBLISH" != true ]; then
+          if [ "$UNPUBLISHED" = true ] && [ "$PUBLISH" != true ]; then
             echo "::notice::A version is ready to publish, but NPM_PUBLISH_ENABLED is not true: nothing is published."
           fi
 
@@ -83,17 +102,14 @@ jobs:
 
   publish:
     needs: select
-    if: needs.select.outputs.mode == 'publish' && vars.NPM_PUBLISH_ENABLED == 'true'
+    if: needs.select.outputs.unpublished == 'true' && vars.NPM_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       contents: write # git tag and GitHub release
       id-token: write # npm trusted publishing (OIDC) and provenance
     env:
-      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
-      # provenance needs a public repository; trusted publishing adds it there by itself
-      NPM_CONFIG_PROVENANCE: ${{ github.event.repository.visibility == 'public' }}
-      PNPM_CONFIG_PROVENANCE: ${{ github.event.repository.visibility == 'public' }}
+      VERSION: ${{ needs.select.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -105,14 +121,29 @@ jobs:
       - run: pnpm build
       - run: pnpm lint
       - run: pnpm test
-      - name: Use the NPM_TOKEN secret (fallback; not needed with trusted publishing)
-        if: env.HAS_NPM_TOKEN == 'true'
+      - name: npm publish (trusted publishing, OIDC)
+        working-directory: packages/orcanaut
+        run: |
+          npm --version
+          # prepack builds the package again; npm adds provenance itself for a public repository
+          npm publish --access public --tag latest
+      - name: Git tag @orcanaut/cli@${{ needs.select.outputs.version }}
+        run: |
+          tag="@orcanaut/cli@$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag exists"
+          else
+            git tag "$tag"
+            git push origin "refs/tags/$tag"
+          fi
+      - name: GitHub release
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" >> "$HOME/.npmrc"
-      # `pnpm release` builds and runs `changeset publish` (pnpm publish; prepack builds the package again)
-      - uses: changesets/action/publish@v2
-        with:
-          script: pnpm release
-          create-github-releases: true
-          push-git-tags: true
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="@orcanaut/cli@$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag exists"; exit 0
+          fi
+          # this version's section of CHANGELOG.md, without its "## <version>" heading
+          awk -v v="## $VERSION" '$0 == v {on=1; next} /^## / && on {exit} on' packages/orcanaut/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

@@ -72,8 +72,9 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
 2. On every push to `main` with pending changesets, the workflow opens or updates the pull request
    **chore: version packages**: it bumps `packages/orcanaut/package.json` and writes
    `packages/orcanaut/CHANGELOG.md` from the changesets (`pnpm version-packages`).
-3. Merging that pull request publishes: `pnpm release` builds and runs `changeset publish`
-   (npm publish of `@orcanaut/cli`, the git tag `@orcanaut/cli@<version>` and a GitHub release). The docs
+3. Merging that pull request publishes: when the version in `packages/orcanaut/package.json` is not on
+   npm yet, the `publish` job runs `npm publish` of `@orcanaut/cli`, pushes the git tag
+   `@orcanaut/cli@<version>` and creates a GitHub release from that version's changelog section. The docs
    site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
 
 The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
@@ -84,8 +85,8 @@ Publishing runs only when the repository variable `NPM_PUBLISH_ENABLED` is `true
 trusted publishing (GitHub OIDC; no npm token is stored) from the `publish` job of `release.yml` in
 the GitHub environment `npm`. On npmjs.com the package `@orcanaut/cli` (npm organization
 `orcanaut`) has a trusted publisher: GitHub Actions, organization or user `orcanaut`, repository
-`cli`, workflow filename `release.yml`, environment `npm`. If the secret `NPM_TOKEN` (a granular npm token with publish rights)
-is set, it is the fallback. npm adds provenance on its own when the repository is public.
+`cli`, workflow filename `release.yml`, environment `npm`. No npm token is used or stored.
+The job publishes with the npm CLI (npm >= 11.5.1 does the OIDC exchange); npm adds provenance on its own when the repository is public.
 
 ## License
 
