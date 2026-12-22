@@ -124,11 +124,13 @@ export const withTestReport = (command: string, repo: RepoTestSetup = {}): strin
 export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test directly in tests.command (Orcanaut adds the reporter), `
   + `or make the command write JUnit XML to ${REPORT_DIR}/junit.xml or TRX to ${REPORT_DIR}/<name>.trx`;
 
-/** A JUnit test case: name (classname > name), whether it failed, and whether it ran (not skipped, not a file's wrapper). */
+/**
+ * A JUnit test case: name (classname > name), whether it failed, and whether it ran (not skipped). node --test's case
+ * for a whole file counts as run: a file without test() calls is reported that way, and so is a file whose tests a
+ * --test-name-pattern filtered out, which cannot be told apart (such a run without the change then passes: the task
+ * is invalid, never wrongly valid).
+ */
 export interface ReportCase { name: string; failed: boolean; ran: boolean }
-
-/** node --test's case for a whole test file (its path as the name): it passes when the file loads, though no test in it ran. */
-const FILE_CASE = /^[^\s]+\.[cm]?[jt]sx?$/;
 
 /** The test cases of a JUnit report, in order. */
 export function reportCases(junit: string | null): ReportCase[] {
@@ -136,14 +138,14 @@ export function reportCases(junit: string | null): ReportCase[] {
   return [...junit.matchAll(/<testcase([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map((m) => {
     const name = attr(m[1]!, "name") ?? "";
     const failed = /<(failure|error)[ />]/.test(m[2] ?? "");
-    const ran = failed || (!/<skipped[ />]/.test(m[2] ?? "") && !FILE_CASE.test(name));
+    const ran = failed || !/<skipped[ />]/.test(m[2] ?? "");
     return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran };
   });
 }
 
 /**
- * Whether a run passed: with a report, at least one test ran (skipped ones and node's file cases do not count: a filter
- * that matches nothing reports every test skipped, exit 0) and none failed; without one, the exit code.
+ * Whether a run passed: with a report, at least one test ran (skipped ones do not count: a filter that matches
+ * nothing reports every test skipped, exit 0) and none failed; without one, the exit code.
  */
 export function reportPassed(code: number, junit: string | null): boolean {
   if (junit === null) return code === 0;
