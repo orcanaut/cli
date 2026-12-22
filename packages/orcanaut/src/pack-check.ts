@@ -9,7 +9,7 @@ import { cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
-import { checkPackFiles, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
+import { BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, MAX_UNPACKED, tarGz, type SkillFile } from "./skill.js";
 
 /** Every regular file of a pack folder (paths relative, with /). Links and special files are refused; dot folders (.git) left out. */
@@ -35,10 +35,30 @@ export function readPackFolder(dir: string): SkillFile[] {
   return out;
 }
 
-/** The pack's files checked against the format. */
-export function checkPackFolder(dir: string, o: { skill?: string } = {}): PackFileCheck & { files: SkillFile[] } {
+/** One part of a pack on disk: the whole pack of a skill (part null), or one part of a plugin's pack (its folder). */
+export interface LocalPart { part: string | null; prefix: string; dir: string; check: PackFileCheck }
+export interface LocalPack { errors: string[]; manifest?: Record<string, unknown>; kind: "skill" | "plugin"; parts: LocalPart[]; files: SkillFile[] }
+
+/**
+ * A pack folder checked against the format, a skill's pack or a plugin's (kind: plugin in pack.yaml): a plugin's pack is
+ * split into its parts (skills/<skill>/, boundary/), each checked as a pack. Here the plugin's skills are the parts
+ * pack.yaml names; the API checks them against the uploaded version again.
+ */
+export function checkLocalPack(dir: string, o: { skill?: string } = {}): LocalPack {
   const files = readPackFolder(dir);
-  return { ...checkPackFiles(new Map(files.map((f) => [f.path, f.data])), o), files };
+  const map = new Map<string, Buffer | string>(files.map((f) => [f.path, f.data]));
+  const top = checkPackFiles(new Map([...map].filter(([p]) => p === PACK_FILE)), o);
+  if (top.manifest?.kind === "plugin") {
+    const listed = Array.isArray(top.manifest.parts) ? top.manifest.parts.map(String) : [];
+    const r = checkPluginPackFiles(map, { ...o, skills: listed.filter((p) => p !== BOUNDARY_PART) });
+    const parts = r.parts.map((p) => {
+      const prefix = p.part === BOUNDARY_PART ? `${BOUNDARY_PART}/` : `skills/${p.part}/`;
+      return { part: p.part, prefix, dir: join(dir, prefix), check: p.check };
+    });
+    return { errors: r.errors, ...(r.manifest ? { manifest: r.manifest } : {}), kind: "plugin", parts, files };
+  }
+  const check = checkPackFiles(map, o);
+  return { errors: check.errors, ...(check.manifest ? { manifest: check.manifest } : {}), kind: "skill", parts: [{ part: null, prefix: "", dir, check }], files };
 }
 
 /** The tarball `pack push` uploads (at most 10 MB). */

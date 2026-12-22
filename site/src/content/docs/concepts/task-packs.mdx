@@ -52,10 +52,11 @@ how it was calibrated. Change it with the project setting `packs.calibration`, f
 ## Importing your own tasks
 
 Instead of generating, a pack can come from a folder of the repository: set `packs.<skill>.dir`, or
-commit tasks at `.orcanaut/packs/<skill>/`. Imported tasks get the same check.
+commit tasks at `.orcanaut/packs/<kind>/<name>/` (`skill` or `plugin`). Imported tasks get the same check.
 
 Or write the pack on your own machine, with your own coding agent, check it with `orcanaut pack validate` and push it
-with `orcanaut pack push`: see [Author a task pack locally](/guides/author-a-task-pack/). A pushed pack is verified in
+with `orcanaut pack push`: see [Write a pack with your agent](/guides/write-a-pack-with-your-agent/) and
+[Author a task pack locally](/guides/author-a-task-pack/). A pushed pack is verified in
 our sandbox before any eval runs it.
 
 ```sh

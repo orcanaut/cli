@@ -8,16 +8,14 @@ import type { Ctx } from "../context.js";
 import { EXIT } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit } from "../types.js";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ExitError } from "../errors.js";
-import { checkPackFolder, checkTasks, packTarball, repoProblems } from "../pack-check.js";
+import { checkLocalPack, checkTasks, packTarball, repoProblems, type TaskOutcome } from "../pack-check.js";
 import { PACK_LAYOUT, PACK_SCHEMA } from "../pack-format.js";
-import { claudeMissing, commandAgent, findSkillDir, generateLocal, type GenerationInstructions } from "../generate-local.js";
-import { originRepo } from "../git.js";
 
 const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
 const short = (s: string | null | undefined, n = 7) => (s ? s.slice(0, n) : "-");
@@ -83,27 +81,93 @@ export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   ctx.out(`Task pack format, version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of pack.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
 }
 
-export interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; timeout?: string; json?: boolean }
+export interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; timeout?: string; json?: boolean }
+
+const formatProblems = (errors: string[]) => `The pack does not match the format (orcanaut pack spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
+
+/** A text the repository has at a commit (outside .orcanaut/): it names something that exists, so it gives no rule away. */
+const repoHas = (repo: string, commit: string, text: string) =>
+  spawnSync("git", ["grep", "-q", "-F", "-e", text, commit, "--", ".", ":(exclude).orcanaut"], { cwd: repo, stdio: "ignore" }).status === 0;
+
+export interface RulesCheckResult { status: "checked" | "skipped"; reason?: string; leaks: Record<string, LeakHit[]> }
 
 /**
- * Checks a pack folder: the format first (exit 3 with every problem), then, unless --no-run, every task in a temporary
- * worktree of the repository (exit 1 when a task fails the check). The test command: --test-command, else the
- * project's settings (tests.command, tests.install) from the API.
+ * The rule-text match (no tokens, no credits): every instruction against the uploaded version's text (POST
+ * rules-check), as Orcanaut matches it on push. A token or format the repository has at the task's starting commit is
+ * no leak. Offline or signed out, the check is skipped with a warning; Orcanaut runs it again on push.
+ */
+export async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string }[], repo: string | null): Promise<RulesCheckResult> {
+  const leaks: Record<string, LeakHit[]> = {};
+  if (!tasks.length) return { status: "checked", leaks };
+  let answers: Record<string, LeakHit[]> = {};
+  try {
+    const org = await ctx.org();
+    const skill = String(manifest.skill);
+    for (let i = 0; i < tasks.length; i += 200) {
+      const chunk = tasks.slice(i, i + 200);
+      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]> }>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
+        body: { kind: manifest.kind ?? "skill", ...(typeof manifest.skillVersion === "number" ? { version: manifest.skillVersion } : {}), instructions: Object.fromEntries(chunk.map((t) => [t.key, t.instruction])) },
+      });
+      answers = { ...answers, ...r.tasks };
+    }
+  } catch (e) {
+    return { status: "skipped", reason: (e as Error).message, leaks };
+  }
+  for (const t of tasks) {
+    const hits = (answers[t.key] ?? []).filter((h) => !((h.kind === "token" || h.kind === "format") && repo && repoHas(repo, t.commit, h.text)));
+    if (hits.length) leaks[t.key] = hits;
+  }
+  return { status: "checked", leaks };
+}
+
+const leakReason = (hits: LeakHit[]) =>
+  `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in the hidden tests`;
+
+/**
+ * Checks a pack folder: the format first (exit 3 with every problem); then every instruction against the skill's rules
+ * (the rule-text match, through the API, unless --no-rules-check); then, unless --no-run, every task in a temporary
+ * worktree of the repository (exit 1 when a task fails a check). A plugin's pack is checked part by part. The test
+ * command: --test-command, else the project's settings (tests.command, tests.install) from the API.
  */
 export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): Promise<number> {
   const folder = resolve(ctx.deps.cwd, dir);
-  const check = checkPackFolder(folder, o.skill ? { skill: o.skill } : {});
+  const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   const say = (l: string) => (o.json ? ctx.info(l) : ctx.out(l));
-  if (check.errors.length) {
-    if (o.json) ctx.json({ ok: false, errors: check.errors, tasks: [] });
-    else ctx.out(`The pack does not match the format (orcanaut pack spec):\n${check.errors.map((e) => `  ${e}`).join("\n")}`);
+  if (pack.errors.length) {
+    if (o.json) ctx.json({ ok: false, errors: pack.errors, tasks: [] });
+    else ctx.out(formatProblems(pack.errors));
     return EXIT.config;
   }
-  say(`Format: ok (formatVersion ${String(check.manifest!.formatVersion)}, skill ${String(check.manifest!.skill)}, ${plural(check.tasks.length, "task")})`);
-  if (o.run === false) { if (o.json) ctx.json({ ok: true, errors: [], tasks: [] }); return EXIT.ok; }
-  const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
+  const manifest = pack.manifest!;
+  const all = pack.parts.flatMap((p) => p.check.tasks.map((id) => ({ part: p, id, key: `${p.prefix}${id}` })));
   const only = o.task?.length ? o.task : undefined;
-  const commits = check.tasks.filter((t) => !only || only.includes(t)).map((t) => String(check.specs[t]?.baseCommit));
+  const chosen = all.filter((t) => !only || only.includes(t.key) || only.includes(t.id));
+  say(`Format: ok (formatVersion ${String(manifest.formatVersion)}, ${pack.kind} ${String(manifest.skill)}, ${pack.kind === "plugin" ? `${plural(pack.parts.length, "part")}, ` : ""}${plural(all.length, "task")})`);
+  const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
+  const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
+
+  // the rule-text match: no tokens, no credits
+  let rules: RulesCheckResult = { status: "skipped", reason: "--no-rules-check", leaks: {} };
+  if (o.rulesCheck !== false) {
+    rules = await rulesCheck(ctx, manifest, chosen.map((t) => ({
+      key: t.key, instruction: readFileSync(join(t.part.dir, t.id, "instruction.md"), "utf8"), commit: String(t.part.check.specs[t.id]?.baseCommit),
+    })), isRepo ? repo : null);
+    if (rules.status === "skipped") ctx.info(`warning: the rules check was skipped (${rules.reason}); Orcanaut runs it on push`);
+    else {
+      const n = Object.keys(rules.leaks).length;
+      say(`Rules check: ${plural(chosen.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
+    }
+  }
+  const leaked = (key: string) => rules.leaks[key];
+  const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks };
+
+  if (o.run === false) {
+    const failed = chosen.filter((t) => leaked(t.key)).map((t) => ({ id: t.key, status: "failed" as const, reason: leakReason(leaked(t.key)!), seconds: 0, logs: "" }));
+    for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
+    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], tasks: failed, rulesCheck: rulesJson });
+    return failed.length ? EXIT.fail : EXIT.ok;
+  }
+  const commits = chosen.map((t) => String(t.part.check.specs[t.id]?.baseCommit));
   const rp = repoProblems(repo, commits);
   for (const w of rp.warnings) ctx.info(`warning: ${w}`);
   if (rp.errors.length) {
@@ -114,8 +178,8 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   let test = o.testCommand, install = o.installCommand;
   if (!test) {
     const org = await ctx.org();
-    const project = o.project ?? (await ctx.projectOfRepo(org, String(check.manifest!.repo)));
-    if (!project) throw new ExitError(EXIT.config, `${String(check.manifest!.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
+    const project = o.project ?? (await ctx.projectOfRepo(org, String(manifest.repo)));
+    if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
     const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
     test = s.tests?.command;
     install ??= s.tests?.install;
@@ -123,56 +187,87 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     say(`Test command of project ${project} (settings v${s.version}): ${test}${install ? `; install: ${install}` : ""}`);
   }
   const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
-  say(`Checking ${plural(commits.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
+  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
     + "and with each rule-broken answer one of that rule's tests must fail and every other pass");
-  const results = await checkTasks(folder, check, { repo, test, ...(install ? { install } : {}), timeoutSec: minutes(o.timeout, 15) * 60, logDir, say, ...(only ? { only } : {}) });
+  const results: TaskOutcome[] = [];
+  for (const p of pack.parts) {
+    const ids = chosen.filter((t) => t.part === p).map((t) => t.id);
+    if (!ids.length) continue;
+    if (p.part) say(`Part ${p.part} (${p.prefix}):`);
+    const r = await checkTasks(p.dir, p.check, { repo, test, ...(install ? { install } : {}), timeoutSec: minutes(o.timeout, 15) * 60, logDir: p.part ? join(logDir, p.part) : logDir, say, only: ids });
+    results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
+  }
+  for (const r of results) {
+    const hits = leaked(r.id);
+    if (hits) { r.status = "failed"; r.reason = r.reason ? `${r.reason}; ${leakReason(hits)}` : leakReason(hits); say(`FAIL  ${r.id}  ${leakReason(hits)}`); }
+  }
   const bad = results.filter((r) => r.status !== "passed");
   // what check V4 added: one test run per rule, timed apart from the rest of each task's check
   const v4 = results.filter((r) => r.ruleBroken);
   const ruleBroken = { tasks: v4.length, rules: v4.reduce((n, r) => n + r.ruleBroken!.rules.length, 0), seconds: Number(v4.reduce((n, r) => n + r.ruleBroken!.seconds, 0).toFixed(1)),
     totalSeconds: Number(results.reduce((n, r) => n + r.seconds, 0).toFixed(1)) };
   if (v4.length) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
-  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, ruleBroken, logs: logDir });
-  else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir} --skill ${String(check.manifest!.skill)}`);
+  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
+  else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
 
-export interface PushOptions { skill: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+export interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
-/** Uploads a pack folder for the skill; Orcanaut verifies every task in its sandbox before evals use it. */
+/** What POST packs/push answers for a plugin: one pack per changed part, and the parts left as they were. */
+interface PluginPush { kind: "plugin"; packs: Pack[]; unchanged: Pack[] }
+
+/** Uploads a pack folder for its skill or plugin (pack.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
 export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<number | void> {
   const folder = resolve(ctx.deps.cwd, dir);
-  const check = checkPackFolder(folder, { skill: o.skill });
-  if (check.errors.length) throw new ExitError(EXIT.config, `The pack does not match the format (orcanaut pack spec):\n${check.errors.map((e) => `  ${e}`).join("\n")}\nCheck it with: orcanaut pack validate ${dir}`);
+  const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
+  if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut pack validate ${dir}`);
+  const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();
   if (o.project) {
-    const s = await ctx.api().request<{ project: string | null }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}`);
-    if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${o.skill} runs on project ${s.project ?? "(none: the organization's default)"}, not ${o.project}: assign it first with orcanaut skill assign ${o.skill} --project ${o.project}`);
+    const s = await ctx.api().request<{ project: string | null }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}`);
+    if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project ?? "(none: the organization's default)"}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
   }
-  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs/push`, {
-    raw: packTarball(check.files), headers: { "content-type": "application/gzip" }, ...(o.calibrate ? { query: { calibrate: "true" } } : {}),
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/packs/push`, {
+    raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, ...(o.calibrate ? { query: { calibrate: "true" } } : {}),
   });
+  const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
+  const pushed = plugin ? plugin.packs : [answer as Pack];
+  const name = (p: Pack) => (p.part ? `part ${p.part} of ${skill}` : skill);
   if (!o.wait) {
-    if (o.json) return ctx.json(p);
-    ctx.out(`Pack ${p.number} of ${o.skill} pushed to project ${p.project}: ${plural(p.taskCount ?? 0, "task")} on commit ${short(p.commit)}, unverified. Orcanaut now checks every task in the sandbox${o.calibrate ? " and calibrates it" : ""}; evals use it once it is verified.`);
-    if (p.webUrl) ctx.out(p.webUrl);
-    ctx.out(`Follow it: orcanaut pack show --skill ${o.skill}`);
+    if (o.json) return ctx.json(answer);
+    for (const p of pushed) {
+      ctx.out(`Pack ${p.number} of ${name(p)} pushed to project ${p.project}: ${plural(p.taskCount ?? 0, "task")} on commit ${short(p.commit)}, unverified. Orcanaut now checks every task in the sandbox${o.calibrate ? " and calibrates it" : ""}; evals use it once it is verified.`);
+      if (p.webUrl) ctx.out(p.webUrl);
+    }
+    for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${skill} is unchanged: pack ${p.number} stays.`);
+    if (plugin && !pushed.length) ctx.out(`No part of ${skill} changed: nothing to verify.`);
+    if (pushed.length) ctx.out(`Follow it: orcanaut pack show --skill ${skill}`);
     return;
   }
-  ctx.info(`Pack ${p.number} of ${o.skill} pushed to project ${p.project}; verifying${p.webUrl ? ` (${p.webUrl})` : ""}`);
-  const final = await waitPack(ctx, org, p, minutes(o.timeout, 60) * 60_000, o.skill);
-  if (o.json) ctx.json(final);
-  else if (final.status === "ready") {
-    const v4 = final.verification?.ruleBroken;
-    ctx.out(`Pack ${final.number} is verified: ${plural(final.taskCount ?? 0, "task")}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} of sandbox time` : ""}`
-      + `${v4 ? ` (rule-broken answers: ${plural(v4.rules, "rule")}, ${v4.seconds}s, ${usd(v4.usd)} of it)` : ""}. Evals of ${o.skill} run it now.`);
+  const finals: Pack[] = [];
+  let code: number = EXIT.ok;
+  for (const p of pushed) {
+    ctx.info(`Pack ${p.number} of ${name(p)} pushed to project ${p.project}; verifying${p.webUrl ? ` (${p.webUrl})` : ""}`);
+    const final = await waitPack(ctx, org, p, minutes(o.timeout, 60) * 60_000, skill);
+    finals.push(final);
+    if (!o.json) {
+      if (final.status === "ready") {
+        const v4 = final.verification?.ruleBroken;
+        ctx.out(`Pack ${final.number} is verified: ${plural(final.taskCount ?? 0, "task")}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} of sandbox time` : ""}`
+          + `${v4 ? ` (rule-broken answers: ${plural(v4.rules, "rule")}, ${v4.seconds}s, ${usd(v4.usd)} of it)` : ""}. Evals of ${skill} run it now.`);
+      } else {
+        ctx.out(`Pack ${final.number} ${final.status === "error" ? "failed verification" : final.status}${final.error ? `: ${final.error}` : ""}`);
+        const lines = outcomes(final);
+        if (lines.length) ctx.out(lines.join("\n"));
+      }
+    }
+    const c = final.status === "ready" ? EXIT.ok : final.status === "error" && final.verification?.tasks?.some((t) => t.status === "failed") ? EXIT.fail : EXIT.infra;
+    if (c !== EXIT.ok && (code === EXIT.ok || c === EXIT.infra)) code = c;
   }
-  else {
-    ctx.out(`Pack ${final.number} ${final.status === "error" ? "failed verification" : final.status}${final.error ? `: ${final.error}` : ""}`);
-    const lines = outcomes(final);
-    if (lines.length) ctx.out(lines.join("\n"));
-  }
-  return final.status === "ready" ? EXIT.ok : final.status === "error" && final.verification?.tasks?.some((t) => t.status === "failed") ? EXIT.fail : EXIT.infra;
+  if (o.json) ctx.json(plugin ? { ...plugin, packs: finals } : finals[0]);
+  else for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${skill} is unchanged: pack ${p.number} stays.`);
+  return code;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -202,21 +297,9 @@ export function rulesCheckLine(c: PackRulesCheck): string {
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
-export interface GenerateOptions {
-  skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean;
-  /** --local: on this machine with the user's own agent (generate-local.ts) */
-  local?: boolean; skillDir?: string; out?: string; target?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string;
-  rounds?: string; leakCheck?: boolean; agentCommand?: string; agentTimeout?: string;
-}
-
-/** The cloud's tasks per pack when the settings name none (packs.<skill>.target, packs.target), as the worker. */
-export const DEFAULT_PACK_TARGET = 10;
+export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
-  if (o.local) return packGenerateLocal(ctx, o);
-  for (const [flag, v] of [["--skill-dir", o.skillDir], ["--out", o.out], ["--target", o.target], ["--agent-command", o.agentCommand]] as const) {
-    if (v !== undefined) throw new ExitError(EXIT.config, `${flag} is for a pack generated on this machine: add --local`);
-  }
   const org = await ctx.org();
   const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
   if (!o.wait) {
@@ -232,60 +315,6 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   else if (final.status === "ready") ctx.out(`Pack ${final.number} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
   else ctx.out(`Pack ${final.number} ${final.status}${final.error ? `: ${final.error}` : ""}`);
   return final.status === "ready" ? EXIT.ok : EXIT.infra;
-}
-
-/**
- * orcanaut pack generate --local: the pack is generated and validated on this machine (generate-local.ts) with the
- * user's agent; Orcanaut serves only the generation instructions (no credits). The pack is written to --out (default
- * .orcanaut/packs/<skill>, the folder the cloud imports) for the user to push or commit.
- */
-async function packGenerateLocal(ctx: Ctx, o: GenerateOptions): Promise<number> {
-  const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
-  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: repo, encoding: "utf8" });
-  if (top.status !== 0) throw new ExitError(EXIT.config, `${repo} is not a git repository: run in your checkout of the project's repository, or pass --repo <path>`);
-  const root = top.stdout.trim();
-  const slug = (ctx.deps.gitRepo ?? originRepo)(root);
-  if (!slug) throw new ExitError(EXIT.config, `${root} has no GitHub remote (origin): the pack names the project's repository`);
-  const skillDir = findSkillDir(root, o.skill, o.skillDir && resolve(ctx.deps.cwd, o.skillDir));
-  const say = (l: string) => (o.json ? ctx.info(l) : ctx.out(l));
-  const rounds = Number(o.rounds ?? "2");
-  if (!Number.isInteger(rounds) || rounds < 0 || rounds > 5) throw new ExitError(EXIT.config, "--rounds: 0 to 5");
-  if (!o.agentCommand && claudeMissing()) throw new ExitError(EXIT.config, "the default agent is Claude Code: install it and log in (claude), or pass --agent-command <cmd>");
-  // the commands and the pack size from the project's settings, unless given
-  let test = o.testCommand, install = o.installCommand, target = o.target === undefined ? undefined : Number(o.target);
-  if (target !== undefined && (!Number.isInteger(target) || target < 1 || target > 100)) throw new ExitError(EXIT.config, "--target: 1 to 100 tasks");
-  const org = await ctx.org();
-  if (!test || target === undefined) {
-    const project = o.project ?? (await ctx.projectOfRepo(org, slug));
-    if (!project) throw new ExitError(EXIT.config, `${slug} is not linked to a project in ${org}: pass --project <name>, or --test-command <cmd> and --target <n>`);
-    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string }; packs?: Record<string, unknown> }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
-    test ??= s.tests?.command;
-    install ??= s.tests?.install;
-    const packs = s.packs ?? {};
-    const own = packs[o.skill] && typeof packs[o.skill] === "object" ? (packs[o.skill] as { target?: unknown }).target : undefined;
-    target ??= [own, packs.target].find((x): x is number => typeof x === "number") ?? DEFAULT_PACK_TARGET;
-    if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
-    say(`Project ${project} (settings v${s.version}): tests ${test}${install ? `; install: ${install}` : ""}; ${target} task(s)`);
-  }
-  // the generator's instructions: fetched now, never shipped with the CLI (no credits on any plan)
-  const instructions = await ctx.api().request<GenerationInstructions>("GET", "/v1/generation-instructions");
-  say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}) from Orcanaut; the agent runs on this machine, on your own subscription: no credits`);
-  const out = resolve(ctx.deps.cwd, o.out ?? join(root, ".orcanaut", "packs", o.skill));
-  const logDir = mkdtempSync(join(tmpdir(), "orcanaut-generate-logs-"));
-  const agentName = o.agentCommand ? "custom" : "claude";
-  const r = await generateLocal({
-    skill: o.skill, skillDir, repo: root, repoSlug: slug, test, ...(install ? { install } : {}), target: target!, rounds, leakCheck: o.leakCheck !== false,
-    timeoutSec: minutes(o.timeout, 15) * 60, agentTimeoutSec: minutes(o.agentTimeout, 30) * 60, out, instructions, agent: commandAgent(o.agentCommand), agentName,
-    cliVersion: ctx.deps.version, logDir, say,
-  });
-  const v4 = r.tasks.reduce((n, t) => n + (t.ruleBroken?.rules.length ?? 0), 0);
-  if (o.json) ctx.json({ ok: true, out: r.out, commit: r.head, instructions: { version: instructions.version, sha256: instructions.sha256 }, rules: r.rules, tasks: r.tasks, dropped: r.dropped, logs: logDir });
-  else {
-    ctx.out(`Pack of ${o.skill} written to ${r.out}: ${plural(r.tasks.length, "task")} at ${r.head.slice(0, 10)}, ${plural(v4, "rule-broken answer")} checked${o.leakCheck === false ? "" : ", every instruction checked for leaked rules"}.`);
-    for (const d of r.dropped) ctx.out(`  left out ${d.id}: ${d.reason.split("\n")[0]}`);
-    ctx.out(`Logs in ${logDir}. Next: push it (orcanaut pack push ${r.out} --skill ${o.skill}), or commit it for the cloud to import. Orcanaut checks every task again in its sandbox.`);
-  }
-  return r.dropped.length ? EXIT.fail : EXIT.ok;
 }
 
 /** Follows the pack until it is ready, failed or cancelled; prints progress to stderr. */

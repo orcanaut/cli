@@ -3,7 +3,7 @@
 // (`pack validate`, `pack push`) and to print it (`pack spec`) without the API; the API checks every push again.
 // pack-format.test.ts pins it to the published schema file of the docs site.
 
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 
 export const PACK_FORMAT_VERSION = 1;
 export const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
@@ -37,7 +37,17 @@ export const PACK_SCHEMA = {
       required: ["formatVersion", "skill", "repo", "commit"],
       properties: {
         formatVersion: { const: PACK_FORMAT_VERSION, description: "The version of this format: 1" },
-        skill: { type: "string", pattern: NAME, description: "The skill the tasks are written for (its name in Orcanaut)" },
+        skill: { type: "string", pattern: NAME, description: "The skill or plugin the tasks are written for (its name in Orcanaut)" },
+        kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's pack has one task set per skill of the plugin and boundary tasks (parts)" },
+        skillVersion: {
+          type: "integer", minimum: 1,
+          description: "The uploaded version the pack was last written against (orcanaut pack instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
+        },
+        parts: {
+          type: "array", items: { type: "string", minLength: 1 },
+          description: "A plugin's pack: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)",
+        },
+        part: { type: "string", minLength: 1, description: "Set by Orcanaut on each part of a plugin's pack it stores: the skill, or boundary" },
         repo: { type: "string", pattern: "^[\\w.-]+/[\\w.-]+$", description: "The project's GitHub repository, owner/name" },
         commit: { ...COMMIT, description: "The repository commit the pack was written at" },
         name: { type: "string", minLength: 1, maxLength: 100, description: "The pack's name (default: the skill)" },
@@ -54,7 +64,7 @@ export const PACK_SCHEMA = {
           properties: {
             instructions: { type: "string", pattern: "^[0-9]+$", description: "The instructions' version" },
             sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Their SHA-256, as served" },
-            where: { enum: ["local", "engine"], description: "local: orcanaut pack generate --local on the developer's machine" },
+            where: { enum: ["local", "engine"], description: "local: written by the developer's own agent on their machine, following orcanaut pack instructions" },
             agent: { type: "string", description: "The agent that wrote the tasks (e.g. claude)" },
             model: { type: "string" },
             cli: { type: "string", description: "The CLI's version" },
@@ -62,7 +72,14 @@ export const PACK_SCHEMA = {
         },
         rules: {
           type: "array", description: "The skill's rules as the generator read them (the tasks' rules refer to these ids)",
-          items: { type: "object", required: ["id"], properties: { id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" }, testable: { type: "string" } } },
+          items: {
+            type: "object", required: ["id"],
+            properties: {
+              id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" }, testable: { type: "string" },
+              skill: { type: "string", description: "A plugin's pack: the skill of the plugin the rule is from" },
+              removed: { type: "boolean", description: "The rule is no longer in the version the pack was last written against; its tasks stay" },
+            },
+          },
         },
       },
     },
@@ -76,6 +93,7 @@ export const PACK_SCHEMA = {
         source: { enum: ["authored", "generated", "history"], description: "How the task was made" },
         difficulty: { enum: ["easy", "medium", "hard"] },
         baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit, and the hidden tests must fail there" },
+        skillVersion: { type: "integer", minimum: 1, description: "The uploaded version of the skill this task was written against" },
         sourceCommit: COMMIT,
         testArgs: {
           type: "array", items: { type: "string", minLength: 1 },
@@ -95,6 +113,7 @@ export const PACK_SCHEMA = {
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN, description: "The rule's id, as in the skill's rule list (R1, R2, …)" },
               text: { type: "string", minLength: 1, description: "The rule in plain words, for people" },
+              skill: { type: "string", minLength: 1, description: "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)" },
               tests: {
                 type: "array", items: { type: "string", minLength: 1 },
                 description: "Which JUnit test cases are this rule's tests: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_",
@@ -112,7 +131,7 @@ export const PACK_SCHEMA = {
 
 /** The folder layout, for people (orcanaut pack spec prints it). */
 export const PACK_LAYOUT = `<pack>/
-  pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
+  pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
     task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
@@ -130,7 +149,16 @@ Every task checks at least one rule of the skill (check V4). For each rule, with
 place of solution.patch, the hidden tests run once more (with testArgs, when set), and the test command must write a
 JUnit report to /logs/verifier/junit.xml: at least one of the rule's test cases must fail (the rule's tests can see
 the rule) and every other test case must pass (the task's tests do not secretly check the rule). A rule's test cases
-are those whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list.`;
+are those whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list.
+
+A plugin's pack (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
+tasks, which run only with the whole plugin; pack.yaml lists them in parts:
+<pack>/
+  pack.yaml            as above, with kind: plugin and parts: [<skill>, …, boundary]
+  skills/<skill>/<task-id>/   the tasks of one skill of the plugin (its rules only)
+  boundary/<task-id>/  tasks between two skills: the request looks like both, or needs both; every rule in task.yaml
+                       names its skill (rules: [{ id, skill }])
+Orcanaut stores and verifies each part as a pack of its own.`;
 
 export const PACK_FILE = "pack.yaml";
 export const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
@@ -286,4 +314,58 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
   if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml, instruction.md, tests/ and solution.patch)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
   return { errors, ...(manifest ? { manifest } : {}), tasks, specs };
+}
+
+// ------------------------------------------------------------------ a plugin's pack: one part per skill, and boundary
+
+/** The part of a plugin's pack that holds the tasks between two skills (run only with the whole plugin). */
+export const BOUNDARY_PART = "boundary";
+
+/** One part of a plugin's pack, as a pack folder of its own: its pack.yaml (the plugin's, with `part`) and its tasks. */
+export interface PackPart { part: string; files: Map<string, Buffer | string>; check: PackFileCheck }
+
+/**
+ * Splits a plugin's pack into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`, and
+ * boundary/. `skills`: the plugin's skills (from the uploaded version); a part for another name is an error, and so is
+ * a boundary task whose rules do not name a skill of the plugin. The errors name the files as the developer wrote them.
+ */
+export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; skills: string[] }): { errors: string[]; manifest?: Record<string, unknown>; parts: PackPart[] } {
+  const top = checkPackFiles(new Map([...files].filter(([p]) => p === PACK_FILE)), o);
+  const errors = top.errors.filter((e) => !e.startsWith("no task folders"));
+  const manifest = top.manifest;
+  if (!manifest) return { errors, parts: [] };
+  if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's pack`);
+  const listed = Array.isArray(manifest.parts) ? manifest.parts.map(String) : [];
+  if (!listed.length) errors.push(`${PACK_FILE}: parts: required for a plugin's pack (one per skill of the plugin, and ${BOUNDARY_PART})`);
+  for (const p of files.keys()) {
+    if (p === PACK_FILE || p === "brief.md" || p.startsWith(".")) continue;
+    const m = /^skills\/([^/]+)\//.exec(p);
+    const part = m ? m[1]! : p.startsWith(`${BOUNDARY_PART}/`) ? BOUNDARY_PART : undefined;
+    if (!part) { errors.push(`${p}: a plugin's pack holds only pack.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
+    if (!listed.includes(part)) { errors.push(`${p}: part ${part} is not in pack.yaml's parts`); listed.push(part); }
+  }
+  const parts: PackPart[] = [];
+  for (const part of [...new Set(listed)]) {
+    if (part !== BOUNDARY_PART && !o.skills.includes(part)) { errors.push(`${PACK_FILE}: parts: ${part} is not a skill of the plugin (${o.skills.join(", ") || "it has none"})`); continue; }
+    const prefix = part === BOUNDARY_PART ? `${BOUNDARY_PART}/` : `skills/${part}/`;
+    const own = new Map<string, Buffer | string>([...files].filter(([p]) => p.startsWith(prefix)).map(([p, b]) => [p.slice(prefix.length), b]));
+    if (!own.size) continue; // a part without tasks (yet): nothing to store
+    const { parts: _, ...rest } = manifest;
+    own.set(PACK_FILE, stringify({ ...rest, part }));
+    if (files.has("brief.md")) own.set("brief.md", files.get("brief.md")!);
+    const check = checkPackFiles(own, o.skill ? { skill: o.skill } : {});
+    errors.push(...check.errors.map((e) => (e.startsWith(PACK_FILE) ? `${prefix}: ${e}` : `${prefix}${e}`)));
+    if (part === BOUNDARY_PART) {
+      for (const [id, spec] of Object.entries(check.specs)) {
+        for (const r of Array.isArray(spec.rules) ? spec.rules as Record<string, unknown>[] : []) {
+          if (!r || typeof r !== "object") continue;
+          if (typeof r.skill !== "string") errors.push(`${prefix}${id}/task.yaml: rules: ${String(r.id)} names no skill (a boundary task's rules each name the skill they are from)`);
+          else if (!o.skills.includes(r.skill)) errors.push(`${prefix}${id}/task.yaml: rules: ${String(r.id)}: ${r.skill} is not a skill of the plugin`);
+        }
+      }
+    }
+    parts.push({ part, files: own, check });
+  }
+  if (!parts.length && !errors.length) errors.push(`no task folders in any part (skills/<skill>/<task>/ or ${BOUNDARY_PART}/<task>/)`);
+  return { errors, manifest, parts };
 }

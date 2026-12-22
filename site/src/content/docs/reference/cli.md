@@ -286,42 +286,51 @@ rewritten and tasks removed.
 
 Make a pack in the cloud. The first eval of a skill does this on its own when there is no pack;
 run it yourself to see the tasks before an eval. It is refused when the skill has a pack already,
-unless `--regenerate`.
-
-With `--local` the pack is generated and validated **on this machine** instead, with your own
-coding agent (Claude Code, on the subscription it is logged in with): no Docker and no credits.
-The CLI fetches Orcanaut's generation instructions (the prompts and the task schema) from the API
-at the start; that fetch is free on every plan and needs you signed in and online. The agent
-works in a temporary git worktree of your checkout at `HEAD` (your working tree, branch and index
-are never touched); it reads the skill, lists its rules, plans the tasks, then writes each task in
-its own session: the instruction, hidden tests (each rule's tests named `Convention_<rule>_…`),
-the reference solution and one rule-broken answer per rule. Every task is then checked here as
-[`pack validate`](#orcanaut-pack-validate-dir) checks it (it fails without the solution, passes
-with it, and each rule-broken answer fails its rule's tests), and its instruction is checked for a
-rule it gives away, with your agent as the judge. A task that fails goes back to the agent with the
-reason (`--rounds`); one that still fails is left out, and the command exits 1. The pack is written
-to `--out` with `pack.yaml` recording the instructions' version and SHA-256 (`generator`);
-push it with [`pack push`](#orcanaut-pack-push-dir) or commit it. The agent runs commands in the
-worktree (it builds and runs the tests), so run it only on a repository you trust.
+unless `--regenerate`. To write a pack on your own machine with your own coding agent instead, see
+[`pack instructions`](#orcanaut-pack-instructions-name).
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill (required) |
 | `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
 | `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
-| `--timeout <minutes>` | How long `--wait` waits (default 120); with `--local`, how long one test command may run (default 15) |
-| `--local` | Generate and validate the pack on this machine with your own agent; no credits |
-| `--skill-dir <path>` | `--local`: the skill's folder (default: `.claude/skills/<skill>`, `.agents/skills/<skill>` or `skills/<skill>` of the repository) |
-| `--out <dir>` | `--local`: where the pack is written (default: `.orcanaut/packs/<skill>` of the repository, the folder the cloud imports); replaced |
-| `--target <n>` | `--local`: tasks to plan (default: the project's `packs.target`, else 10) |
-| `--repo <path>` | `--local`: your checkout of the project's repository (default: this folder) |
-| `--test-command <cmd>` | `--local`: the test command (default: the project's `tests.command`); it must write JUnit to `/logs/verifier/junit.xml` |
-| `--install-command <cmd>` | `--local`: the install command (default: the project's `tests.install`) |
-| `--project <name>` | `--local`: the project whose settings give the commands and the size (default: the project of the repository) |
-| `--rounds <n>` | `--local`: how many times a failing task goes back to the agent with the reason (default 2, at most 5) |
-| `--no-leak-check` | `--local`: skip the check that no instruction gives a rule away |
-| `--agent-command <cmd>` | `--local`: run this shell command instead of Claude Code; it reads the prompt on stdin, in the worktree (`ORCANAUT_GEN_STEP`, `ORCANAUT_GEN_TASK`, `ORCANAUT_PACK_DIR` in its environment) |
-| `--agent-timeout <minutes>` | `--local`: how long one agent session may run (default 30) |
+| `--timeout <minutes>` | How long `--wait` waits (default 120) |
+
+### `orcanaut pack instructions [name]`
+
+Print the document your own coding agent (Claude Code, Codex or another) follows to write a task
+pack **on this machine** for a skill or plugin you uploaded with
+[`push`](#orcanaut-push-folder) (`--kind`). It costs no credits: the agent runs on your machine and
+your own subscription. The CLI starts no agent; give the text to yours, or let your agent run the
+command itself (see `--bootstrap` and [Write a pack with your agent](/guides/write-a-pack-with-your-agent/)).
+
+Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
+`--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
+reads the project's test command and pack size from its settings, fetches Orcanaut's generation
+instructions (free on every plan; you need to be signed in and online), and writes `pack.yaml` to
+the pack folder, `.orcanaut/packs/<kind>/<name>` by default. Rules and tasks the pack already holds
+are kept: the document lists them, so for a new version the agent writes tasks only for new and
+changed rules, marks rules the version dropped `removed: true`, and sets `skillVersion` in every
+task it writes. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
+`boundary/` for tasks between two skills.
+
+The document then tells the agent to build every task in a temporary git worktree (your working
+tree is never touched), to run [`pack validate --json`](#orcanaut-pack-validate-dir) and fix what
+it reports, and to upload the pack with [`pack push`](#orcanaut-pack-push-dir). The agent runs
+commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
+
+| Option | Meaning |
+|---|---|
+| `--kind <kind>` | `skill` or `plugin`: what `name` was uploaded as (required, unless `--bootstrap`) |
+| `--version <vN>` | The uploaded version to write against (default: latest) |
+| `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
+| `--repo <path>` | Your checkout of the project's repository (default: this folder) |
+| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 10) |
+| `--test-command <cmd>` | The test command (default: the project's `tests.command`); it must write JUnit to `/logs/verifier/junit.xml` |
+| `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
+| `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
+| `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
+| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, document }` |
 
 ### `orcanaut pack spec`
 
@@ -335,7 +344,11 @@ Print the task pack format (version 1): the folder layout and the JSON Schema of
 ### `orcanaut pack validate <dir>`
 
 Check a pack on your machine, with no Docker. First the format (every problem named by file, exit
-3). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
+3). Then every task's instruction is matched against the text of the uploaded skill (its names,
+distinctive tokens, formats and rule phrases; a token or format your repository already has at the
+task's starting commit does not count): an instruction that gives a rule away fails its task. This
+match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
+Orcanaut runs it again on push. Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's hidden tests copied in, the test command (with the task's
 `testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
 **pass**; then, for each rule in the task's `rules` (check V4), the worktree is reset, the tests copied
@@ -356,15 +369,19 @@ commands need fixing.
 | `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where a JUnit report is read |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
-| `--task <id...>` | Only these tasks |
-| `--no-run` | Check the format only |
+| `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id) |
+| `--no-rules-check` | Skip matching the instructions against the skill's text |
+| `--no-run` | Check the format and the instructions only; run no tests |
 | `--timeout <minutes>` | How long one command may run (default 15) |
-| `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs, ruleBroken: { rules, seconds } }], ruleBroken: { tasks, rules, seconds, totalSeconds }, logs }` |
+| `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs, ruleBroken: { rules, seconds } }], ruleBroken: { tasks, rules, seconds, totalSeconds }, rulesCheck: { status, reason, leaks }, logs }` |
 
 ### `orcanaut pack push <dir>`
 
-Upload a pack you wrote for a skill. The CLI checks the format first; the API checks it again, and
-that `pack.yaml`'s `skill` and `repo` match the skill and its project. The pack becomes the skill's
+Upload a pack you wrote for a skill or plugin (`pack.yaml`'s `skill`). The CLI checks the format
+first; the API checks it again, that `pack.yaml`'s `kind` is what the name was uploaded as, that
+its `repo` is the skill's project, and matches every instruction against the skill's text as
+`pack validate` does. A plugin's pack is stored as one pack per part (each skill, and `boundary`);
+a part whose files did not change keeps its current pack, and the answer lists it as unchanged. The pack becomes the skill's
 next pack, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
 the reference solution, passes with it, each rule-broken answer fails only its rule's tests; tests
 without network). Until that passes, evals of the
@@ -374,7 +391,7 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 
 | Option | Meaning |
 |---|---|
-| `--skill <skill>` | The skill (required) |
+| `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
 | `--calibrate` | Also have the agent without the skill run every task to measure its solve rate (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
