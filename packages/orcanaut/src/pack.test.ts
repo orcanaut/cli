@@ -235,10 +235,17 @@ test("pack validate, check V4: a rule-broken answer the rule's tests cannot see,
     writeFileSync(join(pack, "add-fix", "rule-broken", "R1.patch"), patch.replace("echo NaN", "echo 0").replace("echo $(($1 + $2))", "echo 1"));
     const leaky = await v();
     assert.match(leaky.out, /rule R1: with the rule broken \(rule-broken\/R1\.patch\) other tests fail too: t > Task_add_test/);
-    // a test command without a JUnit report cannot tell the rule's tests apart
+    // a TRX report (dotnet test --logger trx) tells them apart as well: the runner's JUnit turned into TRX results
     writeFileSync(join(pack, "add-fix", "rule-broken", "R1.patch"), patch.replace("echo NaN", "echo 0"));
+    const toTrx = `sed -e 's|<testcase classname="t" name="\\([^"]*\\)"/>|<UnitTestResult testName="t.\\1" outcome="Passed"/>|g' `
+      + `-e 's|<testcase classname="t" name="\\([^"]*\\)"><failure/></testcase>|<UnitTestResult testName="t.\\1" outcome="Failed"/>|g'`;
+    const trxCmd = `sh -c 'sh run-tests.sh /tmp/j-$$.xml "$@"; s=$?; ${toTrx.replace(/'/g, "'\\''")} /tmp/j-$$.xml > /logs/verifier/u_m_1.trx; exit $s' _`;
+    const trx = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", trxCmd, "--task", "add-fix"], { api });
+    assert.equal(trx.code, 0, trx.out + trx.err);
+    assert.match(trx.out, /PASS {2}add-fix/);
+    // a test command without a test report cannot tell the rule's tests apart: never decided on the exit code alone
     const nojunit = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", "sh run-tests.sh /tmp/elsewhere-$$.xml", "--task", "add-fix"], { api });
-    assert.match(nojunit.out, /rule R1: the test command wrote no JUnit report to \/logs\/verifier\/junit\.xml/);
+    assert.match(nojunit.out, /rule R1: the test command wrote no test report to \/logs\/verifier \(JUnit junit\.xml or TRX \*\.trx\).*run dotnet test, pytest, vitest or node --test/);
     // format: a task without rules is refused before anything runs
     writeFileSync(join(pack, "add-fix", "task.yaml"), readFileSync(join(pack, "add-fix", "task.yaml"), "utf8").replace(/rules:.*\n/, ""));
     const none = await runCli(["pack", "validate", pack, "--no-run"], { api });
