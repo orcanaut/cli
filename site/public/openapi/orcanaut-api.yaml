@@ -5059,6 +5059,7 @@ components:
         - checkedAt
         - tasks
         - ruleBroken
+        - sandbox
       description: "Whether the pack's tasks were checked in Orcanaut's sandbox: they fail without the reference solution and pass with it, and each rule-broken answer fails its rule's tests (check V4)"
       properties:
         status:
@@ -5114,6 +5115,28 @@ components:
                   type: integer
                 seconds:
                   type: number
+                usd:
+                  type: number
+            - type: "null"
+        sandbox:
+          description: "The whole check of a pushed or imported pack, else null: wall-clock seconds (template build included), sandboxes started, sandbox seconds with the template build, the build's seconds apart, and that sandbox time in dollars (part of the pack's sandbox usage)"
+          oneOf:
+            - type: object
+              required:
+                - wallSeconds
+                - seconds
+                - buildSeconds
+                - sandboxes
+                - usd
+              properties:
+                wallSeconds:
+                  type: number
+                seconds:
+                  type: number
+                buildSeconds:
+                  type: number
+                sandboxes:
+                  type: integer
                 usd:
                   type: number
             - type: "null"
