@@ -84,7 +84,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents)) ctx.out(l);
-    ctx.out("Evals for plugins are not available yet; the plugin is stored and listed.");
+    ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
   }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
