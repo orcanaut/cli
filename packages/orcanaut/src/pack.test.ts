@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
 import { checkPackFiles, PACK_SCHEMA } from "./pack-format.js";
+import { repoUsesMtp, ruleBrokenProblem } from "./pack-check.js";
 import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -391,4 +392,19 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
     const tar = gunzipSync(api.find("POST /v1/orgs/acme/skills/toolbox/packs/push")[0]!.body).toString("latin1");
     assert.ok(tar.includes("skills/adder/add-fix/task.yaml"));
   } finally { await api.stop(); }
+});
+
+test("pack validate's check: a dotnet repository on Microsoft.Testing.Platform is found from global.json at the task's commit; skipped rule tests did not run", () => {
+  const repo = tempDir();
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(join(repo, "global.json"), '{ "sdk": { "version": "10.0.100" } }\n');
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "vstest");
+  const vstest = git(repo, "rev-parse", "HEAD");
+  writeFileSync(join(repo, "global.json"), '{ "sdk": { "version": "10.0.100" }, "test": { "runner": "Microsoft.Testing.Platform" } }\n');
+  git(repo, "commit", "-qam", "mtp");
+  assert.equal(repoUsesMtp(repo, vstest), false);
+  assert.equal(repoUsesMtp(repo, git(repo, "rev-parse", "HEAD")), true);
+  assert.match(ruleBrokenProblem({ id: "R1" }, 0, `<testsuite><testcase name="Task_a"/><testcase name="Convention_R1_b"><skipped/></testcase></testsuite>`, "l")!, /no test case of the rule ran/);
+  assert.match(ruleBrokenProblem({ id: "R1" }, 0, null, "l", "add --report-xunit-trx")!, /from the others: add --report-xunit-trx; see l/);
 });

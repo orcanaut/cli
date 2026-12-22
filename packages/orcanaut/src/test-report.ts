@@ -16,7 +16,13 @@ export type TestRunner = "dotnet test" | "pytest" | "vitest" | "node --test";
  * - own: the command already names a report (a JUnit or TRX flag, junit or trx in its text, or /logs/verifier),
  * - none: no recognised runner and no report named (an npm script or a shell script, say): the report must come from it.
  */
-export type ReportPlan = { kind: "added"; runner: TestRunner; command: string } | { kind: "own" } | { kind: "none"; why: string };
+export type ReportPlan = { kind: "added"; runner: TestRunner; command: string } | { kind: "own" } | { kind: "none"; why: string; howTo: string };
+
+/** What reportPlan knows about the repository beyond the command. */
+export interface RepoTestSetup {
+  /** dotnet test runs on Microsoft.Testing.Platform (dotnetUsesMtp): it takes no --logger, its TRX option depends on the framework */
+  dotnetMtp?: boolean;
+}
 
 /** A word boundary in a shell command: the start, a blank, an operator, a quote, a subshell or a path separator. */
 const B = String.raw`(?<=^|[\s;&|("'/])`;
@@ -68,12 +74,15 @@ const NAMES_REPORT = /junit|trx|\/logs\/verifier/i;
  * invocation, so arguments appended to the command (a task's testArgs, test paths) still come last. A command with
  * more than one recognised invocation is left as it is: their reports would overwrite each other.
  */
-export function reportPlan(command: string): ReportPlan {
+export function reportPlan(command: string, repo: RepoTestSetup = {}): ReportPlan {
   const cmd = command.trim();
   const found = RUNNERS.flatMap((r) => [...cmd.matchAll(r.at)].map((m) => ({ r, end: m.index! + m[0].length })));
   if (found.length === 1) {
     const { r, end } = found[0]!;
     if (r.own.test(cmd) || cmd.includes(REPORT_DIR)) return { kind: "own" };
+    // Microsoft.Testing.Platform: --logger makes every test app stop with "Unknown option" (exit 5, zero tests ran),
+    // and the TRX option is the framework's (--report-xunit-trx for xUnit v3, --report-trx with the TrxReport extension)
+    if (r.runner === "dotnet test" && repo.dotnetMtp && !NAMES_REPORT.test(cmd)) return { kind: "none", why: "dotnet test runs on Microsoft.Testing.Platform (global.json test.runner), which takes no --logger and whose TRX option depends on the test framework", howTo: MTP_HOW_TO };
     const flags = r.flags(cmd);
     if (flags) return { kind: "added", runner: r.runner, command: `${cmd.slice(0, end)} ${flags}${cmd.slice(end)}` };
   }
@@ -82,15 +91,65 @@ export function reportPlan(command: string): ReportPlan {
     kind: "none",
     why: found.length > 1 ? `it runs ${found.length} test runners (${found.map((f) => f.r.runner).join(", ")}), whose reports would overwrite each other`
       : "it runs no test runner Orcanaut recognises (dotnet test, pytest, vitest, node --test)",
+    howTo: REPORT_HOW_TO,
   };
 }
 
+/** How to get a TRX report from dotnet test on Microsoft.Testing.Platform, for messages. */
+export const MTP_HOW_TO = `add the TRX option of your test framework to tests.command, after the project or solution: `
+  + `--report-xunit-trx --results-directory ${REPORT_DIR} (xUnit v3), or --report-trx --results-directory ${REPORT_DIR} `
+  + `(MSTest, NUnit and others, with the Microsoft.Testing.Extensions.TrxReport package)`;
+
+/**
+ * Whether dotnet test runs on Microsoft.Testing.Platform, from the repository's files (path and text): global.json
+ * with test.runner Microsoft.Testing.Platform (.NET 10), or dotnet.config naming it (.NET 10 previews).
+ */
+export function dotnetUsesMtp(files: { path: string; text: string }[]): boolean {
+  return files.some((f) => {
+    const name = f.path.split("/").pop()!.toLowerCase();
+    if (name === "dotnet.config") return /Microsoft\.Testing\.Platform/i.test(f.text);
+    if (name !== "global.json") return false;
+    try { return /^Microsoft\.Testing\.Platform$/i.test(String((JSON.parse(f.text) as { test?: { runner?: unknown } }).test?.runner ?? "")); }
+    catch { return /"runner"\s*:\s*"Microsoft\.Testing\.Platform"/i.test(f.text); }
+  });
+}
+
+/** The files dotnetUsesMtp reads. */
+export const isDotnetSetupFile = (path: string) => /(^|\/)(global\.json|dotnet\.config)$/i.test(path);
+
 /** The test command with the reporter added when Orcanaut recognises it (reportPlan), else as it is. */
-export const withTestReport = (command: string): string => { const p = reportPlan(command); return p.kind === "added" ? p.command : command; };
+export const withTestReport = (command: string, repo: RepoTestSetup = {}): string => { const p = reportPlan(command, repo); return p.kind === "added" ? p.command : command; };
 
 /** How to make a test command write a report, for messages. */
 export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test directly in tests.command (Orcanaut adds the reporter), `
   + `or make the command write JUnit XML to ${REPORT_DIR}/junit.xml or TRX to ${REPORT_DIR}/<name>.trx`;
+
+/** A JUnit test case: name (classname > name), whether it failed, and whether it ran (not skipped, not a file's wrapper). */
+export interface ReportCase { name: string; failed: boolean; ran: boolean }
+
+/** node --test's case for a whole test file (its path as the name): it passes when the file loads, though no test in it ran. */
+const FILE_CASE = /^[^\s]+\.[cm]?[jt]sx?$/;
+
+/** The test cases of a JUnit report, in order. */
+export function reportCases(junit: string | null): ReportCase[] {
+  if (!junit) return [];
+  return [...junit.matchAll(/<testcase([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map((m) => {
+    const name = attr(m[1]!, "name") ?? "";
+    const failed = /<(failure|error)[ />]/.test(m[2] ?? "");
+    const ran = failed || (!/<skipped[ />]/.test(m[2] ?? "") && !FILE_CASE.test(name));
+    return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran };
+  });
+}
+
+/**
+ * Whether a run passed: with a report, at least one test ran (skipped ones and node's file cases do not count: a filter
+ * that matches nothing reports every test skipped, exit 0) and none failed; without one, the exit code.
+ */
+export function reportPassed(code: number, junit: string | null): boolean {
+  if (junit === null) return code === 0;
+  const cases = reportCases(junit);
+  return cases.some((c) => c.ran) && !cases.some((c) => c.failed);
+}
 
 const attr = (a: string, k: string) => new RegExp(`\\s${k}="([^"]*)"`).exec(a)?.[1];
 
