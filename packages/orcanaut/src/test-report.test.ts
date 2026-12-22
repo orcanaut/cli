@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reportPlan, testReport, trxToJunit, withTestReport } from "./test-report.js";
+import { dotnetUsesMtp, reportCases, reportPassed, reportPlan, testReport, trxToJunit, withTestReport } from "./test-report.js";
 
 const added = (cmd: string) => { const p = reportPlan(cmd); assert.equal(p.kind, "added", `${cmd}: ${JSON.stringify(p)}`); return p.kind === "added" ? p.command : ""; };
 
@@ -90,4 +90,38 @@ test("the report of a run: junit.xml as it is, TRX files added, null without eit
   assert.equal(testReport([{ name: "junit.xml", text: "<testsuite/>" }]), "<testsuite/>");
   const both = testReport([{ name: "junit.xml", text: "<testsuite><testcase name=\"j\"/></testsuite>" }, { name: "b.trx", text: TRX }, { name: "a.TRX", text: TRX }])!;
   assert.equal(both.match(/<testcase/g)?.length, 9);
+});
+
+test("Microsoft.Testing.Platform: dotnet test is left as it is (--logger stops every test app), with the framework's TRX option as the fix", () => {
+  assert.equal(dotnetUsesMtp([{ path: "global.json", text: '{ "sdk": { "version": "10.0.100" }, "test": { "runner": "Microsoft.Testing.Platform" } }' }]), true);
+  assert.equal(dotnetUsesMtp([{ path: "src/dotnet.config", text: '[dotnet.test.runner]\nname = "Microsoft.Testing.Platform"\n' }]), true);
+  assert.equal(dotnetUsesMtp([{ path: "global.json", text: '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' }]), false);
+  assert.equal(dotnetUsesMtp([]), false);
+  const p = reportPlan("dotnet test OrderHub.slnx", { dotnetMtp: true });
+  assert.equal(p.kind, "none");
+  assert.match(p.kind === "none" ? `${p.why} ${p.howTo}` : "", /Microsoft\.Testing\.Platform.*--report-xunit-trx --results-directory \/logs\/verifier \(xUnit v3\).*--report-trx/);
+  assert.equal(withTestReport("dotnet test OrderHub.slnx", { dotnetMtp: true }), "dotnet test OrderHub.slnx");
+  // the fix it names is a report of the command's own
+  assert.deepEqual(reportPlan("dotnet test OrderHub.slnx --report-xunit-trx --results-directory /logs/verifier", { dotnetMtp: true }), { kind: "own" });
+  // other runners are not affected
+  assert.equal(reportPlan("pytest", { dotnetMtp: true }).kind, "added");
+});
+
+test("a run passes only when a test ran: skipped cases (a filter that matched nothing) and node's file cases do not count", () => {
+  // vitest -t <nothing>: every case skipped, exit 0
+  const vitest = `<testsuites><testsuite><testcase classname="src/a.test.js" name="adds"><skipped/></testcase><testcase classname="src/a.test.js" name="subtracts">\n<skipped/>\n</testcase></testsuite></testsuites>`;
+  assert.equal(reportPassed(0, vitest), false);
+  // node --test --test-name-pattern <nothing>: one passing case named after the file
+  assert.equal(reportPassed(0, `<testsuites><testcase name="test/report.test.mjs" time="0.06" classname="test"/></testsuites>`), false);
+  // a file that fails to load still fails
+  assert.equal(reportPassed(1, `<testsuites><testcase name="test/broken.test.mjs" classname="test"><failure/></testcase></testsuites>`), false);
+  assert.deepEqual(reportCases(`<testcase classname="t" name="test/broken.test.mjs"><failure/></testcase>`), [{ name: "t > test/broken.test.mjs", failed: true, ran: true }]);
+  // a real pass, with some skipped beside it; a test whose name merely mentions a file still counts
+  assert.equal(reportPassed(1, `<testsuite><testcase name="adds"/><testcase name="later"><skipped/></testcase></testsuite>`), true);
+  assert.equal(reportPassed(0, `<testsuite><testcase name="parses a.js"/></testsuite>`), true);
+  // TRX: a filter that matched nothing writes no results; NotExecuted is skipped
+  assert.equal(reportPassed(0, testReport([{ name: "a.trx", text: "<TestRun><Results></Results></TestRun>" }])), false);
+  assert.equal(reportPassed(0, testReport([{ name: "a.trx", text: '<TestRun><Results><UnitTestResult testName="A.b" outcome="NotExecuted" /></Results></TestRun>' }])), false);
+  assert.equal(reportPassed(1, null), false);
+  assert.equal(reportPassed(0, null), true);
 });

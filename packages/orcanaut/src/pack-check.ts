@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
 import { BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, MAX_UNPACKED, tarGz, type SkillFile } from "./skill.js";
-import { isReportFile, REPORT_HOW_TO, testReport, withTestReport } from "./test-report.js";
+import { dotnetUsesMtp, isDotnetSetupFile, isReportFile, REPORT_HOW_TO, reportCases, reportPassed, reportPlan, testReport } from "./test-report.js";
 
 /** Every regular file of a pack folder (paths relative, with /). Links and special files are refused; dot folders (.git) left out. */
 export function readPackFolder(dir: string): SkillFile[] {
@@ -92,36 +92,32 @@ export interface CheckOptions {
 /** A word for bash: single-quoted. */
 export const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
 
-/** The verifier's rule: with JUnit at least one test case and no failure, otherwise the exit code. */
-export function passed(code: number, junit: string | null): boolean {
-  if (junit === null) return code === 0;
-  const tests = junit.match(/<testcase/g)?.length ?? 0;
-  return tests > 0 && !/<(failure|error)[ />]/.test(junit);
-}
-
-/** The test cases of a JUnit report: name (classname > name) and whether it failed. */
-export function junitCases(junit: string): { name: string; failed: boolean }[] {
-  const attr = (a: string, k: string) => new RegExp(`\\s${k}="([^"]*)"`).exec(a)?.[1];
-  return [...junit.matchAll(/<testcase([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)]
-    .map((m) => ({ name: [attr(m[1]!, "classname"), attr(m[1]!, "name")].filter(Boolean).join(" > "), failed: /<(failure|error)[ />]/.test(m[2] ?? "") }));
-}
+/** Whether a run passed: with a report at least one test ran (skipped ones do not count) and none failed, otherwise the exit code. */
+export const passed = reportPassed;
 
 /**
  * Check V4 for one rule, from the run with its rule-broken answer: at least one of the rule's test cases fails and every
  * other passes, read from the test report, JUnit or TRX as JUnit (Orcanaut Cloud's rule). null when it holds, else why not.
  */
-export function ruleBrokenProblem(rule: { id: string; tests?: string[] }, code: number, junit: string | null, log: string): string | null {
+export function ruleBrokenProblem(rule: { id: string; tests?: string[] }, code: number, junit: string | null, log: string, howTo = REPORT_HOW_TO): string | null {
   const file = `${RULE_BROKEN_DIR}/${rule.id}.patch`;
   if (code === 124) return `rule ${rule.id}: the tests with ${file} timed out, see ${log}`;
-  if (junit === null) return `rule ${rule.id}: the test command wrote no test report to /logs/verifier (JUnit junit.xml or TRX *.trx), which check V4 needs to tell the rule's tests from the others: ${REPORT_HOW_TO}; see ${log}`;
+  if (junit === null) return `rule ${rule.id}: the test command wrote no test report to /logs/verifier (JUnit junit.xml or TRX *.trx), which check V4 needs to tell the rule's tests from the others: ${howTo}; see ${log}`;
   const marks = ruleTestMarks(rule).map((m) => m.toLowerCase());
-  const cases = junitCases(junit);
-  const mine = cases.filter((c) => marks.some((m) => c.name.toLowerCase().includes(m)));
+  const cases = reportCases(junit);
+  const mine = cases.filter((c) => c.ran && marks.some((m) => c.name.toLowerCase().includes(m)));
   if (!mine.length) return `rule ${rule.id}: no test case of the rule ran (a name containing ${ruleTestMarks(rule).join(" or ")}), see ${log}`;
   if (!mine.some((c) => c.failed)) return `rule ${rule.id}: its tests pass with the rule broken (${file}), so they cannot see the rule, see ${log}`;
   const others = cases.filter((c) => c.failed && !mine.includes(c)).map((c) => c.name);
   if (others.length) return `rule ${rule.id}: with the rule broken (${file}) other tests fail too: ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` and ${others.length - 3} more` : ""}; only the rule's own tests may check it, see ${log}`;
   return null;
+}
+
+/** Whether dotnet test runs on Microsoft.Testing.Platform at a commit (global.json test.runner, dotnet.config). */
+export function repoUsesMtp(repo: string, commit: string): boolean {
+  const ls = git(repo, ["ls-tree", "-r", "--name-only", commit]);
+  if (ls.status !== 0) return false;
+  return dotnetUsesMtp(ls.stdout.split("\n").filter(isDotnetSetupFile).map((p) => ({ path: p, text: git(repo, ["show", `${commit}:${p}`]).stdout })));
 }
 
 /** The repository's problems before any task runs: not a git repo, starting commits it lacks or never pushed. */
@@ -200,7 +196,8 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       }
       cpSync(join(packDir, id, "tests"), wt, { recursive: true });
       // the reporter of a recognised runner (dotnet test → TRX, pytest, vitest, node --test → JUnit), before testArgs
-      const test = withTestReport(o.test);
+      const plan = reportPlan(o.test, { dotnetMtp: /\bdotnet\b/.test(o.test) && repoUsesMtp(o.repo, base) });
+      const test = plan.kind === "added" ? plan.command : o.test;
       const hidden = args.length ? `${test} ${args.map(shellQuote).join(" ")}` : test;
       const without = await run("without", hidden);
       if (without.code === 124) { done("failed", `the tests without the solution timed out after ${o.timeoutSec}s, see ${join(logs, "without.log")}`); continue; }
@@ -225,7 +222,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
         if (ap.status !== 0) { problem = `rule ${rule.id}: ${file} does not apply at ${base.slice(0, 10)}: ${ap.stderr.trim().split("\n")[0]}`; break; }
         const step = `broken-${rule.id}` as const;
         const r = await run(step, hidden);
-        problem = ruleBrokenProblem(rule, r.code, r.xml, join(logs, `${step}.log`));
+        problem = ruleBrokenProblem(rule, r.code, r.xml, join(logs, `${step}.log`), plan.kind === "none" ? `${plan.why}; to fix: ${plan.howTo}` : undefined);
         if (problem) break;
       }
       if (problem) { done("failed", problem); continue; }
