@@ -546,7 +546,7 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   assert.match(r.out, /Skills \(1\): migrations/);
   assert.match(r.out, /Hooks: hooks\/hooks\.json/);
   assert.match(r.out, /MCP servers \(1\): db/);
-  assert.match(r.out, /Evals for plugins are not available yet/);
+  assert.match(r.out, /Next: its task sets \(orcanaut pack generate --skill acme-tools/);
 
   // the API refuses a mismatch: exit 3 with its message
   api.on("POST /v1/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));

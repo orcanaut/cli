@@ -182,7 +182,7 @@ is a skill or a plugin (without it, push stops before any request). A skill (`--
 `description`; its name comes from the manifest. Orcanaut checks the folder against the kind again
 before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
 Orcanaut found (skills, agents, commands, hooks, MCP servers, other parts). A name keeps its kind: a
-skill cannot get a plugin version. Evals and task packs for plugins are not available yet. Content that is already a
+skill cannot get a plugin version. Content that is already a
 version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 50 MB
 unpacked and 10 MB compressed.
 
@@ -294,7 +294,7 @@ run it yourself to see the tasks before an eval. It is refused when the skill ha
 unless `--regenerate`. To write a pack on your own machine with your own coding agent instead, see
 [`pack instructions`](#orcanaut-pack-instructions-name).
 
-For a plugin (once plugin evals are open), it makes one pack per skill of the plugin's newest version. Each pack is a
+For a plugin, it makes one pack per skill of the plugin's newest version. Each pack is a
 part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. On the Developer plan each
 skill gets at most 4 tasks, and the whole plugin shares one $5 budget. On paid plans each skill gets $5. Boundary
 tasks (where no skill, or another one, should be used) are not generated; write them with `pack instructions` and
@@ -438,10 +438,9 @@ Estimate: $7.20 for 48 runs (8 tasks x 3 runs x 2 versions) at about $0.15 a run
 Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget.
 ```
 
-**A plugin** (pushed with `--kind plugin`) is evaluated in steps once plugin evals are open in
-Orcanaut Cloud: each changed skill alone (the plugin with only that skill), then always the whole
+**A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
 plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
-tasks come from the plugin's pushed pack, one part per skill. On the Developer plan each step runs
+tasks come from the plugin's pack, one part per skill (pushed, or generated with `pack generate`). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
 `--limit` lowers that number per skill. The estimate lists the steps, and an eval whose estimate
 does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
