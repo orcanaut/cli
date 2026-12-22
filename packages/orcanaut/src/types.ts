@@ -41,7 +41,18 @@ export interface SkillFiles { skill: string; version: number; sha256: string; fi
 export interface SkillFile { skill: string; version: number; path: string; size: number; binary: boolean; omitted: "binary" | "too_large" | null; content: string | null }
 export interface SkillFileDiff { path: string; status: "added" | "removed" | "modified"; binary: boolean; omitted: "binary" | "too_large" | null; additions: number; deletions: number; patch: string | null }
 export interface SkillDiff { skill: string; from: SkillVersion; to: SkillVersion; files: SkillFileDiff[]; unchanged: number }
-export interface PushResult { status: "created" | "unchanged"; version: SkillVersion }
+/** What an upload holds, as the API found it (`SkillContents`); older APIs do not send it. */
+export interface SkillContents {
+  kind: "skill" | "plugin";
+  manifest: string | null;
+  skills: { name: string | null; path: string }[];
+  agents: string[];
+  commands: string[];
+  hooks: string[];
+  mcpServers: string[];
+  other: string[];
+}
+export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null }
 
 /** paused: its LLM budget ran out mid-run; the finished runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";

@@ -502,6 +502,57 @@ test("push: a new skill in the default project is offered the git remote's proje
   assert.match(again.out, /Project: billing/);
 }));
 
+test("push --kind plugin: kind in the precheck and X-Kind, the parts the API found, no eval yet", () => withApi(async (api) => {
+  const dir = join(tempDir(), "acme-tools");
+  const files: Record<string, string> = {
+    ".claude-plugin/plugin.json": JSON.stringify({ name: "acme-tools" }),
+    "skills/migrations/SKILL.md": "---\nname: migrations\ndescription: Safe migrations\n---\n",
+  };
+  for (const [p, c] of Object.entries(files)) {
+    mkdirSync(join(dir, p, ".."), { recursive: true });
+    writeFileSync(join(dir, p), c);
+  }
+  const contents = { kind: "plugin", manifest: ".claude-plugin/plugin.json", skills: [{ name: "migrations", path: "skills/migrations/SKILL.md" }], agents: [], commands: [], hooks: ["hooks/hooks.json"], mcpServers: ["db"], other: [] };
+  api.on("POST /v1/orgs/acme/skills/acme-tools/versions/precheck", (r) => {
+    assert.deepEqual(Object.keys(r.json as object).sort(), ["kind", "sha256"]);
+    assert.equal((r.json as { kind: string }).kind, "plugin");
+    return { json: { status: "upload" } };
+  })
+    .on("POST /v1/orgs/acme/skills/acme-tools/versions", (r) => {
+      assert.equal(r.headers["x-kind"], "plugin");
+      assert.match(gunzipSync(r.body).toString("latin1"), /\.claude-plugin\/plugin\.json/);
+      return { status: 201, json: { status: "created", version: { ...VERSION(1, null), skill: "acme-tools" }, contents } };
+    })
+    .on("GET /v1/orgs/acme/skills/acme-tools", { json: { name: "acme-tools", kind: "plugin", project: "shop", latestVersion: VERSION(1, null) } });
+  const r = await runCli(["push", dir, "--kind", "plugin"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /new version: plugin acme-tools v1/);
+  assert.match(r.out, /Skills \(1\): migrations/);
+  assert.match(r.out, /Hooks: hooks\/hooks\.json/);
+  assert.match(r.out, /MCP servers \(1\): db/);
+  assert.match(r.out, /Evals for plugins are not available yet/);
+
+  // the API refuses a mismatch: exit 3 with its message
+  api.on("POST /v1/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));
+  const bad = await runCli(["push", dir, "--kind", "plugin"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(bad.code, 3);
+  assert.match(bad.err, /Declared a plugin, but there is no plugin manifest/);
+  // an unknown kind is exit 3 before any request
+  const n = api.requests.length;
+  assert.equal((await runCli(["push", dir, "--kind", "agent"], { api, configDir: signedIn().with(api.url) })).code, 3);
+  assert.equal(api.requests.length, n);
+}));
+
+test("push of a skill sends no kind in the precheck (works with an API from before the kind)", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
+    assert.deepEqual(Object.keys(r.json as object), ["sha256"]);
+    return { json: { status: "unchanged", version: VERSION(2, 1) } };
+  }).on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(2, 1) } });
+  const r = await runCli(["push", skillDir()], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.out, /plugin/i);
+}));
+
 test("push: a folder without SKILL.md is exit 3 before any request", () => withApi(async (api) => {
   const r = await runCli(["push", tempDir()], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);

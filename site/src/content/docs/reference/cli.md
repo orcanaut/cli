@@ -175,7 +175,13 @@ in the YAML frontmatter). Each new content is a new version with the previous on
 
 ### `orcanaut push <folder>`
 
-Check `SKILL.md`, hash the folder and upload it as a new version. Content that is already a
+Check the folder, hash it and upload it as a new version. A skill (the default) needs `SKILL.md` at the
+top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
+`.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
+`description`; its name comes from the manifest. Orcanaut checks the folder against the kind again
+before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
+Orcanaut found (skills, agents, commands, hooks, MCP servers, other parts). A name keeps its kind: a
+skill cannot get a plugin version. Evals and task packs for plugins are not available yet. Content that is already a
 version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 50 MB
 unpacked and 10 MB compressed.
 
@@ -183,13 +189,14 @@ Push leaves out what does not belong in a skill and says what it left out: `.git
 and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
 `.env.example`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys), and everything the folder's
 `.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
-`!pattern` brings a file back). `SKILL.md` at the top is always uploaded. Without `--project` a new skill goes to the organization's default
+`!pattern` brings a file back). `SKILL.md` at the top, and a plugin's manifest, are always uploaded. Without `--project` a new skill goes to the organization's default
 project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push never
 starts an eval.
 
 | Option | Meaning |
 |---|---|
-| `--name <name>` | Skill name (default: `name` in `SKILL.md`) |
+| `--kind <kind>` | `skill` (default) or `plugin` |
+| `--name <name>` | Skill or plugin name (default: `name` in `SKILL.md`, or in the plugin manifest) |
 | `--project <name>` | Assign the skill to this project in the same request |
 
 ### `orcanaut skill list`

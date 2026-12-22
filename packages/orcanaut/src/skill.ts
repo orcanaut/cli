@@ -68,9 +68,9 @@ export function listFiles(dir: string): SkillFile[] {
 /**
  * The files push uploads: every regular file except what the default ignore list, the folder's
  * .gitignore files and .orcanautignore leave out (`ignored`: those paths, folders with a trailing `/`).
- * The top SKILL.md is always kept. Symbolic links and special files that are not ignored are refused.
+ * The top SKILL.md is always kept (and `alwaysKeep`: a plugin's manifest). Symbolic links and special files that are not ignored are refused.
  */
-export function collectFiles(dir: string): { files: SkillFile[]; ignored: string[] } {
+export function collectFiles(dir: string, alwaysKeep: readonly string[] = []): { files: SkillFile[]; ignored: string[] } {
   const files: SkillFile[] = [];
   const ignored: string[] = [];
   const rules = defaultRules();
@@ -89,7 +89,7 @@ export function collectFiles(dir: string): { files: SkillFile[]; ignored: string
       const p = join(abs, e.name);
       const r = rel ? `${rel}/${e.name}` : e.name;
       const isDir = e.isDirectory();
-      const keep = r === "SKILL.md" || (!(isDir && e.name === ".git") && !isIgnored(rules, r, isDir));
+      const keep = r === "SKILL.md" || alwaysKeep.includes(r) || alwaysKeep.some((k) => isDir && k.startsWith(`${r}/`)) || (!(isDir && e.name === ".git") && !isIgnored(rules, r, isDir));
       if (!keep) {
         ignored.push(isDir ? `${r}/` : r);
         continue;
@@ -201,6 +201,84 @@ export interface SkillFolder {
   ignored: string[];
 }
 
+/** What an upload is: one skill, or a plugin (a manifest and its skills). The API checks it again. */
+export type UploadKind = "skill" | "plugin";
+export const UPLOAD_KINDS: readonly UploadKind[] = ["skill", "plugin"];
+/** Where a plugin's manifest may be, in the order the API looks them up. */
+export const MANIFEST_PATHS = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", "plugin.json"];
+
+function isFile(p: string): boolean {
+  try {
+    return lstatSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Checks a SKILL.md's frontmatter as a skill push does; `where` names it in messages. */
+function checkSkillMd(text: string, where: string): Frontmatter {
+  const fm = parseFrontmatter(text);
+  if (!fm) throw new ExitError(EXIT.config, `${where} must start with YAML frontmatter (--- name: …, description: … ---)`);
+  if (!fm.description) throw new ExitError(EXIT.config, `${where} frontmatter has no description`);
+  if (fm.description.length > 1024) throw new ExitError(EXIT.config, `${where} description is ${fm.description.length} characters; at most 1024`);
+  return fm;
+}
+
+function checkName(name: string, what: string) {
+  if (!NAME_RE.test(name) || name.length > NAME_MAX) {
+    throw new ExitError(EXIT.config, `${what} name "${name}" is not allowed: lowercase letters, digits and single dashes, at most ${NAME_MAX} characters`);
+  }
+}
+
+/**
+ * Reads and checks a plugin folder (`push --kind plugin`): a manifest that is a JSON object, and at least one
+ * skill (`skills/<name>/SKILL.md`, folders the manifest's `skills` adds, or a root SKILL.md when there is neither),
+ * each with a description. The name is `--name` or the manifest's `name`.
+ */
+export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
+  let st;
+  try {
+    st = statSync(dir);
+  } catch {
+    throw new ExitError(EXIT.config, `${dir} does not exist`);
+  }
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push --kind plugin takes the plugin's folder`);
+  const { files, ignored } = collectFiles(dir, MANIFEST_PATHS);
+  const byPath = new Map(files.map((f) => [f.path, f.data]));
+  const manifestPath = MANIFEST_PATHS.find((p) => byPath.has(p));
+  if (!manifestPath) {
+    const hint = byPath.has("SKILL.md") ? "; to push a single skill, leave out --kind plugin" : "";
+    throw new ExitError(EXIT.config, `${dir} is declared a plugin, but has no plugin manifest (${MANIFEST_PATHS[0]})${hint}`);
+  }
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(byPath.get(manifestPath)!.toString("utf8"));
+  } catch {
+    manifest = undefined;
+  }
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) throw new ExitError(EXIT.config, `${manifestPath} is not a JSON object`);
+  const m = manifest as Record<string, unknown>;
+  const extra = (typeof m.skills === "string" ? [m.skills] : Array.isArray(m.skills) ? m.skills : [])
+    .filter((x): x is string => typeof x === "string").map((p) => p.replace(/^\.\//, "").replace(/\/+$/, ""));
+  const skills = new Set<string>();
+  for (const d of ["skills", ...extra]) {
+    if (d !== "skills" && byPath.has(`${d}/SKILL.md`)) skills.add(`${d}/SKILL.md`);
+    for (const p of byPath.keys()) if (p.startsWith(`${d}/`) && /^[^/]+\/SKILL\.md$/.test(p.slice(d.length + 1))) skills.add(p);
+  }
+  if (!skills.size && !extra.length && ![...byPath.keys()].some((p) => p.startsWith("skills/")) && byPath.has("SKILL.md")) skills.add("SKILL.md");
+  if (!skills.size) throw new ExitError(EXIT.config, `The plugin has no skills (skills/<name>/SKILL.md); Orcanaut tests a plugin's skills`);
+  for (const p of skills) checkSkillMd(byPath.get(p)!.toString("utf8"), p);
+  const fromManifest = typeof m.name === "string" ? m.name : undefined;
+  const name = nameOverride ?? fromManifest;
+  if (!name) throw new ExitError(EXIT.config, `${manifestPath} has no name; add one or pass --name`);
+  checkName(name, "Plugin");
+  const warnings: string[] = [];
+  if (nameOverride && fromManifest && fromManifest !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in ${manifestPath} (${fromManifest})`);
+  const size = files.reduce((n, f) => n + f.data.length, 0);
+  if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The plugin is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
+  return { name, files, sha256: hashFiles(files), warnings, ignored };
+}
+
 /** Reads and checks a skill folder (Agent Skills format: SKILL.md with `name` and `description`). */
 export function readSkill(dir: string, nameOverride?: string): SkillFolder {
   let st;
@@ -210,21 +288,16 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
     throw new ExitError(EXIT.config, `${dir} does not exist`);
   }
   if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push takes the skill's folder (with SKILL.md at the top)`);
-  try {
-    if (!lstatSync(join(dir, "SKILL.md")).isFile()) throw new Error();
-  } catch {
+  if (!isFile(join(dir, "SKILL.md"))) {
+    const manifest = MANIFEST_PATHS.find((p) => isFile(join(dir, p)));
+    if (manifest) throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top, but a plugin manifest (${manifest}); to push a plugin, add --kind plugin`);
     throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top; a skill folder needs one (Agent Skills format)`);
   }
-  const fm = parseFrontmatter(readFileSync(join(dir, "SKILL.md"), "utf8"));
-  if (!fm) throw new ExitError(EXIT.config, "SKILL.md must start with YAML frontmatter (--- name: …, description: … ---)");
+  const fm = checkSkillMd(readFileSync(join(dir, "SKILL.md"), "utf8"), "SKILL.md");
   const warnings: string[] = [];
-  if (!fm.description) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no description");
-  if (fm.description.length > 1024) throw new ExitError(EXIT.config, `SKILL.md description is ${fm.description.length} characters; at most 1024`);
   const name = nameOverride ?? fm.name;
   if (!name) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no name; add one or pass --name");
-  if (!NAME_RE.test(name) || name.length > NAME_MAX) {
-    throw new ExitError(EXIT.config, `Skill name "${name}" is not allowed: lowercase letters, digits and single dashes, at most ${NAME_MAX} characters`);
-  }
+  checkName(name, "Skill");
   if (nameOverride && fm.name && fm.name !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in SKILL.md (${fm.name})`);
   const folder = basename(dir.replace(/[\\/]+$/, "")) || dir;
   if (!nameOverride && fm.name && folder !== fm.name) warnings.push(`The folder name (${folder}) differs from the skill name (${fm.name}); the Agent Skills format expects them to match`);
