@@ -9,12 +9,15 @@ import { EXIT } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack } from "../types.js";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ExitError } from "../errors.js";
 import { checkPackFolder, checkTasks, packTarball, repoProblems } from "../pack-check.js";
 import { PACK_LAYOUT, PACK_SCHEMA } from "../pack-format.js";
+import { claudeMissing, commandAgent, findSkillDir, generateLocal, type GenerationInstructions } from "../generate-local.js";
+import { originRepo } from "../git.js";
 
 const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
 const short = (s: string | null | undefined, n = 7) => (s ? s.slice(0, n) : "-");
@@ -49,6 +52,8 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
     const rules = cur.meta?.rulesCheck;
     if (rules) ctx.out(rulesCheckLine(rules));
+    const gen = cur.meta?.generatorCheck;
+    if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
@@ -197,9 +202,21 @@ export function rulesCheckLine(c: PackRulesCheck): string {
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
-export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+export interface GenerateOptions {
+  skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean;
+  /** --local: on this machine with the user's own agent (generate-local.ts) */
+  local?: boolean; skillDir?: string; out?: string; target?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string;
+  rounds?: string; leakCheck?: boolean; agentCommand?: string; agentTimeout?: string;
+}
+
+/** The cloud's tasks per pack when the settings name none (packs.<skill>.target, packs.target), as the worker. */
+export const DEFAULT_PACK_TARGET = 10;
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
+  if (o.local) return packGenerateLocal(ctx, o);
+  for (const [flag, v] of [["--skill-dir", o.skillDir], ["--out", o.out], ["--target", o.target], ["--agent-command", o.agentCommand]] as const) {
+    if (v !== undefined) throw new ExitError(EXIT.config, `${flag} is for a pack generated on this machine: add --local`);
+  }
   const org = await ctx.org();
   const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
   if (!o.wait) {
@@ -215,6 +232,60 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   else if (final.status === "ready") ctx.out(`Pack ${final.number} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
   else ctx.out(`Pack ${final.number} ${final.status}${final.error ? `: ${final.error}` : ""}`);
   return final.status === "ready" ? EXIT.ok : EXIT.infra;
+}
+
+/**
+ * orcanaut pack generate --local: the pack is generated and validated on this machine (generate-local.ts) with the
+ * user's agent; Orcanaut serves only the generation instructions (no credits). The pack is written to --out (default
+ * .orcanaut/packs/<skill>, the folder the cloud imports) for the user to push or commit.
+ */
+async function packGenerateLocal(ctx: Ctx, o: GenerateOptions): Promise<number> {
+  const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
+  const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: repo, encoding: "utf8" });
+  if (top.status !== 0) throw new ExitError(EXIT.config, `${repo} is not a git repository: run in your checkout of the project's repository, or pass --repo <path>`);
+  const root = top.stdout.trim();
+  const slug = (ctx.deps.gitRepo ?? originRepo)(root);
+  if (!slug) throw new ExitError(EXIT.config, `${root} has no GitHub remote (origin): the pack names the project's repository`);
+  const skillDir = findSkillDir(root, o.skill, o.skillDir && resolve(ctx.deps.cwd, o.skillDir));
+  const say = (l: string) => (o.json ? ctx.info(l) : ctx.out(l));
+  const rounds = Number(o.rounds ?? "2");
+  if (!Number.isInteger(rounds) || rounds < 0 || rounds > 5) throw new ExitError(EXIT.config, "--rounds: 0 to 5");
+  if (!o.agentCommand && claudeMissing()) throw new ExitError(EXIT.config, "the default agent is Claude Code: install it and log in (claude), or pass --agent-command <cmd>");
+  // the commands and the pack size from the project's settings, unless given
+  let test = o.testCommand, install = o.installCommand, target = o.target === undefined ? undefined : Number(o.target);
+  if (target !== undefined && (!Number.isInteger(target) || target < 1 || target > 100)) throw new ExitError(EXIT.config, "--target: 1 to 100 tasks");
+  const org = await ctx.org();
+  if (!test || target === undefined) {
+    const project = o.project ?? (await ctx.projectOfRepo(org, slug));
+    if (!project) throw new ExitError(EXIT.config, `${slug} is not linked to a project in ${org}: pass --project <name>, or --test-command <cmd> and --target <n>`);
+    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string }; packs?: Record<string, unknown> }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
+    test ??= s.tests?.command;
+    install ??= s.tests?.install;
+    const packs = s.packs ?? {};
+    const own = packs[o.skill] && typeof packs[o.skill] === "object" ? (packs[o.skill] as { target?: unknown }).target : undefined;
+    target ??= [own, packs.target].find((x): x is number => typeof x === "number") ?? DEFAULT_PACK_TARGET;
+    if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
+    say(`Project ${project} (settings v${s.version}): tests ${test}${install ? `; install: ${install}` : ""}; ${target} task(s)`);
+  }
+  // the generator's instructions: fetched now, never shipped with the CLI (no credits on any plan)
+  const instructions = await ctx.api().request<GenerationInstructions>("GET", "/v1/generation-instructions");
+  say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}) from Orcanaut; the agent runs on this machine, on your own subscription: no credits`);
+  const out = resolve(ctx.deps.cwd, o.out ?? join(root, ".orcanaut", "packs", o.skill));
+  const logDir = mkdtempSync(join(tmpdir(), "orcanaut-generate-logs-"));
+  const agentName = o.agentCommand ? "custom" : "claude";
+  const r = await generateLocal({
+    skill: o.skill, skillDir, repo: root, repoSlug: slug, test, ...(install ? { install } : {}), target: target!, rounds, leakCheck: o.leakCheck !== false,
+    timeoutSec: minutes(o.timeout, 15) * 60, agentTimeoutSec: minutes(o.agentTimeout, 30) * 60, out, instructions, agent: commandAgent(o.agentCommand), agentName,
+    cliVersion: ctx.deps.version, logDir, say,
+  });
+  const v4 = r.tasks.reduce((n, t) => n + (t.ruleBroken?.rules.length ?? 0), 0);
+  if (o.json) ctx.json({ ok: true, out: r.out, commit: r.head, instructions: { version: instructions.version, sha256: instructions.sha256 }, rules: r.rules, tasks: r.tasks, dropped: r.dropped, logs: logDir });
+  else {
+    ctx.out(`Pack of ${o.skill} written to ${r.out}: ${plural(r.tasks.length, "task")} at ${r.head.slice(0, 10)}, ${plural(v4, "rule-broken answer")} checked${o.leakCheck === false ? "" : ", every instruction checked for leaked rules"}.`);
+    for (const d of r.dropped) ctx.out(`  left out ${d.id}: ${d.reason.split("\n")[0]}`);
+    ctx.out(`Logs in ${logDir}. Next: push it (orcanaut pack push ${r.out} --skill ${o.skill}), or commit it for the cloud to import. Orcanaut checks every task again in its sandbox.`);
+  }
+  return r.dropped.length ? EXIT.fail : EXIT.ok;
 }
 
 /** Follows the pack until it is ready, failed or cancelled; prints progress to stderr. */

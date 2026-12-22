@@ -1756,6 +1756,92 @@ paths:
                     type: string
         "401":
           $ref: "#/components/responses/Error"
+  /generation-instructions:
+    get:
+      tags:
+        - packs
+      summary: The local generator's instructions (prompts and task schema), current version
+      description: |
+        What `orcanaut pack generate --local` follows to write a pack on the developer's machine with their own agent: the prompts of the current version, each with its SHA-256 and the
+        placeholders the CLI fills, and the public pack format. Any signed-in caller, on every plan, no credits; at
+        most 30 fetches per user or API token per hour (`429 rate_limited` with `Retry-After`). A version is fixed;
+        the pack records it in `pack.yaml` (`generator.instructions`, `generator.sha256`), and on push or import the
+        pack's `meta.generatorCheck` says whether it is current, retired, unknown or changed; a refused version is
+        answered `422 generator_refused` on push.
+      responses:
+        "200":
+          description: The instructions
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - version
+                  - sha256
+                  - status
+                  - formatVersion
+                  - prompts
+                  - schema
+                  - layout
+                  - retired
+                properties:
+                  version:
+                    type: string
+                    example: "1"
+                  sha256:
+                    type: string
+                    description: SHA-256 of the version (of each prompt's name and SHA-256)
+                  status:
+                    const: current
+                  formatVersion:
+                    const: 1
+                  prompts:
+                    type: object
+                    description: plan, task and leakJudge
+                    additionalProperties:
+                      type: object
+                      required:
+                        - text
+                        - sha256
+                        - vars
+                      properties:
+                        text:
+                          type: string
+                        sha256:
+                          type: string
+                        vars:
+                          type: array
+                          items:
+                            type: string
+                          description: The {{placeholders}} the CLI fills
+                  schema:
+                    type: object
+                    additionalProperties: true
+                    description: JSON Schema with `$defs.manifest` and `$defs.task`
+                  layout:
+                    type: string
+                  retired:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - version
+                        - status
+                      properties:
+                        version:
+                          type: string
+                        status:
+                          enum:
+                            - retired
+                            - refused
+                        since:
+                          type: string
+                        reason:
+                          type: string
+        "401":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/pack:
     parameters:
       - $ref: "#/components/parameters/org"

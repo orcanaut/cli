@@ -288,12 +288,40 @@ Make a pack in the cloud. The first eval of a skill does this on its own when th
 run it yourself to see the tasks before an eval. It is refused when the skill has a pack already,
 unless `--regenerate`.
 
+With `--local` the pack is generated and validated **on this machine** instead, with your own
+coding agent (Claude Code, on the subscription it is logged in with): no Docker and no credits.
+The CLI fetches Orcanaut's generation instructions (the prompts and the task schema) from the API
+at the start; that fetch is free on every plan and needs you signed in and online. The agent
+works in a temporary git worktree of your checkout at `HEAD` (your working tree, branch and index
+are never touched); it reads the skill, lists its rules, plans the tasks, then writes each task in
+its own session: the instruction, hidden tests (each rule's tests named `Convention_<rule>_…`),
+the reference solution and one rule-broken answer per rule. Every task is then checked here as
+[`pack validate`](#orcanaut-pack-validate-dir) checks it (it fails without the solution, passes
+with it, and each rule-broken answer fails its rule's tests), and its instruction is checked for a
+rule it gives away, with your agent as the judge. A task that fails goes back to the agent with the
+reason (`--rounds`); one that still fails is left out, and the command exits 1. The pack is written
+to `--out` with `pack.yaml` recording the instructions' version and SHA-256 (`generator`);
+push it with [`pack push`](#orcanaut-pack-push-dir) or commit it. The agent runs commands in the
+worktree (it builds and runs the tests), so run it only on a repository you trust.
+
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill (required) |
 | `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
 | `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
-| `--timeout <minutes>` | How long `--wait` waits (default 120) |
+| `--timeout <minutes>` | How long `--wait` waits (default 120); with `--local`, how long one test command may run (default 15) |
+| `--local` | Generate and validate the pack on this machine with your own agent; no credits |
+| `--skill-dir <path>` | `--local`: the skill's folder (default: `.claude/skills/<skill>`, `.agents/skills/<skill>` or `skills/<skill>` of the repository) |
+| `--out <dir>` | `--local`: where the pack is written (default: `.orcanaut/packs/<skill>` of the repository, the folder the cloud imports); replaced |
+| `--target <n>` | `--local`: tasks to plan (default: the project's `packs.target`, else 10) |
+| `--repo <path>` | `--local`: your checkout of the project's repository (default: this folder) |
+| `--test-command <cmd>` | `--local`: the test command (default: the project's `tests.command`); it must write JUnit to `/logs/verifier/junit.xml` |
+| `--install-command <cmd>` | `--local`: the install command (default: the project's `tests.install`) |
+| `--project <name>` | `--local`: the project whose settings give the commands and the size (default: the project of the repository) |
+| `--rounds <n>` | `--local`: how many times a failing task goes back to the agent with the reason (default 2, at most 5) |
+| `--no-leak-check` | `--local`: skip the check that no instruction gives a rule away |
+| `--agent-command <cmd>` | `--local`: run this shell command instead of Claude Code; it reads the prompt on stdin, in the worktree (`ORCANAUT_GEN_STEP`, `ORCANAUT_GEN_TASK`, `ORCANAUT_PACK_DIR` in its environment) |
+| `--agent-timeout <minutes>` | `--local`: how long one agent session may run (default 30) |
 
 ### `orcanaut pack spec`
 

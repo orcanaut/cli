@@ -161,7 +161,7 @@ export interface Pack {
    * the task, solved those runs counted
    */
   tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
-  meta?: { dir?: string; calibration?: PackCalibration; rulesCheck?: PackRulesCheck; [k: string]: unknown };
+  meta?: { dir?: string; calibration?: PackCalibration; rulesCheck?: PackRulesCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
   budgetUsd?: number | null;
@@ -174,6 +174,8 @@ export interface Pack {
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
 /** meta.rulesCheck of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
 export interface PackRulesCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
+/** What Orcanaut read of a generated pack's pack.yaml generator: the generation instructions' version and their state. */
+export interface GeneratorCheck { instructions: string; status: "current" | "retired" | "refused" | "unknown" | "changed"; message: string }
 
 export interface PackCalibration {
   runs: number;
