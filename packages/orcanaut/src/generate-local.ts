@@ -146,6 +146,16 @@ export async function generateLocal(o: LocalGenerateOptions): Promise<LocalGener
   const add = git(o.repo, ["worktree", "add", "--detach", "--force", wt, head]);
   if (add.status !== 0) throw new ExitError(EXIT.config, `cannot make a worktree of ${o.repo}: ${add.stderr.trim()}`);
   const clean = () => { git(wt, ["checkout", "-f", "--detach", head]); git(wt, ["clean", "-fdq"]); };
+  // Ctrl-C or a kill: the temporary worktree and the staging folder go too (the finally below does not run then)
+  const removeAll = () => {
+    git(o.repo, ["worktree", "remove", "--force", wt]);
+    rmSync(wt, { recursive: true, force: true });
+    git(o.repo, ["worktree", "prune"]);
+    rmSync(staging, { recursive: true, force: true });
+  };
+  const onSignal = (sig: NodeJS.Signals) => { removeAll(); process.exit(sig === "SIGINT" ? 130 : 143); };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   const p = o.instructions.prompts;
   const common = { skillName: o.skill, skillDir: o.skillDir, head, install: o.install ?? "(none: the test command installs what it needs)", test: o.test, packDir: staging };
   const agentLog = join(o.logDir, "agent.log");
@@ -239,10 +249,9 @@ export async function generateLocal(o: LocalGenerateOptions): Promise<LocalGener
     cpSync(join(staging, "pack.yaml"), join(o.out, "pack.yaml"));
     return { out: o.out, tasks: [...passed.values()], dropped, rules: plan.rules, head };
   } finally {
-    git(o.repo, ["worktree", "remove", "--force", wt]);
-    rmSync(wt, { recursive: true, force: true });
-    git(o.repo, ["worktree", "prune"]);
-    rmSync(staging, { recursive: true, force: true });
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+    removeAll();
   }
 }
 
