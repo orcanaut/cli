@@ -14,6 +14,12 @@ export const MAX_PACK_TASKS = 100;
 const COMMIT = { type: "string", pattern: "^[0-9a-f]{40}$", description: "A full commit id (40 hex characters) of the project's repository, pushed to GitHub" } as const;
 const NAME = "^[a-z0-9][a-z0-9-]*$";
 export const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
+export const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
+/** The folder of a task's rule-broken answers: rule-broken/<rule id>.patch. */
+export const RULE_BROKEN_DIR = "rule-broken";
+
+/** The text that marks a JUnit test case as one of a rule's tests when the rule lists none (the benchmark's naming). */
+export const ruleTestMarks = (rule: { id: string; tests?: readonly string[] }): string[] => (rule.tests?.length ? [...rule.tests] : [`Convention_${rule.id}_`]);
 
 /**
  * JSON Schema (draft 2020-12) of the pack's two YAML files: `pack.yaml` ($defs.manifest) and every `<task>/task.yaml`
@@ -47,7 +53,7 @@ export const PACK_SCHEMA = {
     task: {
       title: "<task>/task.yaml",
       type: "object",
-      required: ["id", "baseCommit"],
+      required: ["id", "baseCommit", "rules"],
       properties: {
         id: { type: "string", pattern: TASK_ID_PATTERN, description: "The task's id: the same as its folder's name" },
         title: { type: "string", minLength: 1, maxLength: 200, description: "A short title" },
@@ -64,6 +70,22 @@ export const PACK_SCHEMA = {
           type: "array", description: "What the hidden tests check",
           items: { type: "object", required: ["behaviour"], properties: { behaviour: { type: "string", minLength: 1 }, implicit: { type: "boolean" }, from: { type: "string" } } },
         },
+        rules: {
+          type: "array", minItems: 1,
+          description: "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. "
+            + "With it applied, at least one of the rule's tests must fail and every other hidden test must pass. Read from the JUnit report of the test command",
+          items: {
+            type: "object", required: ["id"],
+            properties: {
+              id: { type: "string", pattern: RULE_ID_PATTERN, description: "The rule's id, as in the skill's rule list (R1, R2, …)" },
+              text: { type: "string", minLength: 1, description: "The rule in plain words, for people" },
+              tests: {
+                type: "array", items: { type: "string", minLength: 1 },
+                description: "Which JUnit test cases are this rule's tests: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_",
+              },
+            },
+          },
+        },
         score: { type: "number" },
         signals: { type: "object" },
         metadata: { type: "object", description: "Free metadata, kept with the task" },
@@ -77,15 +99,22 @@ export const PACK_LAYOUT = `<pack>/
   pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional name, source, generatedAt, target, author
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
-    task.yaml          id, baseCommit (the starting commit); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
+    task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
     instruction.md     what the agent is asked to do (it never sees the rest of the folder)
     tests/…            the hidden tests at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
     solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
     tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
+    rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
 
 A task is valid when, at baseCommit with its tests/ copied in, the project's test command fails (with testArgs, when
 set), and passes, the whole suite, once solution.patch is applied. baseCommit must be pushed to the repository on
-GitHub: Orcanaut checks every task again in its sandbox before an eval may use the pack.`;
+GitHub: Orcanaut checks every task again in its sandbox before an eval may use the pack.
+
+Every task checks at least one rule of the skill (check V4). For each rule, with rule-broken/<rule>.patch applied in
+place of solution.patch, the hidden tests run once more (with testArgs, when set), and the test command must write a
+JUnit report to /logs/verifier/junit.xml: at least one of the rule's test cases must fail (the rule's tests can see
+the rule) and every other test case must pass (the task's tests do not secretly check the rule). A rule's test cases
+are those whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list.`;
 
 export const PACK_FILE = "pack.yaml";
 export const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
@@ -113,12 +142,52 @@ export function schemaProblems(schema: Schema, value: unknown, path = ""): strin
     if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(value)) out.push(`${at}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
   }
   if (typeof value === "number" && typeof schema.minimum === "number" && value < schema.minimum) out.push(`${at}: at least ${schema.minimum}`);
+  if (Array.isArray(value) && typeof schema.minItems === "number" && value.length < schema.minItems) out.push(`${at}: at least ${schema.minItems} item${schema.minItems === 1 ? "" : "s"}`);
   if (Array.isArray(value) && schema.items) value.forEach((v, i) => out.push(...schemaProblems(schema.items as Schema, v, `${path}[${i}]`)));
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const o = value as Record<string, unknown>;
     for (const k of (schema.required as string[] | undefined) ?? []) if (!(k in o) || o[k] === null || o[k] === undefined) out.push(`${path ? `${path}.` : ""}${k}: required`);
     const props = (schema.properties ?? {}) as Record<string, Schema>;
     for (const [k, s] of Object.entries(props)) if (k in o && o[k] !== undefined && o[k] !== null) out.push(...schemaProblems(s, o[k], path ? `${path}.${k}` : k));
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ rules (check V4)
+
+/** A task's rules as task.yaml lists them (the schema checks their shape; this reads what is usable). */
+export function taskRules(spec: Record<string, unknown> | undefined): { id: string; text?: string; tests?: string[] }[] {
+  const raw = spec?.rules;
+  if (!Array.isArray(raw)) return [];
+  const ok = new RegExp(RULE_ID_PATTERN);
+  // an id the pattern refuses is left out: it names files and goes into shell commands (the schema check reports it)
+  return raw.filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && typeof (r as Record<string, unknown>).id === "string" && ok.test(String((r as Record<string, unknown>).id))).map((r) => ({
+    id: String(r.id), ...(typeof r.text === "string" ? { text: r.text } : {}),
+    ...(Array.isArray(r.tests) && r.tests.length ? { tests: r.tests.map(String) } : {}),
+  }));
+}
+
+/** The rule-broken answers of a task: one git diff per rule, none without a rule, none equal to the reference solution. */
+function ruleProblems(id: string, raw: unknown, files: Map<string, Buffer | string>, solution: string | undefined,
+  touchesTests: (file: string, body: string, what: string) => void): string[] {
+  const out: string[] = [];
+  const rules = taskRules(raw === undefined ? undefined : { rules: raw });
+  const seen = new Set<string>();
+  for (const r of rules) {
+    if (seen.has(r.id.toLowerCase())) { out.push(`${id}/task.yaml: rules: ${r.id} is listed twice`); continue; }
+    seen.add(r.id.toLowerCase());
+    const file = `${RULE_BROKEN_DIR}/${r.id}.patch`;
+    const body = text(files.get(`${id}/${file}`));
+    if (body === undefined) { out.push(`${id}/${file}: missing (the reference solution with rule ${r.id} broken, the work still done)`); continue; }
+    if (!/^diff --git a\/\S/m.test(body)) { out.push(`${id}/${file}: not a git diff (make it with git diff at the starting commit)`); continue; }
+    if (solution !== undefined && body.trim() === solution.trim()) out.push(`${id}/${file}: the same as solution.patch (it must break rule ${r.id})`);
+    touchesTests(file, body, "a rule-broken answer");
+  }
+  const prefix = `${id}/${RULE_BROKEN_DIR}/`;
+  for (const p of files.keys()) {
+    if (!p.startsWith(prefix)) continue;
+    const m = /^([^/]+)\.patch$/.exec(p.slice(prefix.length));
+    if (!m || !rules.some((r) => r.id === m[1])) out.push(`${p}: no rule of task.yaml's rules has this file (rule-broken/<rule id>.patch, one per rule)`);
   }
   return out;
 }
@@ -188,13 +257,15 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     else if (!/^diff --git a\/\S/m.test(patch)) errors.push(`${id}/solution.patch: not a git diff (make it with git diff at the starting commit)`);
     const testFiles = [...files.keys()].filter((p) => p.startsWith(`${id}/${TASK_FILES.tests}`));
     if (!testFiles.length) errors.push(`${id}/tests/: no hidden test files`);
-    if (patch && testFiles.length) {
-      const changed = new Set([...patch.matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]!));
+    const touchesTests = (file: string, body: string, what: string) => {
+      const changed = new Set([...body.matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]!));
       for (const f of testFiles) {
         const repoPath = f.slice(`${id}/${TASK_FILES.tests}`.length);
-        if (changed.has(repoPath)) errors.push(`${id}/solution.patch: changes ${repoPath}, a hidden test file (the solution changes production code only)`);
+        if (changed.has(repoPath)) errors.push(`${id}/${file}: changes ${repoPath}, a hidden test file (${what} changes production code only)`);
       }
-    }
+    };
+    if (patch) touchesTests(TASK_FILES.solution, patch, "the solution");
+    errors.push(...ruleProblems(id, specs[id]?.rules, files, patch, touchesTests));
   }
   if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml, instruction.md, tests/ and solution.patch)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);

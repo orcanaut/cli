@@ -118,10 +118,16 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     say(`Test command of project ${project} (settings v${s.version}): ${test}${install ? `; install: ${install}` : ""}`);
   }
   const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
-  say(`Checking ${plural(commits.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution`);
+  say(`Checking ${plural(commits.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
+    + "and with each rule-broken answer one of that rule's tests must fail and every other pass");
   const results = await checkTasks(folder, check, { repo, test, ...(install ? { install } : {}), timeoutSec: minutes(o.timeout, 15) * 60, logDir, say, ...(only ? { only } : {}) });
   const bad = results.filter((r) => r.status !== "passed");
-  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, logs: logDir });
+  // what check V4 added: one test run per rule, timed apart from the rest of each task's check
+  const v4 = results.filter((r) => r.ruleBroken);
+  const ruleBroken = { tasks: v4.length, rules: v4.reduce((n, r) => n + r.ruleBroken!.rules.length, 0), seconds: Number(v4.reduce((n, r) => n + r.ruleBroken!.seconds, 0).toFixed(1)),
+    totalSeconds: Number(results.reduce((n, r) => n + r.seconds, 0).toFixed(1)) };
+  if (v4.length) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
+  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, ruleBroken, logs: logDir });
   else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir} --skill ${String(check.manifest!.skill)}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
@@ -151,7 +157,11 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   ctx.info(`Pack ${p.number} of ${o.skill} pushed to project ${p.project}; verifying${p.webUrl ? ` (${p.webUrl})` : ""}`);
   const final = await waitPack(ctx, org, p, minutes(o.timeout, 60) * 60_000, o.skill);
   if (o.json) ctx.json(final);
-  else if (final.status === "ready") ctx.out(`Pack ${final.number} is verified: ${plural(final.taskCount ?? 0, "task")}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} of sandbox time` : ""}. Evals of ${o.skill} run it now.`);
+  else if (final.status === "ready") {
+    const v4 = final.verification?.ruleBroken;
+    ctx.out(`Pack ${final.number} is verified: ${plural(final.taskCount ?? 0, "task")}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} of sandbox time` : ""}`
+      + `${v4 ? ` (rule-broken answers: ${plural(v4.rules, "rule")}, ${v4.seconds}s, ${usd(v4.usd)} of it)` : ""}. Evals of ${o.skill} run it now.`);
+  }
   else {
     ctx.out(`Pack ${final.number} ${final.status === "error" ? "failed verification" : final.status}${final.error ? `: ${final.error}` : ""}`);
     const lines = outcomes(final);
