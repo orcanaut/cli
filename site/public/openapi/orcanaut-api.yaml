@@ -1274,7 +1274,8 @@ paths:
       summary: push, step 1 — is this content already a version?
       description: |
         The CLI computes the SHA-256 of the folder (`hashPath`) and asks before uploading. `kind` is what the
-        upload is (default `skill`); a skill of another kind under this name is `409 kind_conflict`.
+        upload is, required (no default; without it `422 validation_failed`); a skill of another kind under
+        this name is `409 kind_conflict`.
       requestBody:
         required: true
         content:
@@ -1284,6 +1285,7 @@ paths:
               additionalProperties: false
               required:
                 - sha256
+                - kind
               properties:
                 sha256:
                   $ref: "#/components/schemas/Sha256"
@@ -1350,7 +1352,8 @@ paths:
         a plugin manifest's `name`, or `--name`). Same content as an existing version → `200 unchanged`.
         Nothing is started (push never runs an eval).
 
-        `X-Kind` states what the upload is: `skill` (default) or `plugin`. The files are checked against it
+        `X-Kind` states what the upload is: `skill` or `plugin`. It is required, with no default: without it
+        the upload is `422 validation_failed` and nothing is stored. The files are checked against it
         before anything is stored, from the files only, so nothing is charged: a skill needs `SKILL.md` at the
         top; a plugin needs a manifest (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`,
         `.cursor-plugin/plugin.json` or `plugin.json`) that is a JSON object, and at least one skill
@@ -1374,9 +1377,10 @@ paths:
               - git-commit
         - name: X-Kind
           in: header
+          required: true
           schema:
             $ref: "#/components/schemas/UploadKind"
-          description: What the upload is (`orcanaut push --kind`); without it, `skill`
+          description: What the upload is (`orcanaut push --kind`); required
         - name: X-Assign-Project
           in: header
           schema:

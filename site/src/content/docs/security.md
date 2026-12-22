@@ -34,7 +34,7 @@ task's page.
 
 ## What push uploads
 
-`orcanaut push <folder>` uploads the skill folder, and only that. Before uploading, it leaves out
+`orcanaut push <folder> --kind skill` uploads the skill folder (or `--kind plugin`, the plugin folder), and only that. Before uploading, it leaves out
 what does not belong in a skill and lists what it left out:
 
 | Left out | Patterns |

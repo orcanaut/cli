@@ -112,7 +112,7 @@ test("readPlugin: a manifest, its name, and skills with descriptions; the manife
 });
 
 test("readPlugin refuses what is not a plugin, with a message that says what to do", () => {
-  assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); to push a single skill, leave out --kind plugin/);
+  assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); to push a single skill, use --kind skill/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "[1]", "skills/a/SKILL.md": md("a") })), /not a JSON object/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "agents/a.md": "x" })), /no skills/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "skills/a/SKILL.md": "---\nname: a\n---\n" })), /skills\/a\/SKILL\.md frontmatter has no description/);
@@ -121,5 +121,5 @@ test("readPlugin refuses what is not a plugin, with a message that says what to 
 });
 
 test("readSkill on a plugin folder points to --kind plugin", () => {
-  assert.throws(() => readSkill(skillDir(PLUGIN)), /no SKILL\.md at the top, but a plugin manifest \(\.claude-plugin\/plugin\.json\); to push a plugin, add --kind plugin/);
+  assert.throws(() => readSkill(skillDir(PLUGIN)), /no SKILL\.md at the top, but a plugin manifest \(\.claude-plugin\/plugin\.json\); to push a plugin, use --kind plugin/);
 });

@@ -31,7 +31,7 @@ Orcanaut Cloud instead.
 ## Push a skill
 
 ```sh
-orcanaut push ./skills/db-migrations --project shop
+orcanaut push ./skills/db-migrations --kind skill --project shop
 orcanaut skill list
 ```
 

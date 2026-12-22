@@ -175,8 +175,9 @@ in the YAML frontmatter). Each new content is a new version with the previous on
 
 ### `orcanaut push <folder>`
 
-Check the folder, hash it and upload it as a new version. A skill (the default) needs `SKILL.md` at the
-top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
+Check the folder, hash it and upload it as a new version. `--kind` is required: say whether the folder
+is a skill or a plugin (without it, push stops before any request). A skill (`--kind skill`) needs
+`SKILL.md` at the top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
 `.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
 `description`; its name comes from the manifest. Orcanaut checks the folder against the kind again
 before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
@@ -195,7 +196,7 @@ starts an eval.
 
 | Option | Meaning |
 |---|---|
-| `--kind <kind>` | `skill` (default) or `plugin` |
+| `--kind <kind>` | Required: `skill` or `plugin` |
 | `--name <name>` | Skill or plugin name (default: `name` in `SKILL.md`, or in the plugin manifest) |
 | `--project <name>` | Assign the skill to this project in the same request |
 

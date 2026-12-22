@@ -17,7 +17,7 @@ skills/db-migrations/
 
 ## Versions
 
-`orcanaut push <folder>` uploads the folder. Orcanaut hashes its content:
+`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. Orcanaut hashes its content:
 
 - **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
 - **The same content** is the same version; nothing is uploaded and the CLI says `unchanged`.
@@ -41,7 +41,7 @@ lists what it found. A name keeps its kind. Evals and task packs for plugins are
 A skill's name is unique in the organization. A skill belongs to **at most one project**, and its
 evals run there:
 
-- `orcanaut push --project <name>` assigns it in the same step.
+- `orcanaut push <folder> --kind skill --project <name>` assigns it in the same step.
 - `orcanaut skill assign <skill> --project <name>` assigns or moves it; earlier evals stay with the
   old project.
 - A skill without a project runs its evals on the [default project](/concepts/projects/#the-default-project).
