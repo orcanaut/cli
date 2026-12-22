@@ -3,3 +3,7 @@ dist/
 .astro/
 .worktrees/
 site/src/content/docs/changelog.md
+
+# patch leftovers
+*.orig
+*.rej

@@ -247,7 +247,7 @@ export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
   const byPath = new Map(files.map((f) => [f.path, f.data]));
   const manifestPath = MANIFEST_PATHS.find((p) => byPath.has(p));
   if (!manifestPath) {
-    const hint = byPath.has("SKILL.md") ? "; to push a single skill, leave out --kind plugin" : "";
+    const hint = byPath.has("SKILL.md") ? "; to push a single skill, use --kind skill" : "";
     throw new ExitError(EXIT.config, `${dir} is declared a plugin, but has no plugin manifest (${MANIFEST_PATHS[0]})${hint}`);
   }
   let manifest: unknown;
@@ -290,7 +290,7 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
   if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push takes the skill's folder (with SKILL.md at the top)`);
   if (!isFile(join(dir, "SKILL.md"))) {
     const manifest = MANIFEST_PATHS.find((p) => isFile(join(dir, p)));
-    if (manifest) throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top, but a plugin manifest (${manifest}); to push a plugin, add --kind plugin`);
+    if (manifest) throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top, but a plugin manifest (${manifest}); to push a plugin, use --kind plugin`);
     throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top; a skill folder needs one (Agent Skills format)`);
   }
   const fm = checkSkillMd(readFileSync(join(dir, "SKILL.md"), "utf8"), "SKILL.md");

@@ -25,7 +25,9 @@ function contentsLines(c: SkillContents): string[] {
 }
 
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
-  const kind = (o.kind ?? "skill") as UploadKind;
+  // required, no default (owner, 22 Dec 2026): say what the folder is
+  if (!o.kind) throw new ExitError(EXIT.config, `--kind is required: --kind skill (SKILL.md at the top) or --kind plugin (a manifest and its skills)`);
+  const kind = o.kind as UploadKind;
   if (!UPLOAD_KINDS.includes(kind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
   const s = kind === "plugin" ? readPlugin(resolve(ctx.deps.cwd, dir), o.name) : readSkill(resolve(ctx.deps.cwd, dir), o.name);
   for (const w of s.warnings) ctx.info(`warning: ${w}`);
@@ -40,9 +42,8 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    // `kind` only for a plugin, so a skill push works with an API from before the kind existed
     const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null }>("POST", `${base}/versions/precheck`,
-      { body: { sha256: s.sha256, ...(kind === "plugin" ? { kind } : {}) } });
+      { body: { sha256: s.sha256, kind } });
     if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents };
   }
   if (!result) {
@@ -113,7 +114,7 @@ export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean 
   const org = await ctx.org();
   const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
   if (o.json) return ctx.json(items);
-  if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder>");
+  if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder> --kind skill");
   ctx.out(table(["NAME", "LATEST", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.project ?? "-"])));
 }
 

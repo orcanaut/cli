@@ -35,8 +35,8 @@ orcanaut project settings unset packs.target   # back to the default
 ## Skills
 
 ```sh
-orcanaut push ./skills/db-migrations                 # new version (or "unchanged")
-orcanaut push ./skills/db-migrations --project shop  # and assign it to shop
+orcanaut push ./skills/db-migrations --kind skill    # new version (or "unchanged")
+orcanaut push ./skills/db-migrations --kind skill --project shop  # and assign it to shop
 orcanaut skill list --project shop                   # skills of one project
 orcanaut skill assign db-migrations --project shop   # move it to shop
 orcanaut skill unassign db-migrations                # runs on the default project

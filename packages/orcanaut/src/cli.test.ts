@@ -399,7 +399,7 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
     .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
-  const r = await runCli(["push", skillDir()], { api, configDir: signedIn().with(api.url) });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(sha, /^[0-9a-f]{64}$/);
   assert.match(r.out, /new version: db-migrations v3 \(parent v2\)/);
@@ -420,7 +420,7 @@ test("push: .env, .git and node_modules are not uploaded and the CLI says what i
     writeFileSync(join(dir, p!), c!);
   }
   writeFileSync(join(dir, ".gitignore"), "*.tmp\n");
-  const r = await runCli(["push", dir], { api, configDir: signedIn().with(api.url) });
+  const r = await runCli(["push", dir, "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(tar, /scripts\/run\.sh/);
   assert.doesNotMatch(tar, /supersecret|\.env|\.git\/|node_modules|notes\.tmp/);
@@ -435,13 +435,13 @@ test("push: unchanged content uploads nothing; --project goes in X-Assign-Projec
     })
     .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: null, latestVersion: VERSION(2, 1) } });
   const dir = signedIn().with(api.url);
-  const r = await runCli(["push", skillDir()], { api, configDir: dir });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /unchanged, db-migrations v2/);
   assert.match(r.out, /orcanaut skill assign db-migrations --project <project>/);
   assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 0);
 
-  const p = await runCli(["push", skillDir(), "--project", "shop", "--json"], { api, configDir: dir });
+  const p = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--json"], { api, configDir: dir });
   assert.equal(p.code, 0, p.err);
   assert.equal(JSON.parse(p.out).status, "unchanged");
   assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 1);
@@ -455,7 +455,7 @@ test("push: a retried upload keeps its Idempotency-Key", () => withApi(async (ap
       return keys.length === 1 ? { status: 503 } : { status: 201, json: { status: "created", version: VERSION(1, null) } };
     })
     .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: null, latestVersion: VERSION(1, null) } });
-  const r = await runCli(["push", skillDir()], { api, configDir: signedIn().with(api.url) });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);
@@ -470,7 +470,7 @@ test("push: interactive offer to assign the git remote's project", () => withApi
       return { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(1, null) } };
     });
   const questions: string[] = [];
-  const r = await runCli(["push", skillDir()], {
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], {
     api, configDir: signedIn().with(api.url),
     deps: { interactive: true, gitRepo: () => "acme-gh/shop", ask: async (q) => (questions.push(q), "") },
   });
@@ -490,13 +490,13 @@ test("push: a new skill in the default project is offered the git remote's proje
   const questions: string[] = [];
   const deps = { interactive: true, gitRepo: () => "acme-gh/shop", ask: async (q: string) => (questions.push(q), "n") };
   const dir = signedIn().with(api.url);
-  const r = await runCli(["push", skillDir()], { api, configDir: dir, deps });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir, deps });
   assert.equal(r.code, 0, r.err);
   assert.match(questions[0]!, /Assign db-migrations to project shop/);
   assert.match(r.out, /Project: default/);
 
   project = "billing";
-  const again = await runCli(["push", skillDir()], { api, configDir: dir, deps });
+  const again = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir, deps });
   assert.equal(again.code, 0, again.err);
   assert.equal(questions.length, 1);
   assert.match(again.out, /Project: billing/);
@@ -543,18 +543,30 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   assert.equal(api.requests.length, n);
 }));
 
-test("push of a skill sends no kind in the precheck (works with an API from before the kind)", () => withApi(async (api) => {
+test("push --kind skill sends the kind in the precheck and as X-Kind", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
-    assert.deepEqual(Object.keys(r.json as object), ["sha256"]);
-    return { json: { status: "unchanged", version: VERSION(2, 1) } };
-  }).on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(2, 1) } });
-  const r = await runCli(["push", skillDir()], { api, configDir: signedIn().with(api.url) });
+    assert.deepEqual(r.json, { sha256: (r.json as { sha256: string }).sha256, kind: "skill" });
+    return { json: { status: "upload" } };
+  })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+      assert.equal(r.headers["x-kind"], "skill");
+      return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
+    })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.doesNotMatch(r.out, /plugin/i);
 }));
 
+test("push without --kind is exit 3 before any request, and says what to pass", () => withApi(async (api) => {
+  const r = await runCli(["push", skillDir()], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 3);
+  assert.match(r.err, /--kind is required: --kind skill \(SKILL\.md at the top\) or --kind plugin \(a manifest and its skills\)/);
+  assert.equal(api.requests.length, 0);
+}));
+
 test("push: a folder without SKILL.md is exit 3 before any request", () => withApi(async (api) => {
-  const r = await runCli(["push", tempDir()], { api, configDir: signedIn().with(api.url) });
+  const r = await runCli(["push", tempDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /no SKILL\.md/);
   assert.equal(api.requests.length, 0);
