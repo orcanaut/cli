@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- af24bee: `pack validate` reads TRX as well as JUnit from `/logs/verifier` for check V4, and adds the reporter to a test command that runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly. Without a report a rule still fails, now with how to fix it.
+
+### Patch Changes
+
+- 8ae8138: `pack validate`: node's case for a whole test file (a file without `test()` calls) counts as a run again, so such a suite passes.
+- 2c2032f: `pack validate`: a test run whose filter matches nothing (every test skipped, or node's case for a whole file) no longer counts as passing. `dotnet test` on Microsoft.Testing.Platform (`global.json` `test.runner`) is left as it is, because `--logger` stops it, and check V4 says which TRX option to add.
+- 8dfd529: `pack validate`: a test run passes only when the command exits 0, also when it wrote a report (a .NET test project that does not build writes no TRX of its own, so the other projects' reports show only passes).
+
 ## 0.4.0
 
 ### Minor Changes
