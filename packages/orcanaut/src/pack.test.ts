@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
 import { checkPackFiles, PACK_SCHEMA } from "./pack-format.js";
-import { repoUsesMtp, ruleBrokenProblem } from "./pack-check.js";
+import { passed, repoUsesMtp, ruleBrokenProblem } from "./pack-check.js";
 import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -407,4 +407,7 @@ test("pack validate's check: a dotnet repository on Microsoft.Testing.Platform i
   assert.equal(repoUsesMtp(repo, git(repo, "rev-parse", "HEAD")), true);
   assert.match(ruleBrokenProblem({ id: "R1" }, 0, `<testsuite><testcase name="Task_a"/><testcase name="Convention_R1_b"><skipped/></testcase></testsuite>`, "l")!, /no test case of the rule ran/);
   assert.match(ruleBrokenProblem({ id: "R1" }, 0, null, "l", "add --report-xunit-trx")!, /from the others: add --report-xunit-trx; see l/);
+  // a report of passes with a failed exit (a test project that did not build) is no pass
+  assert.equal(passed(1, `<testsuite><testcase name="a"/></testsuite>`), false);
+  assert.equal(passed(0, `<testsuite><testcase name="a"/></testsuite>`), true);
 });

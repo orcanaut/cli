@@ -92,8 +92,12 @@ export interface CheckOptions {
 /** A word for bash: single-quoted. */
 export const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
 
-/** Whether a run passed: with a report at least one test ran (skipped ones do not count) and none failed, otherwise the exit code. */
-export const passed = reportPassed;
+/**
+ * Whether a run passed: the exit code is 0, and with a report at least one test ran (skipped ones do not count) and
+ * none failed. The exit code counts with a report too: a .NET test project that does not build writes no TRX of its
+ * own, so the others' reports show only passes.
+ */
+export const passed = (code: number, junit: string | null): boolean => code === 0 && reportPassed(code, junit);
 
 /**
  * Check V4 for one rule, from the run with its rule-broken answer: at least one of the rule's test cases fails and every
