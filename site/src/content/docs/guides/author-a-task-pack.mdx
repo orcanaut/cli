@@ -30,6 +30,8 @@ ef-pack/
     instruction.md     what the agent is asked to do
     tests/…            the hidden tests at their repository paths
     solution.patch     the reference solution (a git diff)
+    rule-broken/
+      R1.patch         the reference solution with rule R1 broken, the work still done
     tests.feature      optional: one Gherkin scenario per hidden test case
   rename-column/
     …
@@ -55,6 +57,10 @@ difficulty: medium              # easy | medium | hard
 baseCommit: 3f1c…               # the starting commit: the agent starts here
 testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's tests
 why: The skill says every foreign key gets an index in the same migration
+rules:                          # the skill's rules this task checks: at least one
+  - id: R1
+    text: Every foreign key gets an index in the same migration
+    # tests: ["FkIndexTests"]   # optional: which test cases are R1's (default: names containing Convention_R1_)
 ```
 
 - **`instruction.md`** is all the agent sees. Write it like an issue: what to do, not how.
@@ -63,10 +69,17 @@ why: The skill says every foreign key gets an index in the same migration
   them.
 - **`solution.patch`** is a `git diff` that applies at `baseCommit`. It changes production code only, never a hidden
   test file.
+- **`rules`** lists the skill's rules the task checks, and each rule's tests are named after it
+  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. The other hidden tests check the work itself.
+- **`rule-broken/<rule>.patch`**, one per rule, is the reference solution with that one rule broken and the work still
+  done: the answer an agent that does not know the rule would most likely give.
 
 A task is **valid** when, at `baseCommit` with its tests copied in, the project's test command fails (with `testArgs`
 when set), and the whole suite passes once `solution.patch` is applied. The test command is the project's
-`tests.command` ([project settings](/cloud/settings/)). A starting commit must be pushed to GitHub and have `AGENTS.md`
+`tests.command` ([project settings](/cloud/settings/)). And for each rule, with `rule-broken/<rule>.patch` applied in
+place of the solution, the hidden tests run once more: at least one of the rule's tests must fail (they can see the
+rule) and every other one pass (the work's tests do not secretly check the rule). This needs a JUnit report: the test
+command writes it to `/logs/verifier/junit.xml`. A starting commit must be pushed to GitHub and have `AGENTS.md`
 or `CLAUDE.md` at the top, which the agent reads.
 
 One way to make a task: check out the starting commit, write the change and its tests, then keep the tests in
@@ -81,14 +94,16 @@ orcanaut pack validate ../ef-pack
 
 `pack validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
 worktree of your checkout at `baseCommit` (your working tree is never touched), runs the install command, copies the
-task's tests in, and checks that the tests fail, then that the whole suite passes with the reference solution. It needs
+task's tests in, and checks that the tests fail, then that the whole suite passes with the reference solution, then,
+per rule, that the rule-broken answer fails only that rule's tests (one more test run per rule). It needs
 no Docker: the commands run on your machine, so you need the project's toolchain (the .NET SDK, Node, …).
 
 ```text
 Format: ok (formatVersion 1, skill ef-migrations, 2 tasks)
 Test command of project order-service (settings v3): dotnet test OrderHub.slnx
-PASS  add-index  41.2s  fails without the solution, passes with it
+PASS  add-index  41.2s  fails without the solution, passes with it; each rule-broken answer fails its rule's tests (R1: 12.0s)
 FAIL  rename-column  38.0s  the hidden tests pass without the solution: they must fail at the starting commit, see …/without.log
+Rule-broken answers (check V4): 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
 1 of 2 tasks failed the check; logs in /tmp/orcanaut-pack-logs-…
 ```
 
@@ -106,7 +121,7 @@ orcanaut pack push ../ef-pack --skill ef-migrations --wait
 The pack becomes the skill's next pack on its project, next to generated ones (packs are kept per project and skill,
 and every eval reuses the current one). It is **unverified** at first: Orcanaut checks every task again in the
 project's sandbox, from the same image an eval uses, with the hidden tests run **without network**: they must fail
-without the reference solution and pass with it. Tasks are checked at the same time, each in its own sandbox, as many
+without the reference solution and pass with it, and each rule-broken answer must fail its rule's tests only. Tasks are checked at the same time, each in its own sandbox, as many
 at once as an eval's runs (the project's `run.concurrency` within your plan).
 
 - **Verified**: the pack is the skill's current pack, and evals run it.
@@ -114,7 +129,9 @@ at once as an eval's runs (the project's `run.concurrency` within your plan).
 - **Verification failed**: `orcanaut pack show --skill ef-migrations` and the skill's page list every task's outcome and
   why. Fix the tasks, validate again, and push again; the pack gets the next number.
 
-The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. Calibration (the
+The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. The
+rule-broken answers add one test run per rule; `pack push --wait` and `pack show --json` (`verification.ruleBroken`)
+show their seconds and their share of the cost. Calibration (the
 agent without the skill runs every task to measure how often it solves it) is off for pushed packs; `--calibrate` turns
 it on, which costs tokens, and keeps every task.
 

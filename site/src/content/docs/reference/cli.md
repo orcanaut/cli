@@ -309,7 +309,10 @@ Check a pack on your machine, with no Docker. First the format (every problem na
 3). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's hidden tests copied in, the test command (with the task's
 `testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
-**pass**. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
+**pass**; then, for each rule in the task's `rules` (check V4), the worktree is reset, the tests copied
+in again and `rule-broken/<rule>.patch` applied: the test command (with `testArgs`) must write a JUnit
+report in which at least one of the rule's tests fails and every other passes. A task without rules
+fails. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
 commands come from the project's settings (`tests.command`, `tests.install`; the project of
 `pack.yaml`'s `repo`), or from `--test-command`. It also warns when a starting commit is not pushed
 to GitHub, and refuses one without `AGENTS.md` or `CLAUDE.md`.
@@ -327,16 +330,18 @@ commands need fixing.
 | `--task <id...>` | Only these tasks |
 | `--no-run` | Check the format only |
 | `--timeout <minutes>` | How long one command may run (default 15) |
-| `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs }], logs }` |
+| `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs, ruleBroken: { rules, seconds } }], ruleBroken: { tasks, rules, seconds, totalSeconds }, logs }` |
 
 ### `orcanaut pack push <dir>`
 
 Upload a pack you wrote for a skill. The CLI checks the format first; the API checks it again, and
 that `pack.yaml`'s `skill` and `repo` match the skill and its project. The pack becomes the skill's
 next pack, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
-the reference solution, passes with it, tests without network). Until that passes, evals of the
+the reference solution, passes with it, each rule-broken answer fails only its rule's tests; tests
+without network). Until that passes, evals of the
 skill refuse to start (`pack_unverified`); when it fails, `pack show` lists every task's outcome
-and you push a fixed pack again. The check bills sandbox time only, no model tokens.
+and you push a fixed pack again. The check bills sandbox time only, no model tokens; with `--wait`
+a verified pack's line also shows what the rule-broken answers took (rules, seconds, dollars).
 
 | Option | Meaning |
 |---|---|

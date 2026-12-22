@@ -187,7 +187,9 @@ export interface PackCalibration {
 export interface PackVerification {
   status: "unverified" | "verified" | "failed" | "cancelled";
   checkedAt?: string | null;
-  tasks?: { id: string; status: string; reason?: string }[] | null;
+  tasks?: { id: string; status: string; reason?: string; rules?: string[] }[] | null;
+  /** check V4 (rule-broken answers): tasks and rules it checked, the seconds of its test runs and that sandbox time in dollars */
+  ruleBroken?: { tasks: number; rules: number; seconds: number; usd: number } | null;
 }
 /** GET …/skills/:skill/pack: the current pack on the skill's project, the one being made, and a newer one whose check failed. */
 export interface SkillPack { project: string; current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
