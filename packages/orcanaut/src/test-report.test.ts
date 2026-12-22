@@ -107,12 +107,12 @@ test("Microsoft.Testing.Platform: dotnet test is left as it is (--logger stops e
   assert.equal(reportPlan("pytest", { dotnetMtp: true }).kind, "added");
 });
 
-test("a run passes only when a test ran: skipped cases (a filter that matched nothing) and node's file cases do not count", () => {
+test("a run passes only when a test ran: skipped cases (a filter that matched nothing) do not count", () => {
   // vitest -t <nothing>: every case skipped, exit 0
   const vitest = `<testsuites><testsuite><testcase classname="src/a.test.js" name="adds"><skipped/></testcase><testcase classname="src/a.test.js" name="subtracts">\n<skipped/>\n</testcase></testsuite></testsuites>`;
   assert.equal(reportPassed(0, vitest), false);
-  // node --test --test-name-pattern <nothing>: one passing case named after the file
-  assert.equal(reportPassed(0, `<testsuites><testcase name="test/report.test.mjs" time="0.06" classname="test"/></testsuites>`), false);
+  // node --test: a file's own case counts (a file without test() calls is reported that way)
+  assert.equal(reportPassed(0, `<testsuites><testcase name="test/report.test.mjs" time="0.06" classname="test"/></testsuites>`), true);
   // a file that fails to load still fails
   assert.equal(reportPassed(1, `<testsuites><testcase name="test/broken.test.mjs" classname="test"><failure/></testcase></testsuites>`), false);
   assert.deepEqual(reportCases(`<testcase classname="t" name="test/broken.test.mjs"><failure/></testcase>`), [{ name: "t > test/broken.test.mjs", failed: true, ran: true }]);
