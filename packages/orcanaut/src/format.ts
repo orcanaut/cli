@@ -73,7 +73,7 @@ export function seconds(ms: number): string {
 export function phaseLine(p: EvalPhase, i: number, n: number): string {
   const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
     : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? `${p.done ?? 0}/${p.total} verified, ${p.passed ?? 0} passed`
-    : p.id === "verdict" && p.verdict ? p.verdict.toUpperCase()
+    : p.id === "verdict" && p.verdict ? verdictText(p.verdict)
     : (p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
@@ -108,7 +108,9 @@ export function estimateLines(e: Eval): string[] {
   return out;
 }
 
-export const verdictWord = (v: Verdict | null | undefined) => (v ? v.verdict.toUpperCase() : "-");
+/** A verdict word as it is shown: `pass` is PASS, `no_gate` is NO GATE. */
+const verdictText = (word: string) => word.replaceAll("_", " ").toUpperCase();
+export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v.verdict) : "-");
 
 /** The lines `eval --wait` prints for a finished eval. */
 export function evalResult(e: Eval): string[] {
@@ -116,8 +118,9 @@ export function evalResult(e: Eval): string[] {
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
+    if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused") {
-    out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; the verdict is INCONCLUSIVE until it is resumed.`);
+    out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; ${e.gateRules === false ? "the result is partial" : "the verdict is INCONCLUSIVE"} until it is resumed.`);
     for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
     out.push(`Continue it (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   } else {
@@ -160,7 +163,7 @@ export function reportText(report: unknown): string[] {
   if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
-    out.push(`Verdict: ${decision.verdict.toUpperCase()}`);
+    out.push(`Verdict: ${verdictText(decision.verdict)}`);
     if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${String(x)}`);
   }
   const questions = obj(obj(r.verdict)?.questions);

@@ -44,8 +44,10 @@ orcanaut eval db-migrations --wait   # the new version against the previous one:
 orcanaut report db-migrations
 ```
 
-With `--wait` the exit code is the verdict: 0 pass, 1 fail, 2 inconclusive, 3 fix something on
-your side, 4 infrastructure. That makes `orcanaut eval --wait` a gate in CI.
+With `--wait` the exit code is the verdict: 0 pass, 1 fail, 2 inconclusive or paused, 3 fix
+something on your side, 4 infrastructure. That makes `orcanaut eval --wait` a gate in CI. A project
+without [gate rules](https://docs.orcanaut.com/concepts/gate/) has no gate: the eval prints NO GATE
+with the measured result and exits 0.
 
 ## Docs
 

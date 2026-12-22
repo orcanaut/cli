@@ -1,6 +1,6 @@
 // Exit codes and how failures reach the user.
 //
-// 0 pass, 1 fail (the eval's gate), 2 inconclusive, 3 something to fix on your side (sign-in,
+// 0 pass (or no gate rules), 1 fail (the eval's gate), 2 inconclusive, 3 something to fix on your side (sign-in,
 // organization, project, skill, budget, an old client), 4 infrastructure (the API cannot be reached,
 // a server error, an eval that ended in error, a timeout while waiting).
 

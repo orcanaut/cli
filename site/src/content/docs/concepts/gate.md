@@ -4,7 +4,7 @@ description: The two gate rules (success rate and cost per run), how to set them
 ---
 
 The gate turns an eval into a yes or no for CI. Without it, an eval only shows what was measured
-and the eval page says **NO GATE**. With it, the eval page shows **YOUR GATE · Passed** or
+and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE · Passed** or
 **Not passed**, the rule that decided, and the exit code of `orcanaut eval --wait`.
 
 ## The two rules
@@ -46,7 +46,8 @@ The gate has no form. Add a `"gate"` block to the project's settings JSON (the p
 }
 ```
 
-Either rule alone is fine. The API checks the block when you save. An eval records the settings
+Either rule alone is fine, and so is a floor alone (`gate.floor.successRate`). `gate.maxInfraErrorRate`
+alone is not a gate: it only says when an eval is invalid. Rules of the organization's settings count too. The API checks the block when you save. An eval records the settings
 version it ran with, so changing the gate does not change the result of earlier evals.
 
 ## Exit codes in CI
@@ -55,9 +56,9 @@ version it ran with, so changing the gate does not change the result of earlier 
 
 | Exit code | Means |
 |---|---|
-| `0` | Passed |
+| `0` | Passed, or **NO GATE**: the project has no gate rules |
 | `1` | Not passed |
-| `2` | Inconclusive |
+| `2` | Inconclusive, or the eval paused (with or without gate rules) |
 
 Other codes are not about the gate: `3` something to fix on your side (settings, sign-in), `4` the
 eval was invalid or the infrastructure failed. See [CI](/guides/ci/) and [Exit codes](/reference/cli/#exit-codes).

@@ -10,7 +10,7 @@ Docker, no Python, no model keys) and needs only Node.js 22 or later. The [npm p
 ```sh
 orcanaut login                                   # sign in with GitHub
 orcanaut push ./skills/db-migrations --kind skill --project shop
-orcanaut eval db-migrations --wait               # exit 0 pass, 1 fail, 2 inconclusive
+orcanaut eval db-migrations --wait               # exit 0 pass or no gate, 1 fail, 2 inconclusive
 orcanaut report db-migrations
 ```
 
