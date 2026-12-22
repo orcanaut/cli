@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- 3578baf: `pack validate` adds check V4: every task lists the skill's rules it checks (`rules` in task.yaml), each with `rule-broken/<rule>.patch`, the reference solution with that rule broken. With it applied, one of the rule's tests must fail and every other hidden test pass (read from the JUnit report). A task without rules now fails the format. The time V4 adds is printed apart, and `pack push --wait` shows its share of the verification's cost.
+- bc0e38b: `orcanaut push --kind plugin` uploads a plugin (a manifest and its skills) as well as a skill. The CLI checks the folder against the kind, and for a plugin lists what Orcanaut found in it. Evals for plugins are not available yet.
+- b30c0f4: `orcanaut push` needs `--kind skill` or `--kind plugin`; without it, push stops with a message before any request. Scripts and CI that run `orcanaut push <folder>` must add `--kind skill`.
+
+### Patch Changes
+
+- e0498a2: The bundled project settings schema names the Developer plan (was Free).
+
 ## 0.2.0
 
 ### Minor Changes
