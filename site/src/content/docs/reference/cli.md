@@ -294,9 +294,15 @@ run it yourself to see the tasks before an eval. It is refused when the skill ha
 unless `--regenerate`. To write a pack on your own machine with your own coding agent instead, see
 [`pack instructions`](#orcanaut-pack-instructions-name).
 
+For a plugin (once plugin evals are open), it makes one pack per skill of the plugin's newest version. Each pack is a
+part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. On the Developer plan each
+skill gets at most 4 tasks, and the whole plugin shares one $5 budget. On paid plans each skill gets $5. Boundary
+tasks (where no skill, or another one, should be used) are not generated; write them with `pack instructions` and
+`pack push`. `--wait` follows each part.
+
 | Option | Meaning |
 |---|---|
-| `--skill <skill>` | The skill (required) |
+| `--skill <skill>` | The skill or plugin (required) |
 | `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
 | `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 120) |

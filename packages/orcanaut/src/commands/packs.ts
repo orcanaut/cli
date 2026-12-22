@@ -315,20 +315,37 @@ export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: b
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
   const org = await ctx.org();
-  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
+  // a plugin: one generated pack per skill (a part of the plugin's pack); a skill whose part is verified keeps it
+  const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
+  const made = plugin ? plugin.packs : [answer as Pack];
+  const name = (p: Pack) => (p.part ? `${o.skill}'s tasks for ${p.part}` : o.skill);
   if (!o.wait) {
-    if (o.json) return ctx.json(p);
-    ctx.out(`Pack ${p.number} of ${o.skill} on project ${p.project} is ${p.status}: ${p.source === "repo" ? `importing ${p.meta?.dir ?? "the repo's pack"}` : "generated and checked in the cloud"}, budget ${usd(p.budgetUsd)}`);
-    if (p.webUrl) ctx.out(p.webUrl);
+    if (o.json) return ctx.json(answer);
+    for (const p of made) {
+      ctx.out(`Pack ${p.number} of ${name(p)} on project ${p.project} is ${p.status}: ${p.source === "repo" ? `importing ${p.meta?.dir ?? "the repo's pack"}` : "generated and checked in the cloud"}, budget ${usd(p.budgetUsd)}`);
+      if (p.webUrl && !plugin) ctx.out(p.webUrl);
+    }
+    for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: pack ${p.number} stays.`);
+    if (plugin && made[0]?.webUrl) ctx.out(made[0].webUrl);
     ctx.out(`Follow it: orcanaut pack show --skill ${o.skill}`);
     return;
   }
-  ctx.info(`Pack ${p.number} of ${o.skill} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
-  const final = await waitPack(ctx, org, p, minutes(o.timeout, 120) * 60_000, o.skill);
-  if (o.json) ctx.json(final);
-  else if (final.status === "ready") ctx.out(`Pack ${final.number} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
-  else ctx.out(`Pack ${final.number} ${final.status}${final.error ? `: ${final.error}` : ""}`);
-  return final.status === "ready" ? EXIT.ok : EXIT.infra;
+  const finals: Pack[] = [];
+  let code: number = EXIT.ok;
+  for (const p of made) {
+    ctx.info(`Pack ${p.number} of ${name(p)} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
+    const final = await waitPack(ctx, org, p, minutes(o.timeout, 120) * 60_000, o.skill);
+    finals.push(final);
+    if (!o.json) {
+      if (final.status === "ready") ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
+      else ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} ${final.status}${final.error ? `: ${final.error}` : ""}`);
+    }
+    if (final.status !== "ready") code = EXIT.infra;
+  }
+  if (o.json) ctx.json(plugin ? { ...plugin, packs: finals } : finals[0]);
+  else for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: pack ${p.number} stays.`);
+  return code;
 }
 
 /** Follows the pack until it is ready, failed or cancelled; prints progress to stderr. */
