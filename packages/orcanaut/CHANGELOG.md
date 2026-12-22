@@ -1,5 +1,19 @@
 # @orcanaut/cli
 
+## 0.6.0
+
+### Minor Changes
+
+- 4a72710: An eval of a project without gate rules is **NO GATE**, not PASS, FAIL or INCONCLUSIVE: `orcanaut eval --wait` prints the measured result, says how to set gate rules and exits 0. `--json` has `verdict.verdict: "no_gate"` and `gateRules: false`. `status` and `report` show it too, also for older evals that ran without rules. An eval that could not be measured still exits non-zero: 2 when it paused (its result is partial), 4 for an error, a cancel or an API failure.
+- 38b3d36: `orcanaut eval` on a plugin: the estimate lists the plugin's steps (each changed skill alone, then the whole plugin) and the tasks per skill, `--wait` prints each step's verdict, `orcanaut report` prints the plugin section (each step, each skill alone and in the whole plugin, routing), and `--limit` caps the tasks per skill.
+- d3786de: `pack generate` on a plugin: it lists the pack made for each skill and the verified parts kept. `--wait` follows each part.
+- 2816de0: Rules per version. `orcanaut push` says when a new version's rules may have changed (SKILL.md or a file it references differs) and prints the `orcanaut pack instructions … --version <n>` command for your agent; when the rule files did not change, the previous rule list carries over. `orcanaut pack instructions` gives the agent the rules Orcanaut stored for the base version, so it marks each rule same, changed (a new id) or new; `pack push` stores the list and refuses a mapping that leaves a rule out or reuses an id. The pack format's `rules` gain `change` and `from`. Needs the generation instructions v3 placeholder `previousRules`.
+
+### Patch Changes
+
+- e795645: `push --kind plugin` says what comes next (task sets, then `orcanaut eval`) instead of "not available yet"; the docs say plugin evals are open.
+- 943a656: `orcanaut pack validate`: a name that the skill uses only in its example code is now a warning that names it, not a failed task (`rulesCheck.warnings` in `--json`). The skill's wording, formats, tags and convention-made names still fail the task.
+
 ## 0.5.0
 
 ### Minor Changes
