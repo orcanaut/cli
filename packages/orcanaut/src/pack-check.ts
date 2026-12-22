@@ -5,12 +5,13 @@
 // in place of the solution, one of the rule's tests must fail and every other hidden test pass. The same rules Orcanaut
 // Cloud applies again in its sandbox after a push.
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
 import { BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, MAX_UNPACKED, tarGz, type SkillFile } from "./skill.js";
+import { isReportFile, REPORT_HOW_TO, testReport, withTestReport } from "./test-report.js";
 
 /** Every regular file of a pack folder (paths relative, with /). Links and special files are refused; dot folders (.git) left out. */
 export function readPackFolder(dir: string): SkillFile[] {
@@ -107,12 +108,12 @@ export function junitCases(junit: string): { name: string; failed: boolean }[] {
 
 /**
  * Check V4 for one rule, from the run with its rule-broken answer: at least one of the rule's test cases fails and every
- * other passes, read from the JUnit report (Orcanaut Cloud's rule). null when it holds, else why not.
+ * other passes, read from the test report, JUnit or TRX as JUnit (Orcanaut Cloud's rule). null when it holds, else why not.
  */
 export function ruleBrokenProblem(rule: { id: string; tests?: string[] }, code: number, junit: string | null, log: string): string | null {
   const file = `${RULE_BROKEN_DIR}/${rule.id}.patch`;
   if (code === 124) return `rule ${rule.id}: the tests with ${file} timed out, see ${log}`;
-  if (junit === null) return `rule ${rule.id}: the test command wrote no JUnit report to /logs/verifier/junit.xml, which check V4 needs to tell the rule's tests from the others, see ${log}`;
+  if (junit === null) return `rule ${rule.id}: the test command wrote no test report to /logs/verifier (JUnit junit.xml or TRX *.trx), which check V4 needs to tell the rule's tests from the others: ${REPORT_HOW_TO}; see ${log}`;
   const marks = ruleTestMarks(rule).map((m) => m.toLowerCase());
   const cases = junitCases(junit);
   const mine = cases.filter((c) => marks.some((m) => c.name.toLowerCase().includes(m)));
@@ -157,7 +158,8 @@ function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<
  * install, the task's tests copied in, the test command (with testArgs) must fail; the solution applied, the whole
  * suite must pass; then per rule (check V4) the worktree is reset, the tests copied in again, the rule-broken answer
  * applied, and the test command (with testArgs) runs once more: its JUnit report must show one of the rule's tests
- * failed and no other. JUnit is read from where the command writes it (/logs/verifier is replaced by a folder of the check).
+ * failed and no other. The report (junit.xml or *.trx) is read from where the command writes it (/logs/verifier is
+ * replaced by a folder of the check); a recognised runner gets its reporter added (withTestReport).
  */
 export async function checkTasks(packDir: string, check: PackFileCheck, o: CheckOptions): Promise<TaskOutcome[]> {
   const ids = check.tasks.filter((t) => !o.only || o.only.includes(t));
@@ -188,7 +190,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
         rmSync(junit, { recursive: true, force: true });
         mkdirSync(junit, { recursive: true });
         const code = await sh(cmd.replaceAll("/logs/verifier", junit), wt, join(logs, `${step}.log`), o.timeoutSec);
-        const xml = existsSync(join(junit, "junit.xml")) ? readFileSync(join(junit, "junit.xml"), "utf8") : null;
+        const xml = testReport(readdirSync(junit).filter(isReportFile).map((name) => ({ name, text: readFileSync(join(junit, name), "utf8") })));
         return { code, ok: passed(code, xml), xml };
       };
       if (o.install) {
@@ -197,14 +199,16 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
         if (!i.ok) { done("failed", `the install command fails at ${base.slice(0, 10)}, see ${join(logs, "install.log")}`); continue; }
       }
       cpSync(join(packDir, id, "tests"), wt, { recursive: true });
-      const hidden = args.length ? `${o.test} ${args.map(shellQuote).join(" ")}` : o.test;
+      // the reporter of a recognised runner (dotnet test → TRX, pytest, vitest, node --test → JUnit), before testArgs
+      const test = withTestReport(o.test);
+      const hidden = args.length ? `${test} ${args.map(shellQuote).join(" ")}` : test;
       const without = await run("without", hidden);
       if (without.code === 124) { done("failed", `the tests without the solution timed out after ${o.timeoutSec}s, see ${join(logs, "without.log")}`); continue; }
       if (without.code === 127) { done("failed", `the test command cannot run here (see ${join(logs, "without.log")})`); continue; }
       if (without.ok) { done("failed", `the hidden tests pass without the solution: they must fail at the starting commit, see ${join(logs, "without.log")}`); continue; }
       const apply = git(wt, ["apply", "--binary", "--whitespace=nowarn", resolve(packDir, id, "solution.patch")]);
       if (apply.status !== 0) { done("failed", `the reference solution does not apply at ${base.slice(0, 10)}: ${apply.stderr.trim().split("\n")[0]}`); continue; }
-      const withSol = await run("with", o.test);
+      const withSol = await run("with", test);
       if (withSol.code === 124) { done("failed", `the tests with the solution timed out after ${o.timeoutSec}s, see ${join(logs, "with.log")}`); continue; }
       if (!withSol.ok) { done("failed", `the test suite fails with the reference solution, see ${join(logs, "with.log")}`); continue; }
       // check V4: per rule, a clean copy of the commit with the hidden tests and the rule-broken answer in place of the solution

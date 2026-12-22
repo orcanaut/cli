@@ -110,7 +110,7 @@ was strict keep running without their unknown keys; the next save must remove th
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100). |
 | `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | Largest difference in the share of valid runs between the versions, in percentage points (0 to 100). |
 | `tests` | object |  | How the hidden tests run. |
-| `tests.command` | string |  | Runs the repository's tests and writes JUnit XML to /logs/verifier/junit.xml. Required before an eval or a pack can run. |
+| `tests.command` | string |  | Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run. |
 | `tests.install` | string |  | Installs the dependencies, once per sandbox before the tests. |
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command. |
 | `environment` | object |  | The sandbox the agent and the tests run in. |

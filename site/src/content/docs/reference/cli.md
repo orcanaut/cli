@@ -326,7 +326,7 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 | `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
 | `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 10) |
-| `--test-command <cmd>` | The test command (default: the project's `tests.command`); it must write JUnit to `/logs/verifier/junit.xml` |
+| `--test-command <cmd>` | The test command (default: the project's `tests.command`); its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
@@ -352,8 +352,9 @@ Orcanaut runs it again on push. Then, for every task, in a temporary git worktre
 touched): the install command, the task's hidden tests copied in, the test command (with the task's
 `testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
 **pass**; then, for each rule in the task's `rules` (check V4), the worktree is reset, the tests copied
-in again and `rule-broken/<rule>.patch` applied: the test command (with `testArgs`) must write a JUnit
-report in which at least one of the rule's tests fails and every other passes. A task without rules
+in again and `rule-broken/<rule>.patch` applied: the test command (with `testArgs`) must write a test
+report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is added to `dotnet test`, `pytest`,
+`vitest` and `node --test`, right after the runner) in which at least one of the rule's tests fails and every other passes. A task without rules
 fails. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
 commands come from the project's settings (`tests.command`, `tests.install`; the project of
 `pack.yaml`'s `repo`), or from `--test-command`. It also warns when a starting commit is not pushed
@@ -366,7 +367,7 @@ commands need fixing.
 |---|---|
 | `--skill <skill>` | Check that `pack.yaml` names this skill |
 | `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where a JUnit report is read |
+| `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
 | `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id) |

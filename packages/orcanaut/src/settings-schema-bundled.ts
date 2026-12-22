@@ -343,7 +343,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "command": {
           "title": "Test command",
-          "description": "Runs the repository's tests and writes JUnit XML to /logs/verifier/junit.xml. Required before an eval or a pack can run.",
+          "description": "Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run.",
           "type": "string",
           "minLength": 1
         },

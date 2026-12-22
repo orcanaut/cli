@@ -78,8 +78,11 @@ A task is **valid** when, at `baseCommit` with its tests copied in, the project'
 when set), and the whole suite passes once `solution.patch` is applied. The test command is the project's
 `tests.command` ([project settings](/cloud/settings/)). And for each rule, with `rule-broken/<rule>.patch` applied in
 place of the solution, the hidden tests run once more: at least one of the rule's tests must fail (they can see the
-rule) and every other one pass (the work's tests do not secretly check the rule). This needs a JUnit report: the test
-command writes it to `/logs/verifier/junit.xml`. A starting commit must be pushed to GitHub and have `AGENTS.md`
+rule) and every other one pass (the work's tests do not secretly check the rule). This is read from
+the test report: JUnit (`junit.xml`) or TRX (`*.trx`) in `/logs/verifier`. Orcanaut adds the reporter itself when
+`tests.command` runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly; for any other command
+(`npm test`, a script) make it write one there. Without a report every rule fails the check: the exit code alone
+cannot tell the rule's tests from the others. A starting commit must be pushed to GitHub and have `AGENTS.md`
 or `CLAUDE.md` at the top, which the agent reads.
 
 One way to make a task: check out the starting commit, write the change and its tests, then keep the tests in
