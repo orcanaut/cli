@@ -121,12 +121,23 @@ jobs:
       - run: pnpm build
       - run: pnpm lint
       - run: pnpm test
+      # The claims npm compares with the trusted publisher on npmjs.com (not the token itself)
+      - name: Show the OIDC claims
+        continue-on-error: true
+        run: |
+          token=$(curl -sfS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r .value)
+          TOKEN="$token" node -e '
+            const c = JSON.parse(Buffer.from(process.env.TOKEN.split(".")[1], "base64url"));
+            const { repository, repository_owner, workflow_ref, job_workflow_ref, environment, ref, event_name } = c;
+            console.log({ repository, repository_owner, workflow_ref, job_workflow_ref, environment, ref, event_name });'
       - name: npm publish (trusted publishing, OIDC)
         working-directory: packages/orcanaut
         run: |
           npm --version
-          # prepack builds the package again; npm adds provenance itself for a public repository
-          npm publish --access public --tag latest
+          # prepack builds the package again; npm adds provenance itself for a public repository.
+          # --loglevel verbose prints why an OIDC token exchange failed ("oidc" lines).
+          npm publish --access public --tag latest --loglevel verbose
       - name: Git tag @orcanaut/cli@${{ needs.select.outputs.version }}
         run: |
           tag="@orcanaut/cli@$VERSION"
