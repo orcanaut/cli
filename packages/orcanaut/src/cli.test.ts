@@ -1013,6 +1013,25 @@ test("pack generate: --regenerate is sent; pack_exists is exit 3; --wait follows
   assert.match(wait.out, /Pack 2 is ready: 2 tasks on commit abcdef1, SHA-256 cccccccccccc, \$1\.20 spent/);
 }));
 
+test("pack generate of a plugin: one pack per skill, the verified parts kept; --wait follows each", () => withApi(async (api) => {
+  const part = (id: string, number: number, partName: string, o: Record<string, unknown> = {}) => ({ ...PACK, id, number, part: partName, skill: "kit", status: "queued", budgetUsd: 2.5, current: false, commit: null, sha256: null, taskCount: null, ...o });
+  api.on("POST /v1/orgs/acme/skills/kit/packs", { status: 202, json: { kind: "plugin", packs: [part("pa", 2, "beta")], unchanged: [part("pk1", 1, "alpha", { status: "ready" })] } });
+  for (const id of ["pa"]) {
+    api.on(`GET /v1/orgs/acme/packs/${id}/events`, (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 1\nevent: done\ndata: ${JSON.stringify({ ...PACK, id, number: 2, part: "beta" })}\n\n`);
+    }).on(`GET /v1/orgs/acme/packs/${id}`, { json: { ...PACK, id, number: 2, part: "beta" } });
+  }
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["pack", "generate", "--skill", "kit"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Pack 2 of kit's tasks for beta on project shop is queued: generated and checked in the cloud, budget \$2\.50/);
+  assert.match(r.out, /Part alpha of kit is verified: pack 1 stays\./);
+  const w = await runCli(["pack", "generate", "--skill", "kit", "--wait"], { api, configDir: dir });
+  assert.equal(w.code, 0, w.err);
+  assert.match(w.out, /Pack 2 \(beta\) is ready: 2 tasks/);
+}));
+
 test("status: table of a skill's evals; --json", () => withApi(async (api) => {
   api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("limit"), "10");
