@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashFiles, listFiles, parseFrontmatter, readSkill, tarGz } from "./skill.js";
+import { hashFiles, listFiles, parseFrontmatter, readPlugin, readSkill, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
 
@@ -90,4 +90,36 @@ test("push respects .gitignore at any level and .orcanautignore, with negation",
   ]);
   assert.ok(s.ignored.includes("build/"));
   assert.ok(s.ignored.includes("docs/deep/secret.md"));
+});
+
+const md = (name: string) => `---\nname: ${name}\ndescription: ${name} things\n---\n`;
+const PLUGIN = {
+  ".claude-plugin/plugin.json": JSON.stringify({ name: "acme-tools" }),
+  "skills/migrations/SKILL.md": md("migrations"),
+  "skills/schema-docs/SKILL.md": md("schema-docs"),
+  "hooks/hooks.json": "{}",
+};
+
+test("readPlugin: a manifest, its name, and skills with descriptions; the manifest stays even when ignored", () => {
+  const dir = skillDir({ ...PLUGIN, ".gitignore": ".claude-plugin/\n" }, "acme-tools");
+  const p = readPlugin(dir);
+  assert.equal(p.name, "acme-tools");
+  assert.ok(p.files.some((f) => f.path === ".claude-plugin/plugin.json"));
+  assert.equal(readPlugin(dir, "other").name, "other");
+  assert.match(readPlugin(dir, "other").warnings[0]!, /differs from the name in \.claude-plugin\/plugin\.json/);
+  // a root plugin.json and skill folders the manifest adds
+  assert.equal(readPlugin(skillDir({ "plugin.json": JSON.stringify({ name: "x", skills: "./extra/" }), "extra/one/SKILL.md": md("one") })).name, "x");
+});
+
+test("readPlugin refuses what is not a plugin, with a message that says what to do", () => {
+  assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); to push a single skill, leave out --kind plugin/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "[1]", "skills/a/SKILL.md": md("a") })), /not a JSON object/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "agents/a.md": "x" })), /no skills/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "skills/a/SKILL.md": "---\nname: a\n---\n" })), /skills\/a\/SKILL\.md frontmatter has no description/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{}", "skills/a/SKILL.md": md("a") })), /has no name; add one or pass --name/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"Bad_Name\"}", "skills/a/SKILL.md": md("a") })), /Plugin name "Bad_Name" is not allowed/);
+});
+
+test("readSkill on a plugin folder points to --kind plugin", () => {
+  assert.throws(() => readSkill(skillDir(PLUGIN)), /no SKILL\.md at the top, but a plugin manifest \(\.claude-plugin\/plugin\.json\); to push a plugin, add --kind plugin/);
 });

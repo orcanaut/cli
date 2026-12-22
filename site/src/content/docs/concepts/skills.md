@@ -28,6 +28,14 @@ What push uploads and what it leaves out is in [Security and data](/security/#wh
 
 A push never starts an eval.
 
+## Plugins
+
+A **plugin** bundles several skills, and can also carry subagents, commands, hooks and MCP servers.
+Push one with `orcanaut push <folder> --kind plugin`: the folder needs a manifest
+(`.claude-plugin/plugin.json`) and at least one skill under `skills/<name>/SKILL.md`. Orcanaut checks
+the folder against the kind you declared before storing it, refuses one that is the other kind, and
+lists what it found. A name keeps its kind. Evals and task packs for plugins are not available yet.
+
 ## Skills and projects
 
 A skill's name is unique in the organization. A skill belongs to **at most one project**, and its

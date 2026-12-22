@@ -6,13 +6,28 @@ import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table } from "../format.js";
-import { MAX_COMPRESSED, readSkill, tarGz } from "../skill.js";
-import type { PushResult, Skill, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import { MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
+import type { PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
-export interface PushOptions { name?: string; project?: string; json?: boolean }
+export interface PushOptions { name?: string; project?: string; kind?: string; json?: boolean }
+
+
+/** The parts the API found in a plugin, one per line. */
+function contentsLines(c: SkillContents): string[] {
+  const names = (xs: string[]) => xs.join(", ");
+  const lines = [`Plugin manifest: ${c.manifest ?? "-"}`, `Skills (${c.skills.length}): ${names(c.skills.map((k) => k.name ?? k.path))}`];
+  if (c.agents.length) lines.push(`Agents (${c.agents.length}): ${names(c.agents)}`);
+  if (c.commands.length) lines.push(`Commands (${c.commands.length}): ${names(c.commands)}`);
+  if (c.hooks.length) lines.push(`Hooks: ${names(c.hooks)}`);
+  if (c.mcpServers.length) lines.push(`MCP servers (${c.mcpServers.length}): ${names(c.mcpServers)}`);
+  if (c.other.length) lines.push(`Other parts: ${names(c.other)}`);
+  return lines;
+}
 
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
-  const s = readSkill(resolve(ctx.deps.cwd, dir), o.name);
+  const kind = (o.kind ?? "skill") as UploadKind;
+  if (!UPLOAD_KINDS.includes(kind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
+  const s = kind === "plugin" ? readPlugin(resolve(ctx.deps.cwd, dir), o.name) : readSkill(resolve(ctx.deps.cwd, dir), o.name);
   for (const w of s.warnings) ctx.info(`warning: ${w}`);
   if (s.ignored.length) {
     const shown = s.ignored.slice(0, 10).join(", ");
@@ -25,8 +40,10 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion }>("POST", `${base}/versions/precheck`, { body: { sha256: s.sha256 } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version };
+    // `kind` only for a plugin, so a skill push works with an API from before the kind existed
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null }>("POST", `${base}/versions/precheck`,
+      { body: { sha256: s.sha256, ...(kind === "plugin" ? { kind } : {}) } });
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents };
   }
   if (!result) {
     const gz = tarGz(s.files);
@@ -39,6 +56,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
         "idempotency-key": randomUUID(),
         "x-content-sha256": s.sha256,
         "x-source": "cli-push",
+        "x-kind": kind,
         ...(o.project ? { "x-assign-project": o.project } : {}),
       },
     });
@@ -59,8 +77,13 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
 
   if (o.json) return ctx.json({ ...result, skill, ignored: s.ignored });
   const v = result.version;
-  if (result.status === "unchanged") ctx.out(`unchanged, ${s.name} v${v.version}`);
-  else ctx.out(`new version: ${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
+  const what = kind === "plugin" ? "plugin " : "";
+  if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
+  else ctx.out(`new version: ${what}${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
+  if (kind === "plugin") {
+    if (result.contents) for (const l of contentsLines(result.contents)) ctx.out(l);
+    ctx.out("Evals for plugins are not available yet; the plugin is stored and listed.");
+  }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
 }

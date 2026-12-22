@@ -87,8 +87,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project (without a file)")
     .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
-  run(program.command("push <folder>").description("upload a skill folder as a new version (never starts an eval)")
-    .option("--name <name>", "skill name (default: name in SKILL.md)")
+  run(program.command("push <folder>").description("upload a skill or plugin folder as a new version (never starts an eval)")
+    .option("--kind <kind>", "what the folder is: skill (SKILL.md at the top) or plugin (a manifest and its skills); default skill")
+    .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
     .option("--project <name>", "assign the skill to this project in the same request (without it, a new skill goes to the organization's default project)"), push, { json: true });
 
   const skill = program.command("skill").description("skills of the organization");

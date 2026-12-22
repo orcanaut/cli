@@ -43,6 +43,8 @@ Every error has the same shape:
 | 409 | `repo_required` | The project has no repository yet |
 | 409 | `repo_unavailable` | The GitHub App cannot read the project's repository |
 | 409 | `connection_lost` | The project's GitHub connection was removed |
+| 409 | `kind_conflict` | The name is a skill and the upload a plugin, or the other way; `details.kind` has the stored kind. Push it under another name |
+| 409 | `plugin_not_supported` | The skill is a plugin; evals and task packs for plugins are not available yet. Nothing was started or charged |
 | 409 | `skill_not_assigned` | The skill has no project and there is no default project |
 | 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
 | 409 | `pack_in_progress` | A pack for the skill is being made |
@@ -54,6 +56,7 @@ Every error has the same shape:
 | 422 | `pack_budget_too_small` | The pack's budget is below the minimum ($1, or $2 for an eval that makes the pack); `details.minUsd` has it |
 | 422 | `settings_invalid` | The project settings are invalid: the message names the first problem (an unknown key with the closest valid one, e.g. `tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one (`path`, `message`, `suggestion`). See the [project settings reference](/reference/project-settings/) |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
+| 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |
 | 426 | `client_too_old` | The CLI is too old; `details` has the minimum version |
 | 428 | `precondition_required` | Saving settings needs `If-Match` with the version you read |
