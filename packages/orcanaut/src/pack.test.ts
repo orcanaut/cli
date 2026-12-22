@@ -319,6 +319,30 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
   } finally { await api.stop(); }
 });
 
+test("pack instructions v3: the base version's stored rules go into previousRules, with the ids not to use again", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo } = fixture();
+    skillApi(api, { kind: "skill" });
+    const v3 = { ...INSTRUCTIONS, version: "3", prompts: { agent: { ...INSTRUCTIONS.prompts.agent, text: `${INSTRUCTIONS.prompts.agent.text}PREVIOUS\n{{previousRules}}\n`, vars: [...INSTRUCTIONS.prompts.agent.vars, "previousRules"] } } };
+    api.on("GET /v1/generation-instructions", { json: v3 });
+    const cfg = signedIn(api.url);
+    const deps = { gitRepo: () => "acme/math" };
+    // no base: every rule is new
+    const first = await runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
+    assert.equal(first.code, 0, first.err);
+    assert.match((JSON.parse(first.out) as { document: string }).document, /PREVIOUS\nNone: no version before v2 has a stored rule list\. Every rule is new/);
+    // v2 is mapped onto v1's stored list
+    api.on("GET /v1/orgs/acme/skills/shell-math/versions/latest", { json: { skill: "shell-math", version: 2, sha256: "a".repeat(64), contents: null, rules: { status: "missing", base: 1, topUp: true } } })
+      .on("GET /v1/orgs/acme/skills/shell-math/versions/1/rules", { json: { skill: "shell-math", version: 1, status: "stored", base: null, topUp: false, storedAt: "2026-12-23T00:00:00Z",
+        rules: [{ id: "R1", text: "NaN for a word", testable: "yes", change: "new" }, { id: "R3", text: "exit 2 on bad input", change: "changed", from: "R2" }], removed: [{ id: "R4" }] } });
+    const r = await runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
+    assert.equal(r.code, 0, r.err);
+    const doc = (JSON.parse(r.out) as { document: string }).document;
+    assert.match(doc, /Base version: v1 \(stored from its pack\)\. Its rules:\n- R1 \[testable: yes\]: NaN for a word\n- R3: exit 2 on bad input\nRemoved before v1 \(ids not to use again\): R4\nMap every rule of v2 onto these/);
+  } finally { await api.stop(); }
+});
+
 test("pack instructions --bootstrap prints a SKILL.md for Claude Code or an AGENTS.md section for Codex, offline", async () => {
   const api = await new FakeApi().start();
   try {

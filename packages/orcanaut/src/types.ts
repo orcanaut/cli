@@ -34,7 +34,19 @@ export interface Project {
 /** GET/PUT …/projects/:project/settings: the settings document (free-form keys) with its version. */
 export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
 
-export interface SkillVersion { skill: string; version: number; sha256: string; parent: number | null; author?: string; createdAt: string }
+/**
+ * Whether a version has a rule list (`VersionRules`): stored from a pack, inherited from its parent (the rule files did
+ * not change), or missing; topUp: missing while an earlier version has a list. Older APIs do not send it.
+ */
+export interface VersionRulesStatus { status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
+export interface SkillVersion { skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
+/** A rule of a version, with how it relates to the base version's rules. */
+export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; change: "same" | "changed" | "new"; from?: string }
+/** GET …/versions/:version/rules */
+export interface VersionRules extends VersionRulesStatus {
+  skill: string; version: number; packId?: string; inheritedFrom?: number; storedAt: string | null;
+  rules: VersionRule[] | null; removed: { id: string; skill?: string }[] | null;
+}
 export interface Skill { name: string; kind: string; project: string | null; latestVersion: SkillVersion | null }
 export interface SkillFiles { skill: string; version: number; sha256: string; files: { path: string; size: number; binary: boolean }[] }
 /** `content` is null for a binary file or one over 512 KB (`omitted` says which). */

@@ -15,7 +15,7 @@ import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
 import { originRepo } from "./git.js";
 import { BOUNDARY_PART, PACK_FILE, PACK_FORMAT_VERSION } from "./pack-format.js";
-import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion } from "./types.js";
+import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion, VersionRules } from "./types.js";
 
 /** What GET /v1/generation-instructions answers (the fields the CLI reads). */
 export interface GenerationInstructions {
@@ -79,6 +79,20 @@ export function existingPack(dir: string): { text: string; manifest?: Record<str
   } else for (const t of folders("")) if (existsSync(join(dir, t, "task.yaml"))) taskLine(t);
   lines.push(tasks.length ? `Tasks:\n${tasks.join("\n")}` : "No tasks yet.");
   return { text: lines.join("\n"), manifest };
+}
+
+/**
+ * The rules Orcanaut stored for the base version (the nearest earlier version with a list), for the agent to map this
+ * version's rules onto: each rule with its id, and the ids already used, so a changed or new rule gets a fresh one.
+ */
+export function previousRulesText(version: number, base: VersionRules | null): string {
+  if (!base || !base.rules) return `None: no version before v${version} has a stored rule list. Every rule is new: number them R1, R2, … and leave \`change\` out.`;
+  const name = (r: { id: string; skill?: string }) => `${r.id}${r.skill ? ` (${r.skill})` : ""}`;
+  const lines = [`Base version: v${base.version} (${base.status === "inherited" ? `inherited from v${base.inheritedFrom ?? "?"}` : "stored from its pack"}). Its rules:`];
+  for (const r of base.rules) lines.push(`- ${name(r)}${r.testable ? ` [testable: ${r.testable}]` : ""}: ${r.text ?? ""}`);
+  if (base.removed?.length) lines.push(`Removed before v${base.version} (ids not to use again): ${base.removed.map(name).join(", ")}`);
+  lines.push(`Map every rule of v${version} onto these: change same (same id), changed (a new id, from: the old id) or new (a new id); list each of them v${version} no longer has as { id, removed: true }.`);
+  return lines.join("\n");
 }
 
 export interface InstructionsOptions {
@@ -159,6 +173,9 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   // pack.yaml: written now, the rules and tasks the agent writes are kept
   const packDir = resolve(ctx.deps.cwd, o.out ?? join(root, packFolder(kind, name)));
   const existing = existingPack(packDir);
+  // the base version's stored rules (an older API sends no rules status: none)
+  const baseN = version.rules?.base ?? null;
+  const baseRules = baseN === null ? null : await api.request<VersionRules>("GET", `/v1/orgs/${seg(org)}/skills/${seg(name)}/versions/${baseN}/rules`);
   const skills = kind === "plugin" ? pluginSkills(version.contents) : [];
   if (kind === "plugin" && !skills.length) throw new ExitError(EXIT.config, `${name} v${version.version} holds no skills, so a plugin's pack has no parts`);
   const parts = kind === "plugin" ? [...skills.map((s) => s.name), BOUNDARY_PART] : undefined;
@@ -182,6 +199,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
     : `The pack has one part: every task goes into \`${packDir}/<task-id>/\`.`;
   const text = renderPrompt(doc, {
     kind, name, skillVersion: String(version.version), skillDir, skills: skillsText, parts: partsText, existing: existing.text,
+    previousRules: previousRulesText(version.version, baseRules),
     repo: slug, head, install: install ?? "none", test: test!, target: String(target), packDir,
   });
   say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}); pack.yaml written to ${packDir}. Give the text below to your coding agent; it runs on your machine and subscription: no credits`);

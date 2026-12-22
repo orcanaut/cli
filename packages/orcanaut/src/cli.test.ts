@@ -406,6 +406,22 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
   assert.match(r.out, /Project: shop/);
 }));
 
+test("push: a new version whose rules may have changed asks for a top-up and prints the command; unchanged rule files carry the list over", () => withApi(async (api) => {
+  let rules: Record<string, unknown> = { status: "missing", base: 2, topUp: true };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(3, 2), rules } } }))
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /The rules may have changed since v2 \(SKILL\.md or a file it references differs\), so the task set needs a top-up/);
+  assert.match(r.out, /Give your coding agent the output of: orcanaut pack instructions db-migrations --kind skill --version 3/);
+  assert.match(r.out, /If the rules turn out the same, pushing the pack with every rule marked same clears this without new tasks/);
+  rules = { status: "inherited", base: 2, topUp: false };
+  const same = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
+  assert.match(same.out, /Rules: the rule files are v2's, so v2's rule list carries over/);
+  assert.doesNotMatch(same.out, /top-up:/);
+}));
+
 test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
   let tar = "";
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })

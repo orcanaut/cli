@@ -6,6 +6,11 @@
 import { parse, stringify } from "yaml";
 
 export const PACK_FORMAT_VERSION = 1;
+/** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
+const NO_RULES = "rules: required: list the skill's rules this task checks ({ id: R1, text: … }) and add rule-broken/<id>.patch for each "
+  + "(the reference solution with that one rule broken). A pack written before the per-rule check (V4) has none: regenerate it "
+  + "(orcanaut pack instructions) or add them by hand";
+
 export const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
 
 /** Most tasks a pushed pack may hold. */
@@ -78,6 +83,11 @@ export const PACK_SCHEMA = {
               id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" }, testable: { type: "string" },
               skill: { type: "string", description: "A plugin's pack: the skill of the plugin the rule is from" },
               removed: { type: "boolean", description: "The rule is no longer in the version the pack was last written against; its tasks stay" },
+              change: {
+                enum: ["same", "changed", "new"],
+                description: "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push",
+              },
+              from: { type: "string", pattern: RULE_ID_PATTERN, description: "change: changed: the base version's rule this one replaces" },
             },
           },
         },
@@ -286,7 +296,7 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     if (!has(TASK_FILES.spec)) { errors.push(`${id}/: not a task folder (no task.yaml)`); continue; }
     const y = yamlOf(`${id}/${TASK_FILES.spec}`);
     if (y !== undefined) {
-      errors.push(...schemaProblems(PACK_SCHEMA.$defs.task as unknown as Schema, y).map((p) => `${id}/task.yaml: ${p}`));
+      errors.push(...schemaProblems(PACK_SCHEMA.$defs.task as unknown as Schema, y).map((p) => `${id}/task.yaml: ${p === "rules: required" ? NO_RULES : p}`));
       if (y && typeof y === "object" && !Array.isArray(y)) {
         specs[id] = y as Record<string, unknown>;
         if (typeof specs[id]!.id === "string" && specs[id]!.id !== id) errors.push(`${id}/task.yaml: id is ${String(specs[id]!.id)}, but the folder is ${id} (they must be the same)`);
