@@ -89,7 +89,13 @@ const formatProblems = (errors: string[]) => `The pack does not match the format
 const repoHas = (repo: string, commit: string, text: string) =>
   spawnSync("git", ["grep", "-q", "-F", "-e", text, commit, "--", ".", ":(exclude).orcanaut"], { cwd: repo, stdio: "ignore" }).status === 0;
 
-export interface RulesCheckResult { status: "checked" | "skipped"; reason?: string; leaks: Record<string, LeakHit[]> }
+export interface RulesCheckResult {
+  status: "checked" | "skipped"; reason?: string;
+  /** per task, what refuses its instruction */
+  leaks: Record<string, LeakHit[]>;
+  /** per task, names of the skill's example code its instruction uses: a warning, never a refusal */
+  warnings: Record<string, LeakHit[]>;
+}
 
 /**
  * The rule-text match (no tokens, no credits): every instruction against the uploaded version's text (POST
@@ -98,26 +104,31 @@ export interface RulesCheckResult { status: "checked" | "skipped"; reason?: stri
  */
 export async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string }[], repo: string | null): Promise<RulesCheckResult> {
   const leaks: Record<string, LeakHit[]> = {};
-  if (!tasks.length) return { status: "checked", leaks };
+  const warnings: Record<string, LeakHit[]> = {};
+  if (!tasks.length) return { status: "checked", leaks, warnings };
   let answers: Record<string, LeakHit[]> = {};
+  let warned: Record<string, LeakHit[]> = {};
   try {
     const org = await ctx.org();
     const skill = String(manifest.skill);
     for (let i = 0; i < tasks.length; i += 200) {
       const chunk = tasks.slice(i, i + 200);
-      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]> }>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
+      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]>; warnings?: Record<string, LeakHit[]> }>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
         body: { kind: manifest.kind ?? "skill", ...(typeof manifest.skillVersion === "number" ? { version: manifest.skillVersion } : {}), instructions: Object.fromEntries(chunk.map((t) => [t.key, t.instruction])) },
       });
       answers = { ...answers, ...r.tasks };
+      warned = { ...warned, ...(r.warnings ?? {}) };
     }
   } catch (e) {
-    return { status: "skipped", reason: (e as Error).message, leaks };
+    return { status: "skipped", reason: (e as Error).message, leaks, warnings };
   }
   for (const t of tasks) {
     const hits = (answers[t.key] ?? []).filter((h) => !((h.kind === "token" || h.kind === "format") && repo && repoHas(repo, t.commit, h.text)));
     if (hits.length) leaks[t.key] = hits;
+    const names = (warned[t.key] ?? []).filter((h) => !(repo && repoHas(repo, t.commit, h.text)));
+    if (names.length) warnings[t.key] = names;
   }
-  return { status: "checked", leaks };
+  return { status: "checked", leaks, warnings };
 }
 
 const leakReason = (hits: LeakHit[]) =>
@@ -147,7 +158,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
 
   // the rule-text match: no tokens, no credits
-  let rules: RulesCheckResult = { status: "skipped", reason: "--no-rules-check", leaks: {} };
+  let rules: RulesCheckResult = { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} };
   if (o.rulesCheck !== false) {
     rules = await rulesCheck(ctx, manifest, chosen.map((t) => ({
       key: t.key, instruction: readFileSync(join(t.part.dir, t.id, "instruction.md"), "utf8"), commit: String(t.part.check.specs[t.id]?.baseCommit),
@@ -156,10 +167,13 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     else {
       const n = Object.keys(rules.leaks).length;
       say(`Rules check: ${plural(chosen.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
+      for (const [key, hits] of Object.entries(rules.warnings)) {
+        ctx.info(`warning: ${key}: the instruction uses ${hits.map((h) => h.text).join(", ")} from the ${pack.kind}'s example code; fine when the task asks to build it, not when it hands the agent a rule`);
+      }
     }
   }
   const leaked = (key: string) => rules.leaks[key];
-  const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks };
+  const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings };
 
   if (o.run === false) {
     const failed = chosen.filter((t) => leaked(t.key)).map((t) => ({ id: t.key, status: "failed" as const, reason: leakReason(leaked(t.key)!), seconds: 0, logs: "" }));

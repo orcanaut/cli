@@ -200,4 +200,5 @@ export interface SkillPack { project: string; current: Pack | null; inProgress: 
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
 
 /** One hit of the rules check (POST …/rules-check): what of the skill's text an instruction contains, and where it is from. */
-export interface LeakHit { kind: "name" | "token" | "format" | "phrase"; text: string; from: string }
+/** A rules check hit: name, token, format and phrase refuse; example (a name of the skill's example code) only warns. */
+export interface LeakHit { kind: "name" | "token" | "format" | "phrase" | "example"; text: string; from: string }
