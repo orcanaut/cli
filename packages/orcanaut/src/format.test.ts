@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, reportText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, reportText, timeSplitText } from "./format.js";
+import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
   const time = { setupMs: 25_000, agentMs: 400_000, modelMs: 60_000, toolMs: 330_000, testsMs: 45_000 };
@@ -34,4 +35,22 @@ test("report text: the AI review, the other arm named without skill when there w
     ["AI review (blind comparison, advisory)", "  The AI review is turned off in the project settings (review)."]);
   assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } } }).slice(1), ["AI review (blind comparison, advisory)", "  This eval has no AI review."]);
   assert.deepEqual(aiReviewText({ versions: {} }), []);
+});
+
+test("a plugin's eval: the estimate lists the steps and the tasks per skill; the result each step's verdict; the report the plugin section", () => {
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done",
+    estimateUsd: 3, budgetUsd: 10, createdAt: "", verdict: { verdict: "inconclusive", reasons: ["Skill kit:beta alone did not pass its gate"], exitCode: 2 },
+    summary: { steps: [{ id: "skill-beta", verdict: "fail" }, { id: "whole", verdict: "pass" }] },
+    plugin: { skills: [{ name: "alpha", changed: false }, { name: "beta", changed: true }], tasksPerSkill: 4, steps: [{ id: "skill-beta", tasks: 4 }, { id: "whole", tasks: 9 }] },
+    estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, packUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
+  assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)"));
+  assert.ok(evalResult(e).includes("Steps: beta alone FAIL, the whole plugin PASS"));
+  const text = reportText({ verdict: { decision: { verdict: "inconclusive", reasons: [] } }, plugin: { name: "kit",
+    steps: [{ id: "skill-beta", verdict: "fail", successDelta: { value: -0.25, ciLow: -0.6, ciHigh: 0.1, n: 4 } }, { id: "whole", verdict: "pass", successDelta: null }],
+    skills: [{ name: "kit:beta", changed: true, alone: { verdict: "fail" }, inWhole: { successDelta: { value: 0, ciLow: -0.2, ciHigh: 0.2, n: 4 } }, used: { ownTasks: 3, ownTotal: 4, otherTasks: 1 } },
+      { name: "kit:alpha", changed: false, inWhole: { successDelta: null } }] } });
+  assert.ok(text.includes("Plugin kit"));
+  assert.ok(text.some((l) => /^ {2}beta alone: FAIL, success -25\.0 points/.test(l)));
+  assert.ok(text.some((l) => /^ {2}kit:beta \(changed\): alone FAIL; in the whole plugin on its tasks \+0\.0 points.*; used on 3 of its 4 tasks and 1 other tasks$/.test(l)), text.join("\n"));
+  assert.ok(text.includes("  kit:alpha: alone not run; in the whole plugin on its tasks n/a"));
 });

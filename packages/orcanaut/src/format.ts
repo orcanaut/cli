@@ -103,9 +103,21 @@ export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
   const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  out.push(...pluginStepsLines(e));
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
   return out;
+}
+
+/** A step of a plugin's eval as people read it: "beta alone", "the whole plugin". */
+export const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.startsWith("skill-") ? `${id.slice(6)} alone` : id);
+
+/** A plugin's eval: its steps with their tasks, and the tasks per skill it runs. */
+export function pluginStepsLines(e: Pick<Eval, "plugin">): string[] {
+  const p = e.plugin;
+  if (!p?.steps?.length) return [];
+  const cap = p.tasksPerSkill === null ? "every task of each skill" : `at most ${p.tasksPerSkill} ${p.tasksPerSkill === 1 ? "task" : "tasks"} per skill (the first ids alphabetically)`;
+  return [`Steps: ${p.steps.map((s) => `${stepName(s.id)} (${s.tasks} ${s.tasks === 1 ? "task" : "tasks"})`).join(", then ")}; ${cap}`];
 }
 
 /** A verdict word as it is shown: `pass` is PASS, `no_gate` is NO GATE. */
@@ -118,6 +130,8 @@ export function evalResult(e: Eval): string[] {
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
+    const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
+    if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
     if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused") {
     out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; ${e.gateRules === false ? "the result is partial" : "the verdict is INCONCLUSIVE"} until it is resumed.`);
@@ -187,10 +201,34 @@ export function reportText(report: unknown): string[] {
       out.push(`  ${label}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
     }
   }
+  out.push(...pluginReportText(r));
   out.push(...timeSplitText(r));
   out.push(...aiReviewText(r));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
+  return out;
+}
+
+/** A plugin eval's report: each step's verdict, and each skill alone and in the whole plugin on its own tasks. */
+function pluginReportText(r: Record<string, unknown>): string[] {
+  const p = obj(r.plugin);
+  if (!p) return [];
+  const out = ["", `Plugin ${String(p.name ?? "")}`.trim()];
+  const change = (e: unknown) => {
+    const x = obj(e) as Estimate | undefined;
+    return x && typeof x.value === "number" ? `${x.value >= 0 ? "+" : ""}${(x.value * 100).toFixed(1)} points${interval(x, (n) => (n * 100).toFixed(1))}` : "n/a";
+  };
+  for (const s of Array.isArray(p.steps) ? p.steps : []) {
+    const st = obj(s) ?? {};
+    out.push(`  ${stepName(String(st.id))}: ${verdictText(String(st.verdict ?? "-"))}, success ${change(st.successDelta)}`);
+  }
+  for (const s of Array.isArray(p.skills) ? p.skills : []) {
+    const sk = obj(s) ?? {};
+    const alone = obj(sk.alone);
+    const used = obj(sk.used);
+    out.push(`  ${String(sk.name)}${sk.changed ? " (changed)" : ""}: alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`
+      + (used ? `; used on ${String(used.ownTasks)} of its ${String(used.ownTotal)} tasks and ${String(used.otherTasks)} other tasks` : ""));
+  }
   return out;
 }
 

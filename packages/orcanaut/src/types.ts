@@ -104,6 +104,13 @@ export interface Eval {
   progress?: Progress;
   /** The five phases (null for evals from before phases). */
   phases?: EvalPhase[] | null;
+  /** skill or plugin (an API from before plugin evals: absent, a skill) */
+  kind?: "skill" | "plugin";
+  /**
+   * A plugin's eval: its skills (changed against the baseline), the tasks per skill it runs (null: all) and its steps:
+   * each changed skill alone (`skill-<name>`), then the whole plugin (`whole`), with their tasks.
+   */
+  plugin?: { skills: { name: string; changed: boolean }[]; tasksPerSkill: number | null; steps: { id: string; tasks: number }[]; parts?: { part: string; number: number }[] } | null;
   estimateUsd: number | null;
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;

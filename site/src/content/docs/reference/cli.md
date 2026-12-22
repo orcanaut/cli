@@ -424,6 +424,22 @@ Estimate: $7.20 for 48 runs (8 tasks x 3 runs x 2 versions) at about $0.15 a run
 Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget.
 ```
 
+**A plugin** (pushed with `--kind plugin`) is evaluated in steps once plugin evals are open in
+Orcanaut Cloud: each changed skill alone (the plugin with only that skill), then always the whole
+plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
+tasks come from the plugin's pushed pack, one part per skill. On the Developer plan each step runs
+at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
+`--limit` lowers that number per skill. The estimate lists the steps, and an eval whose estimate
+does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
+how many tasks per skill would fit. The whole plugin decides the verdict; a skill that fails alone
+holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks, and
+the reasons name the skill. With `--wait` the result lists each step's verdict.
+
+```text
+Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)
+Steps: beta alone FAIL, the whole plugin PASS
+```
+
 If the LLM budget runs out while the agents run, the eval **pauses**: the finished runs are kept,
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
@@ -456,7 +472,7 @@ the report.
 |---|---|
 | `--version <vN>` | The version under test (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all) |
-| `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better |
+| `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
