@@ -42,11 +42,25 @@ plugin. Orcanaut stores each part as a pack of its own; a part you did not chang
 
 ## A new version
 
-The pack belongs to the skill, not to one version. After you upload a new version, run `orcanaut pack instructions`
-again: the document lists the rules and tasks the pack holds, and the agent compares them with the new version. Tasks
-of unchanged rules stay as they are, tasks of changed rules are written again, new rules get tasks, and a rule the
-version dropped is marked `removed: true` in `pack.yaml`. Every task the agent writes records the version it was
-written against (`skillVersion` in `task.yaml`).
+The pack belongs to the skill, not to one version, and each rule keeps its identity across versions. When you upload a
+new version whose `SKILL.md` (or a file it references) changed, `orcanaut push` says the task set needs a top-up and
+prints the command to give your agent. When only other files changed, the previous version's rule list carries over
+and nothing is needed.
+
+Run `orcanaut pack instructions` for the new version. The document lists the rules Orcanaut stored for the base
+version (the nearest earlier version with a rule list), and the agent marks each rule of the new version in
+`pack.yaml`:
+
+- `change: same`: it says what the base's rule with the same id says. Its tasks stay as they are.
+- `change: changed` with `from: R3`: it asks for something else now. It gets a new id, and new tasks.
+- `change: new`: a new rule, with a new id and tasks.
+- `{ id: R5, removed: true }`: a rule of the base the new version no longer has. Its tasks stay.
+
+An id is never given to another rule. Check the mapping the agent reports and correct `pack.yaml` if needed:
+`orcanaut pack push` stores it for the version, and refuses a mapping that leaves a base rule out, counts it twice or
+reuses an id, saying how to fix it. When every rule turns out the same, the agent writes no tasks, and pushing the pack
+stores the mapping. Every task the agent writes records the version it was written against (`skillVersion` in
+`task.yaml`).
 
 ## Teach your agent once
 

@@ -161,6 +161,19 @@
               "removed": {
                 "type": "boolean",
                 "description": "The rule is no longer in the version the pack was last written against; its tasks stay"
+              },
+              "change": {
+                "enum": [
+                  "same",
+                  "changed",
+                  "new"
+                ],
+                "description": "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$",
+                "description": "change: changed: the base version's rule this one replaces"
               }
             }
           }

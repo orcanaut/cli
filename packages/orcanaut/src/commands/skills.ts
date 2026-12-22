@@ -81,6 +81,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   const what = kind === "plugin" ? "plugin " : "";
   if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
   else ctx.out(`new version: ${what}${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
+  for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents)) ctx.out(l);
     ctx.out("Evals for plugins are not available yet; the plugin is stored and listed.");
@@ -163,3 +164,20 @@ export async function skillDiff(ctx: Ctx, name: string, a: string, b: string, o:
 }
 
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/**
+ * What a new version means for the task set: its rules may have changed (SKILL.md or a file it names differs from the
+ * parent, and an earlier version has a rule list), so the agent tops the pack up; or the rule files are the parent's,
+ * so the parent's list carries over.
+ */
+export function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
+  const r = v.rules;
+  if (!r) return [];
+  if (r.status === "inherited") return [`Rules: the rule files are v${r.base}'s, so v${r.base}'s rule list carries over (every rule the same); the task set needs no top-up.`];
+  if (!r.topUp) return [];
+  return [
+    `The rules may have changed since v${r.base} (SKILL.md or a file it references differs), so the task set needs a top-up: tasks for new and changed rules.`,
+    `Give your coding agent the output of: orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`,
+    "If the rules turn out the same, pushing the pack with every rule marked same clears this without new tasks.",
+  ];
+}

@@ -194,6 +194,11 @@ and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` 
 project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push never
 starts an eval.
 
+A new version whose `SKILL.md`, or a file it references, differs from its parent's, while an earlier version has a
+rule list stored with its pack: push says the rules may have changed, so the task set needs a top-up, and prints the
+`orcanaut pack instructions <name> --kind <kind> --version <n>` command to give your coding agent. When the rule files
+are the parent's, the parent's rule list carries over and push says so.
+
 | Option | Meaning |
 |---|---|
 | `--kind <kind>` | Required: `skill` or `plugin` |
@@ -309,9 +314,12 @@ Run it in your checkout of the project's repository. The CLI checks that `name` 
 reads the project's test command and pack size from its settings, fetches Orcanaut's generation
 instructions (free on every plan; you need to be signed in and online), and writes `pack.yaml` to
 the pack folder, `.orcanaut/packs/<kind>/<name>` by default. Rules and tasks the pack already holds
-are kept: the document lists them, so for a new version the agent writes tasks only for new and
-changed rules, marks rules the version dropped `removed: true`, and sets `skillVersion` in every
-task it writes. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
+are kept: the document lists them, and also the rules Orcanaut stored for the base version (the
+nearest earlier version with a rule list). For a new version the agent marks each rule `change: same`,
+`changed` (a new id, with `from:` the old one) or `new`, lists rules the version dropped as
+`removed: true`, writes tasks only for new and changed rules, and sets `skillVersion` in every task it
+writes. [`pack push`](#orcanaut-pack-push-dir) stores the version's rule list and refuses a mapping
+that leaves a base rule out, counts it twice or reuses an id. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
 The document then tells the agent to build every task in a temporary git worktree (your working
