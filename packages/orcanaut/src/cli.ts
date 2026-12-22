@@ -109,11 +109,23 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
   run(pack.command("show").description("the skill's current pack: its tasks, the commit it was made on, when; and one being made")
     .requiredOption("--skill <skill>", "skill"), packShow, { json: true });
-  run(pack.command("generate").description("make a pack in the cloud (the first eval does this on its own)")
+  run(pack.command("generate").description("make a pack in the cloud (the first eval does this on its own), or with --local on this machine with your own agent (no credits)")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
     .option("--wait", "follow progress until the pack is ready")
-    .option("--timeout <minutes>", "how long --wait waits", "120"), packGenerate, { json: true });
+    .option("--timeout <minutes>", "how long --wait waits; with --local, how long one test command may run (default 15)")
+    .option("--local", "generate and validate the pack on this machine, in a temporary worktree of your checkout, with your own agent (Claude Code); no credits")
+    .option("--skill-dir <path>", "--local: the skill's folder (default: .claude/skills/<skill>, .agents/skills/<skill> or skills/<skill> of the repository)")
+    .option("--out <dir>", "--local: where the pack is written (default: .orcanaut/packs/<skill> of the repository); replaced")
+    .option("--target <n>", "--local: tasks to plan (default: the project's packs.target, else 10)")
+    .option("--repo <path>", "--local: your checkout of the project's repository (default: this folder)")
+    .option("--test-command <cmd>", "--local: the test command (default: the project's tests.command); must write JUnit to /logs/verifier/junit.xml")
+    .option("--install-command <cmd>", "--local: the install command (default: the project's tests.install)")
+    .option("--project <name>", "--local: the project whose settings give the commands (default: the project of the repository)")
+    .option("--rounds <n>", "--local: times a failing task goes back to the agent with the reason", "2")
+    .option("--no-leak-check", "--local: skip the check that no instruction gives a rule away (the agent is the judge)")
+    .option("--agent-command <cmd>", "--local: run this instead of Claude Code: a shell command that reads the prompt on stdin")
+    .option("--agent-timeout <minutes>", "--local: how long one agent session may run", "30"), packGenerate, { json: true });
   run(pack.command("spec").description("print the pack format: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
   run(pack.command("validate <dir>").description("check a pack on this machine: the format, then every task in a temporary worktree of your checkout (fails without the solution, passes with it)")

@@ -48,6 +48,22 @@ export const PACK_SCHEMA = {
           type: "object", description: "Who wrote it: free text for people, never read by the engine",
           properties: { agent: { type: "string" }, model: { type: "string" }, notes: { type: "string" } },
         },
+        generator: {
+          type: "object", required: ["instructions", "sha256"],
+          description: "A generated pack: the generation instructions it was made with (GET /v1/generation-instructions). Orcanaut reads it on import and flags a retired or changed version",
+          properties: {
+            instructions: { type: "string", pattern: "^[0-9]+$", description: "The instructions' version" },
+            sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Their SHA-256, as served" },
+            where: { enum: ["local", "engine"], description: "local: orcanaut pack generate --local on the developer's machine" },
+            agent: { type: "string", description: "The agent that wrote the tasks (e.g. claude)" },
+            model: { type: "string" },
+            cli: { type: "string", description: "The CLI's version" },
+          },
+        },
+        rules: {
+          type: "array", description: "The skill's rules as the generator read them (the tasks' rules refer to these ids)",
+          items: { type: "object", required: ["id"], properties: { id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" }, testable: { type: "string" } } },
+        },
       },
     },
     task: {
@@ -96,7 +112,7 @@ export const PACK_SCHEMA = {
 
 /** The folder layout, for people (orcanaut pack spec prints it). */
 export const PACK_LAYOUT = `<pack>/
-  pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional name, source, generatedAt, target, author
+  pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
     task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
