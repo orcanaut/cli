@@ -3,9 +3,11 @@
 # On every push to main (or a manual run):
 # - pending changesets (.changeset/*.md) → the "version" job opens or updates the
 #   "chore: version packages" pull request (version bump + packages/orcanaut/CHANGELOG.md);
-# - the version in packages/orcanaut/package.json is not on npm yet (that pull request was merged)
-#   → the "publish" job runs `npm publish`, pushes the git tag @orcanaut/cli@<version> and creates the
+# - the version in packages/orcanaut/package.json is not released yet, neither on npm nor as the git tag
+#   @orcanaut/cli@<version> (that pull request was merged) → the "publish" job runs `npm publish`, pushes the git tag @orcanaut/cli@<version> and creates the
 #   GitHub release from that version's CHANGELOG.md section. Both can run in the same push.
+#   A version npm already has is nothing to do when npm holds the same content (a run right after the
+#   release, before npm lists it); other content under the same version fails the job.
 #
 # The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
 # App token with contents and pull requests write on this repository): the enterprise does not let
@@ -49,12 +51,15 @@ jobs:
       # "version" (changesets pending), "publish" (a version not on npm yet) or "none"
       - id: mode
         uses: changesets/action/select-mode@v2
-      # is the version in package.json already on npm?
+      # is the version in package.json already released? Its git tag counts as released too: the tag is
+      # pushed only after npm accepted the version, and npm can take minutes to list a new version.
       - id: npm
         run: |
           version=$(node -p "require('./packages/orcanaut/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if out=$(npm view "@orcanaut/cli@$version" version 2>&1); then
+          if git ls-remote --exit-code --tags origin "refs/tags/@orcanaut/cli@$version" >/dev/null; then
+            unpublished=false
+          elif out=$(npm view "@orcanaut/cli@$version" version 2>&1); then
             [ -n "$out" ] && unpublished=false || unpublished=true
           elif grep -q E404 <<< "$out"; then
             unpublished=true
@@ -62,7 +67,7 @@ jobs:
             echo "$out"; exit 1
           fi
           echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
-          echo "@orcanaut/cli@$version on npm: $([ "$unpublished" = true ] && echo no || echo yes)"
+          echo "@orcanaut/cli@$version released (tag or npm): $([ "$unpublished" = true ] && echo no || echo yes)"
       - id: token
         env:
           HAS: ${{ secrets.RELEASE_PR_TOKEN != '' }}
@@ -134,10 +139,35 @@ jobs:
       - name: npm publish (trusted publishing, OIDC)
         working-directory: packages/orcanaut
         run: |
+          set -o pipefail
           npm --version
           # prepack builds the package again; npm adds provenance itself for a public repository.
           # --loglevel verbose prints why an OIDC token exchange failed ("oidc" lines).
-          npm publish --access public --tag latest --loglevel verbose
+          if npm publish --access public --tag latest --loglevel verbose 2>&1 | tee "$RUNNER_TEMP/publish.log"; then
+            exit 0
+          fi
+          # npm refuses a version it already has (it may not have listed it when the select job asked).
+          # That is nothing to do if npm holds exactly this content; any other failure, or other content
+          # under the same version, fails the job.
+          grep -qE "previously published versions|EPUBLISHCONFLICT" "$RUNNER_TEMP/publish.log" || exit 1
+          # Compare the files, not the tarball's hash: another npm or zlib compresses the same files differently.
+          mkdir -p "$RUNNER_TEMP/ours" "$RUNNER_TEMP/theirs"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/ours" --silent >/dev/null
+          for _ in $(seq 1 20); do
+            npm pack "@orcanaut/cli@$VERSION" --pack-destination "$RUNNER_TEMP/theirs" --silent >/dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! ls "$RUNNER_TEMP"/theirs/*.tgz >/dev/null 2>&1; then
+            echo "::error::npm refused @orcanaut/cli@$VERSION as published, but did not serve it within 10 minutes: run the workflow again."
+            exit 1
+          fi
+          tar xzf "$RUNNER_TEMP"/ours/*.tgz -C "$RUNNER_TEMP/ours"
+          tar xzf "$RUNNER_TEMP"/theirs/*.tgz -C "$RUNNER_TEMP/theirs"
+          if ! diff -r "$RUNNER_TEMP/ours/package" "$RUNNER_TEMP/theirs/package"; then
+            echo "::error::@orcanaut/cli@$VERSION is on npm with other content than this commit packs. A version is never published twice: release a new version."
+            exit 1
+          fi
+          echo "::notice::@orcanaut/cli@$VERSION is already on npm with this content: nothing to publish."
       - name: Git tag @orcanaut/cli@${{ needs.select.outputs.version }}
         run: |
           tag="@orcanaut/cli@$VERSION"
