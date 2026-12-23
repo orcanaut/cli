@@ -1,6 +1,7 @@
 // Parsing of option values the user types: minutes, versions, positive counts. A bad value is exit 3
 // before any request.
 import { EXIT, ExitError } from "./errors.js";
+import { PREVIEW_LABEL } from "./pull-request.js";
 
 /** `--timeout <minutes>`: a positive number, `fallback` when not given. */
 export function minutes(raw: string | undefined, fallback: number): number {
@@ -23,6 +24,16 @@ export function parseVersion(raw: string, flag: string): number {
   const n = m ? Number(m[1]) : NaN;
   if (!Number.isSafeInteger(n) || n < 1) throw new ExitError(EXIT.config, `${flag}: a version such as v3, not ${raw}`);
   return n;
+}
+
+/** A version under test: `v3`/`3` → 3, or a preview's label as it is (preview-pr42-a1b2c3d). */
+export function parseCandidate(raw: string, flag: string): number | string {
+  const v = raw.trim().toLowerCase();
+  if (v.startsWith("preview-")) {
+    if (!PREVIEW_LABEL.test(v)) throw new ExitError(EXIT.config, `${flag}: a version such as v3, or a preview's label such as preview-pr42-a1b2c3d, not ${raw}`);
+    return v;
+  }
+  return parseVersion(raw, flag);
 }
 
 /** `--against`: a version, `previous` or `none`. */

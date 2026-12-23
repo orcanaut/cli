@@ -39,8 +39,10 @@ export const pct = (x: Estimate | number | null | undefined) => {
 const interval = (x: Estimate | number | null | undefined, f: (n: number) => string) =>
   x && typeof x === "object" && typeof x.ciLow === "number" && typeof x.ciHigh === "number" ? ` [${f(x.ciLow)}, ${f(x.ciHigh)}]` : "";
 
+/** The version under test: vN, or a preview's label. */
+export const candidateName = (c: Eval["candidate"]) => (c.preview ? c.preview : `v${c.version}`);
 export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
-  e.baseline.kind === "version" ? `v${e.baseline.version} → v${e.candidate.version}` : `without skill → v${e.candidate.version}`;
+  e.baseline.kind === "version" ? `v${e.baseline.version} → ${candidateName(e.candidate)}` : `without skill → ${candidateName(e.candidate)}`;
 
 export function progressText(p: Progress | undefined): string {
   if (!p) return "";

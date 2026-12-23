@@ -22,10 +22,16 @@ give it `skills:push`, `evals:start` and `evals:read`. Copy the value: it is sho
 
 ## 3. GitHub Actions
 
+A pull request is pushed as a [preview](/reference/cli/#previews): it is evaluated against the latest
+version without becoming a version itself. The version comes when the change is merged.
+
 ```yaml title=".github/workflows/skill-eval.yml"
 name: Skill eval
 on:
   pull_request:
+    paths: ["skills/db-migrations/**"]
+  push:
+    branches: [main]
     paths: ["skills/db-migrations/**"]
 jobs:
   skill-eval:
@@ -39,14 +45,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
-      - run: npx @orcanaut/cli eval db-migrations --wait
-      - if: always()
-        run: npx @orcanaut/cli report db-migrations
+      - if: github.event_name == 'pull_request'
+        run: |
+          label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop --preview --json | jq -r .preview.label)
+          npx @orcanaut/cli eval db-migrations --version "$label" --wait
+          npx @orcanaut/cli report db-migrations "$label"
+      - if: github.event_name == 'push'
+        run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
 ```
 
-`push` uploads the pull request's version of the skill; `eval` compares it with the previous
-version and waits for the verdict.
+In the pull request, `push --preview` uploads the pull request's skill and takes the pull request's
+number and head commit from the job; `eval --version "$label"` evaluates exactly that preview
+against the latest version and waits for the verdict. Pass the label from `push` to `eval` as
+above: a bare `eval db-migrations` evaluates the latest version, and another pull request's preview
+never becomes one. A new commit in the pull request pushes a new preview (other content, another
+label); the same content again is the same preview.
+
+On `main`, the merged skill becomes a new version. When it is the content of a preview that was
+evaluated against this version's parent, push shows that eval's verdict, so you need not run it again.
+Without the `push` job, push the version yourself after the merge (`orcanaut push`).
+
+A plain `push` in a `pull_request` job warns: it would make a version from an unmerged change.
 
 ## Exit codes
 
@@ -63,4 +82,4 @@ either way. For a job that fails on a regression, [set gate rules](/concepts/gat
 
 ## Other CI systems
 
-The same three variables and two commands work anywhere with Node.js 22.
+The same three variables and commands work anywhere with Node.js 22; outside GitHub Actions, `push --preview` has no pull request number and its label is `preview-<12 characters>`.
