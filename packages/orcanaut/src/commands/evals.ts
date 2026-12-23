@@ -5,7 +5,7 @@ import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel, versionNames } from "../format.js";
+import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, usd, verdictWord, versionLabel, versionNames } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
@@ -40,8 +40,13 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
   return startEval(ctx, skill, o);
 }
 
+/** Options that choose what a new eval runs: a paused one goes on as it was started. */
+const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
+
 /** Continues a paused eval: only its missing runs, on the same commit and pack, within a new budget. */
 export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
+  const wrong = (Object.keys(START_ONLY) as (keyof typeof START_ONLY)[]).find((k) => o[k] !== undefined);
+  if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started, only its budget can change (--budget)`);
   const org = await ctx.org();
   const body: Record<string, unknown> = {};
   if (o.budget) {
@@ -49,8 +54,17 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
     if (!(n > 0) || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
     body.budget = n;
   }
+  if (o.dryRun) body.dryRun = true;
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });
+  if (o.dryRun) {
+    if (o.json) return ctx.json(e);
+    ctx.out(`Dry run: resume of eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}`);
+    for (const l of estimateLines(e)) ctx.out(l);
+    if (typeof e.resume?.minBudgetUsd === "number") ctx.out(`It likely finishes with a budget of ${usd(e.resume.minBudgetUsd)} or more (--budget).`);
+    ctx.out("Nothing was started.");
+    return;
+  }
   if (!o.wait) {
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id} ${e.status} again (resume ${e.resumes ?? 1}): ${e.skill} ${versionLabel(e)} on project ${e.project}; only its missing runs run`);

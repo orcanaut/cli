@@ -146,6 +146,7 @@ const leakReason = (hits: LeakHit[]) =>
  * command: --test-command, else the project's settings (tests.command, tests.install) from the API.
  */
 export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): Promise<number> {
+  const timeoutSec = minutes(o.timeout, 15) * 60;
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   const say = (l: string) => (o.json ? ctx.info(l) : ctx.out(l));
@@ -158,6 +159,14 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const all = pack.parts.flatMap((p) => p.check.tasks.map((id) => ({ part: p, id, key: `${p.prefix}${id}` })));
   const only = o.task?.length ? o.task : undefined;
   const chosen = all.filter((t) => !only || only.includes(t.key) || only.includes(t.id));
+  // a mistyped task must not pass as checked
+  const unknown = only?.filter((x) => !all.some((t) => t.key === x || t.id === x)) ?? [];
+  if (unknown.length) {
+    const error = `--task ${unknown.join(", ")}: not in this pack; it has ${all.map((t) => t.key).join(", ") || "no tasks"}`;
+    if (!o.json) throw new ExitError(EXIT.config, error);
+    ctx.json({ ok: false, errors: [error], tasks: [] });
+    return EXIT.config;
+  }
   say(`Format: ok (formatVersion ${String(manifest.formatVersion)}, ${pack.kind} ${String(manifest.skill)}, ${pack.kind === "plugin" ? `${plural(pack.parts.length, "part")}, ` : ""}${plural(all.length, "task")})`);
   const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
   const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
@@ -213,7 +222,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     const ids = chosen.filter((t) => t.part === p).map((t) => t.id);
     if (!ids.length) continue;
     if (p.part) say(`Part ${p.part} (${p.prefix}):`);
-    const r = await checkTasks(p.dir, p.check, { repo, test, ...(install ? { install } : {}), timeoutSec: minutes(o.timeout, 15) * 60, logDir: p.part ? join(logDir, p.part) : logDir, say, only: ids });
+    const r = await checkTasks(p.dir, p.check, { repo, test, ...(install ? { install } : {}), timeoutSec, logDir: p.part ? join(logDir, p.part) : logDir, say, only: ids });
     results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
   }
   for (const r of results) {
@@ -238,6 +247,7 @@ interface PluginPush { kind: "plugin"; packs: Pack[]; unchanged: Pack[] }
 
 /** Uploads a pack folder for its skill or plugin (pack.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
 export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<number | void> {
+  const timeoutMs = minutes(o.timeout, 60) * 60_000; // before the upload: a bad value starts nothing
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut pack validate ${dir}`);
@@ -268,7 +278,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   let code: number = EXIT.ok;
   for (const p of pushed) {
     ctx.info(`Pack ${p.number} of ${name(p)} pushed to project ${p.project}; verifying${p.webUrl ? ` (${p.webUrl})` : ""}`);
-    const final = await waitPack(ctx, org, p, minutes(o.timeout, 60) * 60_000, skill);
+    const final = await waitPack(ctx, org, p, timeoutMs, skill);
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") {
@@ -319,6 +329,7 @@ export function rulesCheckLine(c: PackRulesCheck): string {
 export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
+  const timeoutMs = minutes(o.timeout, 120) * 60_000; // before the pack is ordered: a bad value starts nothing
   const org = await ctx.org();
   const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
   // a plugin: one generated pack per skill (a part of the plugin's pack); a skill whose part is verified keeps it
@@ -340,7 +351,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   let code: number = EXIT.ok;
   for (const p of made) {
     ctx.info(`Pack ${p.number} of ${name(p)} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
-    const final = await waitPack(ctx, org, p, minutes(o.timeout, 120) * 60_000, o.skill);
+    const final = await waitPack(ctx, org, p, timeoutMs, o.skill);
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);

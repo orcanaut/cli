@@ -178,6 +178,8 @@ export interface Eval {
   pauseReason?: "budget" | null;
   /** how many times it was resumed */
   resumes?: number;
+  /** answer of a resume's dry run: the smallest budget that likely finishes the eval */
+  resume?: { minBudgetUsd?: number };
   verdict: Verdict | null;
   summary: EvalSummary | null;
   webUrl?: string;

@@ -125,6 +125,25 @@ test("pack validate runs every task in a temporary worktree: a good task passes,
   } finally { await api.stop(); }
 });
 
+test("pack validate --task: a task the pack does not have is exit 3 and names the ones it has; nothing runs", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack } = fixture();
+    for (const args of [["--task", "add-fx"], ["--task", "add-fix", "add-fx"], ["--task", "add-fx", "--no-run"]]) {
+      const r = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, ...args], { api });
+      assert.equal(r.code, 3, r.out + r.err);
+      assert.match(r.err, /--task add-fx: not in this pack; it has add-fix, already-ok/);
+      assert.doesNotMatch(r.out, /pass the check|PASS/);
+    }
+    const j = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, "--task", "add-fx", "--json"], { api });
+    assert.equal(j.code, 3);
+    assert.deepEqual(JSON.parse(j.out), { ok: false, errors: ["--task add-fx: not in this pack; it has add-fix, already-ok"], tasks: [] });
+    const t = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, "--timeout", "abc"], { api });
+    assert.equal(t.code, 3);
+    assert.match(t.err, /--timeout: a positive number/);
+  } finally { await api.stop(); }
+});
+
 test("pack validate takes the test command from the project's settings; a commit without AGENTS.md or not in the repo is refused", async () => {
   const api = await new FakeApi().start();
   try {
