@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.12.1
+
+### Patch Changes
+
+- cc574ed: `orcanaut report` names the version (or the preview) in its security lines, not the skill.
+
 ## 0.12.0
 
 ### Minor Changes
