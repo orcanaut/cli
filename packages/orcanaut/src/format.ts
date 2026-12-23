@@ -138,6 +138,7 @@ export function estimateLines(e: Eval): string[] {
   out.push(...pluginStepsLines(e));
   out.push(...skillStartLines(e));
   out.push(...old);
+  if (x.gateWarning) out.push(`Warning: ${x.gateWarning}`);
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
   return out;
@@ -255,8 +256,10 @@ export function reusedText(r: Json): string[] {
  * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
  */
 const RULE_RESULT: Record<string, string> = { better: "better", worse: "worse", "no-difference": "no difference shown", "not-enough-tasks": "not enough tasks", "not-checked": "not checked by this eval" };
-/** Why a change whose 95% interval leaves out 0 is not proven (the engine's ONE_RUN_REASON): a rule, or a number of the conclusion. */
-const ONE_RUN = "1 run per task needs stronger proof";
+/** What holds back a change whose 95% interval leaves out 0 (the engine's HeldBack): a rule, a number of the conclusion or a plugin's score. */
+type HeldBack = { oneRun?: unknown; sideBySide?: unknown };
+/** Why such a change is not proven, the engine's words (heldBackReason); "" when nothing holds it back. */
+const heldBack = (x: HeldBack | undefined) => (x?.oneRun === true ? ": 1 run per task needs stronger proof" : x?.sideBySide === true ? ": numbers read side by side need stronger proof" : "");
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
 
@@ -322,16 +325,16 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
-    out.push(`      ${[...parts, x.oneRun === true ? `not proven: ${ONE_RUN}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    out.push(`      ${[...parts, heldBack(x) ? `not proven${heldBack(x)}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
   return out;
 }
 
 /** One of the conclusion's two numbers, or its cost and time, as the engine writes them (report conclusion). */
-type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number; oneRun?: boolean };
+type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number } & HeldBack;
 /** The reading of a number of the conclusion, the words of the eval page. */
-const numberReading = (n: ConclusionNumber) => ({ better: "proven", worse: "proven", "not-worse": "a larger drop than the gate allows is ruled out", "not-proven": n.oneRun ? `not proven: ${ONE_RUN}` : "not proven", "no-change-seen": "no change seen", "not-enough-tasks": "not enough tasks" })[n.reading] ?? "";
+const numberReading = (n: ConclusionNumber) => ({ better: "proven", worse: "proven", "not-worse": "a larger drop than the gate allows is ruled out", "not-proven": `not proven${heldBack(n)}`, "no-change-seen": "no change seen", "not-enough-tasks": "not enough tasks" })[n.reading] ?? "";
 const numberText = (n: ConclusionNumber) => [
   `${n.previous === null ? "" : `${pct(n.previous)} → `}${pct(n.new)}`,
   n.change ? `${signedPts(n.change.value)} (95% CI ${signedPts(n.change.ciLow)} to ${signedPts(n.change.ciHigh)})` : "",
@@ -528,7 +531,7 @@ const READING_MIN_CHANGE = 10;
 
 /** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
 type Est = { value: number; ciLow: number; ciHigh: number; ciHighStrict?: number; n: number };
-type Metric = { previous: number | null; new: number | null; change: Est | null; oneRun?: boolean };
+type Metric = { previous: number | null; new: number | null; change: Est | null } & HeldBack;
 const minutes = (ms: number | null) => { if (ms == null) return "n/a"; const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
 const signedPct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}%`;
 const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0 ? "0 points" : `${v > 0 ? "+" : "−"}${Math.abs(v)} points`; };
@@ -536,22 +539,23 @@ const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0
 /**
  * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0 (cost, time and steps, read
  * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10 %,
- * (oneRun, the engine's: with 1 run per task the 95% interval is not enough, so not proven, with the reason),
+ * (held, the engine's: the 95% interval is not enough for this number, so not proven, with the reason),
  * "not proven" below that, "no change seen" at 0; cost and time below 5 tasks "not enough tasks"; never better or worse.
  */
 const strictEffort = (e: Est): Est => (e.ciHighStrict === undefined || e.ciHighStrict < e.ciHigh ? e
   : { ...e, ciLow: Math.min(e.ciLow, 100 * ((1 + e.value / 100) ** 2 / (1 + e.ciHighStrict / 100) - 1)), ciHigh: e.ciHighStrict });
-export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false, oneRun = false): string {
+export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false, held?: HeldBack): string {
   if (!e || typeof e.value !== "number") return "-";
   if (unit === "%" && e.n < MIN_EFFECT_TASKS) return "not enough tasks";
   if (e.ciLow === e.ciHigh && e.value !== 0) return "-";
   const [down, up] = success ? ["drop", "gain"] : ["lower", "higher"];
   const x = unit === "%" ? strictEffort(e) : e;
-  if (!oneRun && x.ciLow > 0) return `proven ${up}`;
-  if (!oneRun && x.ciHigh < 0) return `proven ${down}`;
+  const why = heldBack(held);
+  if (!why && x.ciLow > 0) return `proven ${up}`;
+  if (!why && x.ciHigh < 0) return `proven ${down}`;
   const size = unit === "pp" ? e.value * 100 : e.value;
   if (Math.abs(size) < 1e-7) return "no change seen";
-  return `${Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`}${oneRun ? `: ${ONE_RUN}` : ""}`;
+  return `${Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`}${why}`;
 }
 
 /** One metric of a skill's row: previous → new and the change; with the interval and its reading on the skill's page. */
@@ -562,7 +566,7 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   const ch = !e ? "" : unit === "pp" ? signedPts(e.value) : signedPct(e.value);
   if (!full) return `${name} ${values}${ch ? ` (${ch})` : ""}`.replace(/ +/g, " ");
   const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
-  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success, m.oneRun === true)}`;
+  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success, m)}`;
 }
 
 type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, { taskId: string; n: number; c: number }[]> };
@@ -575,7 +579,7 @@ const scoreLines = (s: Scores, full: boolean) => [
 ].filter((x): x is string => !!x);
 
 /** RESULT of a whole-plugin row: the success change read as the web's Scores; fewer than 2 tasks not enough tasks. */
-const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true, s?.success.oneRun === true));
+const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true, s?.success));
 const usedText = (u: Record<string, unknown> | undefined) => (u ? `used on ${String(u.ownTasks)} of ${String(u.ownTotal)} own tasks${Number(u.otherTasks) ? `, and on ${String(u.otherTasks)} other task${u.otherTasks === 1 ? "" : "s"}` : ""}` : "");
 
 /**

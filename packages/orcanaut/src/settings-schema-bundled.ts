@@ -91,7 +91,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "minimum": 0,
               "maximum": 100,
               "title": "Largest drop (points)",
-              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %."
+              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
             }
           },
           "required": [
@@ -232,7 +232,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                   "minimum": 0,
                   "maximum": 100,
                   "title": "Largest drop (points)",
-                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %."
+                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
                 }
               },
               "required": [
@@ -756,7 +756,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             },
             "gate": {
               "title": "Rules gate",
-              "description": "Makes the rules check a gate rule.",
+              "description": "Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check.",
               "type": "object",
               "properties": {
                 "minConformance": {

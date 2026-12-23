@@ -62,7 +62,7 @@ orcanaut eval db-migrations --dry-run              # estimate only
 orcanaut eval db-migrations --wait                 # latest vs previous; exit code = verdict
 orcanaut eval db-migrations --version v3 --against v1 --wait
 orcanaut eval db-migrations --against none --wait  # against no skill at all
-orcanaut eval db-migrations --runs 5 --wait        # more runs per task, narrower intervals (Team and Enterprise)
+orcanaut eval db-migrations --runs 5 --wait        # more runs per task, narrower intervals from 10 tasks on (Team and Enterprise)
 orcanaut eval db-migrations --limit 3 --wait       # a cheap trial of the setup
 orcanaut status                                    # running and recent evals
 orcanaut status --eval <id>                        # one eval with its phases

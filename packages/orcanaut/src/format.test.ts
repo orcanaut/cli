@@ -296,6 +296,27 @@ test("ruleTestsText: with 1 run per task a rule held back by the stricter limit 
   assert.doesNotMatch(all, /proven gain/);
 });
 
+test("from 10 tasks a number read side by side with another is held back with its own reason: result, rule table, plugin scores", () => {
+  const e = { value: 0.4, ciLow: 0.02, ciHigh: 0.78, n: 12 }, m = { previous: 0.5, new: 0.9, change: e, sideBySide: true };
+  const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
+  const reason = "not proven: numbers read side by side need stronger proof";
+  const n = { ...m, reading: "not-proven", tasks: 12 };
+  const lines = reportText({ versions, conclusion: { kind: "cannot-tell", headline: "The runs cannot tell", why: "w", lead: "rules", rules: { ...n, checked: 1, total: 1, same: 1, changed: 0, new_: 0, unknown: 0 }, tasks: { ...n, basis: "own-tests" } } });
+  assert.equal(lines.filter((l) => l.includes(reason)).length, 2, lines.join("\n"));
+  const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 36, followed: 32, rate: 0.9 }, v1: { runs: 36, followed: 18, rate: 0.5 } }, difference: e, result: "no-difference", sideBySide: true };
+  assert.match(ruleTestsText({ versions, ruleTests: { rows: [row] } }).join("\n"), new RegExp(`· ${reason}$`, "m"));
+  const scores = { tasks: 12, runs: { previous: 36, new: 36 }, success: m, rules: m, timePerRun: { previous: 1, new: 1, change: null } };
+  const page = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores }] } }, "a")!.join("\n");
+  assert.equal(page.match(new RegExp(`gain, ${reason}`, "g"))?.length, 2);
+  assert.equal(page.match(new RegExp(`higher, ${reason}`, "g"))?.length, 2);
+});
+
+test("estimateLines: a gate the tasks can hardly pass is a warning of its own, without the budget sentence", () => {
+  const gateWarning = "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6.";
+  const e = { estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1, perRunUsd: 0.05, basis: "default", tasks: 6, runs: 3, totalRuns: 36, packUsd: 0, budgetUsd: 10, warnings: [], gateWarning } } as unknown as Eval;
+  assert.deepEqual(estimateLines(e).slice(1), [`Warning: ${gateWarning}`]);
+});
+
 test("pluginSkillText: the versions as the eval names them (v3, preview), not the report's arm labels", () => {
   const row = { id: "R3", skill: "a", text: "Errors start with Error:", change: "same", tasks: ["t1"], byVersion: { kit: { runs: 3, followed: 0, rate: 0 }, previous: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" };
   const versions = { candidate: { label: "kit" }, baseline: { label: "previous" } };
