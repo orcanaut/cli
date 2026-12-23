@@ -185,6 +185,38 @@ export function reusedText(r: Json): string[] {
  * The text form of an `orcanaut.report/v1` report: what was compared, the verdict and its reasons,
  * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
  */
+const RULE_RESULT: Record<string, string> = { better: "better", worse: "worse", "no-difference": "no difference shown", "not-enough-tasks": "not enough tasks", "not-checked": "not checked by this eval" };
+const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]" };
+const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
+
+/**
+ * The rule table of the report (ruleTests, the cloud): each rule of the version's rule list, checked by the hidden tests
+ * of the tasks linked to it, per version, the change in points and the result; one line when the tasks name no rules.
+ */
+export function ruleTestsText(r: Record<string, unknown>): string[] {
+  const t = obj(r.ruleTests);
+  if (!t) return [];
+  if (typeof t.noLinks === "string") return ["", `Rules: ${t.noLinks}`];
+  const rows = Array.isArray(t.rows) ? t.rows.map((x) => obj(x) ?? {}) : [];
+  if (!rows.length) return [];
+  const versions = obj(r.versions);
+  const labels = [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
+  const rate = (v: Record<string, unknown> | undefined) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(v.rate) * 100)}% (${String(v.followed)} of ${v.runs})` : "n/a");
+  const out = ["", "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
+  const overall = obj(t.overall);
+  const diff = obj(t.difference) as Estimate | undefined;
+  out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
+  for (const x of rows) {
+    const tasks = Array.isArray(x.tasks) ? x.tasks.length : 0;
+    out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[String(x.change)] ?? ""} ${typeof x.text === "string" ? x.text : "(no text in the rule list)"}`);
+    const by = obj(x.byVersion);
+    const d = obj(x.difference) as Estimate | undefined;
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
+    out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${x.notTestable})` : ""}`);
+  }
+  return out;
+}
+
 export function reportText(report: unknown): string[] {
   const r = obj(report) ?? {};
   const out: string[] = [];
@@ -219,6 +251,7 @@ export function reportText(report: unknown): string[] {
       out.push(`  ${label}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
     }
   }
+  out.push(...ruleTestsText(r));
   out.push(...pluginReportText(r));
   out.push(...timeSplitText(r));
   out.push(...aiReviewText(r));

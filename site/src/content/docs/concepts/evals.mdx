@@ -62,6 +62,24 @@ run, the eval it comes from and when that eval started), on the web, in `orcanau
 new version always runs. To run both versions on every task, start with `--fresh` (in the web: untick **Reuse the
 previous version's runs**). **Run again** always runs both versions fresh.
 
+## Rules
+
+A skill version with a rule list (each rule with an id, R1, R2, …) has tasks whose hidden tests check its rules:
+a rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
+cases pass. The report's **Rules followed** row (in Scores) counts every rule check of the runs, per version, with
+the change in points and its 95% interval. The rule table, in the skill part of the web report and after the scores
+in `orcanaut report`, shows each rule:
+
+| Column | What it says |
+|---|---|
+| Rule | Its id and text; **new**, **changed** (with the id it replaces) or **removed** against the previous version's list |
+| Tasks | The tasks linked to it |
+| Previous, new | The share of each version's runs of those tasks that followed it |
+| Change | In points, paired by task, with its 95% interval |
+| Result | **better** or **worse** (the interval leaves 0), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no task is linked to it, or no hidden test can check it) |
+
+An eval whose tasks name no rules gets one line instead of the table. Reports from before the rule table have none.
+
 ## Status
 
 An eval is `queued`, then `building` and `running`, and ends `done`, `error`, `cancelled` or
