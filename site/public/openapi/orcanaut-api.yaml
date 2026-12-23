@@ -7493,6 +7493,7 @@ components:
         - newPackMaxUsd
         - current
         - inProgress
+        - parts
       properties:
         project:
           type: string
@@ -7501,7 +7502,7 @@ components:
           type:
             - number
             - "null"
-          description: "The most a pack made now may cost (USD): `packs.budget` of the project's settings, at most $30, within the project's eval budget; null while the project has no eval budget (no pack is made then)"
+          description: "The most a pack made now may cost (USD): `packs.budget` of the project's settings, at most $30, within the project's eval budget; null while the project has no eval budget (no pack is made then). For a plugin: for each skill"
         current:
           oneOf:
             - $ref: "#/components/schemas/TaskPackDetail"
@@ -7516,6 +7517,36 @@ components:
             - $ref: "#/components/schemas/TaskPack"
             - type: "null"
           description: "A pack newer than the current one whose check failed (a pushed pack: fix it and push it again), with every task's outcome in `verification.tasks`"
+        parts:
+          type:
+            - array
+            - "null"
+          description: "A plugin's tasks per skill: every skill of its newest version, also one without tasks, then `boundary` when it has such tasks; null for a skill. For a plugin `current`, `inProgress` and `failed` above are the newest of any part"
+          items:
+            type: object
+            required:
+              - part
+              - current
+              - inProgress
+              - failed
+            properties:
+              part:
+                type: string
+                description: The skill inside the plugin, or `boundary`
+              current:
+                oneOf:
+                  - $ref: "#/components/schemas/TaskPackDetail"
+                  - type: "null"
+                description: The pack new evals run for this skill
+              inProgress:
+                oneOf:
+                  - $ref: "#/components/schemas/TaskPack"
+                  - type: "null"
+              failed:
+                oneOf:
+                  - $ref: "#/components/schemas/TaskPack"
+                  - type: "null"
+                description: A newer pack whose check failed
     PackTestFile:
       type: object
       required:
