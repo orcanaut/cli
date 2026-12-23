@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -272,4 +272,57 @@ test("ruleTestsText: with 1 run per task a rule held back by the stricter limit 
   const scores = { tasks: 2, runs: { previous: 2, new: 2 }, success: m, timePerRun: { previous: 1, new: 1, change: null } };
   const text = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores, ownRules: { rows: [row] } }] } }, "a")!;
   assert.ok(text.includes(line), text.join("\n"));
+});
+
+const zero = { serious: 0, warning: 0, note: 0 };
+const finding = (o: object) => ({ id: "f", rule: "decode-exec", level: "serious", state: "new", title: "Runs code it first decodes", path: "scripts/check.js", line: 14, excerpt: "eval(atob(x))", sha256: "0", ...o });
+const security = (o: object) => ({ versions: { candidate: { label: "v3" } }, security: { status: "checked", previous: { version: 2 }, counts: { new: zero, same: zero, gone: zero }, open: 0, findings: [], omitted: 0, files: { candidate: { files: 4, binaries: 0 } }, notRecorded: [], ...o } });
+
+test("security: new serious findings come before the result, with place and title; warnings, old findings and the link", () => {
+  const r = security({ open: 1, counts: { new: { serious: 1, warning: 1, note: 2 }, same: { ...zero, serious: 1 }, gone: zero },
+    findings: [finding({}), finding({ level: "warning", title: "A program that cannot be read as text", path: "bin/x", line: null }), finding({ state: "same" })] });
+  assert.deepEqual(securityText(r, "https://x/e1"), [
+    "Security: 1 serious finding is new in v3",
+    "  SERIOUS  scripts/check.js:14  Runs code it first decodes",
+    "  WARNING  bin/x                A program that cannot be read as text",
+    "  2 new notes",
+    "  Also in v2: 1 serious finding",
+    "  All findings: https://x/e1/security",
+  ]);
+  assert.match(reportText({ ...r, conclusion: { headline: "v3 is better" } })[0]!, /^Security: /);
+});
+
+test("security: accepted, minor only, nothing found, partly, failed, no previous version, an older report", () => {
+  const first = (o: object) => securityText(security(o));
+  assert.deepEqual(first({ open: 0, counts: { new: { ...zero, serious: 1 }, same: zero, gone: zero }, findings: [finding({ accepted: { id: "a", by: "ana", at: "", reason: "Our own\nfixture" } })] }).slice(0, 3),
+    ["Security: 1 serious finding is new in v3, accepted by an admin", "  SERIOUS  scripts/check.js:14  Runs code it first decodes", "           accepted by ana: Our own fixture"]);
+  assert.equal(first({ counts: { new: { ...zero, warning: 2 }, same: zero, gone: zero } })[0], "Security: 2 new warnings in v3, nothing serious is new");
+  assert.deepEqual(first({}), ["Security: nothing found in v3. Its 4 files were checked against fixed rules; that is not proof that it is harmless"]);
+  assert.equal(first({ counts: { new: zero, same: { ...zero, note: 1 }, gone: zero } })[0], "Security: nothing new in v3");
+  assert.equal(first({ status: "partly", message: "Only 20,000 of 30,000 files were checked" })[1], "  Only 20,000 of 30,000 files were checked");
+  assert.deepEqual(first({ status: "failed", message: "Out of time" }), ["Security: the check did not finish, so the files of v3 were not checked: Out of time"]);
+  assert.equal(first({ previous: null, open: 2, counts: { new: { ...zero, serious: 2 }, same: zero, gone: zero } })[0], "Security: 2 serious findings are in v3");
+  assert.deepEqual(securityText({}), []);
+});
+
+test("security: a hostile path or title stays one plain, cut line, also when the output is not a terminal", () => {
+  const out = securityText(security({ open: 1, counts: { new: { ...zero, serious: 1 }, same: zero, gone: zero },
+    findings: [finding({ path: "a\n::error::x\r\n##[error]y\u202e\u200b\x1b[2J", title: `\x1b]52;c;aGk=\x07${"x".repeat(5000)}` })] }));
+  assert.equal(out.length, 2);
+  assert.ok(out[1]!.startsWith("  SERIOUS  a ::error::x # #[error]y:14  xxx"), out[1]);
+  assert.doesNotMatch(out[1]!, /[\x00-\x1f\x7f-\x9f\u202e\u200b]|##\[/);
+  assert.ok(out[1]!.length < 450);
+  // a flood of findings: ten lines and the number of the rest
+  const many = securityText(security({ open: 200, counts: { new: { ...zero, serious: 200 }, same: zero, gone: zero }, findings: Array.from({ length: 200 }, () => finding({})) }));
+  assert.equal(many.filter((l) => l.startsWith("  SERIOUS")).length, 10);
+  assert.ok(many.includes("  190 more not listed here"));
+});
+
+test("eval result: new serious findings of the summary first, with the page; accepted ones; none and older evals say nothing", () => {
+  const e = (sec?: object) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "done", webUrl: "https://x/e1",
+    verdict: { verdict: "fail", reasons: ["security: 3 new serious findings"], exitCode: 1 }, summary: { security: sec } } as unknown as Eval);
+  assert.equal(e({ newSerious: 3, open: 3 })[0], "Security: 3 new serious findings: https://x/e1/security");
+  assert.equal(e({ newSerious: 1, open: 0 })[0], "Security: 1 new serious finding, accepted by an admin");
+  assert.match(e({ newSerious: 0, open: 0 })[0]!, /^Verdict: FAIL/);
+  assert.match(e()[0]!, /^Verdict: FAIL/);
 });

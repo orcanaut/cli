@@ -92,7 +92,7 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The text form starts with the result and its two numbers, then prints the verdict, the success rate, tokens and where the runs' time went (per
+The text form starts with the [security check](/security/#the-security-check), then the result and its two numbers, then prints the verdict, the success rate, tokens and where the runs' time went (per
 version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
 Cloud draws; the result is in `conclusion`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 

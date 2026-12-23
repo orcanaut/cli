@@ -72,7 +72,7 @@ A plain `push` in a `pull_request` job warns: it would make a version from an un
 | Code | Verdict or problem | The job |
 |---|---|---|
 | 0 | PASS; or NO GATE: the project has no gate rules, so nothing can fail the job | Passes |
-| 1 | FAIL: the change made the agent worse | Fails |
+| 1 | FAIL: the change made the agent worse, or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | Fails |
 | 2 | INCONCLUSIVE: not enough data to tell | Fails; allow it with `continue-on-error` or by checking for `2` if you prefer |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
 | 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |

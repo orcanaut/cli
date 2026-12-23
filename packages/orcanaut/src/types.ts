@@ -134,6 +134,8 @@ export interface EvalSummary {
   runs?: number;
   /** The report's conclusion for lists: Better, Worse, Not worse, Cannot tell (null: nothing to say); absent or null in older evals. */
   conclusion?: { kind: string; word: string | null; tone: string; headline: string } | null;
+  /** New serious findings of the security check, and those of them no admin accepted; absent in evals from before the check. */
+  security?: { newSerious: number; open: number };
   [k: string]: unknown;
 }
 export interface SkillStart { mode: "explicit" | "natural"; reason?: string }

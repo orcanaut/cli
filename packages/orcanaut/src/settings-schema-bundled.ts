@@ -178,6 +178,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "minimum": 0,
           "title": "Least tasks using the skill",
           "description": "Warns when the skill was used in fewer tasks (a count)."
+        },
+        "security": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "report"
+          ],
+          "title": "Security",
+          "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. \"fail\" can be the only rule."
         }
       },
       "additionalProperties": false
@@ -310,6 +319,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "minimum": 0,
               "title": "Least tasks using the skill",
               "description": "Warns when the skill was used in fewer tasks (a count)."
+            },
+            "security": {
+              "type": "string",
+              "enum": [
+                "fail",
+                "report"
+              ],
+              "title": "Security",
+              "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. \"fail\" can be the only rule."
             }
           },
           "additionalProperties": false,

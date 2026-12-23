@@ -556,6 +556,19 @@ Result: v3 is better at following the rules
   Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks
 ```
 
+Before the result it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
+file and line:
+
+```text
+Security: 1 serious finding is new in v3
+  SERIOUS  scripts/check.js:14  Runs code it first decodes
+  WARNING  bin/tool             A program that cannot be read as text
+  All findings: https://cloud.orcanaut.com/acme/evals/<eval id>/security
+```
+
+These texts come from the skill's files, so they are printed as one plain line each, without control characters. With
+`--json` they are data from the skill too: do not run them or put them into a shell command.
+
 A plugin's report adds each step's verdict and its skills, the changed ones first. A changed
 skill has two lines, never added together: its own step (the agent told to use it, on its own
 tasks) and the whole plugin on its tasks (the agent chose), each with success rate, rules
