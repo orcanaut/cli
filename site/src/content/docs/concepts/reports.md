@@ -22,11 +22,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   reading. Success rate and all runs pass read **proven drop**, **drop, not proven**,
   **gain, not proven** or **proven gain**; cost, time, steps and rules followed read **proven
   higher**, **higher, not proven**, **lower, not proven** or **proven lower**.
-  *Proven* means the interval leaves out 0, whatever the size of the change; cost, time and steps, and evals with
+  *Proven* means the interval leaves out 0, whatever the size of the change; numbers read side by side, and small evals with
   1 run per task, need [stronger proof](#when-a-change-is-proven). When it includes 0, the
   direction is named (with *not proven*) only for a measured change of at least 10 points (rates) or
   10 % (cost, time, steps); a smaller one reads **not proven**, and a change of 0 **no change seen**. More tasks narrow the interval;
-  from 3 runs per task on, more runs help little, because the interval counts tasks.
+  from 10 tasks on more runs per task narrow it too.
   The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
   interval.
 - **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
@@ -66,7 +66,7 @@ the word from the table below is in the **Result** line of `orcanaut report`.
 | **Worse** | Task works is proven worse, whatever the rules say; or rules followed is proven worse |
 | **Better** | Either number is proven better and neither is proven worse. The sentence says at what |
 | **Not worse** | Nothing is proven better, the gate has a success limit, and both numbers rule out a larger drop |
-| **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, 1 run per task, a wide interval, or the skill was not used |
+| **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, stronger proof needed, a wide interval, or the skill was not used |
 
 The result is not the [verdict](/concepts/verdicts/): the gate and the exit code of `orcanaut eval --wait` read the full
 success rate, rule tests included, and cost. An eval can be better and still not pass your gate.
@@ -76,16 +76,33 @@ there, it shows **Task success rate**, rule tests included, instead of task work
 
 ### When a change is proven
 
-The interval shown is the 95 % confidence interval. A change is proven when that interval leaves out 0, with two
+The interval shown is the 95 % confidence interval. A change is proven when that interval leaves out 0, with three
 stricter cases, so that two identical versions rarely look different:
 
-- With **1 run per task** rules followed, task works and each rule of the **Rules** table need the 99.5 % interval to leave out 0, and so
+- **From 10 tasks**, in an eval that checks rules, rules followed and task works are read side by side, so each needs its
+  97.5 % interval to leave out 0. The same holds for the two rates of a plugin's skills. Otherwise they read
+  *not proven: numbers read side by side need stronger proof*.
+- With **1 run per task and fewer than 10 tasks** rules followed, task works and each rule of the **Rules** table need the 99.5 % interval to leave out 0, and so
   do the success rate and rules followed of each skill of a plugin. Otherwise they read
   *not proven: 1 run per task needs stronger proof*. Run the eval again with 3 runs per task.
+  Reports from before this change keep that limit whatever their number of tasks.
 - **Cost, time and steps** are read side by side, so each needs its 97.5 % interval to leave out 0, on at least 5 tasks.
 
-In simulations two identical versions were called better or worse in at most 1.5 % of evals. Fewer than 2 tasks never
+In simulations two identical versions were called better or worse in about 5 % of evals or fewer. Fewer than 2 tasks never
 read better or worse.
+
+### How wide the interval is
+
+The interval says how far the real change can be from the measured one. How it is made depends on the number of tasks:
+
+- **Fewer than 10 tasks**: too few to know how much tasks differ, so the interval is wide on purpose, and more runs per
+  task hardly change it.
+- **10 tasks or more**: the interval follows how much the change really differed from task to task. Tasks that agree give a
+  narrow interval, tasks that disagree a wide one, and more runs per task narrow it.
+
+It never gets narrower than the number of tasks allows, even when every run passes: ±34 points with 10 tasks, ±18 with 20,
+±9 with 40 and ±5 with 76. When a pack grows from 9 to 10 tasks the interval stays about as wide (±33 and ±34 points for
+typical tasks with 3 runs); from there every added task narrows it. A finished report keeps the numbers it was written with.
 
 ## In the terminal
 
@@ -103,9 +120,8 @@ Cloud draws; the result is in `conclusion`, the time split is in `time.byVersion
 
 Orcanaut never compares single runs. It compares per task, over several runs, and gives each
 difference a 95% confidence interval. A difference is called proven only when
-that interval leaves out 0 ([stricter](#when-a-change-is-proven) with 1 run per task, and for cost and time). That is why a small change on a few tasks is often
-[INCONCLUSIVE](/concepts/verdicts/): more tasks narrow the interval; from 3 runs per task on, more runs help little,
-because the success interval is paired by task.
+that interval leaves out 0 ([stricter](#when-a-change-is-proven) for numbers read side by side, and with 1 run per task on fewer than 10 tasks). That is why a small change on a few tasks is often
+[INCONCLUSIVE](/concepts/verdicts/): more tasks narrow the interval, and [from 10 tasks on](#how-wide-the-interval-is) more runs per task do too.
 
 ## History
 

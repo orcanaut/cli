@@ -208,6 +208,8 @@ export interface EvalEstimate {
   monthLeftUsd: number | null;
   fitsTasks: number | null;
   warnings: string[];
+  /** the gate allows so small a drop that the eval's tasks can hardly pass it (the eval starts anyway); absent when they can */
+  gateWarning?: string;
 }
 
 export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled", "paused"];

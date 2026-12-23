@@ -26,13 +26,34 @@ Orcanaut's LLM proxy, so it needs no setup.
   least 5 tasks).
 - **Success** when every rule was measured and rules out a change past its limit (for cost and tokens, on at least
   5 tasks).
-- **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks or
-  more runs per task narrow the interval.
+- **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks narrow the interval;
+  [from 10 tasks on](/concepts/reports/#how-wide-the-interval-is) more runs per task do too.
 - **Inconclusive** also when a rule could not be measured, whatever the other rules say: for example a rule about a
   change without a previous version, or cost and tokens on fewer than 5 tasks. The reasons name the rule.
 
 Only the rules you set count. A skill without a previous version has no hidden limit: set `gate.floor.successRate` to
 ask for a least success rate.
+
+### How many tasks a limit needs
+
+A small limit needs many tasks. These numbers are for the best case, when every run of both versions passes; when some
+runs fail you need more:
+
+| `gate.success.maxDrop` | Tasks needed |
+|---|---|
+| `5` | about 75 |
+| `10` | 38 |
+| `20` | 18 |
+
+With fewer tasks the gate can hardly be **Success**. Orcanaut says so under the project's settings, in the estimate and at the
+start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a
+warning: the eval starts and the gate decides as before. Add tasks (`packs.target`) or allow a larger drop.
+
+## Rules followed
+
+`review.gate.minConformance` asks for a least share of rules the AI rules check finds followed. The rules check does not run in a
+plugin's eval, so there this limit does not count, and the gate's reasons say so. As the only rule of the
+project it means **no gate** for a plugin's eval.
 
 ## A new serious security finding
 
