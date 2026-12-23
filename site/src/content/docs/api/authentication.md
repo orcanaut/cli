@@ -16,6 +16,10 @@ Authorization: Bearer orc_…
 
 Orcanaut Cloud uses a session cookie instead, set by the GitHub sign-in.
 
+Coding agents that [read the skills in the Skill Registry](/cloud/connect-an-agent/) over MCP sign in with OAuth at their own address,
+`https://api.orcanaut.com/mcp/<org>`. Their tokens do not work in this API, and the tokens above do not work there.
+A few endpoints, such as the list of connected agents, take only the session of Orcanaut Cloud; the reference says so.
+
 ## Permissions of API tokens
 
 An API token can call only endpoints that accept one of its permissions; elsewhere it gets `403`.

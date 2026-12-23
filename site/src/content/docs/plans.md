@@ -32,6 +32,7 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | Sandbox size (default and largest) | 2 vCPU, 4 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
 | Evals at a time | 1 | 10 | Unlimited |
 | CI and API tokens | Yes | Yes | Yes |
+| [Skill Registry for your agents](/cloud/connect-an-agent/) (MCP) | No | Yes | Yes |
 | SSO | No | No | On request, set up with you |
 | Audit log, SLA | No | No | Yes |
 

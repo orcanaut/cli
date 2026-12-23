@@ -87,6 +87,7 @@ export default defineConfig({
 						{ label: 'Overview', slug: 'cloud' },
 						{ label: 'Projects', slug: 'cloud/projects' },
 						{ label: 'Skills', slug: 'cloud/skills' },
+						{ label: 'Connect an agent', slug: 'cloud/connect-an-agent' },
 						{ label: 'Evals', slug: 'cloud/evals' },
 						{ label: 'Project settings reference', slug: 'reference/project-settings' },
 						{ label: 'General settings', slug: 'cloud/settings' },
