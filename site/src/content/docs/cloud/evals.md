@@ -1,39 +1,38 @@
 ---
 title: Evals page
-description: Every eval, its live progress, verdict and report.
+description: Every eval, its live progress, result and report.
 ---
 
-**Evals** lists every eval of the organization, newest first, with versions, project and the gate's
-verdict, or the status of an eval that has none. Filter by status, project and skill; **Previous** and **Next** turn the pages.
+**Evals** lists every eval of the organization, newest first, with versions, project, its result (**Success**, **Fail**,
+**Inconclusive**, **No gate** or **Error**) or, while it is not finished, its status, and **Task works** of both versions. Filter by gate, project and skill; **Previous** and **Next** turn the pages.
 
 ## An eval's page
 
 One page, top to bottom:
 
-- **Header**: the versions compared ("db-migrations v2 → v3"), **Run again** (the same versions, task
-  limit and runs on the project's current settings; it asks first, because it starts a paid eval),
-  **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title one
-  line: when it started, how long it took and what it spent, with **Details** at its end. Details opens
-  **Eval details**: project, agent and model, tasks × runs × versions, commit, task pack (and whether this
-  eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit code for CI, what it
-  spent of its budget, and **Where the time goes** (see [Reports](/concepts/reports/)).
-- **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, what happened,
-  and duration · cost. While the eval runs a line under them says what happens now; if the live
-  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here, with what it spent of its budget.
-- **Security**: what the [security check](/security/#the-security-check) found in the files. A new serious finding is a red
-  block with the file and line; anything else is one line. The link opens the **Security** page with every
-  finding, which version has it, what was checked and what the skill's scripts did in the recorded
-  runs.
-- **Result**: two numbers, rules followed and task works, with the change in points and its interval (see
-  [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under it the
-  [gate](/concepts/gate/): **YOUR GATE** with **Success**, **Fail** or **Inconclusive** and the rule that decided;
-  or **NO GATE** when the project has no gate rules, with a link to set them.
+- **Header**: the versions compared ("db-migrations v2 → v3") with the result as a badge, **Run again** (the same
+  versions, task limit and runs on the project's current settings; it asks first, because it starts a paid eval),
+  **Open in GitHub** (the commit it ran on) and **Cancel** while it runs. Under the title one line: when it started,
+  how long it took and what it spent, with **Details** at its end. Details has the project, agent, tasks, commit, task
+  pack (and whether this eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit
+  code for CI, what it spent of its budget, how the skill started, the phases and **Where the time goes** (see
+  [Reports](/concepts/reports/)).
+- **Phases**, while the eval runs or when it stopped: Task pack, Prepare, Run agents, Verify, Verdict, each with its
+  status, what happened, and duration · cost. A line under them says what happens now, or why it stopped; if the live
+  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here, with what it spent of
+  its budget. A finished eval has its phases in Details.
+- **Result**: rules followed and task works, the previous version first, with the change in points and its interval (see
+  [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under them the
+  [gate](/concepts/gate/) with **Success**, **Fail** or **Inconclusive** and the rule that decided, or **No gate** when
+  the project has no gate rules, with a link to set them. The last row is what the
+  [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
+  result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,
+  what was checked and what the skill's scripts did in the recorded runs.
 - **Scores**, **AI review** (how the review works is behind the **?** next to its heading; it does not
   change the gate), **Runs by task**, **Skill usage**, **Rules** and, last, **What changed in the skill**.
   See [Reports](/concepts/reports/).
 
-A section without data is left out, so a running eval shows the header and phases only. An eval
-that failed or was canceled shows its reasons under **Verdict**.
+A section without data is left out, so a running eval shows the header and phases only.
 
 `orcanaut eval` and `orcanaut report` print the link to this page.
 

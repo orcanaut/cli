@@ -1069,11 +1069,11 @@ paths:
           schema:
             type: string
           description: A project name, or `none`
-        - name: offered
+        - name: published
           in: query
           schema:
             type: boolean
-          description: "`true`: only skills with an offered version; `false`: only those without"
+          description: "`true`: only skills in the Skill Registry; `false`: only the others"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
       responses:
@@ -1167,6 +1167,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/gate"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
       responses:
@@ -1209,15 +1210,16 @@ paths:
         The pack: the eval uses the current pack of project × skill (reused, never regenerated). If
         none is ready, the pack being made is waited for; if there is none at all, the eval makes one
         first as its own `pack` phase (at most half of the eval's budget; an import when the settings
-        name `packs.<skill>.dir`), shown as `pack.generatedByThisEval`.
+        name `packs.<skill>.dir`), shown as `pack.generatedByThisEval`. Not on Developer: there an eval of a
+        skill without tasks is `403 plan_limit` (`packGeneration`) until a pack is pushed.
         `dryRun` runs the same checks and returns the eval (with an empty `id`) without writing it.
         Both answer with `estimateUsd` and `estimate` (`EvalEstimate`): the runs at the price of a run from
         earlier runs, the pack, and warnings when that is above the eval's budget or the month's rest.
         `409 pack_paused` while a pack of the skill is paused (its budget ran out): continue it, or the eval
         that makes it (`details.evalId`), instead.
         `409 pack_unverified` while the skill's newest pack is a pushed one that is not verified yet (its tasks are
-        being checked), or whose check failed: an eval never runs an unverified pack, nor an older or a new one beside
-        it. Push a fixed pack again (`details`: `packId`, `number`, `status`).
+        being checked), or whose check failed and the skill has no verified pack before it (`details`: `packId`,
+        `number`, `status`). When it has one, the eval runs on that one and says so in its pack warnings.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -1286,7 +1288,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3), or the eval would generate a pack beyond the plan's packs per skill (`limit: packsPerSkill`; Developer 1). Also `forbidden`"
+          description: "`plan_limit` (see `PlanLimits`): `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3), or the skill has no tasks yet and the plan does not generate them (`limit: packGeneration`, Developer; the message names the commands that write and push a pack, also with `dryRun`). Also `forbidden`"
           content:
             application/json:
               schema:
@@ -1307,7 +1309,7 @@ paths:
     get:
       tags:
         - connections
-      summary: Agents connected over MCP that can still read the offered skills, newest first
+      summary: Agents connected over MCP that can still read the Skill Registry, newest first
       description: Admins get everybody's, other members their own. Only with the browser session of Orcanaut Cloud, no tokens.
       security:
         - session: []
@@ -1355,7 +1357,7 @@ paths:
     get:
       tags:
         - orgs
-      summary: Offers, withdrawals, accepted security findings and disconnected agents in the whole organization, newest first
+      summary: Skills published to the Skill Registry and taken out, accepted security findings and disconnected agents in the whole organization, newest first
       description: Members only, no API tokens. Rows stay when the skill is gone. Disconnected agents only for admins.
       parameters:
         - $ref: "#/components/parameters/cursor"
@@ -1367,49 +1369,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrgEventPage"
-  /orgs/{org}/skills/{skill}/offer:
+  /orgs/{org}/skills/{skill}/registry:
     parameters:
       - $ref: "#/components/parameters/org"
       - $ref: "#/components/parameters/skill"
     put:
       tags:
         - skills
-      summary: Offer a version (admins only, never an API token)
+      summary: Publish the skill to the Skill Registry (admins only, never an API token)
       description: |
-        Replaces the version offered before; an older version is a rollback. `409 eval_failed` when the version's last
-        finished eval failed and `confirmFailedEval` is not true (`details.eval`); `422 secrets_found` when it likely
-        holds a secret (`details.secrets`); `409 conflict` when `from` is given and is not the version offered now
-        (`details.offered`); `409 plugin_not_supported` for a plugin; `422 mcp_unsupported` when agents could not get it
-        over MCP (`details.problems`, see `McpNotes`); `409 offer_limit` when the organization offers as many skills as
-        agents can list (100 skills, 512 KB in all).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - version
-              properties:
-                version:
-                  type: integer
-                  minimum: 1
-                from:
-                  type:
-                    - integer
-                    - "null"
-                  minimum: 1
-                  description: "The version offered now as you saw it; null: none"
-                confirmFailedEval:
-                  type: boolean
+        From then on the agents people of the organization connected over MCP get the skill, always in its latest version:
+        a push reaches them at once, a preview never. Published already: nothing changes. `422 secrets_found` when the
+        latest version likely holds a secret (`details.secrets`); `422 mcp_unsupported` when agents could not get it
+        (`details.problems`, see `McpNotes`); `409 registry_full` when the Skill Registry has as many skills as agents can
+        list (100 skills, 512 KB in all); `409 no_version`; `409 plugin_not_supported` for a plugin; `409 conflict` when a
+        version was pushed meanwhile.
       responses:
         "200":
-          description: Offered
+          description: Published
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SkillOfferResult"
+                $ref: "#/components/schemas/SkillRegistryResult"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -1418,38 +1399,21 @@ paths:
           $ref: "#/components/responses/Error"
         "422":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/offer/withdraw:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    post:
+    delete:
       tags:
         - skills
-      summary: Stop offering the skill (admins only, never an API token)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - reason
-              properties:
-                reason:
-                  type: string
-                  minLength: 1
-                  maxLength: 500
+      summary: Take the skill out of the Skill Registry (admins only, never an API token)
+      description: Connected agents stop getting it with their next request. Not published, nothing changes.
       responses:
         "200":
-          description: Withdrawn
+          description: Not published
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SkillOfferResult"
+                $ref: "#/components/schemas/SkillRegistryResult"
         "403":
           $ref: "#/components/responses/Error"
-        "409":
+        "404":
           $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/security-acceptances:
     parameters:
@@ -1564,24 +1528,6 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/offer/history:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    get:
-      tags:
-        - skills
-      summary: The skill's offers and withdrawals, newest first
-      parameters:
-        - $ref: "#/components/parameters/cursor"
-        - $ref: "#/components/parameters/limit"
-      responses:
-        "200":
-          description: Page
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrgEventPage"
   /orgs/{org}/skills/{skill}/downloads:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -1589,7 +1535,7 @@ paths:
     get:
       tags:
         - skills
-      summary: Who downloaded the offered skill with an agent in the last 90 days (admins only, never an API token)
+      summary: Who downloaded the skill from the Skill Registry with an agent in the last 90 days (admins only, never an API token)
       description: |
         A download is an agent reading the skill's SKILL.md over MCP; listing skills is none. After 90 days only the number
         per version is kept, without names.
@@ -1661,72 +1607,6 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/versions/{version}/offer-check:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-      - $ref: "#/components/parameters/version"
-    get:
-      tags:
-        - skills
-      summary: What to know before offering a version; changes nothing
-      responses:
-        "200":
-          description: The check
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - skill
-                  - version
-                  - offer
-                  - lastEval
-                  - secrets
-                properties:
-                  skill:
-                    type: string
-                  version:
-                    type: integer
-                  offer:
-                    $ref: "#/components/schemas/SkillOfferOrNull"
-                  lastEval:
-                    description: The newest finished eval of the version; evals that ended in an error do not count
-                    oneOf:
-                      - type: object
-                        required:
-                          - id
-                          - verdict
-                          - finishedAt
-                          - preview
-                        properties:
-                          id:
-                            type: string
-                          verdict:
-                            enum:
-                              - pass
-                              - fail
-                              - inconclusive
-                              - no_gate
-                          finishedAt:
-                            type:
-                              - string
-                              - "null"
-                            format: date-time
-                          preview:
-                            type:
-                              - string
-                              - "null"
-                            description: The preview with the same content that the eval ran on
-                      - type: "null"
-                  secrets:
-                    $ref: "#/components/schemas/SecretFindings"
-                  mcp:
-                    $ref: "#/components/schemas/McpNotes"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/versions/precheck:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -1767,7 +1647,10 @@ paths:
                       - version
                       - contents
                       - secrets
+                      - registry
                     properties:
+                      registry:
+                        $ref: "#/components/schemas/AgentsGet"
                       status:
                         const: unchanged
                       version:
@@ -1819,6 +1702,8 @@ paths:
         SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). Creates the skill
         on first push (the name comes from the path, which the CLI takes from the frontmatter `name`,
         a plugin manifest's `name`, or `--name`). Same content as an existing version → `200 unchanged`.
+        While the skill is in the Skill Registry, connected agents get the new version at once (`registry`); a version they
+        must not or cannot get is refused and not stored: `422 secrets_found`, `422 mcp_unsupported`, `409 registry_full`.
         Nothing is started (push never runs an eval).
 
         `X-Kind` states what the upload is: `skill` or `plugin`. It is required, with no default: without it
@@ -2231,6 +2116,8 @@ paths:
         - `409 pack_exists` when the skill already has a current pack, unless `regenerate: true`
          (the old pack stays for the evals that used it);
         both with the pack in `details.pack`.
+        Developer: generating (also `regenerate`, and a plugin's tasks) is `403 plan_limit` (`packGeneration`); push a
+        pack written by your own coding agent instead (`…/packs/push`), or import one with `source: repo`.
         `{}` generates a pack aimed at the skill's newest version (`404` without any version).
         `source: repo` (or just `dir`) imports the folder `dir`, default `packs.<skill>.dir` of the
         settings or `.orcanaut/packs/<skill>`. The pack is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
@@ -2260,7 +2147,7 @@ paths:
                 budget:
                   type: number
                   exclusiveMinimum: 0
-                  description: "The most the generation and calibration may spend, in USD (was budgetUsd): default and at most the pack cap, $5 (settings `packs.budget` may lower it, never raise it: above $5 is `422`), and never above the project's eval budget"
+                  description: "The most the generation and calibration may spend, in USD (was budgetUsd): default and at most the pack cap, $30 (settings `packs.budget` may lower it, never raise it: above $30 is `422`), and never above the project's eval budget"
       responses:
         "202":
           description: "Queued (a plugin: one pack per skill that has none for its files)"
@@ -2290,7 +2177,7 @@ paths:
         "402":
           $ref: "#/components/responses/Error"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): `regenerate` on a plan without it (`limit: packRegeneration`, Developer), or the skill has the plan's packs already (`limit: packsPerSkill`; Developer 1; failed and cancelled packs do not count). Also `forbidden`"
+          description: "`plan_limit` (see `PlanLimits`): generating tasks on a plan without it (`limit: packGeneration`, Developer). Also `forbidden`"
           content:
             application/json:
               schema:
@@ -2315,12 +2202,14 @@ paths:
         (`GET /pack-format`, formatVersion 1). The server checks every file against the format, that `pack.yaml`'s
         `skill` is the skill of the path and its `repo` the project's repository: otherwise `422 pack_invalid` with
         every problem by file in `details.errors`. Then the same checks as making a pack (`409 skill_not_assigned`,
-        `repo_unavailable`, `connection_lost`, `pack_in_progress`; `402 budget_required`, `budget_exceeded`; `403
-        plan_limit` for `packsPerSkill`). The pack is stored as a new pack of project × skill (`source: pushed`, the
+        `repo_unavailable`, `connection_lost`, `pack_in_progress`; `402 budget_required`, `budget_exceeded`). Of two
+        pushes at the same time one is stored and the other is `409 pack_in_progress`. The pack is stored as a new pack of project × skill (`source: pushed`, the
         next `number`, `commit` from `pack.yaml`, the tasks from the task.yaml files) and is `unverified`: Orcanaut
         checks every task in the project's sandbox (from the image of `environment.base`, as an eval): its hidden
         tests fail at `baseCommit`, and the whole suite passes with `solution.patch`, the tests without network. Then it
-        is `ready` (verified) and evals use it, or `error` with every task's outcome in `verification.tasks`. The
+        is `ready` (verified) and replaces the skill's current pack for new evals, on every plan (the pack before stays
+        stored for the evals that used it), or `error` with every task's outcome in `verification.tasks`, and the
+        pack before stays in use. A push that is refused changes nothing. The
         check costs sandbox time only (no tokens; it holds $1 of the monthly budget while it runs).
         `calibrate=true` (plans with `packCalibration`) also has the agent without the skill run every task to measure
         its solve rate (tokens; the pack cap as its budget); a pushed pack keeps every task.
@@ -2331,7 +2220,8 @@ paths:
         A plugin's pack (`kind: plugin`) has one task set per skill of the plugin (`skills/<skill>/`) and boundary tasks
         (`boundary/`), listed in `parts`; it is stored as one pack per part (`part`), and the answer is
         `{ kind: plugin, packs, unchanged }`: a part whose files did not change since its current pack is not pushed
-        again. Calibration is refused for a plugin (`409 plugin_not_supported`).
+        again. A skill's pack without a change is not pushed again either: `200` with its current pack (with
+        `calibrate=true` it is). Calibration is refused for a plugin (`409 plugin_not_supported`).
       parameters:
         - name: calibrate
           in: query
@@ -2348,6 +2238,12 @@ paths:
               type: string
               contentMediaType: application/gzip
       responses:
+        "200":
+          description: "A skill's pack without a change: its current pack stays, nothing is checked again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPackDetail"
         "202":
           description: "Queued for verification (a plugin's pack: one pack per part)"
           content:
@@ -2652,6 +2548,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /orgs/{org}/skills/{skill}/pack/files:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+    get:
+      tags:
+        - packs
+      summary: The current pack as a folder to work on (orcanaut pack pull)
+      description: |
+        Every file of the pack new evals run, with its content, to write to a folder, extend and push again: the tasks
+        byte for byte as they are stored (instructions, hidden tests, reference solutions) and `pack.yaml` in the public
+        format, without what the generator noted for itself. A plugin's parts come together as one folder. The same
+        permission as a task of the pack; a project's token reads only its project. Pushed again without a change, no new
+        pack is made. `404` without verified tasks, `413 payload_too_large` over 20 MB.
+      responses:
+        "200":
+          description: The folder
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - skill
+                  - kind
+                  - project
+                  - packs
+                  - sha256
+                  - files
+                properties:
+                  skill:
+                    type: string
+                  kind:
+                    enum:
+                      - skill
+                      - plugin
+                  project:
+                    type: string
+                  packs:
+                    type: array
+                    description: "The packs the folder is made of, the newest first: one, or a plugin's current parts"
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - number
+                        - part
+                        - source
+                        - taskCount
+                        - sha256
+                      properties:
+                        id:
+                          type: string
+                        number:
+                          type: integer
+                        part:
+                          type:
+                            - string
+                            - "null"
+                          description: The skill of the plugin, or `boundary`; null for a skill's pack
+                        source:
+                          enum:
+                            - generated
+                            - repo
+                            - pushed
+                        taskCount:
+                          type:
+                            - integer
+                            - "null"
+                        sha256:
+                          type:
+                            - string
+                            - "null"
+                  sha256:
+                    type: string
+                    description: The hash of the folder's files
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - path
+                        - encoding
+                        - content
+                      properties:
+                        path:
+                          type: string
+                          description: Relative to the folder, with /
+                        encoding:
+                          enum:
+                            - utf8
+                            - base64
+                          description: "base64: a binary file"
+                        content:
+                          type: string
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
   /orgs/{org}/packs/{packId}:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -2790,6 +2786,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: "`plan_limit` (`limit: packGeneration`, Developer) or `forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -2819,6 +2821,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/gate"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
       responses:
@@ -2855,6 +2858,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/gate"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
       responses:
@@ -3376,6 +3380,23 @@ components:
         minimum: 1
         maximum: 200
         default: 50
+    gate:
+      name: gate
+      in: query
+      description: |
+        Only evals with this result: the gate's verdict of a finished eval (`error`: its results cannot be trusted), else
+        how the eval stands. `running` also covers `queued` and `building`; `error` also covers an eval that broke. A paused
+        eval is `paused`, whatever its finished runs say so far. Anything else is `422`.
+      schema:
+        type: string
+        enum:
+          - running
+          - pass
+          - fail
+          - inconclusive
+          - no_gate
+          - error
+          - paused
     idempotencyKey:
       name: Idempotency-Key
       in: header
@@ -3633,6 +3654,7 @@ components:
             - monthlyQuotaUsd
             - quotaPeriod
             - concurrentEvals
+            - firstEval
             - limits
           properties:
             name:
@@ -3647,6 +3669,17 @@ components:
             monthlyQuotaUsd:
               type: number
               description: Included credits (USD) per month
+            firstEval:
+              type: object
+              required:
+                - tasks
+                - budgetUsd
+              properties:
+                tasks:
+                  type: integer
+                budgetUsd:
+                  type: number
+              description: "What to offer for a first eval: its tasks, and the eval budget (USD) for a project that has none, enough for those tasks (paid plans: with the pack the eval makes; Developer: on a pushed pack). Not limits"
             quotaPeriod:
               enum:
                 - month
@@ -3726,13 +3759,13 @@ components:
             address:
               type: string
               format: uri
-              description: The MCP address of the organization's offered skills, for an agent
+              description: The MCP address of the organization's Skill Registry, for an agent
         connectedAgents:
           type: boolean
           description: "true: `GET /orgs/{org}/connected-agents` has something for the caller, or the plan has skills over MCP; else absent. `GET /orgs/{org}` only"
     ConnectedAgent:
       type: object
-      description: One sign-in of an agent over MCP that can still read the offered skills.
+      description: One sign-in of an agent over MCP that can still read the Skill Registry.
       required:
         - id
         - app
@@ -3800,7 +3833,7 @@ components:
       properties:
         problems:
           type: array
-          description: Why agents cannot get it. A version with a problem cannot be offered (`422 mcp_unsupported`)
+          description: Why agents cannot get it. A skill whose latest version has a problem cannot be published, and a published one takes no such version (`422 mcp_unsupported`)
           items:
             type: object
             required:
@@ -3859,11 +3892,10 @@ components:
         - members
         - historyDays
         - packsPerSkill
-        - packRegeneration
+        - packGeneration
         - packCalibration
         - runsPerTask
         - pluginTasksPerSkill
-        - pluginPackBudget
         - apiTokens
         - extraCredits
         - docsUrl
@@ -3892,10 +3924,10 @@ components:
           type:
             - integer
             - "null"
-          description: "Task packs per skill, failed and cancelled ones not counted; null: no limit (Developer 1)"
-        packRegeneration:
+          description: "Task packs in use per skill; null: no limit (Developer 1: a pushed pack replaces the current one, nothing is refused)"
+        packGeneration:
           type: boolean
-          description: "May regenerate a skill's pack (Developer: no)"
+          description: "Orcanaut generates tasks: in a skill's first eval, on request and again (Developer: no; a pack is written by your own coding agent and pushed)"
         packCalibration:
           type: boolean
           description: "May set `packs.difficulty` and `packs.calibration` (also per skill); without it packs use the defaults (Developer: no)"
@@ -3909,11 +3941,6 @@ components:
             - integer
             - "null"
           description: "Tasks per skill (and of the boundary tasks) in a plugin's eval; null: every task (Developer 4)"
-        pluginPackBudget:
-          enum:
-            - plugin
-            - skill
-          description: "What the pack cap covers when a plugin's tasks are generated: the whole plugin, split over its skills (Developer), or each skill"
         apiTokens:
           type: boolean
           description: "May create CI and API tokens: true on every plan"
@@ -4318,7 +4345,7 @@ components:
             - natural
         gate:
           title: Gate
-          description: "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 5}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's."
+          description: "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's."
           type: object
           properties:
             maxInfraErrorRate:
@@ -4667,15 +4694,15 @@ components:
           properties:
             budget:
               title: Pack budget (USD)
-              description: The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5).
+              description: The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30).
               type: number
               minimum: 1
-              maximum: 5
+              maximum: 30
             target:
               type: integer
               minimum: 1
               title: Tasks
-              description: How many tasks a generated pack aims for (default 10).
+              description: How many tasks a generated pack aims for (default 20).
             difficulty:
               type: object
               properties:
@@ -4750,7 +4777,7 @@ components:
                 type: integer
                 minimum: 1
                 title: Tasks
-                description: How many tasks a generated pack aims for (default 10).
+                description: How many tasks a generated pack aims for (default 20).
               difficulty:
                 type: object
                 properties:
@@ -4953,43 +4980,50 @@ components:
             - $ref: "#/components/schemas/SkillVersionWithContents"
             - type: "null"
           description: The newest version, with what it holds (`contents`)
-        offer:
-          $ref: "#/components/schemas/SkillOfferOrNull"
+        published:
+          $ref: "#/components/schemas/SkillPublishedOrNull"
         createdAt:
           type: string
           format: date-time
-    SkillOffer:
+    SkillPublished:
       type: object
-      description: The version an admin marked as offered
+      description: Who published the skill to the Skill Registry, and when. Agents get its latest version.
       required:
-        - version
-        - offeredBy
-        - offeredAt
+        - by
+        - at
       properties:
-        version:
-          type: integer
-          minimum: 1
-        offeredBy:
+        by:
           type: string
           description: GitHub login
-        offeredAt:
+        at:
           type: string
           format: date-time
-    SkillOfferOrNull:
+    SkillPublishedOrNull:
       oneOf:
-        - $ref: "#/components/schemas/SkillOffer"
+        - $ref: "#/components/schemas/SkillPublished"
         - type: "null"
-      description: "null: the skill is not offered"
-    SkillOfferResult:
+      description: "null: the skill is not in the Skill Registry"
+    SkillRegistryResult:
       type: object
       required:
         - skill
-        - offer
+        - published
       properties:
         skill:
           type: string
-        offer:
-          $ref: "#/components/schemas/SkillOfferOrNull"
+        published:
+          $ref: "#/components/schemas/SkillPublishedOrNull"
+    AgentsGet:
+      description: The version connected agents get now, always the latest; null when they get none of this skill (not in the Skill Registry, or the plan does not have it)
+      oneOf:
+        - type: object
+          required:
+            - version
+          properties:
+            version:
+              type: integer
+              minimum: 1
+        - type: "null"
     OrgEvent:
       type: object
       required:
@@ -4997,8 +5031,6 @@ components:
         - action
         - actor
         - skill
-        - fromVersion
-        - toVersion
         - reason
         - member
         - app
@@ -5009,8 +5041,8 @@ components:
           type: integer
         action:
           enum:
-            - skill_offered
-            - skill_withdrawn
+            - skill_published
+            - skill_unpublished
             - finding_accepted
             - finding_acceptance_withdrawn
             - agent_disconnected
@@ -5033,28 +5065,18 @@ components:
             - string
             - "null"
           description: "The disconnected agent: its name, or the address of an app that is not known; else null"
-        fromVersion:
-          type:
-            - integer
-            - "null"
-          description: The version offered before
-        toVersion:
-          type:
-            - integer
-            - "null"
-          description: The version offered now; null after a withdrawal
         reason:
           type:
             - string
             - "null"
-          description: Of a withdrawal or an acceptance
+          description: Of an accepted security finding
         finding:
           type:
             - string
             - "null"
           description: The security finding, in words with its file and line; plain text that comes from the skill
         eval:
-          description: The version's last finished eval when it was offered; for a security finding, the eval that shows it
+          description: For a security finding, the eval that shows it
           oneOf:
             - type: object
               required:
@@ -5326,43 +5348,71 @@ components:
           format: date-time
           description: When it is deleted unless a push or an eval start uses it again
         latestEval:
-          oneOf:
-            - type: object
+          $ref: "#/components/schemas/LatestEval"
+    LatestEval:
+      description: |
+        The newest eval that was not cancelled; null without one. A version that has none has the newest finished eval of
+        a preview with the same content, when that result holds for the version (PreviewResultOrNull, `applies`).
+      oneOf:
+        - type: object
+          required:
+            - id
+            - status
+            - gate
+            - baseline
+            - preview
+            - taskWorks
+            - createdAt
+            - finishedAt
+          properties:
+            id:
+              type: string
+            status:
+              $ref: "#/components/schemas/EvalStatus"
+            gate:
+              enum:
+                - running
+                - pass
+                - fail
+                - inconclusive
+                - no_gate
+                - error
+                - paused
+              description: As the `gate` filter of the evals lists
+            baseline:
+              type:
+                - integer
+                - "null"
+              description: "The version it was compared with (null: none)"
+            preview:
+              type:
+                - string
+                - "null"
+              description: The preview it ran on
+            taskWorks:
+              type:
+                - object
+                - "null"
+              description: Task works of the previous and the new version, shares 0 to 1; null until known
+              required:
+                - previous
+                - new
               properties:
-                id:
-                  type: string
-                status:
-                  $ref: "#/components/schemas/EvalStatus"
-                verdict:
+                previous:
                   type:
-                    - string
+                    - number
                     - "null"
-                baseline:
-                  type:
-                    - integer
-                    - "null"
-                createdAt:
-                  type: string
-                  format: date-time
-                finishedAt:
-                  type:
-                    - string
-                    - "null"
-                  format: date-time
-                success:
-                  type:
-                    - object
-                    - "null"
-                  properties:
-                    baseline:
-                      type:
-                        - number
-                        - "null"
-                    candidate:
-                      type:
-                        - number
-                        - "null"
-            - type: "null"
+                new:
+                  type: number
+            createdAt:
+              type: string
+              format: date-time
+            finishedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+        - type: "null"
     PreviewPushResult:
       type: object
       required:
@@ -5528,7 +5578,14 @@ components:
             items:
               type: array
               items:
-                $ref: "#/components/schemas/SkillVersion"
+                allOf:
+                  - $ref: "#/components/schemas/SkillVersion"
+                  - type: object
+                    required:
+                      - latestEval
+                    properties:
+                      latestEval:
+                        $ref: "#/components/schemas/LatestEval"
     SkillFileEntry:
       type: object
       required:
@@ -5759,6 +5816,8 @@ components:
           $ref: "#/components/schemas/SecretFindings"
         previewResult:
           $ref: "#/components/schemas/PreviewResultOrNull"
+        registry:
+          $ref: "#/components/schemas/AgentsGet"
         mcp:
           $ref: "#/components/schemas/McpNotes"
     EvalStatus:
@@ -5850,6 +5909,9 @@ components:
             - number
             - "null"
           description: What is left of the monthly budget, on Developer of the founder's monthly credits too; null without a limit
+        minBudgetUsd:
+          type: number
+          description: "On a start: the smallest eval budget (USD) that likely finishes without a pause, its pack included"
         fitsTasks:
           type:
             - integer
@@ -6399,6 +6461,21 @@ components:
         successDelta:
           oneOf:
             - $ref: "#/components/schemas/Estimate"
+            - type: "null"
+        taskWorks:
+          description: The share (0 to 1) of runs whose task's own tests passed, for the previous and the new version; `previous` is null without a baseline. Null when only the full success rate is known, which counts tests of rules too
+          oneOf:
+            - type: object
+              required:
+                - previous
+                - new
+              properties:
+                previous:
+                  type:
+                    - number
+                    - "null"
+                new:
+                  type: number
             - type: "null"
         tokensPerVerifiedTask:
           type:
@@ -7413,12 +7490,18 @@ components:
       type: object
       required:
         - project
+        - newPackMaxUsd
         - current
         - inProgress
       properties:
         project:
           type: string
           description: The skill's project (or the organization's default project)
+        newPackMaxUsd:
+          type:
+            - number
+            - "null"
+          description: "The most a pack made now may cost (USD): `packs.budget` of the project's settings, at most $30, within the project's eval budget; null while the project has no eval budget (no pack is made then)"
         current:
           oneOf:
             - $ref: "#/components/schemas/TaskPackDetail"

@@ -3,33 +3,40 @@ title: Skills page
 description: Skills, their versions and task packs; start an eval.
 ---
 
-**Skills** lists the skills with their project, the version that is offered and the latest version.
-Filter by project (or **Not assigned**) and by **Offered**.
+**Skills** lists the skills with their project, the mark **In Skill Registry** and the latest version.
+Filter by project (or **Not assigned**) and by **Skill Registry**.
 
 ## A skill's page
 
-- **Project**: assign the skill to a project or unassign it (it then runs on the default project).
-- **Start eval**: choose the version, the baseline (a version, the previous one or no skill) and
-  optionally a task limit for a trial. **Estimate** shows the expected cost without starting.
+The head has the project the skill is evaluated on (**change** assigns another; without one it runs on the default
+project) and **Publish to Skill Registry**, see [below](#skill-registry). Then three tabs:
+
+- **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
+  skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
-  each task's solve rate without the skill. **Generate pack** or **Regenerate**. A pack being made
+  each task's solve rate without the skill. **Add tasks**, and **Generate pack** or **Regenerate**. A pack being made
   shows its progress.
-- **Versions**: each opens its version page. **Compare versions** shows the diff of two versions. One
-  version can be marked as **offered**: see [Offer a version](#offer-a-version).
-- **Evals** of the skill.
+- **Versions**: each version with its **last eval** (the result and **Task works** of both versions) and who pushed it.
+  Each opens its version page. While the newest version has no eval, **Eval v5** starts one. **Compare versions** shows
+  the diff of two versions.
 
-## Offer a version
+## Skill Registry
 
-An admin picks the version of a skill that the organization offers. It is a mark with a history: it installs
-nothing, and pushing a new version does not change it.
+An admin ticks **Publish to Skill Registry** on a skill's page. While it is ticked, the agents that people in the
+organization connected get this skill, **always in its latest version**. Connecting agents is part of the Team and
+Enterprise plans.
 
-On the **Versions** tab, choose **Offer a version**. You see what changed since the version offered now and the
-version's last eval. The eval is not required; if it failed, you confirm once more. To go back, offer the older
-version. **Withdraw** stops offering the skill and asks for a reason. Every member sees which version is offered
-and, below the versions, who changed it and when.
+- **A push reaches people at once**, whoever pushes, also a CI job with an API token. Evaluate a change as a
+  [preview](/reference/cli/#previews) first: a preview never reaches anybody.
+- **To go back**, push a corrected version, or untick the skill. Pushing the files of an older version again makes no
+  new version, so agents keep the latest one.
+- **Unticking** takes the skill away: connected agents no longer find it or load it.
 
-A version that [likely holds a secret](/security/#what-push-uploads), a plugin and a preview cannot be offered,
-and an API token can never offer anything.
+Every member sees whether a skill is published, by whom and since when. Only admins can tick or untick, and an API token
+never can. A plugin cannot be published.
+
+A skill whose latest version [likely holds a secret](/security/#what-push-uploads) cannot be published. Once it is
+published, a push with a likely secret, or one that agents could not load, is refused and nothing is stored.
 
 ## A version
 

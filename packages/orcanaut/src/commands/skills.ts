@@ -30,7 +30,7 @@ function secretLines(found: SecretFinding[] | null | undefined, preview = false)
   if (!found?.length) return [];
   return [
     ...found.map((f) => `warning: likely a secret (${f.kind.replaceAll("_", " ")}) in ${f.path}${f.line ? `:${f.line}` : ""}`),
-    `Every member of the organization can read this ${preview ? "preview" : "version, and it cannot be offered"}. Replace the key where it was issued, remove it from the skill and push again.`,
+    `Every member of the organization can read this ${preview ? "preview" : "version, and it cannot be published to the Skill Registry"}. Replace the key where it was issued, remove it from the skill and push again.`,
   ];
 }
 
@@ -56,9 +56,9 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null; secrets?: SecretFinding[] | null }>("POST", `${base}/versions/precheck`,
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: { version: number } | null }>("POST", `${base}/versions/precheck`,
       { body: { sha256: s.sha256, kind } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents, secrets: pre.secrets };
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents, secrets: pre.secrets, registry: pre.registry };
   }
   if (!result) {
     const gz = gzipOf(s), leftOut = leftOutHeader(s.ignored);
@@ -96,6 +96,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   const what = kind === "plugin" ? "plugin " : "";
   if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
   else ctx.out(`new version: ${what}${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
+  if (result.registry) ctx.out(registryLine(result.registry.version, result.status, v.version));
   for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
@@ -104,6 +105,12 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
+}
+
+/** A push of a skill in the Skill Registry reaches people at once, so whoever pushes must read it. */
+function registryLine(agentsGet: number, status: PushResult["status"], pushed: number): string {
+  if (agentsGet !== pushed) return `In the Skill Registry: connected agents still get v${agentsGet}, the latest version. To give them these files again, push them with a change.`;
+  return `In the Skill Registry: connected agents ${status === "created" ? `now get v${pushed}` : `get v${pushed}, the latest version`}.`;
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -181,7 +188,7 @@ export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean 
   const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder> --kind skill");
-  ctx.out(table(["NAME", "LATEST", "OFFERED", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.offer ? `v${s.offer.version}` : "-", s.project ?? "-"])));
+  ctx.out(table(["NAME", "LATEST", "SKILL REGISTRY", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.published ? "published" : "-", s.project ?? "-"])));
 }
 
 export interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }

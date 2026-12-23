@@ -98,7 +98,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(skill.command("assign <skill>").description("assign (or move) a skill to a project")
     .requiredOption("--project <name>", "project"), skillAssign, { json: true });
   run(skill.command("unassign <skill>").description("remove a skill's project (its evals then run on the organization's default project)"), skillUnassign, { json: true });
-  run(skill.command("list").description("skills with their latest version, the offered version, and project")
+  run(skill.command("list").description("skills with their latest version, whether they are in the Skill Registry, and project")
     .option("--project <name>", "only this project's skills (`none`: unassigned)"), skillList, { json: true });
   run(skill.command("show <skill>").description("print SKILL.md (or another file) of a version as it was pushed")
     .option("--version <vN>", "version (default: latest)")
