@@ -11,6 +11,8 @@ export interface ApiOptions {
   version: string;
   fetch?: Fetch;
   sleep?: (ms: number) => Promise<void>;
+  /** How long to wait for an answer (tests); by default TIMEOUT_MS. */
+  timeoutMs?: number;
   /** Hint added to 401 errors (where the token came from). */
   unauthenticatedHint?: string;
   /** The hint replaces the API's 401 message ("Sign in first: …"), which is wrong for a CI token. */
@@ -34,6 +36,8 @@ export interface RequestOptions {
 
 const RETRY_STATUS = new Set([502, 503, 504]);
 const ATTEMPTS = 3;
+/** How long a request may take, its answer included: a read, and a write (an upload over a slow line; the API ends a request after 5 minutes). */
+const TIMEOUT_MS = { read: 60_000, write: 310_000 };
 
 export const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -42,6 +46,7 @@ export const seg = (s: string | number) => encodeURIComponent(String(s));
 
 /** Why a request failed: fetch says only "fetch failed" and keeps the reason (unknown host, refused, certificate) in `cause`. */
 function reason(e: unknown): string {
+  if ((e as Error).name === "TimeoutError") return "no answer in time";
   const { message, cause } = e as Error & { cause?: Error & { code?: string; errors?: Error[] } };
   const why = cause?.message || cause?.errors?.[0]?.message || cause?.code; // several addresses tried: an AggregateError without a message
   return why || message;
@@ -96,8 +101,11 @@ export class Api {
     const url = this.url(path, r.query);
     for (let attempt = 1; ; attempt++) {
       let res: Response;
+      let text = "";
       try {
-        res = await this.fetchFn(url, { method, headers, body });
+        res = await this.fetchFn(url, { method, headers, body, signal: AbortSignal.timeout(this.o.timeoutMs ?? (method === "GET" ? TIMEOUT_MS.read : TIMEOUT_MS.write)) });
+        // the answer too: a connection that dies halfway through it counts as no answer
+        if (res.ok) text = await res.text();
       } catch (e) {
         if (retry && attempt < ATTEMPTS) {
           await this.sleep(500 * 2 ** attempt);
@@ -111,7 +119,6 @@ export class Api {
         continue;
       }
       if (!res.ok) throw await this.toError(res);
-      const text = await res.text();
       const data = (text ? parseJson(text, res.status) : undefined) as T;
       return { status: res.status, data, headers: res.headers };
     }
@@ -205,6 +212,8 @@ export interface StreamOptions {
   onReconnect?: (attempt: number, lastEventId: string | undefined) => void;
   signal?: AbortSignal;
   maxFailures?: number;
+  /** A stream with nothing for this long is dead and opened again; the API sends a heartbeat every 15 s. */
+  idleMs?: number;
 }
 
 /**
@@ -220,10 +229,13 @@ export async function followEvents(api: Api, path: string, o: StreamOptions): Pr
   for (;;) {
     if (o.signal?.aborted) throw o.signal.reason;
     let error: unknown;
+    const idle = new AbortController();
+    const quiet = () => setTimeout(() => idle.abort(new Error("no sign of life from the API")), o.idleMs ?? 60_000);
+    let timer = quiet();
     try {
       const res = await fetchFn(api.url(path), {
         headers: api.headers({ accept: "text/event-stream", ...(lastId ? { "last-event-id": lastId } : {}) }),
-        signal: o.signal,
+        signal: o.signal ? AbortSignal.any([o.signal, idle.signal]) : idle.signal,
       });
       if (!res.ok) {
         const e = await api.toError(res);
@@ -233,6 +245,8 @@ export async function followEvents(api: Api, path: string, o: StreamOptions): Pr
         const parser = new SseParser();
         const decoder = new TextDecoder();
         for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+          clearTimeout(timer);
+          timer = quiet();
           for (const ev of parser.push(decoder.decode(chunk, { stream: true }))) {
             failures = 0;
             if (ev.id) lastId = ev.id;
@@ -244,6 +258,8 @@ export async function followEvents(api: Api, path: string, o: StreamOptions): Pr
       if (o.signal?.aborted) throw o.signal.reason;
       if (e instanceof ExitError && e.code === EXIT.config) throw e;
       error = e;
+    } finally {
+      clearTimeout(timer);
     }
     failures++;
     if (failures > maxFailures) {
