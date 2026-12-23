@@ -32,10 +32,10 @@ export function verdictExit(v: Verdict | null): number {
 
 export interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
-/** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues a paused one. */
+/** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
   if (skill === "resume" && id) return resumeEval(ctx, id, o);
-  if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue a paused one with orcanaut eval resume <id>`);
+  if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue one that paused or that an infrastructure error ended with orcanaut eval resume <id>`);
   if (o.budget) throw new ExitError(EXIT.config, "--budget is for orcanaut eval resume <id>; a new eval runs within its project's eval budget");
   return startEval(ctx, skill, o);
 }
@@ -43,7 +43,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
 const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
 
-/** Continues a paused eval: only its missing runs, on the same commit and pack, within a new budget. */
+/** Continues an eval that paused or that an infrastructure error ended: only its missing runs, on the same commit and pack, within a new budget. */
 export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
   const wrong = (Object.keys(START_ONLY) as (keyof typeof START_ONLY)[]).find((k) => o[k] !== undefined);
   if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started, only its budget can change (--budget)`);

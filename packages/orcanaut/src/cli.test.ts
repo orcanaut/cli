@@ -1068,8 +1068,15 @@ test("eval --wait without gate rules: paused is partial and exit 2, error and ca
   assert.doesNotMatch(paused.out, /INCONCLUSIVE|Verdict: NO GATE/);
   for (const end of [{ status: "error", gateRules: false, verdict: { verdict: "error", reasons: ["x"], exitCode: 4 } }, { status: "cancelled", gateRules: false, verdict: null }]) {
     final = end;
-    assert.equal((await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir })).code, 4, end.status);
+    const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+    assert.equal(r.code, 4, end.status);
+    assert.doesNotMatch(r.out, /eval resume/);
   }
+  // ended by the infrastructure, not by the skill or the input: its finished runs are kept, so it can be continued
+  final = { status: "error", verdict: { verdict: "error", reasons: ["infra: cannot store the report: HTTP 503"], exitCode: 4 }, phases: [{ id: "run", status: "done", done: 12, total: 12 }] };
+  const infra = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+  assert.equal(infra.code, 4);
+  assert.match(infra.out, /says nothing about the skill\. Continue the eval \(runs only the missing runs\): orcanaut eval resume ev1/);
 }));
 
 test("eval resume: the estimate says how many runs were kept before the eval paused", () => withApi(async (api) => {

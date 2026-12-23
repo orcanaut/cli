@@ -200,11 +200,16 @@ export function evalResult(e: Eval): string[] {
     out.push(`Continue it (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
+    if (canContinue(e)) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
   out.push(...summaryLines(e.summary, versionNames(e)));
   if (e.webUrl) out.push(`Report: ${e.webUrl}`);
   return out;
 }
+
+/** An infrastructure error ended the eval (not wrong input, exit code 3) after some runs finished: the API goes on from them. */
+const canContinue = (e: Eval) => e.status === "error" && e.verdict?.exitCode === 4 && !!e.verdict.reasons[0]?.startsWith("infra:")
+  && (e.phases?.find((p) => p.id === "run")?.done ?? 0) > 0;
 
 export function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
   if (!s) return [];

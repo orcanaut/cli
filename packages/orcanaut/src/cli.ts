@@ -144,7 +144,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the pack is verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
-  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues a paused one")
+  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues one that paused or that an infrastructure error ended")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
