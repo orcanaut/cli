@@ -2828,12 +2828,13 @@ paths:
     post:
       tags:
         - evals
-      summary: Continue a paused eval
+      summary: Continue a paused eval or one an infrastructure error ended
       description: |
         An eval whose LLM budget ran out mid-run is `paused` (`pauseReason: budget`): its finished runs are kept and
         its report covers the tasks with all their runs (verdict `inconclusive` while paused). This queues it again
         with a new budget (`budget`, USD, default the project's eval budget) on the same commit and task pack; only the
-        missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
+        missing runs run, nothing already paid for runs again. An eval that an infrastructure error ended (`status: error`,
+        the first reason starts with `infra:`, exit code 4) is continued the same way; the runs the error took run again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a pack the eval was making and that paused is continued with it.
         Needs `evals:start`. Answers with the eval and its `estimate` for the missing runs.
@@ -2871,7 +2872,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Not paused (`conflict`), its pack cannot be continued, or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
+          description: Neither paused nor ended by an infrastructure error (`conflict`), its pack cannot be continued, or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
           content:
             application/json:
               schema:

@@ -478,7 +478,8 @@ until it is continued. Without gate rules it says that the result is partial; th
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 default the project's eval budget): only the missing runs run, on the same commit and task pack.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
-does not fit into the month (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
+does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
+its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
 `--dry-run` starts nothing: it prints the estimate of the missing runs and the smallest budget that
 likely finishes them. The options that choose what a new eval runs (`--version`, `--limit`, `--model` and so on) are
 refused with exit 3: the eval goes on as it was started.
