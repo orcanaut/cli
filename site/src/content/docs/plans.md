@@ -35,7 +35,8 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | SSO | No | No | On request, set up with you |
 | Audit log, SLA | No | No | Yes |
 
-Included credits renew on the first day of each month (UTC); unused credits do not carry over.
+Included credits renew on the first day of each month (UTC); unused credits do not carry over. An eval or a task pack
+uses the credits of the month in which it starts; one you continue later uses that month's credits for the rest.
 
 **Extra credits are billed at model cost plus 6 %.** Included credits are used at cost; only the
 spend beyond them is billed as extra credits, at what the runs cost plus 6 %, up to the monthly

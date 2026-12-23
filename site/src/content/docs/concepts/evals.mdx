@@ -130,7 +130,8 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 **Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
 a new budget, the project's eval budget unless you give one. Only the missing runs run, on the same
 commit and task pack; the phases say `resumed` and their time and cost count every attempt. As
-for a start, Orcanaut first checks the plan and that the new budget fits into the month.
+for a start, Orcanaut first checks the plan and that the new budget fits into the month. What the eval
+spends from then on counts in the month you continue it, not in the month it started.
 
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
 about the skill. Its finished runs are kept too, and **Continue** or `orcanaut eval resume <id>` goes on

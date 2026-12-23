@@ -74,7 +74,7 @@ and on the eval's page.
 
 An eval runs one agent, the same for both versions: **Claude Code** with a Claude
 model. The project's `agent` block chooses the model; without it the agent uses `claude-sonnet-5-5`. Other models are
-for example `claude-opus-5-5` and `claude-haiku-5-5`.
+for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 
 ```json
 "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" }

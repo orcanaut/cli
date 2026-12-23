@@ -10,9 +10,9 @@ thresholds (the **gate**). Whether the new version is better or worse is the rep
 
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
-| **PASS** | The data rules out a drop larger than your thresholds allow (and the success rate meets the floor, if you set one) | 0 |
+| **PASS** | Every rule you set was measured and proven: the data rules out a change larger than it allows (and the success rate meets the floor, if you set one) | 0 |
 | **FAIL** | The new version is worse, and the drop is both statistically clear and larger than your thresholds allow; or it changed protected files; or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | 1 |
-| **INCONCLUSIVE** | Neither: the difference could be within or beyond your thresholds. There is not enough data to tell | 2 |
+| **INCONCLUSIVE** | Neither: at least one rule is not proven, or could not be measured. The reasons say which and why | 2 |
 | **NO GATE** | The project has no gate rules: the result is measured, and nothing passes or fails | 0 |
 
 In Orcanaut Cloud the badge of **PASS** reads **SUCCESS**; the column of an evals list is **GATE**. The verdict values in the API, the reports, JUnit and the CLI stay `pass`, `fail`, `inconclusive` and `no_gate`, with the same exit codes.
@@ -27,7 +27,9 @@ partial and the exit code is 2, with or without gate rules.
 - **PASS**: ship the change.
 - **FAIL**: read which rule decided under the result and the **Scores**; fix the
   skill and push again. For a security finding, read the file and line it names first.
-- **INCONCLUSIVE**: the change is small compared with the noise. Run more runs per task
+- **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no previous version to
+  compare with, or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
+  Otherwise the change is small compared with the noise. Run more runs per task
   (`--runs 5`, on Team and Enterprise; a Developer eval always runs 3), add tasks to the pack (`packs.target`), or allow a larger change in the
   [gate](/concepts/gate/) if that is fine for you.
 - **NO GATE**: read the measured change, and set [gate rules](/concepts/gate/#set-it) if CI should
@@ -53,7 +55,7 @@ The verdict comes from the project's [gate](/concepts/gate/): success rate may d
 points, cost per run may grow by at most N %. Without gate rules the verdict is **NO GATE**. With gate rules, in order:
 
 1. A run that changed protected files makes the eval **FAIL**.
-2. Too many infrastructure errors make it **invalid**.
+2. Too many infrastructure errors, in the new version or in the one it is compared with, make it **invalid**.
 3. A rule that is clearly broken (the whole interval past its limit) is **FAIL**.
-4. When every rule rules out a change past its limit, it is **PASS**.
-5. Otherwise it is **INCONCLUSIVE**.
+4. When every rule was measured and rules out a change past its limit, it is **PASS**.
+5. Otherwise it is **INCONCLUSIVE**, with a reason for each rule that is not proven.
