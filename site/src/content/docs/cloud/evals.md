@@ -22,7 +22,8 @@ One page, top to bottom:
   connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here, with what it spent of its budget.
 - **Security**: what the [security check](/security/#the-security-check) found in the files. A new serious finding is a red
   block with the file and line; anything else is one line. The link opens the **Security** page with every
-  finding, which version has it, what was checked and what is not recorded.
+  finding, which version has it, what was checked and what the skill's scripts did in the recorded
+  runs.
 - **Result**: two numbers, rules followed and task works, with the change in points and its interval (see
   [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under it the
   [gate](/concepts/gate/): **YOUR GATE** with **Success**, **Fail** or **Inconclusive** and the rule that decided;
