@@ -526,27 +526,37 @@ run, the AI review (the preference for the new version and the tally, or one lin
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
-A plugin's report adds each step's verdict, each skill alone and in the whole plugin on its own
-tasks, the skills a run of the new version used on each task of the whole plugin (with the task's
-set: a skill's or `boundary`), and per version what the plugin did in the runs: in how many it
-loaded, its MCP servers (started, or not run with the reason), its hooks that ran
+A plugin's report adds each step's verdict and its skills, the changed ones first. A changed
+skill has two lines, never added together: its own step (the agent told to use it, on its own
+tasks) and the whole plugin on its tasks (the agent chose), each with success rate, rules
+followed, time and cost per run (previous → new, the change) and the result. The whole-plugin
+line also says on how many of its own tasks the skill was used. Below 2 tasks the result reads
+`not enough tasks`; below 5 tasks cost, time, steps and tokens never read proven, higher or lower.
+The rules are grouped by skill. Per version it then shows what the plugin did in the runs: in how
+many it loaded, its MCP servers (started, or not run with the reason), its hooks that ran
 (SessionStart, UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude
 Code version.
 
 ```text
-  Skills used per task (new version):
-    a1 [alpha]: alpha
-    n1 [boundary]: alpha, beta
+  Skills (previous → new, the change; each skill's own page: orcanaut report --eval <id> --skill <name>)
+  kit:beta (changed)
+    own step: INCONCLUSIVE · 4 tasks · success rate 75% → 50% (−25 points) · time per run 1m 00s → 1m 06s (+10%)
+    in the whole plugin: no change · 4 tasks · success rate 60% → 60% (0 points) · used on 3 of 4 own tasks
   In the runs:
     kit.v2: loaded in 6 of 6 runs
-      MCP plugin:kit:probe: started in 6 runs
       MCP plugin:kit:sec: not run in 6 runs: its runtime uvx is not in the sandbox
-      hook UserPromptSubmit: ran in 6 of 6 runs (6 calls)
 ```
+
+`--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
+the whole plugin on its tasks, each with the 95% interval of every change and its reading, the
+runs by task (passed/runs per version), and the skill's rules in each step. An eval from before
+per-skill scores shows only the success changes. With `--json` it prints that skill's entry of
+`plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).
 
 | Option | Meaning |
 |---|---|
 | `--eval <id>` | The report of this eval |
+| `--skill <name>` | A plugin's eval: one skill, its own step and the whole plugin on its tasks |
 | `--json` | The whole report (schema `orcanaut.report/v1`) |
 
 ## Exit codes

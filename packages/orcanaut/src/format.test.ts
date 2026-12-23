@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -55,7 +55,7 @@ test("a plugin's eval: the estimate lists the steps and the tasks per skill; the
   assert.ok(text.includes("  kit:alpha: alone not run; in the whole plugin on its tasks n/a"));
 });
 
-test("a plugin's report: skills used per task (with its task set) and what the plugin did in the runs (load, MCP, hooks)", () => {
+test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", () => {
   const text = reportText({ verdict: { decision: { verdict: "fail", reasons: [] } },
     plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", verdict: "fail", successDelta: null, tasks: { alpha: ["a1"], boundary: ["n1", "n2"] } }] },
     skillUsage: [{ name: "kit:alpha", tasks: ["a1", "n1"] }, { name: "kit:beta", tasks: ["n1"] }, { name: "other", tasks: ["n2"] }],
@@ -63,12 +63,73 @@ test("a plugin's report: skills used per task (with its task set) and what the p
       servers: [{ name: "plugin:kit:probe", started: 5, notRun: [] }, { name: "plugin:kit:sec", started: 0, notRun: [{ reason: "its runtime uvx is not in the sandbox", runs: 5 }] }],
       hooks: [{ event: "UserPromptSubmit", runs: 5, calls: 5, failed: 0 }], blocked: [{ hook: "PreToolUse:Bash", calls: 2, runs: 1 }] }] } },
     environment: { agentVersions: { "kit.v2": ["2.1.356"] } } });
-  const at = text.indexOf("  Skills used per task (new version):");
-  assert.deepEqual(text.slice(at, at + 4), ["  Skills used per task (new version):", "    a1 [alpha]: alpha", "    n1 [boundary]: alpha, beta", "    n2 [boundary]: none"]);
+  assert.ok(!text.some((l) => l.includes("Skills used per task")), "each skill's runs by task are on its own page (--skill)");
   const runs = text.indexOf("  In the runs:");
   assert.deepEqual(text.slice(runs, runs + 7), ["  In the runs:", "    kit.v2: loaded in 5 of 6 runs (not in 1: infra errors)", "      MCP plugin:kit:probe: started in 5 runs",
     "      MCP plugin:kit:sec: not run in 5 runs: its runtime uvx is not in the sandbox", "      hook UserPromptSubmit: ran in 5 of 6 runs (5 calls)",
     "      hook PreToolUse:Bash: blocked 2 tool calls in 1 run", "    Claude Code: kit.v2 2.1.356"]);
+});
+
+const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
+const scores = (tasks: number, success: [number, number, ReturnType<typeof est>], perTask: Record<string, { taskId: string; n: number; c: number }[]>) => ({
+  tasks, runs: { previous: tasks * 3, new: tasks * 3 }, success: { previous: success[0], new: success[1], change: success[2] },
+  timePerRun: { previous: 60000, new: 66000, change: est(10, -5, 25, tasks) }, costPerRun: { previous: 0.1, new: 0.09, change: est(-10, -30, 5, tasks) }, perTask });
+const pluginReport = {
+  versions: { compared: "v1 (previous) → v2 (new)", baseline: { label: "v1" }, candidate: { label: "v2" } },
+  verdict: { decision: { verdict: "inconclusive", reasons: [] } },
+  plugin: { name: "kit", steps: [{ id: "skill-beta", verdict: "inconclusive", successDelta: est(-0.25, -0.6, 0.1, 4) }, { id: "whole", verdict: "inconclusive", successDelta: est(0, -0.2, 0.2, 11) }],
+    skills: [
+      { name: "gamma", skill: "kit:gamma", changed: false, used: { ownTasks: 1, ownTotal: 1, otherTasks: 0 }, inWhole: { successDelta: est(0.33, 0.33, 0.33, 1) },
+        wholeScores: scores(1, [0.33, 0.67, est(0.33, 0.33, 0.33, 1)], { v1: [{ taskId: "g1", n: 3, c: 1 }], v2: [{ taskId: "g1", n: 3, c: 2 }] }) },
+      { name: "beta", skill: "kit:beta", changed: true, alone: { verdict: "inconclusive" }, used: { ownTasks: 3, ownTotal: 4, otherTasks: 1 }, inWhole: { successDelta: est(0, -0.2, 0.2, 4) },
+        ownScores: scores(4, [0.75, 0.5, est(-0.25, -0.6, 0.1, 4)], { v1: [{ taskId: "b1", n: 3, c: 3 }, { taskId: "b2", n: 3, c: 2 }], v2: [{ taskId: "b1", n: 3, c: 1 }, { taskId: "b2", n: 3, c: 2 }] }),
+        wholeScores: scores(4, [0.6, 0.6, est(0, -0.2, 0.2, 4)], { v1: [{ taskId: "b1", n: 3, c: 2 }], v2: [{ taskId: "b1", n: 3, c: 2 }] }),
+        ownRules: { rows: [{ id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1", "b2"], byVersion: { v1: { runs: 6, followed: 6, rate: 1 }, v2: { runs: 6, followed: 3, rate: 0.5 } }, result: "inconclusive" }] } },
+    ],
+    across: scores(11, [0.6, 0.62, est(0.02, -0.1, 0.14, 11)], {}) },
+  ruleTests: { rows: [
+    { id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1"], byVersion: { v1: { runs: 3, followed: 3, rate: 1 }, v2: { runs: 3, followed: 3, rate: 1 } }, result: "inconclusive" },
+    { id: "A1", skill: "kit:alpha", text: "Name the file", tasks: ["a1", "a2"], byVersion: { v1: { runs: 6, followed: 5, rate: 0.83 }, v2: { runs: 6, followed: 6, rate: 1 } }, result: "inconclusive" },
+  ] },
+};
+
+test("a plugin's skills (168): changed first; own step and the whole plugin as separate lines; below 2 tasks not enough tasks; rules grouped by skill", () => {
+  const text = reportText(pluginReport);
+  const at = text.findIndex((l) => l.startsWith("  Skills (previous → new"));
+  assert.ok(at > 0, text.join("\n"));
+  assert.equal(text[at + 1], "  kit:beta (changed)");
+  assert.match(text[at + 2]!, /^ {4}own step: INCONCLUSIVE · 4 tasks · success rate 75(\.0)?% → 50(\.0)?% \(−25 points\) · /);
+  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no change · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
+  assert.equal(text[at + 4], "  kit:gamma (unchanged)");
+  assert.match(text[at + 5]!, /^ {4}in the whole plugin: not enough tasks · 1 task · /, "one task: no reading, whatever the change");
+  assert.ok(text.includes("  across skills"));
+  assert.ok(!text.slice(at, at + 8).some((l) => /CI/.test(l)), "the skills lines carry no intervals");
+  const rules = text.indexOf("  kit:alpha:");
+  assert.ok(rules > 0 && text.indexOf("  kit:beta:") > rules, "rules grouped by skill, by name");
+});
+
+test("orcanaut report --skill: own step first, then the whole plugin, each with its intervals and readings; never combined", () => {
+  const t = pluginSkillText(pluginReport, "beta")!;
+  assert.equal(t[0], "Skill kit:beta of plugin kit (changed)");
+  const own = t.findIndex((l) => l.startsWith("Own step")), whole = t.findIndex((l) => l.startsWith("In the whole plugin"));
+  assert.ok(own > 0 && whole > own, t.join("\n"));
+  assert.match(t[own + 1]!, /success rate +75(\.0)?% → 50(\.0)?% {2}−25 points \(95% CI −60 points to \+10 points\) {2}drop, not proven$/);
+  assert.ok(t.slice(own, whole).some((l) => /time per run .* not enough tasks$/.test(l)), "4 tasks: no reading for time");
+  assert.ok(t.includes("    b1: v1 3/3, v2 1/3"));
+  assert.ok(t.includes("Rules of kit:beta · own step") && t.includes("Rules of kit:beta · in the whole plugin"));
+  assert.ok(!t.join("\n").includes("Name the file"), "only this skill's rules");
+  assert.equal(pluginSkillText(pluginReport, "kit:gamma")![0], "Skill kit:gamma of plugin kit (unchanged: no own step)");
+  assert.equal(pluginSkillText(pluginReport, "nope"), null);
+  assert.equal(pluginSkillText({}, "beta"), null);
+});
+
+test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost and time read not enough tasks; never better or worse", () => {
+  assert.equal(readingOf(est(-0.3, -0.5, -0.1, 6), "pp", true), "proven drop");
+  assert.equal(readingOf(est(0.2, -0.1, 0.5, 6), "pp", true), "gain, not proven");
+  assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "no change");
+  assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "not enough tasks");
+  assert.equal(readingOf(est(-40, -60, -20, 5), "%"), "proven lower");
+  assert.equal(readingOf(null, "%"), "-");
 });
 
 test("skill not used in any run: an older report gets the line from skillUsage; a newer one has it in its reasons; unknown runs never count", () => {

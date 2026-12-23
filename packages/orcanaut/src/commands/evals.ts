@@ -5,7 +5,7 @@ import { count, minutes, parseAgainst, parseVersion } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { currentPhase, estimateLines, evalResult, phaseLines, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
+import { currentPhase, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
@@ -174,7 +174,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, TERMINAL.includes(e.status) ? "" : currentPhase(e.phases) || progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
 }
 
-export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean }) {
+export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean; skill?: string }) {
   const org = await ctx.org();
   const api = ctx.api();
   let id = o.eval;
@@ -188,6 +188,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
     id = e.id;
   }
   const r = await api.request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}/report`);
+  if (o.skill) return reportSkill(ctx, r, o.skill, id, !!o.json);
   if (o.json) return ctx.json(r);
   e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
@@ -195,4 +196,17 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
   for (const l of reportText(r)) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
+}
+
+/** One skill of a plugin's eval (report --skill): its own step and the whole plugin on its tasks, never combined. */
+function reportSkill(ctx: Ctx, r: unknown, name: string, id: string, json: boolean) {
+  const p = (r as { plugin?: { skills?: { skill: string; name: string }[] } } | null)?.plugin;
+  if (!p) throw new ExitError(EXIT.config, `Eval ${id} is not a plugin's eval: --skill picks a skill of a plugin`);
+  const sk = p.skills?.find((x) => x.skill === name || x.name === name);
+  if (!sk) throw new ExitError(EXIT.config, `No skill ${name} in this plugin's eval; its skills: ${(p.skills ?? []).map((x) => x.skill).join(", ") || "none"}`);
+  if (json) {
+    const rows = ((r as { ruleTests?: { rows?: { skill?: string }[] } }).ruleTests?.rows ?? []).filter((x) => x.skill === sk.skill);
+    return ctx.json({ ...sk, wholeRules: rows });
+  }
+  for (const l of pluginSkillText(r, name) ?? []) ctx.out(l);
 }
