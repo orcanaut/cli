@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, reportText, reusedText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -95,4 +95,31 @@ test("report text: the previous version's runs reused from earlier evals, per ev
   ]);
   assert.deepEqual(reportText(r).slice(0, 2), ["Compared: v3 (new) vs v2 (previous)", reusedText(r)[0]]);
   assert.deepEqual(reusedText({}), []);
+});
+
+test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
+  const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
+  const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } }, testSuccess: { byVersion: { v1: { successRate: est(0.5, 0.3, 0.7, 4) }, v2: { successRate: est(0.6, 0.4, 0.8, 4) } } },
+    ruleTests: { overall: { v2: { checks: 12, followed: 11, rate: 11 / 12 }, v1: { checks: 12, followed: 2, rate: 2 / 12 } }, difference: est(0.75, 0.5, 0.95, 4), rows: [
+      { id: "R1", text: "Page with page and size", change: "same", tasks: ["t1", "t2", "t3"], byVersion: { v2: { runs: 9, followed: 8, rate: 8 / 9 }, v1: { runs: 9, followed: 1, rate: 1 / 9 } }, difference: est(0.78, 0.56, 1, 3), result: "better" },
+      { id: "R2", from: "R0", text: "Reject a negative page", change: "changed", tasks: ["t4"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v1: { runs: 3, followed: 1, rate: 1 / 3 } }, result: "not-enough-tasks" },
+      { id: "R3", text: "Log every request", change: "new", tasks: [], byVersion: {}, result: "not-checked" },
+    ] } };
+  assert.deepEqual(ruleTestsText(r), [
+    "",
+    "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)",
+    "  followed: v1 17%, v2 92%; change +75 points [50, 95]",
+    "  R1 Page with page and size",
+    "      3 tasks · v1 11% (1 of 9) · v2 89% (8 of 9) · +78 points [56, 100] · better",
+    "  R2 (was R0) [changed] Reject a negative page",
+    "      1 task · v1 33% (1 of 3) · v2 100% (3 of 3) · not enough tasks",
+    "  R3 [new] Log every request",
+    "      not checked by this eval",
+  ]);
+  const lines = reportText(r);
+  assert.ok(lines.indexOf("Test success") < lines.indexOf(ruleTestsText(r)[1]!), "after the scores");
+  assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests." } }),
+    ["", "Rules: The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests."]);
+  assert.deepEqual(ruleTestsText({}), []);
+  assert.ok(!ruleTestsText(r).join("\n").includes("pp"));
 });
