@@ -30,6 +30,22 @@ partial and the exit code is 2, with or without gate rules.
 - **NO GATE**: read the measured change, and set [gate rules](/concepts/gate/#set-it) if CI should
   fail on a regression.
 
+## When the skill was not used
+
+If the new version did not use the skill (or, in a plugin's eval, any skill of the plugin) in any
+of its runs, the eval says nothing about it, whatever the numbers. The reasons say so and name the
+skill the agent called instead, if any. Check the skill's description (the agent picks a skill by
+it) and whether the tasks need the skill; more runs or tasks will not help.
+
+- A result that would **PASS** is **INCONCLUSIVE** (exit code 2) with that reason first.
+- **FAIL** stays **FAIL**: not being used is no excuse for a proven regression. The reason is a note.
+- **NO GATE** keeps its measured change with the reason beside it.
+- Used in only some runs: a note says in how many; the verdict does not change.
+
+Runs whose trajectory could not be read are not counted, so they never make a skill "not used";
+neither does a harness that does not record skill use (Codex). `orcanaut report` prints the same
+line for an eval from before 23 Dec 2026 as `Not used: …`; its stored verdict stays as it was.
+
 ## The gate
 
 The verdict comes from the project's [gate](/concepts/gate/): success rate may drop by at most N
