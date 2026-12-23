@@ -45,18 +45,27 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
    Push it again after you change it: each push of new content is a new version.
 
-7. **Run the first eval.** On the skill's page in Orcanaut Cloud choose **Start eval** (the
+7. **Add tasks.** An eval runs [tasks](/concepts/task-packs/) with hidden tests. Your own coding agent writes them on your
+   machine, without credits. In your clone of the repository, give your agent the output of the first command; when it
+   is done, push the tasks:
+
+   ```sh
+   orcanaut pack instructions db-migrations --kind skill --target 20
+   orcanaut pack push .orcanaut/packs/skill/db-migrations --wait
+   ```
+
+   On Team and Enterprise you can skip this step: the first eval then makes the tasks itself, with credits.
+
+8. **Run the first eval.** On the skill's page in Orcanaut Cloud choose **Start eval** (the
    dialog says the expected cost before you start), or from the CLI:
 
    ```sh
    orcanaut eval db-migrations --wait
    ```
 
-   The first eval of a skill also makes its [task pack](/concepts/task-packs/), so it takes longer
-   than later ones. For a cheap first trial that only checks the setup, run
-   `orcanaut eval db-migrations --limit 3 --wait`.
+   For a cheap first trial that only checks the setup, run `orcanaut eval db-migrations --limit 3 --wait`.
 
-8. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
+9. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
    the verdict and the [report](/concepts/reports/). In the terminal: `orcanaut report db-migrations`.
 
 </Steps>

@@ -35,6 +35,27 @@ orcanaut pack push .orcanaut/packs/skill/ef-migrations
 
 The agent runs commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
 
+## Add tasks to a pack
+
+A push replaces the whole pack for new evals. To keep the tasks you have, start from them. When the pack folder is not
+on your machine, or Orcanaut generated the pack, get it first:
+
+```sh
+orcanaut pack pull ef-migrations                                        # 1. the current pack into your checkout
+orcanaut pack instructions ef-migrations --kind skill --target 20       # 2. your agent adds the missing tasks
+orcanaut pack validate .orcanaut/packs/skill/ef-migrations              # 3. every task, on your machine
+orcanaut pack push .orcanaut/packs/skill/ef-migrations                  # 4. replaces the pack once it is verified
+```
+
+`pack pull` never overwrites your work: when the pack folder has other content, it names the files and writes nothing.
+Pull into another folder with `--out`, or take the pack instead of the folder's content with `--replace`. Finished
+evals keep their results, and an eval that is running or paused stays on its own pack.
+
+**From 3 tasks to 20.** Three tasks show that everything works, and only a very large difference is proven with them.
+[How many tasks a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs) depends on the gate; 20 is a good aim.
+Pull the pack, let the agent aim for 20 and push it once: the agent keeps the tasks that are there and writes the
+others.
+
 ## A plugin
 
 For a plugin (`--kind plugin`) the pack has one task set per skill of the plugin, in `skills/<skill>/`, which runs that

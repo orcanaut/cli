@@ -312,14 +312,14 @@ rewritten and tasks removed.
 
 ### `orcanaut pack generate`
 
-Make a pack in the cloud. The first eval of a skill does this on its own when there is no pack;
+Make a pack in the cloud, on Team and Enterprise (on the Developer plan your own agent writes the tasks). The first
+eval of a skill does this on its own when there is no pack;
 run it yourself to see the tasks before an eval. It is refused when the skill has a pack already,
 unless `--regenerate`. To write a pack on your own machine with your own coding agent instead, see
 [`pack instructions`](#orcanaut-pack-instructions-name).
 
 For a plugin, it makes one pack per skill of the plugin's newest version. Each pack is a
-part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. On the Developer plan each
-skill gets at most 4 tasks, and the whole plugin shares one $5 budget. On paid plans each skill gets $5. Boundary
+part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. Each skill gets $5. Boundary
 tasks (where no skill, or another one, should be used) are not generated; write them with `pack instructions` and
 `pack push`. `--wait` follows each part.
 
@@ -368,6 +368,24 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
 | `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, document }` |
+
+### `orcanaut pack pull <skill>`
+
+Write the current pack of a skill or plugin, the one new evals run, to the pack folder of this checkout, so that your
+agent can add tasks to it. Then run [`pack instructions`](#orcanaut-pack-instructions-name), check with
+[`pack validate`](#orcanaut-pack-validate-dir) and push with [`pack push`](#orcanaut-pack-push-dir). A push replaces the
+whole pack, so pull first when the tasks are not on your machine. It costs no credits and works with every pack,
+also one Orcanaut generated. It needs the same permission as reading the pack's tasks, and a token of one project
+reads only that project's packs.
+
+Local work is never overwritten: when the folder has other content, the command names the files, writes nothing and
+exits 3. The command writes only inside the pack folder and refuses symbolic links.
+
+| Option | Meaning |
+|---|---|
+| `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` at the top of the repository) |
+| `--replace` | Delete the content of the pack folder and take the pack instead. It deletes only a folder whose `pack.yaml` names this skill |
+| `--json` | The folder, the pack's numbers and how many files and tasks it has, as JSON |
 
 ### `orcanaut pack spec`
 
@@ -429,12 +447,13 @@ Upload a pack you wrote for a skill or plugin (`pack.yaml`'s `skill`). The CLI c
 first; the API checks it again, that `pack.yaml`'s `kind` is what the name was uploaded as, that
 its `repo` is the skill's project, and matches every instruction against the skill's text as
 `pack validate` does. A plugin's pack is stored as one pack per part (each skill, and `boundary`);
-a part whose files did not change keeps its current pack, and the answer lists it as unchanged. The pack becomes the skill's
+a part whose files did not change keeps its current pack, and the answer lists it as unchanged. A skill's pack
+without a change stays too, and nothing is checked again (with `--calibrate` it is). Otherwise the pack becomes the skill's
 next pack, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
 the reference solution, passes with it, each rule-broken answer fails only its rule's tests; tests
-without network). Until that passes, evals of the
-skill refuse to start (`pack_unverified`); when it fails, `pack show` lists every task's outcome
-and you push a fixed pack again. The check bills sandbox time only, no model tokens; with `--wait`
+without network). Then it replaces the current pack for new evals. While it is checked, evals of the skill
+refuse to start (`pack_unverified`). When it fails, `pack show` lists every task's outcome, evals go on using the pack
+before it, and you push a fixed pack again. The check bills sandbox time only, no model tokens; with `--wait`
 a verified pack's line also shows what the rule-broken answers took (rules, seconds, dollars).
 
 | Option | Meaning |
@@ -455,8 +474,8 @@ previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every task of the current pack in sandboxes, checks the work with the tests
 and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
-it is NO GATE, with the measured result. Without a pack the eval makes one first,
-within its budget. Without `--wait` it prints the estimate, the budget and the link to the eval in
+it is NO GATE, with the measured result. Without a pack the eval makes one first, within its budget; on the
+Developer plan it does not start, and the message says how your own agent writes the tasks. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier

@@ -14,8 +14,11 @@ project) and **Publish to Skill Registry**, see [below](#skill-registry). Then t
 - **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
-  each task's solve rate without the skill. **Add tasks**, and **Generate pack** or **Regenerate**. A pack being made
-  shows its progress.
+  each task's solve rate without the skill. **Add tasks** shows the commands for your own coding agent, which
+  writes tasks without credits. On Team and Enterprise, **Generate pack** or **Regenerate** lets Orcanaut write them
+  and says the most it can cost first. A pack being made shows its progress. Under the tasks, **Rules it checks**
+  shows how many tasks check each rule of the skill, the least covered first: an eval can say that a rule got better
+  or worse when 2 or more tasks check it.
 - **Versions**: each version with its **last eval** (the result and **Task works** of both versions) and who pushed it.
   Each opens its version page. While the newest version has no eval, **Eval v5** starts one. **Compare versions** shows
   the diff of two versions.
