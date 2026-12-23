@@ -221,6 +221,31 @@ const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value 
 /** A rule no hidden test can check, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
 const notTestableText = (s: string) => s === "testable: trajectory" ? "it shows only in the agent's steps, not in the code it leaves" : s === "testable: no" ? "a test of the code cannot see it" : s;
 
+type TaskCounts = { taskId: string; n: number; c: number; rules?: Record<string, { n: number; c: number }> };
+/**
+ * A rate's two values beside its paired change: the means the change is the difference of (Estimate.means: the tasks
+ * both versions ran, each alike), so new − previous is the change. A report from before 23 Dec 2026 has no means: the
+ * same means from its per-task counts (of: a task's value, null without one). Null without a change.
+ */
+export function pairedSides(r: Record<string, unknown>, est: unknown, of: (t: TaskCounts) => number | null): { prev: number; cand: number } | null {
+  const e = obj(est), means = obj(e?.means);
+  if (typeof means?.candidate === "number" && typeof means.baseline === "number") return { cand: means.candidate, prev: means.baseline };
+  const versions = obj(r.versions), c = obj(versions?.candidate)?.label, p = obj(versions?.baseline)?.label;
+  if (!e || typeof c !== "string" || typeof p !== "string") return null;
+  const per = (l: string) => ((obj(obj(obj(r.testSuccess)?.byVersion)?.[l])?.perTask ?? []) as TaskCounts[]);
+  const prevBy = new Map(per(p).map((t) => [t.taskId, of(t)]));
+  const pairs = per(c).flatMap((t) => { const a = of(t), b = prevBy.get(t.taskId); return a !== null && b != null ? [[a, b] as const] : []; });
+  if (!pairs.length) return null;
+  const mean = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length;
+  return { cand: mean(pairs.map(([a]) => a)), prev: mean(pairs.map(([, b]) => b)) };
+}
+/** A task's share of its checks of some rule ids (a rule table row: its id and the id it changed from). */
+const rulesShare = (ids: Set<string>, tasks?: Set<string>) => (t: TaskCounts) => {
+  if (tasks && !tasks.has(t.taskId)) return null;
+  const x = Object.entries(t.rules ?? {}).filter(([id]) => ids.has(id)).reduce((a, [, v]) => ({ n: a.n + v.n, c: a.c + v.c }), { n: 0, c: 0 });
+  return x.n ? x.c / x.n : null;
+};
+
 export function ruleTestsText(r: Record<string, unknown>, title?: string): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
@@ -229,11 +254,14 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
   if (!rows.length) return [];
   const versions = obj(r.versions);
   const labels = [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
-  const rate = (v: Record<string, unknown> | undefined) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(v.rate) * 100)}% (${String(v.followed)} of ${v.runs})` : "n/a");
+  // each task alike; beside a change, the means it is the difference of (pairedSides)
+  const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} runs)` : "n/a");
+  const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
   const out = ["", title ?? "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
-  if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
+  const all = pairedSides(r, diff, rulesShare(new Set(rows.filter((x) => x.change !== "removed").flatMap((x) => [String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]))));
+  if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(side(all, l) ?? o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
   // a plugin's rules by skill (rule ids belong to their skill)
   const grouped = !!r.plugin && rows.some((x) => typeof x.skill === "string");
   if (grouped) rows.sort((a, b) => String(a.skill ?? "").localeCompare(String(b.skill ?? "")));
@@ -243,7 +271,8 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
     out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[String(x.change)] ?? ""} ${typeof x.text === "string" ? x.text : "(no text in the rule list)"}`);
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
-    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
+    const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
     out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
@@ -275,6 +304,10 @@ export function reportText(report: unknown): string[] {
       out.push(`  ${label}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
     }
     const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
+    // beside the change, the means it is the difference of: new − previous is the change
+    const sides = delta && typeof delta.value === "number" ? pairedSides(r, delta, (t) => (t.n ? t.c / t.n : null)) : null;
+    const vs = obj(r.versions), cl = obj(vs?.candidate)?.label, pl = obj(vs?.baseline)?.label;
+    if (sides) out.push(`  on the tasks both ran: ${String(pl)} ${pct(sides.prev)} → ${String(cl)} ${pct(sides.cand)}`);
     if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} points${interval(delta, (n) => (n * 100).toFixed(1))}`);
   }
   const tokens = obj(obj(r.tokens)?.byVersion);

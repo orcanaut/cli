@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -173,15 +173,15 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)",
     "  followed: v1 17%, v2 92%; change +75 points [50, 95]",
     "  R1 Page with page and size",
-    "      3 tasks · v1 11% (1 of 9) · v2 89% (8 of 9) · +78 points [56, 100] · better",
+    "      3 tasks · v1 11% (9 runs) · v2 89% (9 runs) · +78 points [56, 100] · better",
     "  R2 (was R0) [changed] Reject a negative page",
-    "      1 task · v1 33% (1 of 3) · v2 100% (3 of 3) · not enough tasks",
+    "      1 task · v1 33% (3 runs) · v2 100% (3 runs) · not enough tasks",
     "  R3 [new] Log every request",
     "      not checked by this eval",
     "  R4 Ask before deleting",
     "      not checked by this eval (no hidden test can check it: it shows only in the agent's steps, not in the code it leaves)",
     "  R9 [removed] Old rule",
-    "      1 task · v1 100% (3 of 3) · v2 0% (0 of 3) · not enough tasks",
+    "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · not enough tasks",
     "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
   ]);
   const lines = reportText(r);
@@ -207,4 +207,26 @@ test("report: an explicit eval says the agent was told to use the skill and coun
     { id: "whole", verdict: "pass", skillStart: { mode: "natural" } }], skills: [] } });
   assert.ok(plugin.some((l) => l.startsWith("  a alone (told to use kit:a; did not load in 1 of 6 runs): PASS")), plugin.join("\n"));
   assert.ok(plugin.some((l) => l.startsWith("  the whole plugin (the agent chose the skills): PASS")));
+});
+
+test("a rate beside its change: the means the change is the difference of, so new − previous is the change; a stored report gets them from its per-task counts", () => {
+  // t1 checks two rules, t2 one: pooled over checks a stored report read 85 % → 82 % beside +2 points
+  const per = (rows: [string, number, number, Record<string, { n: number; c: number }>][]) => rows.map(([taskId, n, c, rules]) => ({ taskId, n, c, rules }));
+  const v2 = per([["t1", 3, 3, { R1: { n: 3, c: 3 }, R3: { n: 3, c: 3 } }], ["t2", 3, 1, { R1: { n: 3, c: 0 } }], ["t3", 3, 3, {}]]);
+  const v1 = per([["t1", 3, 1, { R1: { n: 3, c: 1 }, R3: { n: 3, c: 3 } }], ["t2", 3, 3, { R1: { n: 3, c: 3 } }]]);
+  const share = (t: { rules?: Record<string, { n: number; c: number }> }) => { const x = Object.values(t.rules ?? {}).reduce((a, v) => ({ n: a.n + v.n, c: a.c + v.c }), { n: 0, c: 0 }); return x.n ? x.c / x.n : null; };
+  const pairs = [[1, 4 / 6], [0, 1]] as const;
+  const value = (pairs[0][0] + pairs[1][0]) / 2 - (pairs[0][1] + pairs[1][1]) / 2;
+  const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } }, testSuccess: { byVersion: { v2: { perTask: v2 }, v1: { perTask: v1 } } },
+    ruleTests: { rows: [{ id: "R1", tasks: ["t1", "t2"], byVersion: { v1: { runs: 6, followed: 4, rate: 4 / 6 }, v2: { runs: 6, followed: 3, rate: 0.5 } }, result: "no-difference" },
+      { id: "R3", tasks: ["t1"], byVersion: { v1: { runs: 3, followed: 3, rate: 1 }, v2: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" }],
+    overall: { v1: { checks: 9, followed: 7, rate: 7 / 9 }, v2: { checks: 9, followed: 6, rate: 6 / 9 } }, difference: { value, ciLow: -0.9, ciHigh: 0.9, n: 2 } } };
+  const stored = pairedSides(r, r.ruleTests.difference, share)!;
+  assert.ok(Math.abs(stored.cand - stored.prev - value) < 1e-9);
+  // the newer report carries the means
+  assert.deepEqual(pairedSides(r, { ...r.ruleTests.difference, means: { candidate: 0.5, baseline: 0.4 } }, share), { cand: 0.5, prev: 0.4 });
+  // the text: overall from the paired means (+50 % − 83 % = −33 points shown as the change)
+  const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
+  assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
+  assert.equal(pairedSides(r, null, share), null);
 });
