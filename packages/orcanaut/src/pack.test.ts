@@ -173,7 +173,7 @@ test("pack validate takes the test command from the project's settings; a commit
     const { repo, pack } = fixture();
     api.on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "math", repo: "acme/math" }], nextCursor: null } })
       .on("GET /v1/orgs/acme/projects/math/settings", { json: { version: 4, tests: { command: TEST } } });
-    const r = await runCli(["pack", "validate", pack, "--repo", repo, "--task", "add-fix"], { api, configDir: signedIn(api.url) });
+    const r = await runCli(["pack", "validate", pack, "--repo", repo, "--task", "add-fix", "--accept-commands"], { api, configDir: signedIn(api.url) });
     assert.equal(r.code, 0, r.out + r.err);
     assert.match(r.out, /Test command of project math \(settings v4\): sh run-tests\.sh \/logs\/verifier\/junit\.xml/);
     assert.equal(api.find("GET /v1/orgs/acme/projects")[0]!.query.get("repo"), "acme/math");
@@ -182,6 +182,66 @@ test("pack validate takes the test command from the project's settings; a commit
     const missing = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", "true", "--task", "add-fix"], { api });
     assert.equal(missing.code, 3);
     assert.match(missing.out, /commit ffffffffff is not in/);
+  } finally { await api.stop(); }
+});
+
+test("pack validate asks before it runs a project's command for the first time and after a change; without a terminal it stops", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack } = fixture();
+    const ran = join(tempDir(), "ran");
+    const settings = (install: string) => api.on("GET /v1/orgs/acme/projects/math/settings", { json: { version: 4, tests: { command: TEST, install } } });
+    api.on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "math", repo: "acme/math" }], nextCursor: null } });
+    settings(`echo one >> ${ran}`);
+    const cfg = signedIn(api.url);
+    const asked: string[] = [];
+    const v = (answer: string | null, ...args: string[]) => runCli(["pack", "validate", pack, "--repo", repo, "--task", "add-fix", ...args], { api, configDir: cfg,
+      ...(answer === null ? {} : { deps: { interactive: true, ask: async (q: string) => { asked.push(q); return answer; } } }) });
+
+    // no terminal (CI, an agent): nothing runs, the commands and the ways on are named
+    const ci = await v(null);
+    assert.equal(ci.code, 3, ci.out + ci.err);
+    assert.match(ci.err, /not accepted on this computer yet[\s\S]*--accept-commands/);
+    assert.match(ci.out + ci.err, /install: echo one/);
+    // Enter and "n" are no
+    for (const no of ["", "n"]) assert.equal((await v(no)).code, 3);
+    assert.equal(existsSync(ran), false);
+    assert.equal(asked.length, 2);
+
+    // yes: runs, and does not ask again for the same commands, also without a terminal
+    assert.equal((await v("y")).code, 0);
+    assert.equal((await v(null)).code, 0);
+    assert.equal(asked.length, 3);
+    // a changed command asks again
+    settings(`echo two >> ${ran}`);
+    const changed = await v(null);
+    assert.equal(changed.code, 3);
+    assert.match(changed.err, /changed since you accepted them/);
+    assert.equal(readFileSync(ran, "utf8"), "one\none\n");
+    // --accept-commands runs them once and remembers nothing
+    assert.equal((await v(null, "--accept-commands")).code, 0);
+    assert.equal((await v(null)).code, 3);
+    // your own commands are not asked about
+    assert.equal((await v(null, "--test-command", TEST)).code, 0);
+
+    // characters a terminal would hide are shown
+    settings("echo three\u001b[2K; true");
+    assert.match((await v(null)).err, /\\u001b\[2K/);
+  } finally { await api.stop(); }
+});
+
+test("pack validate: the commands it runs do not get the API token", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack } = fixture();
+    const seen = join(tempDir(), "env");
+    const before = process.env.ORCANAUT_TOKEN;
+    process.env.ORCANAUT_TOKEN = "orc_secret";
+    try {
+      const r = await runCli(["pack", "validate", pack, "--repo", repo, "--task", "add-fix", "--test-command", TEST, "--install-command", `echo "[$ORCANAUT_TOKEN]" > ${seen}`], { api });
+      assert.equal(r.code, 0, r.out + r.err);
+    } finally { if (before === undefined) delete process.env.ORCANAUT_TOKEN; else process.env.ORCANAUT_TOKEN = before; }
+    assert.equal(readFileSync(seen, "utf8"), "[]\n");
   } finally { await api.stop(); }
 });
 

@@ -28,7 +28,8 @@ orcanaut pack push .orcanaut/packs/skill/ef-migrations
    rule-broken answer per rule and an instruction that does not give the rules away.
 4. **`orcanaut pack validate <folder> --json`** checks the format, matches every instruction against the skill's text
    (no tokens), and runs every task here: its tests fail without the solution, pass with it, and each rule-broken
-   answer fails only its rule's tests. The agent fixes what fails.
+   answer fails only its rule's tests. The agent fixes what fails. The first time, and when the project's test or
+   install command has changed, it stops and shows the commands: run the same command once in your terminal and accept them.
 5. **`orcanaut pack push <folder>`** uploads the pack. Orcanaut checks every task again in its sandbox before an eval
    may use it; that check bills sandbox time only.
 

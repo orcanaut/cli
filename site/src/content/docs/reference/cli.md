@@ -393,7 +393,14 @@ report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is ad
 `vitest` and `node --test`, right after the runner) in which at least one of the rule's tests fails and every other passes. A task without rules
 fails. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
 commands come from the project's settings (`tests.command`, `tests.install`; the project of
-`pack.yaml`'s `repo`), or from `--test-command`. It also warns when a starting commit is not pushed
+`pack.yaml`'s `repo`), or from `--test-command`.
+
+Commands from the project's settings run on your computer, so the CLI shows them and asks before the first run, and
+again when one has changed. It keeps what you accepted in `config.json`. Without a terminal (CI, a coding agent) it stops
+with exit 3 until you have accepted them in a terminal, or you pass `--accept-commands`. Your own `--test-command` and
+`--install-command` are never asked about. The commands do not get `ORCANAUT_TOKEN`.
+
+`pack validate` also warns when a starting commit is not pushed
 to GitHub, and refuses one without `AGENTS.md` or `CLAUDE.md`.
 
 Exit codes: 0 every task passes, 1 a task fails the check, 3 the format, the repository or the
@@ -406,6 +413,7 @@ commands need fixing.
 | `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
+| `--accept-commands` | Run the project's commands without asking, this once (for CI); nothing is remembered |
 | `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id); one the pack does not have is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Check the format and the instructions only; run no tests |
@@ -629,7 +637,7 @@ per-skill scores shows only the success changes. With `--json` it prints that sk
 | `ORCANAUT_CONFIG_DIR` | Config folder (default `$XDG_CONFIG_HOME/orcanaut`, else `~/.config/orcanaut`; `%APPDATA%\orcanaut` on Windows) |
 
 The config folder holds `config.json` (the organization from `login` or `org use`, the project
-from `project use`) and
+from `project use`, the project commands you accepted for `pack validate`) and
 `credentials.json` (the token, mode 0600). Nothing is written into your repository. Every request
 sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it answers
 `426 client_too_old` and the CLI says which version to install.

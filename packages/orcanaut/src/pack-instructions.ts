@@ -224,6 +224,7 @@ const BOOTSTRAP_BODY = `When the developer asks you to write, update or extend a
    and follow the document it prints, step by step. It names the skill's files, the repository's test command, the pack
    folder and what the pack already holds.
 3. Check your work with \`orcanaut pack validate <pack folder> --json\` and fix what it reports.
+   When it says that the project's commands are not accepted on this computer, show them to the developer and let them accept.
 4. Upload the pack with \`orcanaut pack push <pack folder>\`, or let the developer do it.
 
 Never change, commit or stash anything in the developer's checkout: build each task in a temporary git worktree.`;

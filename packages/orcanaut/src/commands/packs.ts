@@ -4,6 +4,7 @@
 // temporary worktree of your checkout) and pushed (`pack push`); Orcanaut verifies it in its sandbox before evals use it.
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
+import type { ProjectCommands } from "../config.js";
 import type { Ctx } from "../context.js";
 import { EXIT } from "../errors.js";
 import { follow } from "../follow.js";
@@ -86,7 +87,7 @@ export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   ctx.out(`Task pack format, version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of pack.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
 }
 
-export interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; timeout?: string; json?: boolean }
+export interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
 
 const formatProblems = (errors: string[]) => `The pack does not match the format (orcanaut pack spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
 
@@ -138,6 +139,26 @@ export async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, ta
 
 const leakReason = (hits: LeakHit[]) =>
   `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in the hidden tests`;
+
+/** A command on one line with every character visible, so that what a person accepts is what runs. */
+const shown = (command: string) => (/[\p{C}\p{Zl}\p{Zp}]/u.test(command) ? JSON.stringify(command).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`) : command);
+
+/**
+ * The commands of a project's settings run on this machine, and other members can change them: they run only after the
+ * user has seen and accepted them, and again after a change. Accepted commands are kept in config.json.
+ */
+async function acceptCommands(ctx: Ctx, key: string, project: string, commands: ProjectCommands): Promise<void> {
+  const before = ctx.store.settings().acceptedCommands?.[key];
+  const isNew = (["install", "test"] as const).filter((k) => commands[k] !== undefined && commands[k] !== before?.[k]);
+  if (!isNew.length) return;
+  const why = isNew.some((k) => before?.[k] !== undefined) ? "changed since you accepted them" : "are not accepted on this computer yet";
+  ctx.info(`The commands of project ${project} ${why}. They run on this computer, with your rights:\n${isNew.map((k) => `  ${k}: ${shown(commands[k]!)}`).join("\n")}`);
+  if (!(await ctx.confirm("Run them?", { enter: false }))) {
+    throw new ExitError(EXIT.config, "Nothing was run. Read the commands above, then accept them in a terminal (run this again and answer y), pass --accept-commands to run them this once (CI), or pass your own with --test-command and --install-command");
+  }
+  const settings = ctx.store.settings();
+  ctx.store.saveSettings({ ...settings, acceptedCommands: { ...settings.acceptedCommands, [key]: { ...before, ...commands } } });
+}
 
 /**
  * Checks a pack folder: the format first (exit 3 with every problem); then every instruction against the skill's rules
@@ -210,9 +231,11 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
     const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
     test = s.tests?.command;
+    const fetched: ProjectCommands = { ...(test ? { test } : {}), ...(!install && s.tests?.install ? { install: s.tests.install } : {}) };
     install ??= s.tests?.install;
     if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
-    say(`Test command of project ${project} (settings v${s.version}): ${test}${install ? `; install: ${install}` : ""}`);
+    say(`Test command of project ${project} (settings v${s.version}): ${shown(test)}${install ? `; install: ${shown(install)}` : ""}`);
+    if (!o.acceptCommands) await acceptCommands(ctx, `${ctx.apiUrl}/${org}/${project}`, project, fetched);
   }
   const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
   say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `

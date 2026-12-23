@@ -152,7 +152,9 @@ function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<
     const out = createWriteStream(log, { flags: "a" });
     out.write(`$ ${cmd}\n`);
     // its own process group, so that a timeout ends everything the command started, not only the shell
-    const child = spawn("bash", ["-c", cmd], { cwd, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+    // without the API token: a project's tests need no access to Orcanaut
+    const { ORCANAUT_TOKEN: _token, ...env } = process.env;
+    const child = spawn("bash", ["-c", cmd], { cwd, env: { ...env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     // Ctrl-C no longer reaches that group by itself: pass it on, then end as before
     const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
     const onSignal = (s: NodeJS.Signals) => { killTree(child); unlisten(); process.kill(process.pid, s); };
