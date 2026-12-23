@@ -5,7 +5,7 @@ import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { currentPhase, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
+import { candidateName, currentPhase, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
@@ -196,7 +196,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
   const box = sandboxOf(e, r);
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
-  for (const l of reportText(r, e.webUrl)) ctx.out(l);
+  for (const l of reportText(r, { version: candidateName(e.candidate), webUrl: e.webUrl })) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
 }
 

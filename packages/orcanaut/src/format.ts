@@ -344,12 +344,13 @@ const LEVELS = ["serious", "warning", "note"] as const;
 
 /**
  * What the security check found (report.security), before the result: it does not say which version is better. Nothing for
- * a report from before the check (23 Dec 2026). Never that a version is harmless. The findings' texts are hostile.
+ * a report from before the check (23 Dec 2026). `version` names the new version: a skill's report has only the skill's
+ * name in its label. Never that a version is harmless. The findings' texts are hostile.
  */
-export function securityText(r: Json, webUrl?: string): string[] {
+export function securityText(r: Json, at: { version?: string; webUrl?: string } = {}): string[] {
   const s = obj(r.security);
   if (!s) return [];
-  const cand = hostile(obj(obj(r.versions)?.candidate)?.label) || "the new version";
+  const { webUrl } = at, cand = at.version ?? (hostile(obj(obj(r.versions)?.candidate)?.label) || "the new version");
   const pv = obj(s.previous)?.version, prev = typeof pv === "number" ? `v${pv}` : null;
   const message = hostile(s.message);
   if (s.status === "failed") return [`Security: the check did not finish, so the files of ${cand} were not checked${message ? `: ${message}` : ""}`];
@@ -386,9 +387,9 @@ export function securityText(r: Json, webUrl?: string): string[] {
   return out;
 }
 
-export function reportText(report: unknown, webUrl?: string): string[] {
+export function reportText(report: unknown, at: { version?: string; webUrl?: string } = {}): string[] {
   const r = obj(report) ?? {};
-  const out: string[] = [...securityText(r, webUrl), ...conclusionText(r)];
+  const out: string[] = [...securityText(r, at), ...conclusionText(r)];
   const versions = obj(r.versions);
   if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r));
