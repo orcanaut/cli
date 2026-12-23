@@ -55,7 +55,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 5}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "maxInfraErrorRate": {

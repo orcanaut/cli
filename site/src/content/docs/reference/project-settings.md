@@ -54,7 +54,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `agent.model` | string |  | The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model. |
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
-| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 5}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
+| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 20}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
 | `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |

@@ -41,6 +41,13 @@ never can. A plugin cannot be published.
 A skill whose latest version [likely holds a secret](/security/#what-push-uploads) cannot be published. Once it is
 published, a push with a likely secret, or one that agents could not load, is refused and nothing is stored.
 
+## A plugin's page
+
+**Plugins** has the uploads of kind plugin. A plugin's page has the tabs of a skill's page and **Skills**, the skills
+inside it. Its tasks are kept per skill, so its **Task pack** tab has a row for each: how many tasks it has, or none yet.
+**Generate pack** makes tasks for the skills without any and says the most it costs per skill and in all; the others keep
+theirs. A changed skill needs tasks of its own before an eval of the plugin starts.
+
 ## A version
 
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,

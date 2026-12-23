@@ -92,8 +92,11 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-The gate has no form. Add a `"gate"` block to the project's settings JSON (the project's
-**Settings → Eval settings** in Orcanaut Cloud, then **Save eval settings**):
+In Orcanaut Cloud, open the project's **Settings** and fill the two fields under **Gate**: how many points the success
+rate may drop, and by how many percent the cost per run may grow. Leave a field empty for no limit, then **Save**.
+
+Every rule, also those without a field, is in the `"gate"` block of the settings (**All settings as JSON** on the same
+page, or [`orcanaut project settings`](/reference/cli/)):
 
 ```json
 {
