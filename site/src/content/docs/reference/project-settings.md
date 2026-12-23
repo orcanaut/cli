@@ -23,7 +23,7 @@ JSON Schema aware editors), and check a file before saving it with
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json",
   "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" },
-  "tests": { "command": "npx vitest run" },
+  "tests": { "command": "npm test" },
   "environment": { "resources": { "memory": 8 } },
   "gate": { "success": { "maxDrop": 5 }, "costPerRun": { "maxIncrease": 20 } }
 }
@@ -55,7 +55,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
 | `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 5}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
-| `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10). |
+| `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `gate.success` | object |  | How far the success rate may drop against the previous version. |
@@ -72,7 +72,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule. |
 | `thresholds` | object |  | Gate and analysis thresholds (the older form; gate at the top level is preferred). |
 | `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. |
-| `thresholds.gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10). |
+| `thresholds.gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `thresholds.gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `thresholds.gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `thresholds.gate.success` | object |  | How far the success rate may drop against the previous version. |
@@ -87,10 +87,10 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.gate.cost` | any |  | Ignored (set by older versions); use costPerRun. (deprecated) |
 | `thresholds.gate.minSkillUsageTasks` | integer (≥ 0) |  | Warns when the skill was used in fewer tasks (a count). |
 | `thresholds.gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule. |
-| `thresholds.analysis` | object |  | Data-quality thresholds of the analysis. |
-| `thresholds.analysis.minTasks` | integer (≥ 2) |  | Fewer valid tasks make the result inconclusive (a count). |
-| `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100). |
-| `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | Largest difference in the share of valid runs between the versions, in percentage points (0 to 100). |
+| `thresholds.analysis` | object |  | Data-quality limits: when an eval's data is too thin or too broken to decide on. |
+| `thresholds.analysis.minTasks` | integer (≥ 2) |  | With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked. |
+| `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate. |
+| `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked. |
 | `tests` | object |  | How the hidden tests run. |
 | `tests.command` | string |  | Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run. |
 | `tests.install` | string |  | Installs the dependencies, once per sandbox before the tests. |

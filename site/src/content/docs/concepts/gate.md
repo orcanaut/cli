@@ -24,9 +24,15 @@ Orcanaut's LLM proxy, so it needs no setup.
 
 - **Fail** when a rule is clearly broken: the whole interval is past the limit (for cost, on at
   least 5 tasks).
-- **Success** when every rule rules out a change past its limit.
+- **Success** when every rule was measured and rules out a change past its limit (for cost and tokens, on at least
+  5 tasks).
 - **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks or
   more runs per task narrow the interval.
+- **Inconclusive** also when a rule could not be measured, whatever the other rules say: for example a rule about a
+  change without a previous version, or cost and tokens on fewer than 5 tasks. The reasons name the rule.
+
+Only the rules you set count. A skill without a previous version has no hidden limit: set `gate.floor.successRate` to
+ask for a least success rate.
 
 ## A new serious security finding
 
@@ -48,8 +54,18 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 ## Broken evals
 
-A run that changed protected files is always **Fail**, and an eval where more than 10 % of the
-runs never reached the agent (infrastructure errors) is **invalid**.
+A run that changed protected files is always **Fail**. An eval is **invalid** (exit code `4`) when more than 10 % of the
+runs of either version, the new one or the one it is compared with, ended in an infrastructure error;
+`gate.maxInfraErrorRate` sets another limit.
+
+Two more limits are checked only when you set them, under `thresholds.analysis`:
+
+| Key | Effect |
+|---|---|
+| `minTasks` | With gate rules, fewer tasks with a scored run in both versions make the result **Inconclusive**, also when a rule is broken. Without gate rules it is only a warning |
+| `maxArmImbalance` | A larger difference between the versions in the share of runs without an infrastructure error, in percentage points, makes the eval **invalid** |
+
+`thresholds.analysis.maxInfraErrorRate` works as `gate.maxInfraErrorRate`; with both set the lower one applies.
 
 ## Set it
 

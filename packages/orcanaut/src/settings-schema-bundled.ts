@@ -63,7 +63,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "minimum": 0,
           "maximum": 100,
           "title": "Most infrastructure errors (%)",
-          "description": "The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10)."
+          "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
         },
         "floor": {
           "type": "object",
@@ -204,7 +204,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "minimum": 0,
               "maximum": 100,
               "title": "Most infrastructure errors (%)",
-              "description": "The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10)."
+              "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
             },
             "floor": {
               "type": "object",
@@ -336,28 +336,28 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         },
         "analysis": {
           "title": "Analysis",
-          "description": "Data-quality thresholds of the analysis.",
+          "description": "Data-quality limits: when an eval's data is too thin or too broken to decide on.",
           "type": "object",
           "properties": {
             "minTasks": {
               "type": "integer",
               "minimum": 2,
               "title": "Least tasks",
-              "description": "Fewer valid tasks make the result inconclusive (a count)."
+              "description": "With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked."
             },
             "maxInfraErrorRate": {
               "type": "number",
               "minimum": 0,
               "maximum": 100,
               "title": "Most infrastructure errors (%)",
-              "description": "In percent (0 to 100)."
+              "description": "As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate."
             },
             "maxArmImbalance": {
               "type": "number",
               "minimum": 0,
               "maximum": 100,
               "title": "Largest arm imbalance (points)",
-              "description": "Largest difference in the share of valid runs between the versions, in percentage points (0 to 100)."
+              "description": "The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked."
             }
           },
           "additionalProperties": false
