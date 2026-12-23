@@ -5,7 +5,7 @@ import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { candidateName, currentPhase, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel } from "../format.js";
+import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, verdictWord, versionLabel, versionNames } from "../format.js";
 import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
@@ -145,7 +145,8 @@ export function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number): Pro
     terminal: TERMINAL,
     timeoutMs,
     onTimeout: `the eval goes on in the cloud: orcanaut status ${e.skill}`,
-    statusLine: (s) => `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim(),
+    statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
+    names: versionNames(e),
   });
 }
 
@@ -162,7 +163,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     // a finished eval's progress is its last message ("Storing the report"): not shown
     const live = !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
     ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);
-    for (const l of phaseLines(e.phases)) ctx.out(l);
+    for (const l of phaseLines(e.phases, versionNames(e))) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
     return;
@@ -193,15 +194,14 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   if (o.skill) {
     // the versions as the web names them: vN or "preview", and the previous version or "without skill"
     e ??= o.json ? undefined : await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
-    return reportSkill(ctx, r, o.skill, id, !!o.json, e ? { cand: e.candidate.preview ? "preview" : `v${e.candidate.version}`,
-      prev: e.baseline.kind === "version" ? `v${e.baseline.version}` : "without skill" } : {});
+    return reportSkill(ctx, r, o.skill, id, !!o.json, e ? versionNames(e) : {});
   }
   if (o.json) return ctx.json(r);
   e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
   const box = sandboxOf(e, r);
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
-  for (const l of reportText(r, { version: candidateName(e.candidate), webUrl: e.webUrl })) ctx.out(l);
+  for (const l of reportText(r, { version: candidateName(e.candidate), webUrl: e.webUrl, names: versionNames(e) })) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
 }
 
