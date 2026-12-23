@@ -180,6 +180,10 @@ h1#_top {
 	padding: 0.05rem 0.3rem;
 	font-size: 0.85em;
 }
+/* the accent on the chip's blue is under 4.5:1 */
+:root[data-theme='light'] .sl-markdown-content a:not(:hover) > code {
+	color: var(--sl-color-accent-high);
+}
 
 /* Asides: square, with a left bar, like the gate's verdict colours. */
 .starlight-aside {

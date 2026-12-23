@@ -4,7 +4,7 @@ description: Every eval, its live progress, verdict and report.
 ---
 
 **Evals** lists every eval of the organization, newest first, with versions, project and the gate's
-verdict, or the status of an eval that has none. Filter by status, project and skill; **Show older** pages back.
+verdict, or the status of an eval that has none. Filter by status, project and skill; **Previous** and **Next** turn the pages.
 
 ## An eval's page
 

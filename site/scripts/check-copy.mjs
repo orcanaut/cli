@@ -51,7 +51,7 @@ for (const file of files) {
   }
 }
 // The rows must actually be checked: a plans table with Developer, Team and Enterprise.
-if (!/\| *\| Developer \| Team \| Enterprise \|/.test(readFileSync(join(ROOT, 'plans.md'), 'utf8'))) problems.push('plans.md: no Developer | Team | Enterprise table');
+if (!/\| *(What )?\| Developer \| Team \| Enterprise \|/.test(readFileSync(join(ROOT, 'plans.md'), 'utf8'))) problems.push('plans.md: no Developer | Team | Enterprise table');
 if (files.length < 10) problems.push(`only ${files.length} pages found in ${ROOT}`);
 if (problems.length) {
   console.error(problems.join('\n'));

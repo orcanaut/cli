@@ -14,8 +14,8 @@ You use Orcanaut in two places:
 - **Orcanaut Cloud** at [cloud.orcanaut.com](https://cloud.orcanaut.com/): sign in, connect GitHub,
   create projects, start evals, read reports, and administer the organization (members, API
   tokens, connections, billing).
-- **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. It
-  runs nothing on your machine; everything happens in Orcanaut Cloud.
+- **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. Evals
+  run in Orcanaut Cloud, never on your machine; only `orcanaut pack validate` runs your project's tests locally.
 
 ## The pieces
 

@@ -48,7 +48,7 @@ the [changelog](/changelog/).
 
 - `orcanaut --version` prints the installed version.
 - `npm view @orcanaut/cli@latest version` prints the latest published one.
-- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@0.1.0 eval db-migrations --wait`,
+- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@<version> eval db-migrations --wait`,
   or an exact version in your `devDependencies`.
 
 ## Updating

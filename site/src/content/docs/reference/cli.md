@@ -3,7 +3,8 @@ title: CLI reference
 description: Every command, option, exit code and setting of the Orcanaut CLI.
 ---
 
-Every command talks to the Orcanaut API (`https://api.orcanaut.com`); nothing runs on your machine.
+Every command talks to the Orcanaut API (`https://api.orcanaut.com`); evals never run on your machine. Only
+[`pack validate`](#orcanaut-pack-validate-dir) runs your project's install and test commands there.
 `orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
 `login` and `logout`, before or after the command name; `--json` prints the API's answer as JSON on
 stdout (messages and progress always go to stderr).
@@ -527,7 +528,7 @@ and `gateRules: false`:
 
 ```text
 Result: Cannot tell if v3 is better or worse
-Verdict: NO GATE (db-migrations v3 vs v2 on shop)
+Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate +4.2 points (95% CI -6.1 to 14.5).
 To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project shop (https://docs.orcanaut.com/concepts/gate/)
@@ -651,8 +652,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx @orcanaut/cli push ./skills/db-migrations --kind skill
-      - run: npx @orcanaut/cli eval db-migrations --wait
+      - run: |
+          set -o pipefail
+          label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --preview --json | jq -r .preview.label)
+          npx @orcanaut/cli eval db-migrations --version "$label" --wait
 ```
 
-`eval --wait` exits 1 on a regression, so the job fails the pull request.
+`--preview` keeps the pull request's content out of the skill's version numbers. With gate rules, `eval --wait`
+exits 1 on a regression, so the job fails. The whole workflow, with the report and the push from `main`, is in
+[CI and GitHub Actions](/guides/ci/).
