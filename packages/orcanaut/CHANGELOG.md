@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.12.3
+
+### Patch Changes
+
+- 87995da: `orcanaut report`: a version without its own rule list marks its rules `[not known]` and never calls them "same". A rule's text that comes from the previous version's list says so: "(from v3's rule list)". One run reads "(1 run)", not "(1 runs)".
+
 ## 0.12.2
 
 ### Patch Changes
