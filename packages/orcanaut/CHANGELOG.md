@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.16.1
+
+### Patch Changes
+
+- fb2fc6d: The reused-runs line names the project's agent instead of always saying Claude Code, and an eval stopped because the model provider refused the agent's calls on Orcanaut's side says so, with no `eval resume` hint.
+
 ## 0.16.0
 
 ### Minor Changes
