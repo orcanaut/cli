@@ -19,12 +19,20 @@ export async function login(ctx: Ctx, o: LoginOptions) {
   let interval = Math.max(1, start.interval);
   const deadline = ctx.now() + start.expiresIn * 1000;
   let done: DeviceToken | undefined;
+  let away: ExitError | undefined; // the last poll did not reach the API, or the API had a problem
   while (!done) {
+    if (ctx.now() > deadline && away) throw new ExitError(EXIT.infra, `The code expired while the API could not be reached (${away.message}); run \`orcanaut login\` again`);
     if (ctx.now() > deadline) throw new ExitError(EXIT.config, "The code expired before sign-in finished; run `orcanaut login` again");
     await ctx.sleep(interval * 1000);
     try {
       done = await anon.request<DeviceToken>("POST", "/v1/auth/device/token", { anonymous: true, body: { deviceCode: start.deviceCode } });
     } catch (e) {
+      if (e instanceof ExitError && e.code === EXIT.infra) {
+        if (!away) ctx.info(`${e.message}; still trying…`);
+        away = e;
+        continue;
+      }
+      away = undefined;
       if (!(e instanceof ApiError)) throw e;
       if (e.apiCode === "authorization_pending") continue;
       if (e.apiCode === "slow_down") {

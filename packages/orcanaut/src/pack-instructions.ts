@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import path, { dirname, join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { seg } from "./api.js";
 import { versionParam } from "./args.js";
@@ -100,6 +100,12 @@ export interface InstructionsOptions {
   project?: string; bootstrap?: string; json?: boolean;
 }
 
+/** Whether `target` lies in the folder `dir` (both absolute); `p` is the platform's path rules. */
+export function insideFolder(dir: string, target: string, p: typeof path = path): boolean {
+  const rel = p.relative(dir, target);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel);
+}
+
 /** Fetches the files of an uploaded version into `dir` (text files; binary and very large ones are listed as left out). */
 async function downloadVersion(ctx: Ctx, base: string, dir: string): Promise<{ files: number; omitted: string[] }> {
   const list = await ctx.api().request<SkillFiles>("GET", `${base}/files`);
@@ -112,7 +118,7 @@ async function downloadVersion(ctx: Ctx, base: string, dir: string): Promise<{ f
     const got = await ctx.api().request<SkillFile>("GET", `${base}/file`, { query: { path: f.path } });
     if (got.content === null) { omitted.push(`${f.path} (${got.omitted ?? "not shown"})`); continue; }
     const target = resolve(dir, f.path);
-    if (!target.startsWith(resolve(dir) + "/")) { omitted.push(`${f.path} (outside the folder)`); continue; }
+    if (!insideFolder(dir, target)) { omitted.push(`${f.path} (outside the folder)`); continue; }
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, got.content);
     n++;

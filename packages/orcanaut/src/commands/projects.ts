@@ -34,7 +34,7 @@ export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boole
   const k = await ctx.api().request<ProjectCheck>("POST", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks`);
   if (!o.wait) {
     if (o.json) return ctx.json(k);
-    return ctx.out(`Check ${k.id} of ${project} is ${k.status}. Follow it: orcanaut project check --project ${project} --wait`);
+    return ctx.out(`Check ${k.id} of ${project} is ${k.status}. See its result: orcanaut project list, or ${webUrl(`${seg(org)}/projects/${seg(project)}`)}`);
   }
   const done = await waitCheck(ctx, org, project, k, timeoutMs);
   if (o.json) {

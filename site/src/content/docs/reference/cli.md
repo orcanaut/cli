@@ -65,7 +65,7 @@ is well, 3 when something is missing, 4 when the check could not run.
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (default: `ORCANAUT_PROJECT`, else `project use`, else the project of this folder's `git remote origin`) |
-| `--wait` | Wait for the result and print it |
+| `--wait` | Wait for the result and print it; without it the check's result is in `project list` and on the project's page |
 | `--timeout <minutes>` | How long `--wait` waits (default 15) |
 
 ### `orcanaut project link [owner/repo]`
@@ -408,7 +408,7 @@ commands need fixing.
 | `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id); one the pack does not have is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Check the format and the instructions only; run no tests |
-| `--timeout <minutes>` | How long one command may run (default 15) |
+| `--timeout <minutes>` | How long one command may run (default 15); then it is ended with everything it started |
 | `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs, ruleBroken: { rules, seconds } }], ruleBroken: { tasks, rules, seconds, totalSeconds }, rulesCheck: { status, reason, leaks }, logs }` |
 
 ### `orcanaut pack push <dir>`
