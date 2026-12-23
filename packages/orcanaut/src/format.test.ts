@@ -104,6 +104,8 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
       { id: "R1", text: "Page with page and size", change: "same", tasks: ["t1", "t2", "t3"], byVersion: { v2: { runs: 9, followed: 8, rate: 8 / 9 }, v1: { runs: 9, followed: 1, rate: 1 / 9 } }, difference: est(0.78, 0.56, 1, 3), result: "better" },
       { id: "R2", from: "R0", text: "Reject a negative page", change: "changed", tasks: ["t4"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v1: { runs: 3, followed: 1, rate: 1 / 3 } }, result: "not-enough-tasks" },
       { id: "R3", text: "Log every request", change: "new", tasks: [], byVersion: {}, result: "not-checked" },
+      { id: "R4", text: "Ask before deleting", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: trajectory" },
+      { id: "R9", text: "Old rule", change: "removed", tasks: ["t5"], byVersion: { v2: { runs: 3, followed: 0, rate: 0 }, v1: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" },
     ] } };
   assert.deepEqual(ruleTestsText(r), [
     "",
@@ -115,11 +117,16 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "      1 task · v1 33% (1 of 3) · v2 100% (3 of 3) · not enough tasks",
     "  R3 [new] Log every request",
     "      not checked by this eval",
+    "  R4 Ask before deleting",
+    "      not checked by this eval (no hidden test can check it: it shows only in the agent's steps, not in the code it leaves)",
+    "  R9 [removed] Old rule",
+    "      1 task · v1 100% (3 of 3) · v2 0% (0 of 3) · not enough tasks",
+    "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
   ]);
   const lines = reportText(r);
   assert.ok(lines.indexOf("Test success") < lines.indexOf(ruleTestsText(r)[1]!), "after the scores");
   assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests." } }),
     ["", "Rules: The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests."]);
   assert.deepEqual(ruleTestsText({}), []);
-  assert.ok(!ruleTestsText(r).join("\n").includes("pp"));
+  assert.doesNotMatch(ruleTestsText(r).join("\n"), /\bpp\b/);
 });

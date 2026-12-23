@@ -75,10 +75,10 @@ in `orcanaut report`, shows each rule:
 | Rule | Its id and text; **new**, **changed** (with the id it replaces) or **removed** against the previous version's list |
 | Tasks | The tasks linked to it |
 | Previous, new | The share of each version's runs of those tasks that followed it |
-| Change | In points, paired by task, with its 95% interval |
-| Result | **better** or **worse** (the interval leaves 0), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no task is linked to it, or no hidden test can check it) |
+| Change | In points, paired by task, with its 95% interval (the same method as the success rate; a task counts once however many rules it checks) |
+| Result | **better** or **worse** (the interval leaves 0), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only better and worse are coloured |
 
-An eval whose tasks name no rules gets one line instead of the table. Reports from before the rule table have none.
+A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. An eval whose tasks name no rules gets one line instead of the table. Reports from before the rule table have none.
 
 ## Status
 

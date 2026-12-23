@@ -193,6 +193,9 @@ const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value 
  * The rule table of the report (ruleTests, the cloud): each rule of the version's rule list, checked by the hidden tests
  * of the tasks linked to it, per version, the change in points and the result; one line when the tasks name no rules.
  */
+/** A rule no hidden test can check, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
+const notTestableText = (s: string) => s === "testable: trajectory" ? "it shows only in the agent's steps, not in the code it leaves" : s === "testable: no" ? "a test of the code cannot see it" : s;
+
 export function ruleTestsText(r: Record<string, unknown>): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
@@ -212,8 +215,9 @@ export function ruleTestsText(r: Record<string, unknown>): string[] {
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
-    out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${x.notTestable})` : ""}`);
+    out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   }
+  if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
   return out;
 }
 
