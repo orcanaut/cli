@@ -148,7 +148,7 @@ charged:
 
 | Code | Means | What to do |
 |---|---|---|
-| `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudget 20` |
+| `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudget 5` |
 | `budget_exceeded` | Its budget does not fit into what is left of the month | Lower the eval budget or use `--limit`, ask an admin to raise the budget up to the plan's included credits, or wait for the renewal date in the message. Developer cannot buy extra credits: new evals and packs are refused until the credits renew, or until the organization moves to Team |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by

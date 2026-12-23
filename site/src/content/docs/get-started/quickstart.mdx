@@ -28,9 +28,11 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
    use step 3.
 
 5. **Set the two things every eval needs.** Open the project's **Settings**:
-   - **Eval budget** in US dollars: the most one eval may spend, for example `20`.
-   - **Test command**: the command that runs your repository's tests, for example `npm test`. When dependencies
-     need installing first, add `tests.install` in the JSON under it.
+   - **Eval budget** in US dollars: the most one eval may spend, for example `5`. It cannot be more than the
+     credits your plan includes per month (see [Plans and limits](/plans/)).
+   - **Test command**: the command that runs your repository's tests, for example `npx vitest run` or `node --test`.
+     Name the test runner itself: behind a script such as `npm test` Orcanaut cannot add the test report it needs
+     to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
 
    Then choose **Check repository** on the project page. **Ready for evals** lists what is still missing.
 
@@ -52,7 +54,7 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
    The first eval of a skill also makes its [task pack](/concepts/task-packs/), so it takes longer
    than later ones. For a cheap first trial that only checks the setup, run
-   `orcanaut eval db-migrations --limit 3 --runs 1 --wait`.
+   `orcanaut eval db-migrations --limit 3 --wait`.
 
 8. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
    the verdict and the [report](/concepts/reports/). In the terminal: `orcanaut report db-migrations`.
