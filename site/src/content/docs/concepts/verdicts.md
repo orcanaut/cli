@@ -15,6 +15,8 @@ thresholds (the **gate**). Whether the new version is better or worse is the rep
 | **INCONCLUSIVE** | Neither: the difference could be within or beyond your thresholds. There is not enough data to tell | 2 |
 | **NO GATE** | The project has no gate rules: the result is measured, and nothing passes or fails | 0 |
 
+In Orcanaut Cloud the badge of **PASS** reads **SUCCESS**; the column of an evals list is **GATE**. The verdict values in the API, the reports, JUnit and the CLI stay `pass`, `fail`, `inconclusive` and `no_gate`, with the same exit codes.
+
 An eval can also end **invalid** (exit code 4): too many runs never reached the agent because of an
 infrastructure problem, so there is nothing fair to judge. Such runs never count as failures of
 the agent. A [paused](/concepts/evals/#paused-evals) eval did not finish measuring: its result is
