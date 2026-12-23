@@ -38,6 +38,16 @@ export default defineConfig({
 						href: 'https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Unbounded:wght@200..900&display=swap',
 					},
 				},
+				{
+					// a table wider than the page scrolls sideways: reachable by keyboard then, and only then
+					tag: 'script',
+					content: `addEventListener('DOMContentLoaded', () => {
+	const f = () => document.querySelectorAll('.sl-markdown-content table').forEach((t) => t.scrollWidth > t.clientWidth ? t.setAttribute('tabindex', '0') : t.removeAttribute('tabindex'));
+	f();
+	addEventListener('load', f);
+	addEventListener('resize', f);
+});`,
+				},
 			],
 			expressiveCode: {
 				themes: ['github-light', 'github-dark'],

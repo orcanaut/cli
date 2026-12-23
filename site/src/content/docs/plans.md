@@ -11,13 +11,13 @@ are always a dollar amount, never a separate unit.
 Team and Enterprise are **coming soon**: until then no organization can move to them.
 For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
-|  | Developer | Team | Enterprise |
+| What | Developer | Team | Enterprise |
 |---|---|---|---|
 | Availability | Available now | Coming soon | Coming soon |
 
 **Pricing: coming soon.**
 
-|  | Developer | Team | Enterprise |
+| What | Developer | Team | Enterprise |
 |---|---|---|---|
 | Price and included credits | Free, credits included | Pricing: coming soon | Pricing: coming soon |
 | How included credits work | Each month | Each month | By agreement |
@@ -135,7 +135,7 @@ Three limits keep spending predictable:
 | Budget | Where | What it limits |
 |---|---|---|
 | **Included credits** | The plan | What the organization can spend each month (on Developer, shared by the founder's Developer organizations) |
-| **Budget** | Settings → Billing | An admin can set a lower monthly limit; never above the included credits |
+| **Budget** | Settings → Billing | An admin can set another monthly limit. Without extra credits it is never above the included credits; with them (Team, and Enterprise by agreement) it can be |
 | **Eval budget** | A project's settings | The most one eval may spend; required before the first eval |
 
 Before an eval or a task pack starts, Orcanaut checks that its budget fits into what is left of
