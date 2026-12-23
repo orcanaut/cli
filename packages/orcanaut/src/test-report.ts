@@ -132,10 +132,16 @@ export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test dir
  */
 export interface ReportCase { name: string; failed: boolean; ran: boolean }
 
+/**
+ * A JUnit <testcase>: its attributes (quoted values may hold ">": node --test writes the failure message, with ">"
+ * unescaped, into a failure attribute) and its body.
+ */
+const JUNIT_TESTCASE = /<testcase\b((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+
 /** The test cases of a JUnit report, in order. */
 export function reportCases(junit: string | null): ReportCase[] {
   if (!junit) return [];
-  return [...junit.matchAll(/<testcase([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map((m) => {
+  return [...junit.matchAll(JUNIT_TESTCASE)].map((m) => {
     const name = attr(m[1]!, "name") ?? "";
     const failed = /<(failure|error)[ />]/.test(m[2] ?? "");
     const ran = failed || !/<skipped[ />]/.test(m[2] ?? "");
