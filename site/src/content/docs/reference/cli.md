@@ -538,7 +538,7 @@ and `gateRules: false`:
 Result: Cannot tell if v3 is better or worse
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
-  - Success rate +4.2 points (95% CI -6.1 to 14.5).
+  - Success rate changed by +4 points, likely between -6 and +15 points.
 To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
