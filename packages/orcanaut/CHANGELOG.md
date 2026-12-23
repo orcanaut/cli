@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.11.1
+
+### Patch Changes
+
+- 93f5454: `orcanaut report`: with 1 run per task a rule that does not pass the stricter limit of the result reads "not proven: 1 run per task needs stronger proof" instead of better or worse, also in `--skill`.
+
 ## 0.11.0
 
 ### Minor Changes
