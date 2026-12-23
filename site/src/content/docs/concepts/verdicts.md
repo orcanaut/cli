@@ -6,7 +6,8 @@ description: PASS, FAIL, INCONCLUSIVE and NO GATE, what each one means and what 
 Every finished eval ends with one verdict. It compares the version under test with the baseline,
 task by task, with a confidence interval around every difference, and applies the project's
 thresholds (the **gate**). Whether the new version is better or worse is the report's
-[result](/concepts/reports/#the-result), a separate reading with no effect on the exit code.
+[result](/concepts/reports/#the-result), a separate reading with no effect on the exit code. The web app
+shows PASS as **SUCCESS**.
 
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|

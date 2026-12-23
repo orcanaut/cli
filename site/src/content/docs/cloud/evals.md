@@ -3,8 +3,8 @@ title: Evals page
 description: Every eval, its live progress, verdict and report.
 ---
 
-**Evals** lists every eval of the organization, newest first, with versions, project, status and
-verdict. Filter by status, project and skill; **Show older** pages back.
+**Evals** lists every eval of the organization, newest first, with versions, project and the gate's
+verdict, or the status of an eval that has none. Filter by status, project and skill; **Show older** pages back.
 
 ## An eval's page
 
@@ -12,22 +12,24 @@ One page, top to bottom:
 
 - **Header**: the versions compared ("db-migrations v2 → v3"), **Run again** (the same versions, task
   limit and runs on the project's current settings; it asks first, because it starts a paid eval),
-  **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title: when it started, how long
-  it took and what it cost. **Details** next to it opens the facts (project, agent and model, tasks, commit, task pack, settings
-  version, where it was started, what it spent of its budget) and **Where the time goes**.
+  **Open in GitHub** (the commit it ran on) and **Cancel eval** while it runs. Under the title one
+  line: when it started, how long it took and what it spent, with **Details** at its end. Details opens
+  **Eval details**: project, agent and model, tasks × runs × versions, commit, task pack (and whether this
+  eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit code for CI, what it
+  spent of its budget, and **Where the time goes** (see [Reports](/concepts/reports/)).
 - **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, what happened,
   and duration · cost. While the eval runs a line under them says what happens now; if the live
-  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here.
+  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here, with what it spent of its budget.
 - **Security**: what the [security check](/security/#the-security-check) found in the files. A new serious finding is a red
   block with the file and line; anything else is one line. The link opens the **Security** page with every
   finding, which version has it, what was checked and what is not recorded.
-- **Result**: is the new version better, worse, not worse, or can the runs not tell, shown by two numbers:
-  rules followed and task works, with the change in points (see [The result](/concepts/reports/#the-result)).
-  Color only marks a proven change. Under it the [gate](/concepts/gate/): **YOUR GATE · Passed** or
-  **Not passed**, the rule that decided and the CI exit code; or **NO GATE** when the project has no
-  gate rules, with a link to set them.
-- **Runs by task**, **Scores**, **AI review**, **Skill usage**, **Rules** and **What changed in the skill**. See
-  [Reports](/concepts/reports/).
+- **Result**: two numbers, rules followed and task works, with the change in points and its interval (see
+  [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under it the
+  [gate](/concepts/gate/): **YOUR GATE** with **Success**, **Fail** or **Inconclusive** and the rule that decided;
+  or **NO GATE** when the project has no gate rules, with a link to set them.
+- **Scores**, **AI review** (how the review works is behind the **?** next to its heading; it does not
+  change the gate), **Runs by task**, **Skill usage**, **Rules** and, last, **What changed in the skill**.
+  See [Reports](/concepts/reports/).
 
 A section without data is left out, so a running eval shows the header and phases only. An eval
 that failed or was canceled shows its reasons under **Verdict**.

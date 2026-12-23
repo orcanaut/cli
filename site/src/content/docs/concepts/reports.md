@@ -52,7 +52,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 ## The result
 
-Two numbers decide it, each a mean over the tasks, with the change paired by task:
+Two numbers decide it, each a mean over the tasks, with the change paired by task. The eval page shows the two numbers;
+the word from the table below is in the **Result** line of `orcanaut report`.
 
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
