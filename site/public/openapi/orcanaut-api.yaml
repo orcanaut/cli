@@ -5897,6 +5897,11 @@ components:
           description: The estimate when it was started
         estimate:
           $ref: "#/components/schemas/EvalEstimate"
+        packWarnings:
+          type: array
+          items:
+            type: string
+          description: "What the start already knew about a task pack that is older than the project: its test or install command changed after the pack was checked, or dependency files changed since the pack's commit. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
         budgetUsd:
           type: number
           description: "The most the eval may spend in all: its start's budget; after a resume what it spent before plus the resume's budget"
@@ -5928,6 +5933,19 @@ components:
                 exitCode:
                   type: integer
                   description: Same numbers as `orcanaut eval --wait` (0, 1, 2, 3, 4)
+                next:
+                  type: object
+                  description: "Only with `error`, when the project or its task pack has to change before an eval can run: what to do, and where (`test_command`: the project's settings, `pack`: the task pack)"
+                  required:
+                    - kind
+                    - text
+                  properties:
+                    kind:
+                      enum:
+                        - test_command
+                        - pack
+                    text:
+                      type: string
             - type: "null"
         summary:
           description: "`summary()` of the report, for lists and history charts; null until done."
