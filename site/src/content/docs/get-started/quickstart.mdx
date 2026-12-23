@@ -34,7 +34,7 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
      Name the test runner itself: behind a script such as `npm test` Orcanaut cannot add the test report it needs
      to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
 
-   Then choose **Check repository** on the project page. **Ready for evals** lists what is still missing.
+   Then open the project page: **Ready for evals** lists what is still missing, with **Check repository** beside it.
 
 6. **Push your skill.** With the [CLI](/cli/), from a clone of the repository:
 
@@ -45,8 +45,8 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
    Push it again after you change it: each push of new content is a new version.
 
-7. **Run the first eval.** On the skill's page in Orcanaut Cloud choose **Start eval** (use
-   **Estimate** first to see the expected cost), or from the CLI:
+7. **Run the first eval.** On the skill's page in Orcanaut Cloud choose **Start eval** (the
+   dialog says the expected cost before you start), or from the CLI:
 
    ```sh
    orcanaut eval db-migrations --wait

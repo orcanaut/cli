@@ -23,10 +23,10 @@ in its settings instead.
 
 ## A project's page
 
-- Repository, branch, eval budget and settings version, and **Check repository**: is the repository readable, are the
-  settings valid, is `tests.command` set?
-- **Overview**: **Ready for evals**, the list of what the project still needs before an eval, each with a link to fix it; evals,
-  verdicts and spend by skill; the newest evals.
+- Repository, branch, eval budget and settings version.
+- **Overview**: **Ready for evals**, the list of what the project still needs before an eval, each with a link to fix it.
+  **Check repository** is there: is the repository readable, are the settings valid, is `tests.command` set? Then evals,
+  results and spend by skill; the newest evals.
 - **Skills**, **Evals** and **Settings**.
 
 ## A project's settings

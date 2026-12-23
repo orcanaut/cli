@@ -199,7 +199,10 @@ rule list stored with its pack: push says the rules may have changed, so the tas
 are the parent's, the parent's rule list carries over and push says so.
 
 Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
-stored, but it cannot be offered. Replace the key: every member can read that version.
+stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.
+
+When the skill is in the Skill Registry, a push reaches people at once: push says which version connected agents get now.
+Such a push is refused, and nothing is stored, when a file likely holds a secret or when agents could not load the skill.
 
 | Option | Meaning |
 |---|---|
@@ -227,7 +230,7 @@ the skill's project and was compared with the new version's parent.
 
 ### `orcanaut skill list`
 
-Skills with their latest version, the version that is [offered](/cloud/skills/#offer-a-version), and project.
+Skills with their latest version, whether they are in the [Skill Registry](/cloud/skills/#skill-registry), and project.
 
 | Option | Meaning |
 |---|---|

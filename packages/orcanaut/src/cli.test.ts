@@ -504,7 +504,7 @@ test("push: likely secrets are named with file and line, on a new and on an unch
     assert.equal(r.code, 0, r.err);
     assert.match(r.err, /warning: likely a secret \(github token\) in scripts\/run\.sh:2\n/);
     assert.match(r.err, /\(stripe key\) in data\.db\n/);
-    assert.match(r.err, /cannot be offered\. Replace the key/);
+    assert.match(r.err, /cannot be published to the Skill Registry\. Replace the key/);
   };
   check(await run());
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets } });
@@ -695,15 +695,32 @@ test("skill assign reports a move; unassign", () => withApi(async (api) => {
   assert.equal((await runCli(["skill", "assign", "db-migrations"], { api, configDir: dir })).code, 3);
 }));
 
-test("skill list names the version that is offered, or a dash", () => withApi(async (api) => {
+test("push: a skill in the Skill Registry says which version connected agents get now", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 3 } } })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const run = (...more: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...more], { api, configDir: signedIn().with(api.url) });
+  assert.match((await run()).out, /In the Skill Registry: connected agents now get v3\.\n/);
+  assert.deepEqual(JSON.parse((await run("--json")).out).registry, { version: 3 });
+  const unchanged = (n: number, registry: unknown) => api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(n, null), contents: null, secrets: [], registry } });
+  unchanged(3, { version: 3 });
+  assert.match((await run()).out, /connected agents get v3, the latest version\.\n/);
+  // the files of an older version: people keep the latest
+  unchanged(1, { version: 3 });
+  assert.match((await run()).out, /connected agents still get v3, the latest version\. To give them these files again, push them with a change\./);
+  unchanged(3, null);
+  assert.doesNotMatch((await run()).out, /Skill Registry/);
+}));
+
+test("skill list says which skills are in the Skill Registry", () => withApi(async (api) => {
   api.on("GET /v1/orgs/acme/skills", { json: { items: [
-    { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2), offer: { version: 2, offeredBy: "dev", offeredAt: "2026-12-23T09:00:00Z" } },
-    { name: "retries", kind: "skill", project: null, latestVersion: VERSION(1, null), offer: null },
+    { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2), published: { by: "dev", at: "2026-12-23T09:00:00Z" } },
+    { name: "retries", kind: "skill", project: null, latestVersion: VERSION(1, null), published: null },
   ], nextCursor: null } });
   const r = await runCli(["skill", "list"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /NAME +LATEST +OFFERED +PROJECT/);
-  assert.match(r.out, /db-migrations +v3 +v2 +shop/);
+  assert.match(r.out, /NAME +LATEST +SKILL REGISTRY +PROJECT/);
+  assert.match(r.out, /db-migrations +v3 +published +shop/);
   assert.match(r.out, /retries +v1 +- +-/);
 }));
 

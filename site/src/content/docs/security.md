@@ -64,13 +64,15 @@ is at most 10 MB compressed and 50 MB unpacked.
 
 Orcanaut looks for likely secrets in the uploaded files: private keys, and keys of AWS, GitHub, GitLab, Anthropic,
 OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Push warns with the file and line, never the
-value, and such a version cannot be offered. Passwords and other formats are not found.
+value, and a skill whose latest version has one cannot be published to the [Skill Registry](/cloud/skills/#skill-registry).
+A push with a likely secret to a skill that is published is refused. Passwords and other formats are not found.
 
 ## The security check
 
 Every eval looks at the files of the new version and of the previous one with fixed rules, and at the commands the
 agent ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. The
-eval's page shows the result above everything else, with the file and the line of each finding.
+eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
+the result card.
 
 | Level | Meaning | Examples |
 |---|---|---|
@@ -96,7 +98,7 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ### What it does not do
 
-- **A version with no eval is not checked.** There is no check at push and none when a version is offered.
+- **A version with no eval is not checked.** There is no check at push and none when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
 - The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
   Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.
