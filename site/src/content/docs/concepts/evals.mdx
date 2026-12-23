@@ -57,8 +57,7 @@ one line per change:
 
 An eval tells the runs to use the skill under test, so the difference between the versions shows (`explicit`, the
 default). Each run of a version that has the skill gets the harness's own call of the skill before the task: in
-Claude Code `/<skill>` and the task, for a plugin's skill `/<plugin>:<skill>`; in Codex `$<skill>` (not verified in
-a live eval yet). The call names only the skill, never its rules or what the task tests. A run without the skill
+Claude Code `/<skill>` and the task, for a plugin's skill `/<plugin>:<skill>`. The call names only the skill, never its rules or what the task tests. A run without the skill
 (`--against none`, calibration) gets the task alone. The stored tasks do not change.
 
 Such an eval does not measure whether the agent would find the skill by itself, and the report says so. When the

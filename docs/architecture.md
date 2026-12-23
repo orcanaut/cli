@@ -27,6 +27,7 @@ endpoints.
 | `cli.ts` | The command tree (commander): commands, options, `--org`/`--json`, exit codes |
 | `context.ts` | Shared per command: config, token, API client, organization and project choice |
 | `api.ts` | HTTP client: headers, errors, retries, pagination, server-sent events with resume |
+| `errors.ts` | Exit codes and how a failure reaches the user |
 | `follow.ts` | Waiting for an eval or a pack: its events until it ends, progress on stderr |
 | `args.ts` | Option values: minutes, versions, counts |
 | `config.ts` | Config folder, `config.json`, `credentials.json` (0600), token precedence |
@@ -34,7 +35,11 @@ endpoints.
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
 | `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `pack spec` |
 | `pack-check.ts` | `pack validate`: every task in a temporary worktree, without and with its reference solution |
+| `pack-instructions.ts` | `pack instructions`: the document the user's own agent follows to write a pack |
+| `test-report.ts` | The per-test report (JUnit or TRX) `pack validate` reads |
+| `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings validate`: the settings' JSON Schema and a small validator |
 | `git.ts` | `owner/repo` of the GitHub remote |
+| `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
 | `format.ts` | Tables, verdicts and the text form of a report |
 | `types.ts` | The API objects the CLI reads (only the fields it uses) |
 | `commands/*.ts` | One file per area: account (sign-in, organizations), projects, skills, packs, evals |
@@ -85,11 +90,15 @@ every 3 seconds instead.
 | `project link` | `PUT …/projects/:project/repo` |
 | `project use` | `GET …/projects/:project` |
 | `project settings get`, `set`, `unset` | `GET`, `PATCH …/projects/:project` (eval budget); `GET`, `PUT …/projects/:project/settings` (`If-Match`) |
+| `project settings validate` | `GET /v1/schemas/project-settings` (without sign-in; the bundled schema with `--offline`) |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
+| `push --preview` | `POST …/skills/:skill/previews` |
 | `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
 | `pack list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
-| `pack push` | `POST …/skills/:skill/packs/push` (`pack spec` and `pack validate` are local) |
+| `pack instructions` | `GET /v1/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
+| `pack validate` | Local, except `POST …/skills/:skill/rules-check` |
+| `pack push` | `POST …/skills/:skill/packs/push` (`pack spec` is local) |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v1/orgs/:org/evals/:evalId[/events]` |
 | `eval resume` | `POST …/evals/:evalId/resume` |
 | `status` | `GET /v1/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
@@ -99,7 +108,7 @@ every 3 seconds instead.
 
 ## Package and release
 
-`packages/orcanaut` is published to npm as `orcanaut`. `pnpm build` (`tsconfig.build.json`) emits
+`packages/orcanaut` is published to npm as `@orcanaut/cli`. `pnpm build` (`tsconfig.build.json`) emits
 only the CLI's JavaScript; `pnpm test` builds again with the tests and source maps. The tarball has
 `dist/**/*.js`, `README.md`, `LICENSE` and `package.json`, checked by `scripts/check-package.mjs`
 (`pnpm lint`). Releases: changesets and `.github/workflows/release.yml`, see CONTRIBUTING.md.

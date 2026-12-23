@@ -67,7 +67,7 @@ the CLI and CI:
 |---|---|---|---|---|
 | `projects` | 1 | No limit | No limit | Adding a project. Connecting your project to another repository in its settings is allowed |
 | `members` | 1 | 20 | No limit | Adding a member. Members who have not signed in yet (pending) count |
-| `historyDays` | 30 | All | All | Evals older than 30 days are left out of eval lists; opening one, its report, events or usage is refused; Stats offer at most 30 days |
+| `historyDays` | 30 | All | All | Evals older than 30 days are left out of eval lists; opening one, its report, events or usage is refused; the statistics on Home cover at most 30 days |
 | `packsPerSkill` | 1 | No limit | No limit | A new task pack for a skill that has one, on any project. A pack that failed or was canceled does not count |
 | `packRegeneration` | No | Yes | Yes | Regenerating a skill's pack |
 | `packCalibration` | No | Yes | Yes | Saving project settings that add or change `packs.difficulty` or `packs.calibration` (also per skill). Developer packs are generated with the default difficulty and calibration |

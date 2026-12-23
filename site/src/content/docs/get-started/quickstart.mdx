@@ -18,10 +18,9 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
    you by GitHub login before your first sign-in puts you in their organization instead. See
    [Organizations](/concepts/organizations/).
 
-3. **Connect a repository.** On **Projects**, choose **Connect GitHub**. GitHub asks where to
-   install the Orcanaut GitHub App; pick the repositories Orcanaut may read. Back in the app, each
-   repository the app reaches has a **Use** button: it links that repository to the `default`
-   project. You can manage this later in **Settings → Connections**.
+3. **Connect a repository.** On **Home**, choose **Connect GitHub**. GitHub asks where to
+   install the Orcanaut GitHub App; pick the repositories Orcanaut may read. Back in the app, open the
+   `default` project's **Settings → Repository** and connect one of them. You can manage this later in **Settings → Connections**.
 
 4. **Or create a project.** To keep several repositories apart, choose **Add project** on
    **Projects** and pick a repository. A project is one repository; see
@@ -30,11 +29,10 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
 5. **Set the two things every eval needs.** Open the project's **Settings**:
    - **Eval budget** in US dollars: the most one eval may spend, for example `20`.
-   - **Eval settings** (JSON): `tests.command`, the command that runs your repository's tests,
-     for example `{"tests": {"command": "npm test"}}`. Add `tests.install` when dependencies need
-     installing first.
+   - **Test command**: the command that runs your repository's tests, for example `npm test`. When dependencies
+     need installing first, add `tests.install` in the JSON under it.
 
-   Choose **Save new version**, then **Check repository** on the project page. The check says what is still missing.
+   Then choose **Check repository** on the project page. **Ready for evals** lists what is still missing.
 
 6. **Push your skill.** With the [CLI](/cli/), from a clone of the repository:
 

@@ -19,5 +19,3 @@ description: This month's spend, the plan, the budget and project budgets. Cloud
 - **Extra credits** (Team, and Enterprise by agreement): this month's extra credits, the spend beyond the
   included credits. Extra credits are billed at model cost plus 6 %; the included credits are used at cost.
 - **Eval budgets**: each project's eval budget, with a link to its settings.
-
-Invoices will appear here too.

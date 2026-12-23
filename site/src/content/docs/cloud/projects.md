@@ -3,15 +3,16 @@ title: Projects page
 description: Add projects, link repositories, check them and change their settings.
 ---
 
-**Projects** lists the organization's projects with their repository, state, eval budget and
+**Projects** lists the organization's projects with their repository, whether they are ready for evals, eval budget and
 latest check. The default project is marked.
 
 ## Getting started
 
-While no project has a repository, the page shows the setup:
+**Home** has the steps from a new organization to the first eval. While no project has a repository, **Projects** shows
+the first one too:
 
 1. **Connect GitHub** (admins) installs the Orcanaut GitHub App on the repositories you choose.
-2. Each repository the app reaches gets a **Use** button that links it to the default project.
+2. **Open project settings** opens the default project's settings, where you connect one of them under **Repository**.
 
 ## Add a project
 
@@ -22,16 +23,18 @@ in its settings instead.
 
 ## A project's page
 
-- Repository, branch, state, eval budget and settings version.
-- **Check repository**: is the repository readable, are the settings valid, is `tests.command`
-  set? The latest check and what is missing.
-- The project's skills, its newest evals and stats by skill.
+- Repository, branch, eval budget and settings version, and **Check repository**: is the repository readable, are the
+  settings valid, is `tests.command` set?
+- **Overview**: **Ready for evals**, the list of what the project still needs before an eval, each with a link to fix it; evals,
+  verdicts and spend by skill; the newest evals.
+- **Skills**, **Evals** and **Settings**.
 
 ## A project's settings
 
 - **Name** and **Eval budget (USD)**.
 - **Repository**: **Connect repository** or **Change repository**. The eval history stays.
-- **Settings (JSON)**: **Edit settings**, then **Save new version**. If someone saved a newer
+- **Eval settings**: the **Test command** has its own field (**Save test command**). Every other setting is in the JSON
+  editor under it, saved with **Save eval settings**; each save is a new version. If someone saved a newer
   version meanwhile, your save is refused and your edit stays, so you can load the newest and
   apply it again. Under the field, **Gate rules** shows the `"gate"` block to add and links to
   [The gate](/concepts/gate/).

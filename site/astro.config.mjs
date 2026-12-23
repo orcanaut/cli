@@ -78,7 +78,6 @@ export default defineConfig({
 						{ label: 'Projects', slug: 'cloud/projects' },
 						{ label: 'Skills', slug: 'cloud/skills' },
 						{ label: 'Evals', slug: 'cloud/evals' },
-						{ label: 'Stats', slug: 'cloud/stats' },
 						{ label: 'Project settings reference', slug: 'reference/project-settings' },
 						{ label: 'General settings', slug: 'cloud/settings' },
 						{ label: 'Members', slug: 'cloud/members' },

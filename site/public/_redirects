@@ -6,6 +6,11 @@
 /concepts/statistics /concepts/reports/#statistics 301
 /concepts/statistics/ /concepts/reports/#statistics 301
 # The "Web app" section became "Orcanaut Cloud" (/web/ → /cloud/).
+# The Stats page moved to Home.
+/cloud/stats /cloud/ 301
+/cloud/stats/ /cloud/ 301
+/web/stats /cloud/ 301
+/web/stats/ /cloud/ 301
 /web /cloud/ 301
 /web/* /cloud/:splat 301
 # API reference pages before the contract moved its server to /v1 (operation slugs lost the "v1" prefix).

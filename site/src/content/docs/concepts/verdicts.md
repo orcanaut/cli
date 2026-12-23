@@ -43,15 +43,12 @@ it) and whether the tasks need the skill; more runs or tasks will not help.
 - **NO GATE** keeps its measured change with the reason beside it.
 - Used in only some runs: a note says in how many; the verdict does not change.
 
-Runs whose trajectory could not be read are not counted, so they never make a skill "not used";
-neither does a harness that does not record skill use (Codex). `orcanaut report` prints the same
-line for an eval from before 23 Dec 2026 as `Not used: …`; its stored verdict stays as it was.
+Runs whose trajectory could not be read are not counted, so they never make a skill "not used".
 
 ## The gate
 
 The verdict comes from the project's [gate](/concepts/gate/): success rate may drop by at most N
-points, cost per run may grow by at most N %. Without gate rules the verdict is **NO GATE**, also
-for older evals that ran without them. With gate rules, in order:
+points, cost per run may grow by at most N %. Without gate rules the verdict is **NO GATE**. With gate rules, in order:
 
 1. A run that changed protected files makes the eval **FAIL**.
 2. Too many infrastructure errors make it **invalid**.
