@@ -807,6 +807,18 @@ test("eval --dry-run: the estimate's runs, price per run and its basis; a warnin
   assert.match(r.out, /Nothing was started\./);
 }));
 
+test("eval --fresh sends reuse: false; the estimate says how many of the previous version's runs are reused", () => withApi(async (api) => {
+  const bodies: unknown[] = [];
+  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, reusedRuns: 24, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return { status: 202, json: { ...EVAL, id: "", estimateUsd: 3.6, budgetUsd: 5, estimate } }; });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /for 48 runs \(8 tasks x 3 runs x 2 versions\) at about \$0\.15 a run \(from earlier runs of this skill on this project\), of which 24 of the previous version's runs are reused from earlier evals \(not paid again; --fresh runs them\); budget/);
+  assert.equal((await runCli(["eval", "db-migrations", "--dry-run", "--fresh"], { api, configDir: dir })).code, 0);
+  assert.deepEqual(bodies, [{ dryRun: true }, { dryRun: true, reuse: false }]);
+}));
+
 test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
   let final: Record<string, unknown> = { status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })

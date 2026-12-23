@@ -102,7 +102,7 @@ const BASIS = { project: "from earlier runs of this skill on this project", orga
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
-  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
@@ -167,6 +167,21 @@ type Json = Record<string, unknown>;
 const obj = (x: unknown): Json | undefined => (x && typeof x === "object" && !Array.isArray(x) ? (x as Json) : undefined);
 
 /**
+ * The previous version's runs the eval took from earlier evals (report.reused): how many, then per eval when it started
+ * and which task and run each is. Nothing when every run is the eval's own.
+ */
+export function reusedText(r: Json): string[] {
+  const reused = obj(r.reused);
+  const runs = Array.isArray(reused?.runs) ? (reused!.runs as Json[]) : [];
+  if (!runs.length) return [];
+  const by = new Map<string, Json[]>();
+  for (const x of runs) by.set(String(x.evalId), [...(by.get(String(x.evalId)) ?? []), x]);
+  const out = [`Reused: ${runs.length} ${runs.length === 1 ? "run" : "runs"} of v${String(reused!.version)} not run again, from ${by.size === 1 ? "an earlier eval" : `${by.size} earlier evals`} (same tasks, model, Claude Code version, template and sandbox)`];
+  for (const [id, xs] of by) out.push(`  ${id}${typeof xs[0]!.at === "string" ? ` (started ${xs[0]!.at})` : ""}: ${xs.map((x) => `${String(x.taskId)} run ${String(x.series)}`).join(", ")}`);
+  return out;
+}
+
+/**
  * The text form of an `orcanaut.report/v1` report: what was compared, the verdict and its reasons,
  * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
  */
@@ -175,6 +190,7 @@ export function reportText(report: unknown): string[] {
   const out: string[] = [];
   const versions = obj(r.versions);
   if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
+  out.push(...reusedText(r));
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);

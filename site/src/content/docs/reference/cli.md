@@ -490,6 +490,7 @@ the report.
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Check and estimate only; start nothing |
+| `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
 | `--budget <usd>` | `eval resume` only: the new budget for the missing runs (default: the project's eval budget) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
