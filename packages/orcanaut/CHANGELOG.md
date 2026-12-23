@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- cb6af76: `orcanaut pack validate` shows the test and install commands of the project's settings and asks before it runs them for the first time on your computer, and again when they change. In CI, or where there is no terminal, pass `--accept-commands`, or your own `--test-command` and `--install-command`. The commands it runs no longer get `ORCANAUT_TOKEN`.
+
+### Patch Changes
+
+- 1eda90b: When a task pack is older than the project, `orcanaut eval` says so: a warning at the start when the test command, the install command or dependency files changed since the pack, and after an eval that could not run because of it, a `Next:` line with what to do.
+- 30099ab: A request to the API that gets no answer now ends instead of waiting for ever: a read after a minute, tried three times, and a write or upload after five minutes. A progress stream that shows no sign of life for a minute is opened again from the last event, for example after the computer slept.
+- 3d3759b: The bundled settings schema says what the gate's data limits do: `maxInfraErrorRate` counts for both versions, and `analysis.minTasks` and `analysis.maxArmImbalance` apply only when set.
+
 ## 0.13.0
 
 ### Minor Changes
