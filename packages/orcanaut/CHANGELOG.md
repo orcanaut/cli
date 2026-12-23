@@ -1,5 +1,18 @@
 # @orcanaut/cli
 
+## 0.16.0
+
+### Minor Changes
+
+- 6f7fe5b: Packs aim for 20 tasks by default (`pack instructions`, and packs generated in the cloud), enough for a gate of 20 points. `orcanaut pack generate --budget <usd>` sets the most a generated pack may cost; without it the limit is now $30, within the project's eval budget.
+- 6f7fe5b: `orcanaut pack instructions` says before your agent starts what every task would fail on: it stops when the commit has no `AGENTS.md` or `CLAUDE.md`, and warns when the commit is not pushed or when the test command seems to write no test report. `--json` has the warnings in `warnings`.
+- d1011d8: `orcanaut pack pull <skill>` writes the current task pack to your checkout, so your agent can add tasks to it. `orcanaut pack push` says when nothing changed.
+- 9b85a4d: Skills are published to the Skill Registry instead of offering one version. While a skill is published, connected agents always get its latest version, so `orcanaut push` says which version they get now. `orcanaut skill list` shows the column SKILL REGISTRY instead of OFFERED; in `--json`, a skill has `published` instead of `offer`, and a push has `registry`.
+
+### Patch Changes
+
+- d1011d8: `pack show`, `pack list` and the help say how your own coding agent writes tasks, the way to get them on the Developer plan. A pushed pack replaces the current one.
+
 ## 0.15.0
 
 ### Minor Changes
