@@ -152,6 +152,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--fresh", "run both versions on every task; reuse none of the previous version's runs from earlier evals")
+    .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
     .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
     .option("--budget <usd>", "eval resume: a new budget for the missing runs (default: the project's eval budget)")
     .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });

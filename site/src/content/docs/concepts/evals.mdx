@@ -53,6 +53,27 @@ one line per change:
 [5/5] Verdict  PASS (done)
 ```
 
+## Skill start
+
+An eval tells the runs to use the skill under test, so the difference between the versions shows (`explicit`, the
+default). Each run of a version that has the skill gets the harness's own call of the skill before the task: in
+Claude Code `/<skill>` and the task, for a plugin's skill `/<plugin>:<skill>`; in Codex `$<skill>` (not verified in
+a live eval yet). The call names only the skill, never its rules or what the task tests. A run without the skill
+(`--against none`, calibration) gets the task alone. The stored tasks do not change.
+
+Such an eval does not measure whether the agent would find the skill by itself, and the report says so. When the
+skill did not load in some runs, one line gives the count ("The skill did not load in 2 of 18 runs"); when it loaded
+in none, the eval says nothing about the skill: the start failed or the agent ignored it. There is no skill usage
+section, because every run was told to use the skill; `--json` keeps the data.
+
+`natural` lets the agent choose, as it would by the skill's description. An eval is natural when you start it with
+`--skill-start natural` (in the web: **How the skill starts**, **Agent chooses**), when the project's setting
+`skillStart` is `natural`, or when only the skill's description changed between the versions: the description
+decides only whether the agent picks the skill, so telling it to use the skill would hide the change. The estimate and
+the report say which and why. A plugin eval starts each changed skill in its own step as chosen; the whole plugin's
+step always lets the agent choose, because it measures whether the agent picks the right skill. Runs are reused only
+from evals started the same way; older evals count as natural.
+
 ## Reused runs
 
 The previous version's runs on tasks that did not change can come from an earlier eval instead of running again:

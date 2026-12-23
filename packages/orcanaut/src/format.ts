@@ -104,8 +104,32 @@ export function estimateLines(e: Eval): string[] {
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
   const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
+  out.push(...skillStartLines(e));
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
+  return out;
+}
+
+/** How the eval's runs reach the skill (eval.skillStart): one line; nothing for an eval without a recorded mode. */
+export function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
+  const s = e.skillStart;
+  if (!s) return [];
+  if (s.mode === "explicit") return [e.kind === "plugin"
+    ? "Skill start: each changed skill's own step tells the runs to use that skill; the whole plugin lets the agent choose."
+    : "Skill start: every run of a version with the skill is told to use it. This eval does not measure whether the agent would find the skill by itself."];
+  return [`Skill start: the agent chooses the skills itself.${s.reason ? ` ${s.reason}` : ""}`];
+}
+
+/**
+ * A report's skillStart: told to use the skill (and the runs that did not load it, when some did not) or chose itself.
+ * A report without it chose itself. An explicit report has no skill usage lines: every run was told to use the skill.
+ */
+export function reportSkillStartText(r: Json): string[] {
+  const s = obj(r.skillStart);
+  if (s?.mode !== "explicit") return [`Skill start: the agent chose the skills itself.${typeof s?.reason === "string" ? ` ${s.reason}` : ""}`];
+  const out = [`Skill start: the agent was told to use the skill ${String(s.skill)}. This eval does not measure whether the agent would find the skill by itself.`];
+  const runs = typeof s.runs === "number" ? s.runs : 0, missed = typeof s.notLoaded === "number" ? s.notLoaded : 0;
+  if (missed > 0 && missed < runs) out.push(`The skill did not load in ${missed} of ${runs} runs.`);
   return out;
 }
 
@@ -132,6 +156,7 @@ export function evalResult(e: Eval): string[] {
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
     const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
     if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
+    out.push(...skillStartLines(e));
     if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused") {
     out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; ${e.gateRules === false ? "the result is partial" : "the verdict is INCONCLUSIVE"} until it is resumed.`);
@@ -234,6 +259,7 @@ export function reportText(report: unknown): string[] {
     const notUsed = decision.skillUse === undefined ? notUsedInOldReport(r) : undefined;
     if (notUsed) out.push(`  - Not used: ${notUsed}`);
   }
+  out.push(...reportSkillStartText(r));
   const questions = obj(obj(r.verdict)?.questions);
   const gate = obj(questions?.gate);
   if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);
@@ -301,7 +327,9 @@ function pluginReportText(r: Record<string, unknown>): string[] {
   };
   for (const s of Array.isArray(p.steps) ? p.steps : []) {
     const st = obj(s) ?? {};
-    out.push(`  ${stepName(String(st.id))}: ${verdictText(String(st.verdict ?? "-"))}, success ${change(st.successDelta)}`);
+    const start = obj(st.skillStart);
+    const how = start ? (start.mode === "explicit" ? ` (told to use ${String(start.skill)}${typeof start.notLoaded === "number" && start.notLoaded > 0 ? `; did not load in ${start.notLoaded} of ${String(start.runs)} runs` : ""})` : " (the agent chose the skills)") : "";
+    out.push(`  ${stepName(String(st.id))}${how}: ${verdictText(String(st.verdict ?? "-"))}, success ${change(st.successDelta)}`);
   }
   for (const s of Array.isArray(p.skills) ? p.skills : []) {
     const sk = obj(s) ?? {};

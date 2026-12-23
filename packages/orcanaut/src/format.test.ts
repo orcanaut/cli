@@ -130,3 +130,20 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
   assert.deepEqual(ruleTestsText({}), []);
   assert.doesNotMatch(ruleTestsText(r).join("\n"), /\bpp\b/);
 });
+
+test("report: an explicit eval says the agent was told to use the skill and counts runs that did not load it; natural and older reports say it chose", () => {
+  const base = { versions: { candidate: { label: "v2" } }, verdict: { decision: { verdict: "pass", reasons: [], skillUse: {} } } };
+  const explicit = reportText({ ...base, skillStart: { mode: "explicit", skill: "db-migrations", told: "/db-migrations ", runs: 18, notLoaded: 2 } });
+  assert.ok(explicit.includes("Skill start: the agent was told to use the skill db-migrations. This eval does not measure whether the agent would find the skill by itself."));
+  assert.ok(explicit.includes("The skill did not load in 2 of 18 runs."));
+  const all = reportText({ ...base, skillStart: { mode: "explicit", skill: "db-migrations", runs: 18, notLoaded: 0 } });
+  assert.ok(!all.some((l) => /did not load/.test(l)));
+  assert.ok(reportText({ ...base, skillStart: { mode: "natural", reason: "Only the skill's description changed between v1 and v2." } })
+    .includes("Skill start: the agent chose the skills itself. Only the skill's description changed between v1 and v2."));
+  assert.ok(reportText(base).includes("Skill start: the agent chose the skills itself."));
+  // a plugin's steps: how each started
+  const plugin = reportText({ ...base, plugin: { name: "kit", steps: [{ id: "skill-a", verdict: "pass", skillStart: { mode: "explicit", skill: "kit:a", runs: 6, notLoaded: 1 } },
+    { id: "whole", verdict: "pass", skillStart: { mode: "natural" } }], skills: [] } });
+  assert.ok(plugin.some((l) => l.startsWith("  a alone (told to use kit:a; did not load in 1 of 6 runs): PASS")), plugin.join("\n"));
+  assert.ok(plugin.some((l) => l.startsWith("  the whole plugin (the agent chose the skills): PASS")));
+});
