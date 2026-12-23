@@ -70,3 +70,18 @@ test("a plugin's report: skills used per task (with its task set) and what the p
     "      MCP plugin:kit:sec: not run in 5 runs: its runtime uvx is not in the sandbox", "      hook UserPromptSubmit: ran in 5 of 6 runs (5 calls)",
     "      hook PreToolUse:Bash: blocked 2 tool calls in 1 run", "    Claude Code: kit.v2 2.1.356"]);
 });
+
+test("skill not used in any run: an older report gets the line from skillUsage; a newer one has it in its reasons; unknown runs never count", () => {
+  const usage = (runsUsed: number, runs = 15) => [
+    { name: "cmdkit:help-text", byVersion: { v2: { runs, runsUsed: 0 }, v3: { runs, runsUsed } } },
+    { name: "cmdkit:option-api", byVersion: { v3: { runs, runsUsed: 0 } } },
+  ];
+  const old = (skillUsage: unknown) => reportText({ versions: { candidate: { label: "v3" } }, verdict: { decision: { verdict: "inconclusive", reasons: ["x. More tasks would help."] } }, skillUsage });
+  assert.ok(old(usage(0)).includes("  - Not used: Plugin cmdkit (its skills help-text, option-api) was not used in any of the new version's 15 runs, so this eval says nothing about it. Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."));
+  assert.ok(!old(usage(4)).some((l) => l.includes("Not used")), "used in some runs: no line");
+  assert.ok(!old(usage(0, 0)).some((l) => l.includes("Not used")), "no run with a trajectory: not reported as not used");
+  assert.ok(!old([{ name: "s", notMeasured: "codex", byVersion: { v3: { runs: 3, runsUsed: 0 } } }]).some((l) => l.includes("Not used")));
+  const stored = reportText({ versions: { candidate: { label: "v3" } }, skillUsage: usage(0),
+    verdict: { decision: { verdict: "inconclusive", reasons: ["Skill s was not used in any of the new version's 15 runs, so this eval says nothing about it."], skillUse: { notUsed: { skills: ["s"], runs: 15, calledInstead: [] } } } } });
+  assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a newer report says it once, in its reasons");
+});

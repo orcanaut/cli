@@ -179,6 +179,8 @@ export function reportText(report: unknown): string[] {
   if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);
     if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${String(x)}`);
+    const notUsed = decision.skillUse === undefined ? notUsedInOldReport(r) : undefined;
+    if (notUsed) out.push(`  - Not used: ${notUsed}`);
   }
   const questions = obj(obj(r.verdict)?.questions);
   const gate = obj(questions?.gate);
@@ -207,6 +209,32 @@ export function reportText(report: unknown): string[] {
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
+}
+
+/**
+ * A report from before 23 Dec 2026 has no verdict.decision.skillUse (newer ones carry the "not used" reason in the
+ * reasons): when no run of the new version whose trajectory shows its skills used any skill under test (skillUsage),
+ * the eval says nothing about them. The same rule as skillUseIn in the cloud engine; the verdict stays as stored.
+ */
+function notUsedInOldReport(r: Json): string | undefined {
+  const label = obj(obj(r.versions)?.candidate)?.label;
+  if (typeof label !== "string") return undefined;
+  const runsOf = (u: Json, k: "runs" | "runsUsed") => {
+    const x = obj(obj(u.byVersion)?.[label])?.[k];
+    return typeof x === "number" ? x : 0;
+  };
+  const rows = (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj)
+    .filter((u): u is Json => !!u && !u.notMeasured && runsOf(u, "runs") > 0);
+  if (!rows.length || rows.some((u) => runsOf(u, "runsUsed") > 0)) return undefined;
+  const skills = rows.map((u) => String(u.name));
+  const runs = Math.max(...rows.map((u) => runsOf(u, "runs")));
+  const plugins = [...new Set(skills.map((x) => (x.includes(":") ? x.split(":")[0] : "")))];
+  const subject = skills.length > 1 && plugins.length === 1 && plugins[0]
+    ? `Plugin ${plugins[0]} (its skills ${skills.map((x) => x.split(":")[1]).join(", ")})`
+    : skills.length === 1 ? `Skill ${skills[0]}` : `Skills ${skills.join(", ")}`;
+  return `${subject} was not used in any of the new version's ${runs} run${runs === 1 ? "" : "s"}, so this eval says nothing about it.`
+    + (skills.length > 1 ? " Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."
+      : " Check the skill's description (the agent picks a skill by it) and whether the tasks need the skill.");
 }
 
 /** A plugin eval's report: each step's verdict, and each skill alone and in the whole plugin on its own tasks. */
