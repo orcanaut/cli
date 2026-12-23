@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashFiles, listFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
+import { collectFiles, hashFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
 
@@ -47,13 +47,13 @@ test("hash: the same on a computer in Czech, which sorts ch after h", () => {
 test("tar.gz: system tar unpacks the same files, long paths included", () => {
   const long = `${"d".repeat(120)}/${"e".repeat(90)}/file.md`;
   const dir = skillDir({ "SKILL.md": SKILL, "scripts/run.sh": "echo hi\n", [long]: "deep" });
-  const files = listFiles(dir);
+  const files = collectFiles(dir).files;
   const out = tempDir();
   const gz = join(tempDir(), "s.tar.gz");
   writeFileSync(gz, tarGz(files));
   const r = spawnSync("tar", ["-xzf", gz, "-C", out], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(hashFiles(listFiles(out)), hashFiles(files));
+  assert.equal(hashFiles(collectFiles(out).files), hashFiles(files));
 });
 
 test("readSkill checks SKILL.md, the name and links", () => {

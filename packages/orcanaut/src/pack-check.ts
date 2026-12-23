@@ -181,7 +181,7 @@ function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<
  * suite must pass; then per rule (check V4) the worktree is reset, the tests copied in again, the rule-broken answer
  * applied, and the test command (with testArgs) runs once more: its JUnit report must show one of the rule's tests
  * failed and no other. The report (junit.xml or *.trx) is read from where the command writes it (/logs/verifier is
- * replaced by a folder of the check); a recognised runner gets its reporter added (withTestReport).
+ * replaced by a folder of the check); a recognised runner gets its reporter added (reportPlan).
  */
 export async function checkTasks(packDir: string, check: PackFileCheck, o: CheckOptions): Promise<TaskOutcome[]> {
   const ids = check.tasks.filter((t) => !o.only || o.only.includes(t));

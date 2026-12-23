@@ -1,15 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dotnetUsesMtp, reportCases, reportPassed, reportPlan, testReport, trxToJunit, withTestReport } from "./test-report.js";
+import { dotnetUsesMtp, reportCases, reportPassed, reportPlan, testReport, trxToJunit } from "./test-report.js";
 
 const added = (cmd: string) => { const p = reportPlan(cmd); assert.equal(p.kind, "added", `${cmd}: ${JSON.stringify(p)}`); return p.kind === "added" ? p.command : ""; };
+/** The command the check runs: with the reporter added, else as it is. */
+const commandOf = (command: string, repo = {}) => { const p = reportPlan(command, repo); return p.kind === "added" ? p.command : command; };
 
 test("dotnet test gets the TRX logger and the report folder, right after the runner, so appended arguments still come last", () => {
   assert.equal(added("dotnet test"), "dotnet test --logger trx --results-directory /logs/verifier");
   assert.equal(added("dotnet test MyApp.sln -c Release"), "dotnet test --logger trx --results-directory /logs/verifier MyApp.sln -c Release");
   assert.equal(added("cd src && dotnet restore && dotnet test --no-restore"), "cd src && dotnet restore && dotnet test --logger trx --results-directory /logs/verifier --no-restore");
   // a task's testArgs are appended to the command as it comes out
-  assert.equal(`${withTestReport("dotnet test")} '--filter' 'FullyQualifiedName~Orders'`, "dotnet test --logger trx --results-directory /logs/verifier '--filter' 'FullyQualifiedName~Orders'");
+  assert.equal(`${commandOf("dotnet test")} '--filter' 'FullyQualifiedName~Orders'`, "dotnet test --logger trx --results-directory /logs/verifier '--filter' 'FullyQualifiedName~Orders'");
   // a console logger of the user's stays and does not count as a report
   assert.equal(added("dotnet test --logger \"console;verbosity=normal\""), "dotnet test --logger trx --results-directory /logs/verifier --logger \"console;verbosity=normal\"");
   // the user's own report, or their own results folder: left as it is
@@ -46,14 +48,14 @@ test("a command Orcanaut does not recognise, or one running two runners, is left
   for (const cmd of ["npm test", "make test", "go test ./...", "cargo test"]) {
     const p = reportPlan(cmd);
     assert.equal(p.kind, "none", cmd);
-    assert.equal(withTestReport(cmd), cmd);
+    assert.equal(commandOf(cmd), cmd);
   }
   const two = reportPlan("pytest && npx vitest run");
   assert.equal(two.kind, "none");
   assert.match(two.kind === "none" ? two.why : "", /2 test runners \(pytest, vitest\)/);
   assert.deepEqual(reportPlan("bash scripts/test-junit.sh"), { kind: "own" });
   assert.deepEqual(reportPlan("npm test -- --reporter-options output=/logs/verifier/junit.xml"), { kind: "own" });
-  assert.equal(withTestReport("bash scripts/test-junit.sh"), "bash scripts/test-junit.sh");
+  assert.equal(commandOf("bash scripts/test-junit.sh"), "bash scripts/test-junit.sh");
 });
 
 const TRX = `<?xml version="1.0" encoding="utf-8"?>
@@ -100,7 +102,7 @@ test("Microsoft.Testing.Platform: dotnet test is left as it is (--logger stops e
   const p = reportPlan("dotnet test OrderHub.slnx", { dotnetMtp: true });
   assert.equal(p.kind, "none");
   assert.match(p.kind === "none" ? `${p.why} ${p.howTo}` : "", /Microsoft\.Testing\.Platform.*--report-xunit-trx --results-directory \/logs\/verifier \(xUnit v3\).*--report-trx/);
-  assert.equal(withTestReport("dotnet test OrderHub.slnx", { dotnetMtp: true }), "dotnet test OrderHub.slnx");
+  assert.equal(commandOf("dotnet test OrderHub.slnx", { dotnetMtp: true }), "dotnet test OrderHub.slnx");
   // the fix it names is a report of the command's own
   assert.deepEqual(reportPlan("dotnet test OrderHub.slnx --report-xunit-trx --results-directory /logs/verifier", { dotnetMtp: true }), { kind: "own" });
   // other runners are not affected

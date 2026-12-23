@@ -47,23 +47,6 @@ export function parseFrontmatter(text: string): Frontmatter | null {
   return out;
 }
 
-/** Every regular file under dir, paths relative with `/`. Symbolic links and special files are refused. */
-export function listFiles(dir: string): SkillFile[] {
-  const out: SkillFile[] = [];
-  const walk = (abs: string, rel: string) => {
-    for (const e of readdirSync(abs, { withFileTypes: true })) {
-      const p = join(abs, e.name);
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a skill holds regular files and folders only`);
-      if (e.isDirectory()) walk(p, r);
-      else if (e.isFile()) out.push({ path: r, data: readFileSync(p) });
-      else throw new ExitError(EXIT.config, `${r} is not a regular file; a skill holds regular files and folders only`);
-    }
-  };
-  walk(dir, "");
-  return out;
-}
-
 /**
  * The files push uploads: every regular file except what the default ignore list, the folder's
  * .gitignore files and .orcanautignore leave out (`ignored`: those paths, folders with a trailing `/`).
