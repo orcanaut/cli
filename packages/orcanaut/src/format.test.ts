@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, reportText, timeSplitText } from "./format.js";
+import { aiReviewText, estimateLines, evalResult, reportText, reusedText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -84,4 +84,15 @@ test("skill not used in any run: an older report gets the line from skillUsage; 
   const stored = reportText({ versions: { candidate: { label: "v3" } }, skillUsage: usage(0),
     verdict: { decision: { verdict: "inconclusive", reasons: ["Skill s was not used in any of the new version's 15 runs, so this eval says nothing about it."], skillUse: { notUsed: { skills: ["s"], runs: 15, calledInstead: [] } } } } });
   assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a newer report says it once, in its reasons");
+});
+
+test("report text: the previous version's runs reused from earlier evals, per eval with when it started; nothing without", () => {
+  const r = { versions: { compared: "v3 (new) vs v2 (previous)" }, reused: { version: 2, runs: [
+    { taskId: "t1", series: 1, evalId: "e-old", at: "2026-12-22T10:00:00.000Z" }, { taskId: "t2", series: 1, evalId: "e-old", at: "2026-12-22T10:00:00.000Z" }] } };
+  assert.deepEqual(reusedText(r), [
+    "Reused: 2 runs of v2 not run again, from an earlier eval (same tasks, model, Claude Code version, template and sandbox)",
+    "  e-old (started 2026-12-22T10:00:00.000Z): t1 run 1, t2 run 1",
+  ]);
+  assert.deepEqual(reportText(r).slice(0, 2), ["Compared: v3 (new) vs v2 (previous)", reusedText(r)[0]]);
+  assert.deepEqual(reusedText({}), []);
 });
