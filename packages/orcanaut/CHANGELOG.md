@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- 62fe13d: `orcanaut report` and `orcanaut eval --wait` print what the security check of an eval found: new serious findings and warnings with their file and line, before the result. `gate.security` is a known setting. A new serious finding makes `eval --wait` exit with 1 in projects that have a gate.
+
+### Patch Changes
+
+- 8f61ed0: `eval resume` says how many runs the eval kept before it paused (the estimate's `keptRuns`), so the price per run is no longer read against runs that will not run again.
+- 7fb89be: `orcanaut push` sends the names of the files and folders it leaves out (at most 50, never their content), so an eval's security check can say what it did not see.
+- 92d2982: `orcanaut report` of a plugin's eval with 1 run per task: a skill's success rate, rules followed and whole-plugin result that do not pass the stricter limit of the result read "not proven: 1 run per task needs stronger proof", never proven.
+
 ## 0.11.1
 
 ### Patch Changes
