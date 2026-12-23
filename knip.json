@@ -18,5 +18,8 @@
         "src/**/*.ts"
       ]
     }
-  }
+  },
+  "ignoreBinaries": [
+    "wrangler"
+  ]
 }
