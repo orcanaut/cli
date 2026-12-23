@@ -204,12 +204,19 @@ export function evalResult(e: Eval): string[] {
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
     if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${e.verdict.next.text}`);
-    if (canContinue(e)) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
+    if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
+    else if (canContinue(e)) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
   out.push(...summaryLines(e.summary, versionNames(e)));
   if (e.webUrl) out.push(`Report: ${e.webUrl}`);
   return out;
 }
+
+/** The model provider refused the agent's calls on Orcanaut's side (its quota or billing): Continue would meet it again. */
+const providerRefused = (e: Eval) => e.status === "error" && !!e.verdict?.reasons[0]?.startsWith("infra: the model provider refused");
+
+/** The agent's name in texts: Codex, Claude Code (the default harness, also when none is known), else the harness id. */
+export const agentName = (harness?: unknown): string => (harness === "codex" ? "Codex" : !harness || harness === "claude-code" ? "Claude Code" : String(harness));
 
 /** An infrastructure error ended the eval (not wrong input, exit code 3) after some runs finished: the API goes on from them. */
 const canContinue = (e: Eval) => e.status === "error" && e.verdict?.exitCode === 4 && !!e.verdict.reasons[0]?.startsWith("infra:")
@@ -246,7 +253,7 @@ export function reusedText(r: Json): string[] {
   if (!runs.length) return [];
   const by = new Map<string, Json[]>();
   for (const x of runs) by.set(String(x.evalId), [...(by.get(String(x.evalId)) ?? []), x]);
-  const out = [`Reused: ${runs.length} ${runs.length === 1 ? "run" : "runs"} of v${String(reused!.version)} not run again, from ${by.size === 1 ? "an earlier eval" : `${by.size} earlier evals`} (same tasks, model, Claude Code version, template and sandbox)`];
+  const out = [`Reused: ${runs.length} ${runs.length === 1 ? "run" : "runs"} of v${String(reused!.version)} not run again, from ${by.size === 1 ? "an earlier eval" : `${by.size} earlier evals`} (same tasks, model, ${agentName(obj(obj(obj(r.versions)?.candidate)?.arm)?.harness)} version, template and sandbox)`];
   for (const [id, xs] of by) out.push(`  ${id}${typeof xs[0]!.at === "string" ? ` (started ${xs[0]!.at})` : ""}: ${xs.map((x) => `${String(x.taskId)} run ${String(x.series)}`).join(", ")}`);
   return out;
 }
