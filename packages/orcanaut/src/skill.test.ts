@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hashFiles, listFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
@@ -25,12 +24,24 @@ test("frontmatter: plain, quoted and folded values", () => {
   assert.equal(parseFrontmatter("# no frontmatter"), null);
 });
 
-test("hash: the API's skill digest (sorted per level, path\\0bytes\\0)", () => {
-  // Known digest for this folder, computed by hand with the API's algorithm.
-  const files = [{ path: "b.txt", data: Buffer.from("B") }, { path: "a/x.md", data: Buffer.from("X") }];
-  const expected = createHash("sha256").update("a/x.md\0").update("X").update("\0").update("b.txt\0").update("B").update("\0").digest("hex");
-  assert.equal(hashFiles(files), expected);
-  assert.equal(hashFiles([...files].reverse()), expected);
+const filesOf = (o: Record<string, string>) => Object.entries(o).map(([path, x]) => ({ path, data: Buffer.from(x) }));
+
+test("hash: the value the API's own test has for these files, whatever their order", () => {
+  const files = filesOf({ "SKILL.md": "---\nname: retries\ndescription: Retry flaky calls\n---\n# Retries\n", "scripts/run.sh": "echo hi\n", "B/a.txt": "x", "a.md": "y" });
+  for (const f of [files, [...files].reverse()]) assert.equal(hashFiles(f), "bedc9fb3fd7ecdaec3e0ddb1d2134cfa1693bcc3880c42f9210f46457289875a");
+});
+
+test("hash: other files, another hash", () => {
+  assert.notEqual(hashFiles(filesOf({ a: "x\0b\0y" })), hashFiles(filesOf({ a: "x", b: "y" })));
+  assert.notEqual(hashFiles(filesOf({ ab: "c" })), hashFiles(filesOf({ a: "bc" })));
+});
+
+test("hash: the same on a computer in Czech, which sorts ch after h", () => {
+  const files = filesOf({ "checks.md": "x", "cleanup.md": "x", "examples.md": "x", "helpers.md": "x" });
+  const here = hashFiles(files), real = String.prototype.localeCompare;
+  assert.equal(files.map((f) => f.path).sort((a, b) => a.localeCompare(b, "cs")).at(-1), "checks.md");
+  String.prototype.localeCompare = function (b: string) { return real.call(this, b, "cs"); };
+  try { assert.equal(hashFiles(files), here); } finally { String.prototype.localeCompare = real; }
 });
 
 test("tar.gz: system tar unpacks the same files, long paths included", () => {

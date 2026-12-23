@@ -1,6 +1,5 @@
 // A skill folder on disk: its SKILL.md frontmatter (Agent Skills format), its files, the content
-// hash the API checks (per folder level the entries sorted with localeCompare, each file as
-// `<relative path>\0<bytes>\0`, one SHA-256) and the .tar.gz the API takes.
+// hash the API checks (hashFiles) and the .tar.gz the API takes.
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -119,28 +118,16 @@ export function leftOutHeader(ignored: readonly string[]): string | undefined {
   return paths.length ? text() : undefined;
 }
 
-/** The SHA-256 the API recomputes from the unpacked tarball. */
+/**
+ * The hash the API recomputes from the unpacked tarball. After a marker no path can start with, in plain character order
+ * of the paths (never localeCompare: that is another order on another computer), for each file the length of its path in
+ * bytes, `:`, the path, the length of its content, `:` and the content.
+ */
 export function hashFiles(files: SkillFile[]): string {
-  interface Dir { dirs: Map<string, Dir>; files: Map<string, Buffer> }
-  const root: Dir = { dirs: new Map(), files: new Map() };
-  for (const f of files) {
-    const parts = f.path.split("/");
-    let d = root;
-    for (const p of parts.slice(0, -1)) {
-      if (!d.dirs.has(p)) d.dirs.set(p, { dirs: new Map(), files: new Map() });
-      d = d.dirs.get(p)!;
-    }
-    d.files.set(parts.at(-1)!, f.data);
+  const h = createHash("sha256").update("\0orcanaut files 2\0");
+  for (const f of [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
+    h.update(`${Buffer.byteLength(f.path)}:${f.path}${f.data.length}:`).update(f.data);
   }
-  const h = createHash("sha256");
-  const walk = (d: Dir, rel: string) => {
-    for (const n of [...d.dirs.keys(), ...d.files.keys()].sort((a, b) => a.localeCompare(b))) {
-      const sub = d.dirs.get(n);
-      if (sub) walk(sub, `${rel}${n}/`);
-      else h.update(`${rel}${n}\0`).update(d.files.get(n)!).update("\0");
-    }
-  };
-  walk(root, "");
   return h.digest("hex");
 }
 
