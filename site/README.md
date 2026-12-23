@@ -30,7 +30,7 @@ npm run build     # static site in dist/; fails on a broken link or #heading
 | `public/favicon.svg` | The favicon (the small Sken mark) |
 | `public/openapi/orcanaut-api.yaml` | The public OpenAPI spec; the API reference (`/api/reference/`) is generated from it |
 | `public/_redirects` | Redirects of renamed pages |
-| `scripts/sync-openapi.mjs` | Writes the public spec from the API's OpenAPI contract |
+| `scripts/sync-openapi.mjs` | Copies the public spec from the API, and checks that the copy is current |
 
 ## Keeping it in sync with the CLI
 
@@ -41,7 +41,6 @@ not exist.
 
 ## The API reference
 
-`public/openapi/orcanaut-api.yaml` is a public copy of the API's OpenAPI contract (kept outside this
-repository): `npm run openapi:sync -- <path to openapi.yaml>` writes it, leaving out endpoints users
-cannot call and internal references, and fails while an internal word is left. Run it whenever
-the contract changes; `npm run check` repeats the word check in CI.
+`public/openapi/orcanaut-api.yaml` is a copy of the contract the API serves about itself,
+`https://api.orcanaut.com/v1/openapi.json`. `npm run openapi:sync` writes it. `npm run check` fails while the copy
+is not what the API serves now, in a pull request, before a deploy and once a day.
