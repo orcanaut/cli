@@ -3,11 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
 import { checkPackFiles, PACK_SCHEMA } from "./pack-format.js";
 import { passed, repoUsesMtp, ruleBrokenProblem } from "./pack-check.js";
+import { insideFolder } from "./pack-instructions.js";
 import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -142,6 +143,28 @@ test("pack validate --task: a task the pack does not have is exit 3 and names th
     assert.equal(t.code, 3);
     assert.match(t.err, /--timeout: a positive number/);
   } finally { await api.stop(); }
+});
+
+test("pack validate --timeout ends a test command that hangs, with what it started", { skip: process.platform === "win32" }, async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack } = fixture();
+    const mark = join(tempDir(), "pid");
+    const t0 = Date.now();
+    const r = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", `sh -c 'echo $$ > ${mark}; sleep 20; true'; true`, "--task", "add-fix", "--timeout", "0.01"], { api });
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.out, /timed out/);
+    assert.ok(Date.now() - t0 < 10_000, `took ${Date.now() - t0} ms`);
+    assert.throws(() => process.kill(Number(readFileSync(mark, "utf8")), 0), /ESRCH/); // the command's own child is gone
+  } finally { await api.stop(); }
+});
+
+test("a downloaded file stays in its folder, on Windows too", () => {
+  assert.equal(insideFolder("/tmp/skill", "/tmp/skill/scripts/a.sh"), true);
+  for (const p of ["/tmp/skill", "/tmp/skill-2/a", "/tmp/a", "/etc/passwd"]) assert.equal(insideFolder("/tmp/skill", p), false, p);
+  assert.equal(insideFolder("/tmp/skill", "/tmp/skill/..notes"), true);
+  assert.equal(insideFolder("C:\\w\\skill", "C:\\w\\skill\\scripts\\a.sh", win32), true);
+  for (const p of ["C:\\w\\a", "D:\\skill\\a", "C:\\w\\skill"]) assert.equal(insideFolder("C:\\w\\skill", p, win32), false, p);
 });
 
 test("pack validate takes the test command from the project's settings; a commit without AGENTS.md or not in the repo is refused", async () => {

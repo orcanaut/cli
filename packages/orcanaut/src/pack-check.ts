@@ -4,7 +4,7 @@
 // solution, with the project's test command; and (check V4) for each rule the task checks, with the rule-broken answer
 // in place of the solution, one of the rule's tests must fail and every other hidden test pass. The same rules Orcanaut
 // Cloud applies again in its sandbox after a push.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -137,17 +137,37 @@ export function repoProblems(repo: string, commits: string[]): { errors: string[
   return { errors, warnings };
 }
 
+/** Ends a command with every process it started. */
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else {
+    try { process.kill(-child.pid, "SIGKILL"); } catch { /* the group is gone already */ }
+  }
+}
+
 /** Runs a command with bash in cwd, output appended to log; the exit code (124 on timeout, 127 when it cannot start). */
 function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<number> {
   return new Promise((done) => {
     const out = createWriteStream(log, { flags: "a" });
     out.write(`$ ${cmd}\n`);
-    const child = spawn("bash", ["-c", cmd], { cwd, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+    // its own process group, so that a timeout ends everything the command started, not only the shell
+    const child = spawn("bash", ["-c", cmd], { cwd, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+    // Ctrl-C no longer reaches that group by itself: pass it on, then end as before
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+    const onSignal = (s: NodeJS.Signals) => { killTree(child); unlisten(); process.kill(process.pid, s); };
+    const unlisten = () => { for (const s of signals) process.off(s, onSignal); };
+    for (const s of signals) process.on(s, onSignal);
     child.stdout.pipe(out, { end: false });
     child.stderr.pipe(out, { end: false });
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, timeoutSec * 1000);
-    const finish = (code: number) => { clearTimeout(timer); out.end(`\n[exit ${code}]\n`, () => done(code)); };
+    const timer = setTimeout(() => { 
+      timedOut = true;
+      killTree(child);
+      // a process that left the group may still hold the output open: do not wait for it
+      setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, 500).unref();
+    }, timeoutSec * 1000);
+    const finish = (code: number) => { clearTimeout(timer); unlisten(); out.end(`\n[exit ${code}]\n`, () => done(code)); };
     child.on("error", () => finish(127));
     child.on("close", (code) => finish(timedOut ? 124 : code ?? 1));
   });

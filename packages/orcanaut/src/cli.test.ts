@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { minutes } from "./args.js";
 import { Store } from "./config.js";
 import { apiError, FakeApi, runCli, tempDir, type Recorded } from "./test/fake-api.js";
 
@@ -81,6 +82,54 @@ test("login: access_denied is exit 3 and stores nothing", () => withApi(async (a
   assert.match(r.err, /cancelled on GitHub/);
   assert.equal(new Store(dir).credentials(), undefined);
 }));
+
+test("login: a dropped connection or a server error while waiting does not end the sign-in", () => withApi(async (api) => {
+  let polls = 0;
+  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
+    .on("POST /v1/auth/device/token", (_r, res) => {
+      polls++;
+      if (polls === 1) return void res.destroy();
+      if (polls === 2) return { status: 503, json: {} };
+      return { json: { token: "orc_u_new", expiresAt: null, user: ME.user } };
+    })
+    .on("GET /v1/me", { json: ME });
+  const dir = tempDir();
+  const r = await runCli(["login", "--no-browser"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(polls, 3);
+  assert.equal(r.err.match(/still trying/g)?.length, 1); // said once, not at every poll
+}));
+
+test("login: an API that stays away until the code expires is exit 4 with the reason", () => withApi(async (api) => {
+  let now = 0;
+  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 12 } })
+    .on("POST /v1/auth/device/token", { status: 503, json: {} });
+  const r = await runCli(["login", "--no-browser"], { api, configDir: tempDir(), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
+  assert.equal(r.code, 4, r.err);
+  assert.match(r.err, /503/);
+}));
+
+test("an address that cannot be reached: the message names the reason, not only \"fetch failed\"", async () => {
+  const api = await new FakeApi().start();
+  await api.stop();
+  const r = await runCli(["project", "list"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 4, r.err);
+  assert.match(r.err, /Cannot reach the Orcanaut API at http:.*: .*ECONNREFUSED/);
+});
+
+test("project check without --wait says where to see this check, not how to start another", () => withApi(async (api) => {
+  const dir = signedIn().with(api.url);
+  api.on("POST /v1/orgs/acme/projects/shop/checks", { json: { id: "k1", status: "queued" } });
+  const r = await runCli(["project", "check", "--project", "shop"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.out, /project check/);
+  assert.match(r.out, /orcanaut project list/);
+}));
+
+test("--timeout longer than a timer can hold is exit 3", () => {
+  assert.equal(minutes("10080", 1), 10080);
+  assert.throws(() => minutes("35792", 1), /--timeout: at most 10080 minutes/);
+});
 
 test("logout revokes the session and removes the token", () => withApi(async (api) => {
   api.on("POST /v1/auth/logout", { status: 204 });

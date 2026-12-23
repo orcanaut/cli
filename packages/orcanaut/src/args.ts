@@ -3,11 +3,15 @@
 import { EXIT, ExitError } from "./errors.js";
 import { PREVIEW_LABEL } from "./pull-request.js";
 
-/** `--timeout <minutes>`: a positive number, `fallback` when not given. */
+/** The longest `--timeout`, a week: a timer holds at most 24.8 days, and a longer one would fire at once. */
+const MAX_MINUTES = 7 * 24 * 60;
+
+/** `--timeout <minutes>`: a positive number up to a week, `fallback` when not given. */
 export function minutes(raw: string | undefined, fallback: number): number {
   if (raw === undefined) return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) throw new ExitError(EXIT.config, `--timeout: a positive number of minutes, not ${raw}`);
+  if (n > MAX_MINUTES) throw new ExitError(EXIT.config, `--timeout: at most ${MAX_MINUTES} minutes (a week), not ${raw}`);
   return n;
 }
 

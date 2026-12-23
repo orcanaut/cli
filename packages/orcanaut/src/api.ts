@@ -40,6 +40,13 @@ export const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(
 /** Encodes one path segment (names and ids from the user). */
 export const seg = (s: string | number) => encodeURIComponent(String(s));
 
+/** Why a request failed: fetch says only "fetch failed" and keeps the reason (unknown host, refused, certificate) in `cause`. */
+function reason(e: unknown): string {
+  const { message, cause } = e as Error & { cause?: Error & { code?: string; errors?: Error[] } };
+  const why = cause?.message || cause?.errors?.[0]?.message || cause?.code; // several addresses tried: an AggregateError without a message
+  return why || message;
+}
+
 export class Api {
   readonly baseUrl: string;
   private readonly fetchFn: Fetch;
@@ -96,7 +103,7 @@ export class Api {
           await this.sleep(500 * 2 ** attempt);
           continue;
         }
-        throw new ExitError(EXIT.infra, `Cannot reach the Orcanaut API at ${this.baseUrl}: ${(e as Error).message}`);
+        throw new ExitError(EXIT.infra, `Cannot reach the Orcanaut API at ${this.baseUrl}: ${reason(e)}`);
       }
       if (retry && attempt < ATTEMPTS && RETRY_STATUS.has(res.status)) {
         await res.body?.cancel();
