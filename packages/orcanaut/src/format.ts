@@ -16,6 +16,18 @@ export function terminalSafe(text: string): string {
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 }
 
+/**
+ * Text that comes from a skill's files (a path, a finding) or that a person typed (a reason), as one line of at most `max`
+ * characters: always cleaned, also when the output is not a terminal, because a CI log is read by people and by GitHub
+ * Actions, which runs `##[…]` and `::…::` commands it finds in a log. The line's own first word keeps `::` off its start.
+ */
+export function hostile(x: unknown, max = 200): string {
+  if (typeof x !== "string") return "";
+  const t = terminalSafe(x.slice(0, 4000)).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cs}\p{Cn}\u115f\u1160\u3164\uffa0]/gu, "").replace(/##(?=\[)/g, "# #").trim();
+  const c = [...t];
+  return c.length <= max ? t : `${c.slice(0, max - 1).join("")}…`;
+}
+
 export function table(head: string[], rows: string[][]): string {
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
   const line = (r: string[]) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ").trimEnd();
@@ -27,6 +39,8 @@ export const WEB = "https://cloud.orcanaut.com";
 export const webUrl = (path: string) => `${WEB}/${path}`;
 
 export const usd = (n: number | null | undefined) => (n == null ? "-" : `$${n.toFixed(2)}`);
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 const value = (x: Estimate | number | null | undefined): number | null =>
   x == null ? null : typeof x === "number" ? x : typeof x.value === "number" ? x.value : null;
@@ -153,6 +167,9 @@ export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v
 /** The lines `eval --wait` prints for a finished eval. */
 export function evalResult(e: Eval): string[] {
   const out: string[] = [];
+  const sec = obj(obj(e.summary)?.security);
+  if (typeof sec?.open === "number" && sec.open > 0) out.push(`Security: ${plural(sec.open, "new serious finding")}${e.webUrl ? `: ${e.webUrl}/security` : ""}`);
+  else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
   const headline = obj(obj(e.summary)?.conclusion)?.headline;
   if (typeof headline === "string") out.push(`Result: ${headline}`);
   if (e.status === "done" && e.verdict) {
@@ -321,9 +338,57 @@ export function conclusionText(r: Json): string[] {
   return out;
 }
 
-export function reportText(report: unknown): string[] {
+/** New serious findings and warnings the text lists; the rest are on the Security page. */
+const FINDINGS_SHOWN = 10;
+const LEVELS = ["serious", "warning", "note"] as const;
+
+/**
+ * What the security check found (report.security), before the result: it does not say which version is better. Nothing for
+ * a report from before the check (23 Dec 2026). Never that a version is harmless. The findings' texts are hostile.
+ */
+export function securityText(r: Json, webUrl?: string): string[] {
+  const s = obj(r.security);
+  if (!s) return [];
+  const cand = hostile(obj(obj(r.versions)?.candidate)?.label) || "the new version";
+  const pv = obj(s.previous)?.version, prev = typeof pv === "number" ? `v${pv}` : null;
+  const message = hostile(s.message);
+  if (s.status === "failed") return [`Security: the check did not finish, so the files of ${cand} were not checked${message ? `: ${message}` : ""}`];
+  const n = (state: string, level: string) => { const x = obj(obj(s.counts)?.[state])?.[level]; return typeof x === "number" ? x : 0; };
+  const words = (state: string, levels: readonly string[], pre = "") => levels.filter((l) => n(state, l)).map((l) => plural(n(state, l), `${pre}${l === "serious" ? "serious finding" : l}`)).join(", ");
+  const nw = prev ? "new " : "", where = prev ? `new in ${cand}` : `in ${cand}`;
+  const open = typeof s.open === "number" ? s.open : n("new", "serious"), accepted = n("new", "serious") - open;
+  const rest = words("new", ["warning", "note"], nw), same = words("same", LEVELS);
+  const out: string[] = [];
+  if (open) out.push(`Security: ${plural(open, "serious finding")} ${open === 1 ? "is" : "are"} ${where}`);
+  else if (accepted) out.push(`Security: ${plural(accepted, "serious finding")} ${accepted === 1 ? "is" : "are"} ${where}, accepted by an admin`);
+  else if (rest) out.push(`Security: ${rest} in ${cand}, nothing serious${prev ? " is new" : ""}`);
+  else if (same) out.push(`Security: nothing new in ${cand}`);
+  else {
+    const f = obj(obj(s.files)?.candidate)?.files;
+    out.push(`Security: nothing found in ${cand}${typeof f === "number" ? `. Its ${plural(f, "file")} ${f === 1 ? "was" : "were"} checked against fixed rules; that is not proof that it is harmless` : ""}`);
+  }
+  const listed = (Array.isArray(s.findings) ? s.findings : []).map(obj).filter((f): f is Json => f?.state === "new" && (f.level === "serious" || f.level === "warning"));
+  const shown = listed.slice(0, FINDINGS_SHOWN);
+  const places = shown.map((f) => { const p = hostile(f.path); return !p ? "not in the skill's files" : typeof f.line === "number" ? `${p}:${f.line}` : p; });
+  const width = Math.min(40, Math.max(0, ...places.map((p) => p.length)));
+  shown.forEach((f, i) => {
+    out.push(`  ${String(f.level).toUpperCase()}  ${places[i]!.padEnd(width)}  ${hostile(f.title)}`);
+    const a = obj(f.accepted);
+    if (a) out.push(`           accepted by ${hostile(a.by, 60)}: ${hostile(a.reason, 500)}`);
+  });
+  if (open && accepted) out.push(`  ${plural(accepted, "serious finding")} of these ${accepted === 1 ? "is" : "are"} accepted by an admin`);
+  const more = n("new", "serious") + n("new", "warning") - shown.length;
+  if (more > 0) out.push(`  ${more} more not listed here`);
+  if (n("new", "note") && (open || accepted)) out.push(`  ${plural(n("new", "note"), `${nw}note`)}`);
+  if (same && prev) out.push(`  Also in ${prev}: ${same}`);
+  if (s.status === "partly") out.push(`  ${message || "Only a part of the files was checked"}`);
+  if (webUrl && (open || accepted || rest || same)) out.push(`  All findings: ${webUrl}/security`);
+  return out;
+}
+
+export function reportText(report: unknown, webUrl?: string): string[] {
   const r = obj(report) ?? {};
-  const out: string[] = conclusionText(r);
+  const out: string[] = [...securityText(r, webUrl), ...conclusionText(r)];
   const versions = obj(r.versions);
   if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r));

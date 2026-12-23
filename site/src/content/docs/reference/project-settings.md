@@ -90,6 +90,7 @@ was strict keep running without their unknown keys; the next save must remove th
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `gate.cost` | any |  | Ignored (set by older versions); use costPerRun. (deprecated) |
 | `gate.minSkillUsageTasks` | integer (≥ 0) |  | Warns when the skill was used in fewer tasks (a count). |
+| `gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule. |
 | `thresholds` | object |  | Gate and analysis thresholds (the older form; gate at the top level is preferred). |
 | `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. |
 | `thresholds.gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs that may end in an infrastructure error, in percent (0 to 100, e.g. 10). |
@@ -106,6 +107,7 @@ was strict keep running without their unknown keys; the next save must remove th
 | `thresholds.gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `thresholds.gate.cost` | any |  | Ignored (set by older versions); use costPerRun. (deprecated) |
 | `thresholds.gate.minSkillUsageTasks` | integer (≥ 0) |  | Warns when the skill was used in fewer tasks (a count). |
+| `thresholds.gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule. |
 | `thresholds.analysis` | object |  | Data-quality thresholds of the analysis. |
 | `thresholds.analysis.minTasks` | integer (≥ 2) |  | Fewer valid tasks make the result inconclusive (a count). |
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100). |

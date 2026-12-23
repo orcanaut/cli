@@ -64,6 +64,29 @@ Orcanaut looks for likely secrets in the uploaded files: private keys, and keys 
 OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Push warns with the file and line, never the
 value, and such a version cannot be offered. Passwords and other formats are not found.
 
+## The security check
+
+Every eval looks at the files of the new version and of the previous one with fixed rules, and at the commands the
+agent ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. The
+eval's page shows the result above everything else, with the file and the line of each finding.
+
+| Level | Meaning | Examples |
+|---|---|---|
+| **Serious** | Code or an order that a good skill has no reason for | Code that decodes text and runs it; a `SKILL.md` header that orders a command at once; a mark of a published attack |
+| **Warning** | Good skills do it too, but a person should look | A script that is downloaded and run; a program that cannot be read as text; a path where credentials are kept |
+| **Note** | For information | An outside address in code |
+
+A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
+check does not say whether a version is better or worse.
+
+What it does not do:
+
+- **A version with no eval is not checked.** There is no check at push and none when a version is offered.
+- It does not record what a script does when it runs: the processes it starts, the addresses it tries and the files it
+  writes. The eval's page lists these as not recorded.
+- It cannot see what `push` left out, such as `node_modules/`. The page lists those names.
+- Finding nothing is not proof that a skill is harmless. Read a skill you did not write before you use it.
+
 ## Your data in Orcanaut
 
 Skill versions, task packs, eval results and reports are stored in Orcanaut Cloud for your

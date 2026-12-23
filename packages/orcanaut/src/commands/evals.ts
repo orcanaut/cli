@@ -196,7 +196,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
   const box = sandboxOf(e, r);
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
-  for (const l of reportText(r)) ctx.out(l);
+  for (const l of reportText(r, e.webUrl)) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
 }
 

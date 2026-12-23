@@ -11,7 +11,7 @@ thresholds (the **gate**). Whether the new version is better or worse is the rep
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
 | **PASS** | The data rules out a drop larger than your thresholds allow (and the success rate meets the floor, if you set one) | 0 |
-| **FAIL** | The new version is worse, and the drop is both statistically clear and larger than your thresholds allow; or it changed protected files | 1 |
+| **FAIL** | The new version is worse, and the drop is both statistically clear and larger than your thresholds allow; or it changed protected files; or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | 1 |
 | **INCONCLUSIVE** | Neither: the difference could be within or beyond your thresholds. There is not enough data to tell | 2 |
 | **NO GATE** | The project has no gate rules: the result is measured, and nothing passes or fails | 0 |
 
@@ -24,7 +24,7 @@ partial and the exit code is 2, with or without gate rules.
 
 - **PASS**: ship the change.
 - **FAIL**: read which rule decided under the result and the **Scores**; fix the
-  skill and push again.
+  skill and push again. For a security finding, read the file and line it names first.
 - **INCONCLUSIVE**: the change is small compared with the noise. Run more runs per task
   (`--runs 5`), add tasks to the pack (`packs.target`), or allow a larger change in the
   [gate](/concepts/gate/) if that is fine for you.
