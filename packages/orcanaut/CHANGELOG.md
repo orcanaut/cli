@@ -1,5 +1,15 @@
 # @orcanaut/cli
 
+## 0.8.0
+
+### Minor Changes
+
+- 53f83b1: `orcanaut report` prints the rule table after the scores. Each rule of the version's rule list is checked by the hidden tests of the tasks linked to it. For each rule it shows the tasks, both versions, the change in points with its interval, and the result. When the tasks name no rules it prints one line instead.
+
+### Patch Changes
+
+- d4fdd38: The rule table says that removed rules still run their tests and are not part of "followed", and shows an untestable rule's reason in plain words.
+
 ## 0.7.0
 
 ### Minor Changes
