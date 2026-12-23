@@ -1120,6 +1120,19 @@ test("pack show: a generated pack says its instructions were checked against the
   assert.doesNotMatch((await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);
 }));
 
+test("pack show: a pack written with retired instructions gives the command that writes it again; a current one does not", () => withApi(async (api) => {
+  const gen = (status: string) => ({ instructions: "2", status, message: `made with generation instructions v2${status === "retired" ? ", retired on 2026-12-23" : ""}` });
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("retired") } }, inProgress: null } });
+  api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "plugin", project: "shop", latestVersion: null } });
+  const dir = signedIn().with(api.url);
+  const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
+  assert.equal(show.code, 0, show.err);
+  assert.match(show.out, /^Generated on the developer's machine, made with generation instructions v2, retired on 2026-12-23 \(retired\)$/m);
+  assert.match(show.out, /^Write it again with the current instructions: give your coding agent the output of orcanaut pack instructions db-migrations --kind plugin, then orcanaut pack push \(no credits\)\.$/m);
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("current") } }, inProgress: null } });
+  assert.doesNotMatch((await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Write it again/);
+}));
+
 test("pack show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
   const title = "Make resetOptionValues() clear every option value with source 'default' and keep the ones set on the command line";
   const one = { ...PACK, taskCount: 1, tasks: [{ id: "t1", title, difficulty: "easy", baseCommit: "abcdef1" }] };
