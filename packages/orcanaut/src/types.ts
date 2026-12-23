@@ -191,6 +191,8 @@ export interface EvalEstimate {
   tasks: number;
   runs: number;
   totalRuns: number;
+  /** of totalRuns, on a resume: the runs kept before the eval paused (not run nor paid again); absent when none */
+  keptRuns?: number;
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
   reusedRuns?: number;
   packUsd: number;

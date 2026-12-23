@@ -104,7 +104,7 @@ const BASIS = { project: "from earlier runs of this skill on this project", orga
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
-  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   out.push(...skillStartLines(e));
   for (const w of x.warnings) out.push(`Warning: ${w}`);

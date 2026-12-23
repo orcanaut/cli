@@ -1036,6 +1036,16 @@ test("eval --wait without gate rules: paused is partial and exit 2, error and ca
   }
 }));
 
+test("eval resume: the estimate says how many runs were kept before the eval paused", () => withApi(async (api) => {
+  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, packUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null,
+    warnings: ["Skill help-text alone: each version gets $0.35 of this budget for its 2 runs. Give it at least $4.00, or start it with fewer tasks."] };
+  api.on("POST /v1/orgs/acme/evals/ev1/resume", { status: 202, json: { ...EVAL, status: "queued", resumes: 1, estimate } });
+  const r = await runCli(["eval", "resume", "ev1", "--budget", "3.5"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out + r.err, /for 60 runs \(10 tasks x 3 runs x 2 versions\) at about \$0\.07 a run \(from earlier runs of this skill on this project\), of which 21 were kept before the eval paused \(not run again\); budget \$3\.50/);
+  assert.match(r.out + r.err, /Warning: Skill help-text alone: each version gets \$0\.35/);
+}));
+
 test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(402, "budget_exceeded", "The eval ($5) would take acme over its monthly budget"));
   const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
