@@ -8,7 +8,7 @@ import type { Ctx } from "../context.js";
 import { EXIT } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,6 +52,11 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
     if (rules) ctx.out(rulesCheckLine(rules));
     const gen = cur.meta?.generatorCheck;
     if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
+    if (gen && gen.status !== "current") {
+      // a reminder only: nothing is written again or spent until the developer runs the command
+      const kind = (await ctx.api().request<Skill>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}`).catch(() => null))?.kind ?? "skill";
+      ctx.out(`Write it again with the current instructions: give your coding agent the output of orcanaut pack instructions ${o.skill} --kind ${kind}, then orcanaut pack push (no credits).`);
+    }
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
