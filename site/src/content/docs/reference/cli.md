@@ -518,6 +518,7 @@ Without gate rules the result ends with how to set them, and `--json` has `verdi
 and `gateRules: false`:
 
 ```text
+Result: Cannot tell if v3 is better or worse
 Verdict: NO GATE (db-migrations v3 vs v2 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate +4.2 points (95% CI -6.1 to 14.5).
@@ -527,7 +528,7 @@ To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut proj
 ### `orcanaut status [skill]`
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
-progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), verdict. With `--eval` it prints
+progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), the [result](/concepts/reports/#the-result) in one word, verdict. With `--eval` it prints
 the eval's phases as `[1/5] Task pack  reused pack 5 (skipped)` lines (evals from before phases have
 none).
 
@@ -538,11 +539,19 @@ none).
 
 ### `orcanaut report [skill] [version]`
 
-The report of the latest finished eval of the skill (or of that version, or of a preview by its label): what was compared, the
+The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
+[result](/concepts/reports/#the-result) with rules followed and Task works, what was compared, the
 verdict with its reasons, success rate and tokens per verified task for each version, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
+
+```text
+Result: v3 is better at following the rules
+  Rules followed rose by 32 points, proven on 24 tasks. The gain also holds on the 4 checked rules that did not change. No change in task works is proven.
+  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points), proven · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
+  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks
+```
 
 A plugin's report adds each step's verdict and its skills, the changed ones first. A changed
 skill has two lines, never added together: its own step (the agent told to use it, on its own
@@ -559,7 +568,7 @@ Code version.
   Skills (previous → new, the change; each skill's own page: orcanaut report --eval <id> --skill <name>)
   kit:beta (changed)
     own step: INCONCLUSIVE · 4 tasks · success rate 75% → 50% (−25 points) · time per run 1m 00s → 1m 06s (+10%)
-    in the whole plugin: no change · 4 tasks · success rate 60% → 60% (0 points) · used on 3 of 4 own tasks
+    in the whole plugin: no change seen · 4 tasks · success rate 60% → 60% (0 points) · used on 3 of 4 own tasks
   In the runs:
     kit.v2: loaded in 6 of 6 runs
       MCP plugin:kit:sec: not run in 6 runs: its runtime uvx is not in the sandbox

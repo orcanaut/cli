@@ -1089,7 +1089,7 @@ test("pack show: one task is singular; a long title is cut in the table and whol
 }));
 
 test("status: a finished eval shows no stale progress message", () => withApi(async (api) => {
-  const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 } };
+  const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 }, summary: { conclusion: { kind: "not-worse", word: "Not worse", tone: "none", headline: "v2 is not worse" } } };
   api.on("GET /v1/orgs/acme/evals/ev1", { json: done })
     .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [done], nextCursor: null } });
   const dir = signedIn().with(api.url);
@@ -1098,7 +1098,7 @@ test("status: a finished eval shows no stale progress message", () => withApi(as
   assert.doesNotMatch(one.out, /Storing the report/);
   const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
   assert.doesNotMatch(list.out, /Storing the report/);
-  assert.match(list.out, /done\s+PASS/);
+  assert.match(list.out, /done\s+Not worse\s+PASS/);
 }));
 
 test("pack generate: --regenerate is sent; pack_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {

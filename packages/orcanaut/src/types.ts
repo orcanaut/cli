@@ -130,6 +130,8 @@ export interface EvalSummary {
   tokensIncreasePct?: Estimate | number | null;
   tasks?: number;
   runs?: number;
+  /** The report's conclusion for lists: Better, Worse, Not worse, Cannot tell (null: nothing to say); absent or null in older evals. */
+  conclusion?: { kind: string; word: string | null; tone: string; headline: string } | null;
   [k: string]: unknown;
 }
 export interface SkillStart { mode: "explicit" | "natural"; reason?: string }

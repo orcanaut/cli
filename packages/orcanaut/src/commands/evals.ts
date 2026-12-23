@@ -172,8 +172,8 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   const page = await api.request<{ items: Eval[] }>("GET", path, { query: { limit } });
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
-  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
-    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, TERMINAL.includes(e.status) ? "" : currentPhase(e.phases) || progressText(e.progress), verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
+  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "RESULT", "VERDICT", "CREATED"],
+    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, TERMINAL.includes(e.status) ? "" : currentPhase(e.phases) || progressText(e.progress), e.summary?.conclusion?.word ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
 }
 
 export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean; skill?: string }) {

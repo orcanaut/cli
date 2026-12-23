@@ -19,8 +19,9 @@ One page, top to bottom:
 - **Phases**: Task pack, Prepare, Run agents, Verify, Verdict, each with its status, what happened,
   and duration · cost. While the eval runs a line under them says what happens now; if the live
   connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here.
-- **Task success rate**: the previous and the new version's success rate and the change in points.
-  Color only shows the direction. Under it the [gate](/concepts/gate/): **YOUR GATE · Passed** or
+- **Result**: is the new version better, worse, not worse, or can the runs not tell, why, and the two numbers behind it:
+  rules followed and task works, with the change in points (see [The result](/concepts/reports/#the-result)).
+  Color only marks a proven change. Under it the [gate](/concepts/gate/): **YOUR GATE · Passed** or
   **Not passed**, the rule that decided and the CI exit code; or **NO GATE** when the project has no
   gate rules, with a link to set them.
 - **Scores**, **AI review**, **Skill usage** and **What changed in the skill**. See

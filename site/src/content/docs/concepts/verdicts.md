@@ -5,7 +5,8 @@ description: PASS, FAIL, INCONCLUSIVE and NO GATE, what each one means and what 
 
 Every finished eval ends with one verdict. It compares the version under test with the baseline,
 task by task, with a confidence interval around every difference, and applies the project's
-thresholds (the **gate**).
+thresholds (the **gate**). Whether the new version is better or worse is the report's
+[result](/concepts/reports/#the-result), a separate reading with no effect on the exit code.
 
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
@@ -22,7 +23,7 @@ partial and the exit code is 2, with or without gate rules.
 ## What to do next
 
 - **PASS**: ship the change.
-- **FAIL**: read which rule decided under the success rate and the **Scores**; fix the
+- **FAIL**: read which rule decided under the result and the **Scores**; fix the
   skill and push again.
 - **INCONCLUSIVE**: the change is small compared with the noise. Run more runs per task
   (`--runs 5`), add tasks to the pack (`packs.target`), or allow a larger change in the
