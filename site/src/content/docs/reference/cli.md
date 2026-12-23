@@ -405,7 +405,7 @@ commands need fixing.
 | `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
-| `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id) |
+| `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id); one the pack does not have is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Check the format and the instructions only; run no tests |
 | `--timeout <minutes>` | How long one command may run (default 15) |
@@ -479,6 +479,9 @@ until it is continued. Without gate rules it says that the result is partial; th
 default the project's eval budget): only the missing runs run, on the same commit and task pack.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). `--wait` and `--timeout` work as for a start.
+`--dry-run` starts nothing: it prints the estimate of the missing runs and the smallest budget that
+likely finishes them. The options that choose what a new eval runs (`--version`, `--limit`, `--model` and so on) are
+refused with exit 3: the eval goes on as it was started.
 
 ```sh
 orcanaut eval resume 4f1c2d9e --budget 3 --wait

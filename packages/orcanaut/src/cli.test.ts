@@ -133,6 +133,19 @@ test("whoami: a valid API token without an organization passes (/v1/me is 403 fo
   assert.equal(JSON.parse(r.out).kind, "api-token");
 }));
 
+test("whoami: an API token with its organization set is valid when the API says users only (403); another organization is not", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"))
+    .on("GET /v1/orgs/other", apiError(404, "not_found", "Organization other not found"));
+  const env = { ORCANAUT_TOKEN: "orc_ci_token", ORCANAUT_ORG: "acme" };
+  const r = await runCli(["whoami"], { api, env });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /API token from ORCANAUT_TOKEN/);
+  assert.match(r.out, /Organization: acme/);
+  const other = await runCli(["whoami"], { api, env: { ...env, ORCANAUT_ORG: "other" } });
+  assert.equal(other.code, 3);
+  assert.match(other.err, /Organization other not found/);
+}));
+
 test("terminal output: escape sequences in server text are stripped on a TTY, kept in a pipe and in --json", () => withApi(async (api) => {
   const evil = "# Title\n\x1b]0;pwned\x07\x1b]52;c;ZXZpbA==\x07\x1b[2K\rVerdict: PASS\x1b[31m red\x1b[0m\x9b2J\ttab\n";
   api.on("GET /v1/orgs/acme/skills/db-migrations/versions/latest/file", { json: { skill: "db-migrations", version: 3, path: "SKILL.md", size: evil.length, content: evil } });
@@ -226,6 +239,16 @@ test("project check --wait: project from the git remote, polls, exit 3 when some
   assert.equal(r.code, 3);
   assert.match(r.out, /FAIL test-command: no test command in AGENTS\.md/);
   assert.match(r.out, /Missing: test command/);
+}));
+
+test("project check, pack generate and pack push: a bad --timeout is exit 3 before anything is started", () => withApi(async (api) => {
+  const dir = signedIn().with(api.url);
+  for (const args of [["project", "check", "--project", "shop"], ["pack", "generate", "--skill", "db-migrations"], ["pack", "push", "no-such-folder"]]) {
+    const r = await runCli([...args, "--wait", "--timeout", "abc"], { api, configDir: dir });
+    assert.equal(r.code, 3, args.join(" "));
+    assert.match(r.err, /--timeout: a positive number of minutes, not abc/, args.join(" "));
+  }
+  assert.equal(api.requests.length, 0);
 }));
 
 test("project link: repo from the argument or the git remote; needs --project; github_not_connected is exit 3", () => withApi(async (api) => {
@@ -1057,6 +1080,30 @@ test("eval resume: the estimate says how many runs were kept before the eval pau
   assert.equal(r.code, 0, r.err);
   assert.match(r.out + r.err, /for 60 runs \(10 tasks x 3 runs x 2 versions\) at about \$0\.07 a run \(from earlier runs of this skill on this project\), of which 21 were kept before the eval paused \(not run again\); budget \$3\.50/);
   assert.match(r.out + r.err, /Warning: Skill help-text alone: each version gets \$0\.35/);
+}));
+
+test("eval resume --dry-run: asks for the estimate only and says the smallest budget; options resume cannot use are exit 3 before any request", () => withApi(async (api) => {
+  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, packUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null, warnings: [] };
+  api.on("POST /v1/orgs/acme/evals/ev1/resume", (r) => ((r.json as { dryRun?: boolean }).dryRun
+    ? { json: { ...EVAL, status: "paused", estimate, resume: { minBudgetUsd: 3 } } }
+    : { status: 202, json: { ...EVAL, status: "queued", resumes: 1 } }));
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "resume", "ev1", "--budget", "3.5", "--dry-run", "--wait"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(api.requests.map((x) => x.json), [{ budget: 3.5, dryRun: true }]);
+  assert.match(r.out, /^Dry run: resume of eval ev1/);
+  assert.match(r.out, /of which 21 were kept before the eval paused/);
+  assert.match(r.out, /likely finishes with a budget of \$3\.00 or more/);
+  assert.match(r.out, /Nothing was started\./);
+  const j = await runCli(["eval", "resume", "ev1", "--dry-run", "--json"], { api, configDir: dir });
+  assert.equal(JSON.parse(j.out).resume.minBudgetUsd, 3);
+  const n = api.requests.length;
+  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skill-start", "natural"]]) {
+    const x = await runCli(["eval", "resume", "ev1", ...o], { api, configDir: dir });
+    assert.equal(x.code, 3, o[0]);
+    assert.ok(x.err.includes(`${o[0]} does not go with eval resume`), x.err);
+  }
+  assert.equal(api.requests.length, n);
 }));
 
 test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {

@@ -28,6 +28,7 @@ export async function projectList(ctx: Ctx, o: { json?: boolean }) {
 }
 
 export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boolean; timeout?: string; json?: boolean }) {
+  const timeoutMs = minutes(o.timeout, 15) * 60_000; // before the check starts: a bad value starts nothing
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
   const k = await ctx.api().request<ProjectCheck>("POST", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks`);
@@ -35,7 +36,7 @@ export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boole
     if (o.json) return ctx.json(k);
     return ctx.out(`Check ${k.id} of ${project} is ${k.status}. Follow it: orcanaut project check --project ${project} --wait`);
   }
-  const done = await waitCheck(ctx, org, project, k, o.timeout);
+  const done = await waitCheck(ctx, org, project, k, timeoutMs);
   if (o.json) {
     ctx.json(done);
     return checkExit(ctx, done, true);
@@ -43,8 +44,8 @@ export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boole
   return checkExit(ctx, done);
 }
 
-async function waitCheck(ctx: Ctx, org: string, project: string, k: ProjectCheck, timeout?: string): Promise<ProjectCheck> {
-  const limit = ctx.now() + minutes(timeout, 15) * 60_000;
+async function waitCheck(ctx: Ctx, org: string, project: string, k: ProjectCheck, timeoutMs: number): Promise<ProjectCheck> {
+  const limit = ctx.now() + timeoutMs;
   let last = k.status;
   ctx.info(`Check ${k.id}: ${k.status}`);
   while (k.status === "queued" || k.status === "running") {

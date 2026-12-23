@@ -81,16 +81,13 @@ export async function whoami(ctx: Ctx, o: { json?: boolean }) {
   const org = ctx.global.org || ctx.deps.env.ORCANAUT_ORG || ctx.store.settings().org || null;
   if (t.kind === "api") {
     // Check the token, so a CI step with a revoked token fails here (exit 3), not later in push.
-    // An API token may read its organization; without one, /v1/me tells a valid token (403: users
-    // only) from an invalid one (401).
+    // The organization itself is for users: a valid token of it gets 403, a token of another
+    // organization 404 and an invalid one 401. Without an organization /v1/me tells the same.
     const api = ctx.api(t);
-    if (org) await api.request("GET", `/v1/orgs/${seg(org)}`);
-    else {
-      try {
-        await api.request("GET", "/v1/me");
-      } catch (e) {
-        if (!(e instanceof ApiError && e.status === 403)) throw e;
-      }
+    try {
+      await api.request("GET", org ? `/v1/orgs/${seg(org)}` : "/v1/me");
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 403)) throw e;
     }
     const info = { kind: "api-token", source: t.source, org, apiUrl: ctx.apiUrl };
     if (o.json) return ctx.json(info);
