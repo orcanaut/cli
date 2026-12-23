@@ -13,7 +13,12 @@ export interface Settings {
   org?: string;
   /** Project chosen with `orcanaut project use`, per organization. */
   projects?: Record<string, string>;
+  /** The commands of a project's settings the user agreed to run here (`pack validate`), by API address, organization and project. */
+  acceptedCommands?: Record<string, ProjectCommands>;
 }
+
+/** What `pack validate` takes from a project's settings and runs on this machine. */
+export interface ProjectCommands { test?: string; install?: string }
 
 export interface Credentials {
   /** User token from `orcanaut login` (`orc_u_…`). */

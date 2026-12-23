@@ -113,7 +113,8 @@ Rule-broken answers (check V4): 1 rule of 1 task, 12.0s of the check's 79.2s (on
 ```
 
 Exit codes: 0 every task passes, 1 a task fails the check, 3 something to fix (the format, the repository, the
-commands). The commands come from the project's settings; without a signed-in CLI, or to try another command, pass
+commands). The commands come from the project's settings. The CLI shows them and asks before it runs them for the first
+time and after a change (in CI, pass `--accept-commands`). Without a signed-in CLI, or to try another command, pass
 `--test-command` (and `--install-command`). `--task <id>` checks one task, `--no-run` only the format. See
 [`orcanaut pack validate`](/reference/cli/#orcanaut-pack-validate-dir).
 

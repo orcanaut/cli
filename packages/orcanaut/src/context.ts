@@ -162,9 +162,11 @@ export class Ctx {
     return (this.deps.openUrl ?? openInBrowser)(url);
   }
 
-  async confirm(question: string): Promise<boolean> {
+  /** Asks in a terminal; without one the answer is no. Enter means yes, or no with `enter: false`. */
+  async confirm(question: string, o: { enter?: boolean } = {}): Promise<boolean> {
     if (!this.deps.interactive || !this.deps.ask) return false;
-    const a = (await this.deps.ask(`${question} [Y/n] `)).trim().toLowerCase();
-    return a === "" || a === "y" || a === "yes";
+    const enter = o.enter ?? true;
+    const a = (await this.deps.ask(`${question} ${enter ? "[Y/n]" : "[y/N]"} `)).trim().toLowerCase();
+    return a === "" ? enter : a === "y" || a === "yes";
   }
 }

@@ -134,6 +134,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
     .option("--project <name>", "the project whose settings give the commands (default: the project of pack.yaml's repo)")
+    .option("--accept-commands", "run the project's commands without asking, this once (CI)")
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "check the format and the instructions only; run no tests")
