@@ -107,5 +107,5 @@ because the success interval is paired by task.
 
 ## History
 
-The **Evals** page lists every eval with its verdict and its result in one word; **Stats** shows evals, verdicts and spend
+The **Evals** page lists every eval with its gate badge (column **GATE**: SUCCESS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Stats** shows evals, verdicts and spend
 over time. How long reports are kept depends on the [plan](/plans/).

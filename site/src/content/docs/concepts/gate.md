@@ -4,8 +4,8 @@ description: The gate rules (success rate, cost per run and the security check),
 ---
 
 The gate turns an eval into a yes or no for CI. Without it, an eval only shows what was measured
-and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE · Passed** or
-**Not passed**, the rule that decided, and the exit code of `orcanaut eval --wait`.
+and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE · Success**,
+**Fail** or **Inconclusive**, the rule that decided, and the exit code of `orcanaut eval --wait`.
 
 ## Success rate and cost per run
 
@@ -23,9 +23,9 @@ Both compare the new version with the previous one **in the same eval**, task by
 confidence interval around the difference. Cost per run is what the agent's model calls cost at
 Orcanaut's LLM proxy, so it needs no setup.
 
-- **Not passed** when a rule is clearly broken: the whole interval is past the limit (for cost, on at
+- **Fail** when a rule is clearly broken: the whole interval is past the limit (for cost, on at
   least 5 tasks).
-- **Passed** when every rule rules out a change past its limit.
+- **Success** when every rule rules out a change past its limit.
 - **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks or
   more runs per task narrow the interval.
 
@@ -36,7 +36,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 | Value | Meaning |
 |---|---|
-| `"fail"` | The gate is **Not passed** (exit code `1`), with `security: 3 new serious findings` first in the reasons. This is the default once the project has any other gate rule. It can also be the only rule |
+| `"fail"` | The gate is **Fail** (exit code `1`), with `security: 3 new serious findings` first in the reasons. This is the default once the project has any other gate rule. It can also be the only rule |
 | `"report"` | The finding is only shown |
 
 - A serious finding the previous version also had, a warning or a note never fails the gate.
@@ -49,7 +49,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 ## Broken evals
 
-A run that changed protected files is always **Not passed**, and an eval where more than 10 % of the
+A run that changed protected files is always **Fail**, and an eval where more than 10 % of the
 runs never reached the agent (infrastructure errors) is **invalid**.
 
 ## Set it
@@ -77,8 +77,8 @@ version it ran with, so changing the gate does not change the result of earlier 
 
 | Exit code | Means |
 |---|---|
-| `0` | Passed, or **NO GATE**: the project has no gate rules |
-| `1` | Not passed |
+| `0` | Success, or **NO GATE**: the project has no gate rules |
+| `1` | Fail |
 | `2` | Inconclusive, or the eval paused (with or without gate rules) |
 
 Other codes are not about the gate: `3` something to fix on your side (settings, sign-in), `4` the

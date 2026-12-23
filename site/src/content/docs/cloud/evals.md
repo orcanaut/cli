@@ -25,8 +25,8 @@ One page, top to bottom:
   finding, which version has it, what was checked and what is not recorded.
 - **Result**: is the new version better, worse, not worse, or can the runs not tell, why, and the two numbers behind it:
   rules followed and task works, with the change in points (see [The result](/concepts/reports/#the-result)).
-  Color only marks a proven change. Under it the [gate](/concepts/gate/): **YOUR GATE · Passed** or
-  **Not passed**, the rule that decided and the CI exit code; or **NO GATE** when the project has no
+  Color only marks a proven change. Under it the [gate](/concepts/gate/): **YOUR GATE · Success**,
+  **Fail** or **Inconclusive**, the rule that decided and the CI exit code; or **NO GATE** when the project has no
   gate rules, with a link to set them.
 - **Scores**, **AI review** (how the review works is behind the **?** next to its heading; it does not
   change the gate), **Skill usage**, **Rules** and, last, **What changed in the skill**. See
