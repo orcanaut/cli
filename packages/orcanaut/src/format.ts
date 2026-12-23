@@ -196,7 +196,7 @@ export function evalResult(e: Eval): string[] {
     const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
     if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 20 points down: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused") {
     out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; ${e.gateRules === false ? "the result is partial" : "the verdict is INCONCLUSIVE"} until it is resumed.`);
     for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);

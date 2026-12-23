@@ -357,12 +357,14 @@ export function rulesCheckLine(c: PackRulesCheck): string {
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
-export interface GenerateOptions { skill: string; regenerate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+export interface GenerateOptions { skill: string; regenerate?: boolean; budget?: string; wait?: boolean; timeout?: string; json?: boolean }
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
-  const timeoutMs = minutes(o.timeout, 120) * 60_000; // before the pack is ordered: a bad value starts nothing
+  const timeoutMs = minutes(o.timeout, 240) * 60_000; // before the pack is ordered: a bad value starts nothing
+  const budget = o.budget === undefined ? undefined : Number(o.budget);
+  if (budget !== undefined && !(budget > 0 && Number.isFinite(budget))) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
   const org = await ctx.org();
-  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: o.regenerate ? { regenerate: true } : {} });
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: { ...(o.regenerate ? { regenerate: true } : {}), ...(budget !== undefined ? { budget } : {}) } });
   // a plugin: one generated pack per skill (a part of the plugin's pack); a skill whose part is verified keeps it
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
   const made = plugin ? plugin.packs : [answer as Pack];
@@ -381,7 +383,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   const finals: Pack[] = [];
   let code: number = EXIT.ok;
   for (const p of made) {
-    ctx.info(`Pack ${p.number} of ${name(p)} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
+    ctx.info(`Pack ${p.number} of ${name(p)} on project ${p.project}, budget ${usd(p.budgetUsd)}${p.webUrl ? ` (${p.webUrl})` : ""}`);
     const final = await waitPack(ctx, org, p, timeoutMs, o.skill);
     finals.push(final);
     if (!o.json) {

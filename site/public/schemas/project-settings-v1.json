@@ -493,16 +493,16 @@
       "properties": {
         "budget": {
           "title": "Pack budget (USD)",
-          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5).",
+          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30).",
           "type": "number",
           "minimum": 1,
-          "maximum": 5
+          "maximum": 30
         },
         "target": {
           "type": "integer",
           "minimum": 1,
           "title": "Tasks",
-          "description": "How many tasks a generated pack aims for (default 10)."
+          "description": "How many tasks a generated pack aims for (default 20)."
         },
         "difficulty": {
           "type": "object",
@@ -597,7 +597,7 @@
             "type": "integer",
             "minimum": 1,
             "title": "Tasks",
-            "description": "How many tasks a generated pack aims for (default 10)."
+            "description": "How many tasks a generated pack aims for (default 20)."
           },
           "difficulty": {
             "type": "object",

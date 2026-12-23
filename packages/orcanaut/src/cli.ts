@@ -81,7 +81,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
   run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20 %)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.success.maxDrop 5")
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.success.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
@@ -112,9 +112,10 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
   run(pack.command("show").description("the skill's current pack: its tasks, the commit it was made on, when; and one being made")
     .requiredOption("--skill <skill>", "skill"), packShow, { json: true });
-  run(pack.command("generate").description("make a pack in the cloud with credits (Team and Enterprise); to write one with your own agent, without credits: pack instructions")
+  run(pack.command("generate").description("make a pack in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write one with your own agent, without credits: pack instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
+    .option("--budget <usd>", "the most this pack may cost, lower than that (a plugin: each skill's pack)")
     .option("--wait", "follow progress until the pack is ready")
     .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
   run(pack.command("instructions [name]").description("print the document your coding agent follows to write a pack for an uploaded skill or plugin on this machine (no credits)")
@@ -122,7 +123,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
     .option("--out <dir>", "the pack folder (default: .orcanaut/packs/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--target <n>", "tasks to aim for (default: the project's packs.target, else 10)")
+    .option("--target <n>", "tasks to aim for (default: the project's packs.target, else 20)")
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
     .option("--project <name>", "the project whose settings give the commands (default: the skill's project)")

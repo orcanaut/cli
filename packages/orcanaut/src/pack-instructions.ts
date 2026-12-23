@@ -29,7 +29,7 @@ export type Kind = "skill" | "plugin";
 export const KINDS: readonly Kind[] = ["skill", "plugin"];
 
 /** The cloud's tasks per pack when the settings name none (packs.<skill>.target, packs.target), as the worker. */
-export const DEFAULT_PACK_TARGET = 10;
+export const DEFAULT_PACK_TARGET = 20;
 
 /** Where a pack of a skill or plugin lives in the repository, as the cloud imports it. */
 export const packFolder = (kind: Kind, name: string) => join(".orcanaut", "packs", kind, name);

@@ -1127,7 +1127,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   assert.match(r.out, /^Verdict: NO GATE \(/m);
   assert.match(r.out, /Success rate -12\.5 points/);
   assert.match(r.out, /^Success rate: v3 75% \(v2 88%\)/m);
-  assert.match(r.out, /orcanaut project settings set gate\.success\.maxDrop 5 --project \S+/);
+  assert.match(r.out, /orcanaut project settings set gate\.success\.maxDrop 20 --project \S+/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
   const j = await runCli(["eval", "db-migrations", "--wait", "--json"], { api, configDir: dir });
@@ -1331,6 +1331,12 @@ test("pack generate: --regenerate is sent; pack_exists is exit 3; --wait follows
   assert.equal(yes.code, 0, yes.err);
   assert.deepEqual(api.find("POST /v1/orgs/acme/skills/db-migrations/packs").at(-1)!.json, { regenerate: true });
   assert.match(yes.out, /Pack 2 of db-migrations on project shop is queued/);
+  const bad = await runCli(["pack", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "0"], { api, configDir: dir });
+  assert.equal(bad.code, 3);
+  assert.match(bad.err, /--budget: a number of dollars above 0/);
+  const cheap = await runCli(["pack", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "12.5"], { api, configDir: dir });
+  assert.equal(cheap.code, 0, cheap.err);
+  assert.deepEqual(api.find("POST /v1/orgs/acme/skills/db-migrations/packs").at(-1)!.json, { regenerate: true, budget: 12.5 });
   const wait = await runCli(["pack", "generate", "--skill", "db-migrations", "--regenerate", "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
   assert.match(wait.err, /pack, writing tasks/);
