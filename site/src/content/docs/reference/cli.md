@@ -175,7 +175,7 @@ in the YAML frontmatter). Each new content is a new version with the previous on
 
 ### `orcanaut push <folder>`
 
-Check the folder, hash it and upload it as a new version. `--kind` is required: say whether the folder
+Check the folder, hash it and upload it as a new version (with `--preview`, as a [preview](#previews)). `--kind` is required: say whether the folder
 is a skill or a plugin (without it, push stops before any request). A skill (`--kind skill`) needs
 `SKILL.md` at the top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
 `.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
@@ -204,6 +204,24 @@ are the parent's, the parent's rule list carries over and push says so.
 | `--kind <kind>` | Required: `skill` or `plugin` |
 | `--name <name>` | Skill or plugin name (default: `name` in `SKILL.md`, or in the plugin manifest) |
 | `--project <name>` | Assign the skill to this project in the same request |
+| `--preview` | Push a preview, not a version (see below) |
+
+#### Previews
+
+`--preview` pushes the folder as a preview for a pull request: it never gets a version number and never
+becomes the latest version, so a pull request can be evaluated before it is merged. Its label is
+`preview-pr<number>-<first 7 characters of the content's SHA-256>` (`preview-<12 characters>`
+outside a pull request; a few more characters if two previews would share one). In a GitHub Actions
+`pull_request` job push takes the pull request's number and head commit from the job; elsewhere it
+works without them. Pushing the same content again in the same pull request is the same preview, with
+the newest head commit. Evaluate it with `orcanaut eval <skill> --version <label>`: it is compared with
+the latest version when the eval starts (`--against` is refused). A preview is deleted 30 days
+after its last push or eval; the reports of its evals stay. `--json` prints the label (`preview.label`).
+
+In a `pull_request` job without `--preview`, push warns that it makes a new version from the pull request.
+When a later normal push uploads the same content as an evaluated preview, push shows that eval's
+verdict, its date and settings version, and whether it holds for the new version: only when it ran on
+the skill's project and was compared with the new version's parent.
 
 ### `orcanaut skill list`
 
@@ -483,8 +501,8 @@ the report.
 
 | Option | Meaning |
 |---|---|
-| `--version <vN>` | The version under test (default: latest) |
-| `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all) |
+| `--version <vN\|label>` | The version under test, or a [preview](#previews)'s label (default: latest) |
+| `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
@@ -521,7 +539,7 @@ none).
 
 ### `orcanaut report [skill] [version]`
 
-The report of the latest finished eval of the skill (or of that version): the
+The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [result](/concepts/reports/#the-result) with rules followed and Task works, what was compared, the
 verdict with its reasons, success rate and tokens per verified task for each version, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there

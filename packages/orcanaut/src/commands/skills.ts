@@ -7,9 +7,10 @@ import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table } from "../format.js";
 import { MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
-import type { PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
+import type { PreviewPushResult, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
-export interface PushOptions { name?: string; project?: string; kind?: string; json?: boolean }
+export interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
 
 
 /** The parts the API found in a plugin, one per line. */
@@ -38,6 +39,10 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   const org = await ctx.org();
   const api = ctx.api();
   const base = `/v1/orgs/${seg(org)}/skills/${seg(s.name)}`;
+  if (o.preview) return pushPreview(ctx, s, kind, base, o);
+  if (inPullRequestJob(ctx.deps.env)) {
+    ctx.info("warning: this job runs for a pull request, and push makes a new version of the skill from it. To evaluate the pull request without a version, push with --preview (see the CI guide).");
+  }
 
   let result: PushResult | undefined;
   if (!o.project) {
@@ -47,8 +52,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
     if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents };
   }
   if (!result) {
-    const gz = tarGz(s.files);
-    if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The skill is ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);
+    const gz = gzipOf(s);
     result = await api.request<PushResult>("POST", `${base}/versions`, {
       raw: gz,
       retry: true, // safe: the server replays the stored response for the same Idempotency-Key
@@ -82,12 +86,60 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
   else ctx.out(`new version: ${what}${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
   for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
+  if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents)) ctx.out(l);
     ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
   }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
+}
+
+function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
+  const gz = tarGz(s.files);
+  if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The skill is ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);
+  return gz;
+}
+
+/**
+ * `push --preview`: the content as a preview, never a version. In a GitHub pull_request job the pull request's number
+ * and head commit go with it; the same content in the same pull request is the same preview.
+ */
+async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: Parameters<typeof tarGz>[0]; ignored: string[] }, kind: UploadKind, base: string, o: PushOptions) {
+  const pr = pullRequestOf(ctx.deps.env);
+  // outside a pull request, the commit a GitHub job runs on (a push or a manual run), if any
+  const sha = ctx.deps.env.GITHUB_SHA ?? "";
+  const commit = pr ? pr.commit : /^[0-9a-f]{40}$/i.test(sha) ? sha.toLowerCase() : null;
+  const result = await ctx.api().request<PreviewPushResult>("POST", `${base}/previews`, {
+    raw: gzipOf(s),
+    retry: true, // safe: the server replays the stored response for the same Idempotency-Key
+    headers: {
+      "content-type": "application/gzip",
+      "idempotency-key": randomUUID(),
+      "x-content-sha256": s.sha256,
+      "x-source": "cli-push",
+      "x-kind": kind,
+      ...(pr ? { "x-pull-request": String(pr.number) } : {}),
+      ...(commit ? { "x-commit": commit } : {}),
+      ...(o.project ? { "x-assign-project": o.project } : {}),
+    },
+  });
+  if (o.json) return ctx.json({ ...result, ignored: s.ignored });
+  const p = result.preview;
+  const where = [p.pullRequest ? `pull request #${p.pullRequest}` : "", p.commit ? `commit ${p.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ");
+  ctx.out(`${result.status === "created" ? "new preview" : "unchanged preview"}: ${kind === "plugin" ? "plugin " : ""}${s.name} ${p.label}${where ? ` (${where})` : ""}`);
+  ctx.out(`Not a version: it is kept until ${p.deletesAfter.slice(0, 10)} (30 days after its last push or eval).`);
+  ctx.out(`Next: orcanaut eval ${s.name} --version ${p.label} (compared with the latest version when the eval starts)`);
+}
+
+/** What a new version's push says about an earlier eval of a preview with the same content. */
+function previewResultLine(r: PreviewResult, v: SkillVersion): string {
+  const on = `${r.label}${r.pullRequest ? ` (pull request #${r.pullRequest})` : ""}`;
+  const when = `${r.finishedAt ? r.finishedAt.slice(0, 10) : "unfinished"}, settings v${r.settingsVersion}`;
+  const vs = r.baseline === null ? "without skill" : `v${r.baseline}`;
+  if (r.applies) return `Evaluated as preview ${on}: ${r.verdict ?? "no verdict"} against ${vs} (eval ${r.evalId}, ${when}). The same content, so the result holds for v${v.version}.`;
+  const why = r.differs === "project" ? "it ran on another project" : `it was compared with ${vs}, not with v${v.version}'s parent ${v.parent ? `v${v.parent}` : "(none)"}`;
+  return `Evaluated as preview ${on} (eval ${r.evalId}, ${when}), but ${why}: the result does not hold for v${v.version}. Run: orcanaut eval ${v.skill}`;
 }
 
 export async function skillAssign(ctx: Ctx, name: string, o: { project: string; json?: boolean }) {

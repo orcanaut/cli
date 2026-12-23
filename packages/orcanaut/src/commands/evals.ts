@@ -1,7 +1,7 @@
 // eval, status, report.
 import { randomUUID } from "node:crypto";
 import { seg } from "../api.js";
-import { count, minutes, parseAgainst, parseVersion } from "../args.js";
+import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
@@ -83,8 +83,10 @@ const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` 
 export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
   const org = await ctx.org();
   const body: Record<string, unknown> = {};
-  if (o.version) body.version = parseVersion(o.version, "--version");
+  if (o.version) body.version = parseCandidate(o.version, "--version");
   if (o.against) body.against = parseAgainst(o.against);
+  // a preview is always compared with the latest version when the eval starts (the API says the same)
+  if (typeof body.version === "string" && o.against) throw new ExitError(EXIT.config, "--against does not go with a preview: it is compared with the latest version when the eval starts");
   if (o.limit) body.limit = count(o.limit, "--limit", "a positive number of tasks");
   if (o.runs) {
     const n = count(o.runs, "--runs", "1 to 20 runs of each task", 1, 20);
@@ -181,10 +183,10 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   let e: Eval | undefined;
   if (!id) {
     if (!skill) throw new ExitError(EXIT.config, "Name the skill (orcanaut report <skill> [version]) or pass --eval <id>");
-    const n = version ? parseVersion(version, "version") : undefined;
+    const n = version ? parseCandidate(version, "version") : undefined;
     const page = await api.request<{ items: Eval[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, { query: { version: n, status: "done", limit: 1 } });
     e = page.items[0];
-    if (!e) throw new ExitError(EXIT.config, `No finished eval of ${skill}${n ? ` v${n}` : ""} yet: orcanaut status ${skill}`);
+    if (!e) throw new ExitError(EXIT.config, `No finished eval of ${skill}${n === undefined ? "" : typeof n === "number" ? ` v${n}` : ` ${n}`} yet: orcanaut status ${skill}`);
     id = e.id;
   }
   const r = await api.request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}/report`);

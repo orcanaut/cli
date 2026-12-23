@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
-import { apiError, FakeApi, runCli, tempDir } from "./test/fake-api.js";
+import { apiError, FakeApi, runCli, tempDir, type Recorded } from "./test/fake-api.js";
 
 const ME = { user: { id: "u1", githubLogin: "ana", name: "Ana" }, orgs: [{ name: "acme", displayName: "Acme", role: "admin" }] };
 const VERSION = (n: number, parent: number | null) => ({ skill: "db-migrations", version: n, sha256: "a".repeat(64), parent, createdAt: "2026-12-01T00:00:00Z" });
@@ -654,6 +654,108 @@ test("eval: Idempotency-Key, version and baseline, prints estimate and link", ()
   assert.match(r.out, /Eval ev1 queued: db-migrations v2 → v3 on project shop at abcdef1/);
   assert.match(r.out, /Estimate: \$4\.50, budget \$20\.00/);
   assert.match(r.out, /https:\/\/orcanaut\.com\/acme\/evals\/ev1/);
+}));
+
+const PREVIEW = (label: string, pr: number | null, commit: string | null) =>
+  ({ skill: "db-migrations", label, sha256: "b".repeat(64), pullRequest: pr, commit, createdAt: "2026-12-20T00:00:00Z", lastUsedAt: "2026-12-20T00:00:00Z", deletesAfter: "2027-01-19T00:00:00Z" });
+const HEAD = "c".repeat(40);
+/** The environment of a GitHub Actions job started by pull request 42 at HEAD (the merge commit in GITHUB_SHA). */
+function prJob(): NodeJS.ProcessEnv {
+  const f = join(tempDir(), "event.json");
+  writeFileSync(f, JSON.stringify({ pull_request: { number: 42, head: { sha: HEAD } } }));
+  return { GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: f, GITHUB_SHA: "d".repeat(40) };
+}
+
+test("push --preview: no precheck and no version; the pull request's number and head commit from the job; --json has the label", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/previews", (r) => {
+    assert.equal(r.headers["content-type"], "application/gzip");
+    assert.match(r.headers["x-content-sha256"] as string, /^[0-9a-f]{64}$/);
+    assert.equal(r.headers["x-pull-request"], "42");
+    assert.equal(r.headers["x-commit"], HEAD);
+    assert.equal(r.headers["x-assign-project"], "shop");
+    assert.ok((r.headers["idempotency-key"] as string).length >= 8);
+    return { status: 201, json: { status: "created", preview: PREVIEW("preview-pr42-bbbbbbb", 42, HEAD), contents: null } };
+  });
+  const dir = signedIn().with(api.url);
+  const env = prJob();
+  const r = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--preview"], { api, configDir: dir, env });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /new preview: db-migrations preview-pr42-bbbbbbb \(pull request #42, commit ccccccc\)/);
+  assert.match(r.out, /Next: orcanaut eval db-migrations --version preview-pr42-bbbbbbb/);
+  assert.doesNotMatch(r.err, /warning/);
+  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions/precheck").length, 0);
+  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 0);
+
+  const j = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--preview", "--json"], { api, configDir: dir, env });
+  assert.equal(j.code, 0, j.err);
+  assert.equal(JSON.parse(j.out).preview.label, "preview-pr42-bbbbbbb");
+}));
+
+test("push --preview outside a pull request: no X-Pull-Request; the commit of a GitHub job if any", () => withApi(async (api) => {
+  const seen: Recorded[] = [];
+  api.on("POST /v1/orgs/acme/skills/db-migrations/previews", (r) => {
+    seen.push(r);
+    return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null } };
+  });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["push", skillDir(), "--kind", "skill", "--preview"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /unchanged preview: db-migrations preview-bbbbbbbbbbbb$/m);
+  assert.equal(seen[0]!.headers["x-pull-request"], undefined);
+  assert.equal(seen[0]!.headers["x-commit"], undefined);
+  await runCli(["push", skillDir(), "--kind", "skill", "--preview"], { api, configDir: dir, env: { GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "push", GITHUB_SHA: HEAD } });
+  assert.equal(seen[1]!.headers["x-pull-request"], undefined);
+  assert.equal(seen[1]!.headers["x-commit"], HEAD);
+}));
+
+test("push in a pull_request job without --preview warns that it makes a version", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2) } })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url), env: prJob() });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /warning: this job runs for a pull request.*--preview/);
+  const plain = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
+  assert.doesNotMatch(plain.err, /warning/);
+}));
+
+test("push: a version with the content of an evaluated preview shows its result, and says when it does not hold", () => withApi(async (api) => {
+  const result = { label: "preview-pr42-bbbbbbb", evalId: "ev9", verdict: "pass", baseline: 2, settingsVersion: 7, finishedAt: "2026-12-21T10:00:00Z", pullRequest: 42, commit: HEAD, applies: true, differs: null as string | null };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: VERSION(3, 2), previewResult: result } }))
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
+  assert.match(r.out, /Evaluated as preview preview-pr42-bbbbbbb \(pull request #42\): pass against v2 \(eval ev9, 2026-12-21, settings v7\)\. The same content, so the result holds for v3\./);
+  Object.assign(result, { baseline: 1, applies: false, differs: "baseline" });
+  const d = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
+  assert.match(d.out, /but it was compared with v1, not with v3's parent v2: the result does not hold for v3\. Run: orcanaut eval db-migrations/);
+}));
+
+test("eval --version <preview label>: the label as the version; --against is refused; report takes a label", () => withApi(async (api) => {
+  const ev = { ...EVAL, candidate: { version: null, sha256: "b".repeat(64), preview: "preview-pr42-bbbbbbb", pullRequest: 42, commit: HEAD } };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+    assert.deepEqual(r.json, { version: "preview-pr42-bbbbbbb" });
+    return { status: 202, json: ev };
+  });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--version", "preview-pr42-bbbbbbb"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Eval ev1 queued: db-migrations v2 → preview-pr42-bbbbbbb on project shop/);
+  const against = await runCli(["eval", "db-migrations", "--version", "preview-pr42-bbbbbbb", "--against", "v1"], { api, configDir: dir });
+  assert.equal(against.code, 3);
+  assert.match(against.err, /--against does not go with a preview/);
+  const bad = await runCli(["eval", "db-migrations", "--version", "preview-xyz"], { api, configDir: dir });
+  assert.equal(bad.code, 3);
+  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/evals").length, 1);
+
+  api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (q) => {
+    assert.equal(q.query.get("version"), "preview-pr42-bbbbbbb");
+    return { json: { items: [] } };
+  });
+  const rep = await runCli(["report", "db-migrations", "preview-pr42-bbbbbbb"], { api, configDir: dir });
+  assert.equal(rep.code, 3);
+  assert.match(rep.err, /No finished eval of db-migrations preview-pr42-bbbbbbb yet/);
 }));
 
 test("eval --harness/--model: sent for this eval; harness · model printed; a harness the cloud does not run is refused here", () => withApi(async (api) => {

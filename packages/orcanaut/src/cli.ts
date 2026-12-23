@@ -91,7 +91,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(program.command("push <folder>").description("upload a skill or plugin folder as a new version (never starts an eval)")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
-    .option("--project <name>", "assign the skill to this project in the same request (without it, a new skill goes to the organization's default project)"), push, { json: true });
+    .option("--project <name>", "assign the skill to this project in the same request (without it, a new skill goes to the organization's default project)")
+    .option("--preview", "push a preview, not a version: for a pull request (its number and head commit are taken from a GitHub pull_request job); evaluate it with eval --version <label>"), push, { json: true });
 
   const skill = program.command("skill").description("skills of the organization");
   run(skill.command("assign <skill>").description("assign (or move) a skill to a project")
@@ -144,8 +145,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--wait", "follow the verification until the pack is verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues a paused one")
-    .option("--version <vN>", "version under test (default: latest)")
-    .option("--against <vM|previous|none>", "baseline (default: previous)")
+    .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
+    .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
     .option("--runs <n>", "runs of each task per version (default 3; fewer only with --limit)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
