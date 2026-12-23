@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Api, followEvents, SseParser, type SseEvent } from "./api.js";
 import { ApiError, ExitError } from "./errors.js";
 import { apiError, FakeApi } from "./test/fake-api.js";
@@ -111,4 +113,42 @@ test("followEvents stops on a 4xx", async () => {
   } finally {
     await f.stop();
   }
+});
+
+/** An API that answers as `handler` does, for the time of `f`. */
+async function serve(handler: RequestListener, f: (url: string) => Promise<void>) {
+  const server = createServer(handler);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  try { await f(`http://127.0.0.1:${(server.address() as AddressInfo).port}`); } finally { server.closeAllConnections(); server.close(); }
+}
+
+test("an API that does not answer, or stops halfway, ends the request: a GET is tried again, a POST is not", { timeout: 10_000 }, async () => {
+  const asked: string[] = [];
+  await serve((req, res) => {
+    asked.push(`${req.method} ${req.url}`);
+    if (req.url === "/half") { res.writeHead(200, { "content-type": "application/json" }); res.write("{"); }
+  }, async (url) => {
+    const a = new Api({ baseUrl: url, token: "orc_u_x", version: "1.0.0", sleep: async () => {}, timeoutMs: 100 });
+    const late = (e: unknown) => e instanceof ExitError && e.code === 4 && /Cannot reach .*: no answer in time/.test(e.message);
+    await assert.rejects(a.request("GET", "/silent"), late);
+    await assert.rejects(a.request("GET", "/half"), late);
+    await assert.rejects(a.request("POST", "/silent"), late);
+  });
+  assert.deepEqual(asked, ["GET /silent", "GET /silent", "GET /silent", "GET /half", "GET /half", "GET /half", "POST /silent"]);
+});
+
+test("followEvents opens a stream again that shows no sign of life; heartbeats keep it", { timeout: 10_000 }, async () => {
+  let n = 0;
+  await serve((_req, res) => {
+    n++;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    if (n === 1) { res.write("id: 1\nevent: status\ndata: a\n\n"); return; } // then nothing
+    let beats = 0;
+    const t = setInterval(() => { if (++beats < 6) res.write(": heartbeat\n\n"); else { clearInterval(t); res.write("id: 2\nevent: done\ndata: b\n\n"); } }, 100);
+  }, async (url) => {
+    const got: string[] = [];
+    await followEvents(new Api({ baseUrl: url, token: "orc_u_x", version: "1.0.0", sleep: async () => {} }), "/events", { idleMs: 300, onEvent: (e) => { got.push(e.data); return e.event === "done"; } });
+    assert.deepEqual(got, ["a", "b"]);
+    assert.equal(n, 2);
+  });
 });
