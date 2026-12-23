@@ -79,11 +79,24 @@ eval's page shows the result above everything else, with the file and the line o
 A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
 check does not say whether a version is better or worse.
 
-What it does not do:
+### What the runs did
+
+The runs of an eval are recorded too: the programs that a file of the skill starts, the addresses it tries and the files
+it writes outside the project or in the skill itself. The eval's page shows them for both versions, the previous one first.
+
+- These findings are warnings and notes. They never fail the gate and never change a verdict or an exit code.
+- A finding names the file of the skill that the process was started from. When that is not known, it says
+  **source not known**: it can come from the skill or be the agent's own work.
+- When a run has no complete record, it counts as **not recorded**, not as a run in which nothing happened. Runs from
+  before December 2026 have no record.
+- Values in command arguments that look like keys or tokens are masked before the record is stored. The record is kept
+  as long as the run it belongs to.
+
+### What it does not do
 
 - **A version with no eval is not checked.** There is no check at push and none when a version is offered.
-- It does not record what a script does when it runs: the processes it starts, the addresses it tries and the files it
-  writes. The eval's page lists these as not recorded.
+- The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
+  Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.
 - Finding nothing is not proof that a skill is harmless. Read a skill you did not write before you use it.
 
