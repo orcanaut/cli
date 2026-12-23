@@ -1026,6 +1026,28 @@ test("eval --dry-run: the estimate's runs, price per run and its basis; a warnin
   assert.match(r.out, /Nothing was started\./);
 }));
 
+test("a pack older than the project: the start warns, and the eval's end says what failed and what to do next", () => withApi(async (api) => {
+  const warning = "Dependencies changed since pack 3 was made on commit 9597d3a (package.json).";
+  const next = "Make the pack again on the current commit.";
+  const estimate = { usd: 1, perRunUsd: 0.15, basis: "project", tasks: 1, runs: 3, totalRuns: 6, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: null, warnings: [] };
+  const final = { status: "error", packWarnings: [warning], verdict: { verdict: "error", reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], exitCode: 4, next: { kind: "pack", text: next } } };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, estimate, packWarnings: [warning] } })
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, ...final } });
+  const dir = signedIn().with(api.url);
+  const dry = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: dir });
+  assert.ok(dry.out.includes(`Warning: ${warning}\n`), dry.out);
+  // it has nothing to do with the budget
+  assert.doesNotMatch(dry.out, /If the budget runs out/);
+  const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
+  assert.equal(r.code, 4, r.err);
+  assert.ok(r.err.includes(`Warning: ${warning}`), r.err);
+  assert.match(r.out, /ended with status error: pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package\.json\.\nNext: Make the pack again on the current commit\./);
+}));
+
 test("eval --fresh sends reuse: false; the estimate says how many of the previous version's runs are reused", () => withApi(async (api) => {
   const bodies: unknown[] = [];
   const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, reusedRuns: 24, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };

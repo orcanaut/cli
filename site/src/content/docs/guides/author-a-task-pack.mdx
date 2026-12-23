@@ -129,6 +129,24 @@ project's sandbox, from the same image an eval uses, with the hidden tests run *
 without the reference solution and pass with it, and each rule-broken answer must fail its rule's tests only. Tasks are checked at the same time, each in its own sandbox, as many
 at once as an eval's runs (the project's `run.concurrency` within your plan).
 
+### Tests run without root
+
+In the pack check and in every eval the install and test commands run as an ordinary user who owns only the copy of the
+repository. A test that installs a system package, writes outside the repository and `/tmp`, or listens on a port below
+1024 fails. The check then says that the tests need root. Put what such a test needs into the project's image
+(`environment.base`), or change the test so that it works without root.
+
+## When the project moves on
+
+A pack stays on the commit it was made on, and an eval runs on the current commit of the default branch. Two changes make an older
+pack stop working. The start of an eval warns about both, on the web and in the CLI, and starts anyway:
+
+- **The test or install command changed.** The eval first checks the tasks with the new command on the pack's commit.
+  When the command runs a file that commit does not have, the eval ends before any run and says which command failed, its exit code
+  and the missing file. Set a command that works on both commits, or make the pack again.
+- **Dependency files changed**, such as `package.json`, a lockfile or a `.csproj`. The sandboxes have the dependencies of the
+  current commit, so tasks made before the change cannot run. Make the pack again on the current commit.
+
 - **Verified**: the pack is the skill's current pack, and evals run it.
 - **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs an unverified pack.
 - **Verification failed**: `orcanaut pack show --skill ef-migrations` and the skill's page list every task's outcome and

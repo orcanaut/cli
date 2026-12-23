@@ -121,7 +121,9 @@ export interface EvalPhase {
   verdict?: string;
 }
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
-export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number }
+export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number;
+  /** verdict error that the project's settings or its task pack cause: what to do (absent otherwise, and from an older API) */
+  next?: { kind: string; text: string } }
 export interface Estimate { value: number; ciLow?: number; ciHigh?: number }
 export interface EvalSummary {
   compared?: string;
@@ -163,6 +165,8 @@ export interface Eval {
   estimateUsd: number | null;
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;
+  /** what the start already knew about a pack older than the project: its test command or dependencies changed since (absent from an older API) */
+  packWarnings?: string[];
   budgetUsd?: number;
   /**
    * How the runs reach the skill: explicit (told to use it by name) or natural (the agent chooses), with the reason

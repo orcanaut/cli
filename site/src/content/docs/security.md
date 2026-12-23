@@ -25,6 +25,8 @@ pinned commit. Nothing runs on your machines.
 | **The agent works** | Orcanaut's LLM proxy (the agent's only way to a model) and the npm and PyPI registries. A project can allow a few more public package registries with `sandbox.agentHosts` (for example `proxy.golang.org`, `crates.io`, `rubygems.org`, `repo1.maven.org`, `api.nuget.org`) |
 | **The hidden tests run** | Nothing: **no network** |
 
+The repository's tests run as an ordinary user who owns only the copy of the repository, not as root.
+
 The agent cannot use model-side tools that reach the internet (web search, web fetch, remote code
 execution or MCP servers). Each eval has its own model key with its eval budget as the limit; it is
 revoked when the eval ends or is canceled.

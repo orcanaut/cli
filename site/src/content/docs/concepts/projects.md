@@ -27,8 +27,8 @@ connect your repository to it instead of adding a project.
 | Setting | What it is |
 |---|---|
 | Eval budget (`evalBudget`, USD) | The most one eval may spend, in US dollars. Without it no eval or pack starts |
-| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Task packs need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one |
-| `tests.install` | Optional: the command that installs dependencies before the tests |
+| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Task packs need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
+| `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the hidden tests') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
 **Check repository** (or `orcanaut project check`) confirms the repository is readable, the
