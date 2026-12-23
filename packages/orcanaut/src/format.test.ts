@@ -284,6 +284,19 @@ test("ruleTestsText: with 1 run per task a rule held back by the stricter limit 
   assert.doesNotMatch(all, /proven gain/);
 });
 
+test("pluginSkillText: the versions as the eval names them (v3, preview), not the report's arm labels", () => {
+  const row = { id: "R3", skill: "a", text: "Errors start with Error:", change: "same", tasks: ["t1"], byVersion: { kit: { runs: 3, followed: 0, rate: 0 }, previous: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" };
+  const versions = { candidate: { label: "kit" }, baseline: { label: "previous" } };
+  const m = { previous: 1, new: 0, change: null };
+  const scores = { tasks: 1, runs: { previous: 3, new: 3 }, success: m, timePerRun: { previous: 1, new: 1, change: null },
+    perTask: { kit: [{ taskId: "t1", n: 3, c: 0 }], previous: [{ taskId: "t1", n: 3, c: 3 }] } };
+  const page = pluginSkillText({ versions, plugin: { name: "kit", skills: [{ name: "kit:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, ownRules: { rows: [row] } }] } }, "a",
+    { cand: "preview", prev: "v3" })!.join("\n");
+  assert.match(page, /t1: v3 3\/3, preview 0\/3/);
+  assert.match(page, /1 task · v3 100% \(3 runs\) · preview 0% \(3 runs\)/);
+  assert.doesNotMatch(page, /\b(kit|previous) \d/);
+});
+
 const zero = { serious: 0, warning: 0, note: 0 };
 const finding = (o: object) => ({ id: "f", rule: "decode-exec", level: "serious", state: "new", title: "Runs code it first decodes", path: "scripts/check.js", line: 14, excerpt: "eval(atob(x))", sha256: "0", ...o });
 const security = (o: object) => ({ versions: { candidate: { label: "v3" } }, security: { status: "checked", previous: { version: 2 }, counts: { new: zero, same: zero, gone: zero }, open: 0, findings: [], omitted: 0, files: { candidate: { files: 4, binaries: 0 } }, notRecorded: [], ...o } });
