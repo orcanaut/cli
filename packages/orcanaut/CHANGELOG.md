@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.6.1
+
+### Patch Changes
+
+- 4deb4d6: `pack validate` reads a node --test JUnit report whose failure message holds ">" (written unescaped into an attribute): before, test cases merged and check V4 refused a correct rule-broken answer with "other tests fail too".
+- 2c41881: `orcanaut report` for a plugin eval also prints the skills used per task of the whole plugin and, per version, what the plugin did in the runs: loaded, MCP servers started or not run with the reason, hooks that ran or blocked tools, and the Claude Code version.
+
 ## 0.6.0
 
 ### Minor Changes
