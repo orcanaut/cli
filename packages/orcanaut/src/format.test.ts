@@ -54,3 +54,19 @@ test("a plugin's eval: the estimate lists the steps and the tasks per skill; the
   assert.ok(text.some((l) => /^ {2}kit:beta \(changed\): alone FAIL; in the whole plugin on its tasks \+0\.0 points.*; used on 3 of its 4 tasks and 1 other tasks$/.test(l)), text.join("\n"));
   assert.ok(text.includes("  kit:alpha: alone not run; in the whole plugin on its tasks n/a"));
 });
+
+test("a plugin's report: skills used per task (with its task set) and what the plugin did in the runs (load, MCP, hooks)", () => {
+  const text = reportText({ verdict: { decision: { verdict: "fail", reasons: [] } },
+    plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", verdict: "fail", successDelta: null, tasks: { alpha: ["a1"], boundary: ["n1", "n2"] } }] },
+    skillUsage: [{ name: "kit:alpha", tasks: ["a1", "n1"] }, { name: "kit:beta", tasks: ["n1"] }, { name: "other", tasks: ["n2"] }],
+    plugins: { byVersion: { "kit.v2": [{ name: "kit", runs: 6, notLoaded: 1,
+      servers: [{ name: "plugin:kit:probe", started: 5, notRun: [] }, { name: "plugin:kit:sec", started: 0, notRun: [{ reason: "its runtime uvx is not in the sandbox", runs: 5 }] }],
+      hooks: [{ event: "UserPromptSubmit", runs: 5, calls: 5, failed: 0 }], blocked: [{ hook: "PreToolUse:Bash", calls: 2, runs: 1 }] }] } },
+    environment: { agentVersions: { "kit.v2": ["2.1.356"] } } });
+  const at = text.indexOf("  Skills used per task (new version):");
+  assert.deepEqual(text.slice(at, at + 4), ["  Skills used per task (new version):", "    a1 [alpha]: alpha", "    n1 [boundary]: alpha, beta", "    n2 [boundary]: none"]);
+  const runs = text.indexOf("  In the runs:");
+  assert.deepEqual(text.slice(runs, runs + 7), ["  In the runs:", "    kit.v2: loaded in 5 of 6 runs (not in 1: infra errors)", "      MCP plugin:kit:probe: started in 5 runs",
+    "      MCP plugin:kit:sec: not run in 5 runs: its runtime uvx is not in the sandbox", "      hook UserPromptSubmit: ran in 5 of 6 runs (5 calls)",
+    "      hook PreToolUse:Bash: blocked 2 tool calls in 1 run", "    Claude Code: kit.v2 2.1.356"]);
+});

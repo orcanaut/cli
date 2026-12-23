@@ -229,6 +229,51 @@ function pluginReportText(r: Record<string, unknown>): string[] {
     out.push(`  ${String(sk.name)}${sk.changed ? " (changed)" : ""}: alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`
       + (used ? `; used on ${String(used.ownTasks)} of its ${String(used.ownTotal)} tasks and ${String(used.otherTasks)} other tasks` : ""));
   }
+  out.push(...pluginTaskSkillsText(r, p), ...pluginRunsText(r));
+  return out;
+}
+
+/** Per task of the whole plugin: its task set (a skill's or boundary) and the skills a run of the new version used (skillUsage[].tasks). */
+function pluginTaskSkillsText(r: Record<string, unknown>, p: Record<string, unknown>): string[] {
+  const whole = (Array.isArray(p.steps) ? p.steps : []).map(obj).find((s) => s?.kind === "whole");
+  const name = String(p.name ?? "");
+  const rows = (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj)
+    .filter((u): u is Record<string, unknown> => !!u && String(u.name).startsWith(`${name}:`) && Array.isArray(u.tasks));
+  const tasks = Object.entries(obj(whole?.tasks) ?? {}).flatMap(([part, ids]) => (Array.isArray(ids) ? ids : []).map((id) => ({ id: String(id), part })));
+  if (!rows.length || !tasks.length) return [];
+  return ["", "  Skills used per task (new version):", ...tasks.map((t) => {
+    const used = rows.filter((u) => (u.tasks as unknown[]).includes(t.id)).map((u) => String(u.name).slice(name.length + 1));
+    return `    ${t.id} [${t.part}]: ${used.length ? used.join(", ") : "none"}`;
+  })];
+}
+
+/** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked. */
+export function pluginRunsText(r: Record<string, unknown>): string[] {
+  const by = obj(obj(r.plugins)?.byVersion);
+  if (!by) return [];
+  const n = (x: unknown) => (typeof x === "number" ? x : 0);
+  const runs = (k: number) => `${k} run${k === 1 ? "" : "s"}`;
+  const out = ["", "  In the runs:"];
+  for (const [label, ps] of Object.entries(by)) {
+    for (const p of (Array.isArray(ps) ? ps : []).map(obj)) {
+      if (!p) continue;
+      const total = n(p.runs);
+      out.push(`    ${label}: loaded in ${total - n(p.notLoaded)} of ${runs(total)}${n(p.notLoaded) ? ` (not in ${n(p.notLoaded)}: infra errors)` : ""}`);
+      for (const sv of (Array.isArray(p.servers) ? p.servers : []).map(obj)) {
+        if (!sv) continue;
+        if (n(sv.started)) out.push(`      MCP ${String(sv.name)}: started in ${runs(n(sv.started))}`);
+        for (const x of (Array.isArray(sv.notRun) ? sv.notRun : []).map(obj)) if (x) out.push(`      MCP ${String(sv.name)}: not run in ${runs(n(x.runs))}: ${String(x.reason)}`);
+      }
+      for (const h of (Array.isArray(p.hooks) ? p.hooks : []).map(obj)) {
+        if (h) out.push(`      hook ${String(h.event)}: ran in ${n(h.runs)} of ${runs(total)} (${n(h.calls)} call${n(h.calls) === 1 ? "" : "s"}${n(h.failed) ? `, ${n(h.failed)} exited with an error` : ""})`);
+      }
+      for (const b of (Array.isArray(p.blocked) ? p.blocked : []).map(obj)) {
+        if (b) out.push(`      hook ${String(b.hook)}: blocked ${n(b.calls)} tool call${n(b.calls) === 1 ? "" : "s"} in ${runs(n(b.runs))}`);
+      }
+    }
+  }
+  const versions = obj(obj(r.environment)?.agentVersions);
+  if (versions) out.push(`    Claude Code: ${Object.entries(versions).map(([l, v]) => `${l} ${(Array.isArray(v) ? v : []).join(", ")}`).join("; ")}`);
   return out;
 }
 

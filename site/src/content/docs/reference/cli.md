@@ -524,6 +524,24 @@ run, the AI review (the preference for the new version and the tally, or one lin
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
+A plugin's report adds each step's verdict, each skill alone and in the whole plugin on its own
+tasks, the skills a run of the new version used on each task of the whole plugin (with the task's
+set: a skill's or `boundary`), and per version what the plugin did in the runs: in how many it
+loaded, its MCP servers (started, or not run with the reason), its hooks that ran
+(SessionStart, UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude
+Code version.
+
+```text
+  Skills used per task (new version):
+    a1 [alpha]: alpha
+    n1 [boundary]: alpha, beta
+  In the runs:
+    kit.v2: loaded in 6 of 6 runs
+      MCP plugin:kit:probe: started in 6 runs
+      MCP plugin:kit:sec: not run in 6 runs: its runtime uvx is not in the sandbox
+      hook UserPromptSubmit: ran in 6 of 6 runs (6 calls)
+```
+
 | Option | Meaning |
 |---|---|
 | `--eval <id>` | The report of this eval |
