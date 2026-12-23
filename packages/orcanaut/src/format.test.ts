@@ -291,7 +291,7 @@ const security = (o: object) => ({ versions: { candidate: { label: "v3" } }, sec
 test("security: new serious findings come before the result, with place and title; warnings, old findings and the link", () => {
   const r = security({ open: 1, counts: { new: { serious: 1, warning: 1, note: 2 }, same: { ...zero, serious: 1 }, gone: zero },
     findings: [finding({}), finding({ level: "warning", title: "A program that cannot be read as text", path: "bin/x", line: null }), finding({ state: "same" })] });
-  assert.deepEqual(securityText(r, "https://x/e1"), [
+  assert.deepEqual(securityText(r, { webUrl: "https://x/e1" }), [
     "Security: 1 serious finding is new in v3",
     "  SERIOUS  scripts/check.js:14  Runs code it first decodes",
     "  WARNING  bin/x                A program that cannot be read as text",
@@ -313,6 +313,8 @@ test("security: accepted, minor only, nothing found, partly, failed, no previous
   assert.deepEqual(first({ status: "failed", message: "Out of time" }), ["Security: the check did not finish, so the files of v3 were not checked: Out of time"]);
   assert.equal(first({ previous: null, open: 2, counts: { new: { ...zero, serious: 2 }, same: zero, gone: zero } })[0], "Security: 2 serious findings are in v3");
   assert.deepEqual(securityText({}), []);
+  // a skill's report has the skill's name in its label: the version comes from the eval
+  assert.equal(securityText({ ...security({ open: 1, counts: { new: { ...zero, serious: 1 }, same: zero, gone: zero } }), versions: { candidate: { label: "migrations" } } }, { version: "preview-f464a70711a3" })[0], "Security: 1 serious finding is new in preview-f464a70711a3");
 });
 
 test("security: a hostile path or title stays one plain, cut line, also when the output is not a terminal", () => {
