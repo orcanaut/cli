@@ -221,7 +221,7 @@ const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value 
 /** A rule no hidden test can check, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
 const notTestableText = (s: string) => s === "testable: trajectory" ? "it shows only in the agent's steps, not in the code it leaves" : s === "testable: no" ? "a test of the code cannot see it" : s;
 
-export function ruleTestsText(r: Record<string, unknown>): string[] {
+export function ruleTestsText(r: Record<string, unknown>, title?: string): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
   if (typeof t.noLinks === "string") return ["", `Rules: ${t.noLinks}`];
@@ -230,18 +230,22 @@ export function ruleTestsText(r: Record<string, unknown>): string[] {
   const versions = obj(r.versions);
   const labels = [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
   const rate = (v: Record<string, unknown> | undefined) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(v.rate) * 100)}% (${String(v.followed)} of ${v.runs})` : "n/a");
-  const out = ["", "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
+  const out = ["", title ?? "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
-  out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
-  for (const x of rows) {
+  if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
+  // a plugin's rules by skill (rule ids belong to their skill)
+  const grouped = !!r.plugin && rows.some((x) => typeof x.skill === "string");
+  if (grouped) rows.sort((a, b) => String(a.skill ?? "").localeCompare(String(b.skill ?? "")));
+  rows.forEach((x, i) => {
+    if (grouped && x.skill !== rows[i - 1]?.skill) out.push(`  ${String(x.skill ?? "the plugin")}:`);
     const tasks = Array.isArray(x.tasks) ? x.tasks.length : 0;
     out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[String(x.change)] ?? ""} ${typeof x.text === "string" ? x.text : "(no text in the rule list)"}`);
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
     out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
-  }
+  });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
   return out;
 }
@@ -321,39 +325,132 @@ function pluginReportText(r: Record<string, unknown>): string[] {
   const p = obj(r.plugin);
   if (!p) return [];
   const out = ["", `Plugin ${String(p.name ?? "")}`.trim()];
-  const change = (e: unknown) => {
-    const x = obj(e) as Estimate | undefined;
-    return x && typeof x.value === "number" ? `${x.value >= 0 ? "+" : ""}${(x.value * 100).toFixed(1)} points${interval(x, (n) => (n * 100).toFixed(1))}` : "n/a";
-  };
   for (const s of Array.isArray(p.steps) ? p.steps : []) {
     const st = obj(s) ?? {};
     const start = obj(st.skillStart);
     const how = start ? (start.mode === "explicit" ? ` (told to use ${String(start.skill)}${typeof start.notLoaded === "number" && start.notLoaded > 0 ? `; did not load in ${start.notLoaded} of ${String(start.runs)} runs` : ""})` : " (the agent chose the skills)") : "";
     out.push(`  ${stepName(String(st.id))}${how}: ${verdictText(String(st.verdict ?? "-"))}, success ${change(st.successDelta)}`);
   }
-  for (const s of Array.isArray(p.skills) ? p.skills : []) {
-    const sk = obj(s) ?? {};
-    const alone = obj(sk.alone);
-    const used = obj(sk.used);
-    out.push(`  ${String(sk.name)}${sk.changed ? " (changed)" : ""}: alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`
-      + (used ? `; used on ${String(used.ownTasks)} of its ${String(used.ownTotal)} tasks and ${String(used.otherTasks)} other tasks` : ""));
-  }
-  out.push(...pluginTaskSkillsText(r, p), ...pluginRunsText(r));
+  out.push(...pluginSkillsText(p), ...pluginRunsText(r));
   return out;
 }
 
-/** Per task of the whole plugin: its task set (a skill's or boundary) and the skills a run of the new version used (skillUsage[].tasks). */
-function pluginTaskSkillsText(r: Record<string, unknown>, p: Record<string, unknown>): string[] {
-  const whole = (Array.isArray(p.steps) ? p.steps : []).map(obj).find((s) => s?.kind === "whole");
-  const name = String(p.name ?? "");
-  const rows = (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj)
-    .filter((u): u is Record<string, unknown> => !!u && String(u.name).startsWith(`${name}:`) && Array.isArray(u.tasks));
-  const tasks = Object.entries(obj(whole?.tasks) ?? {}).flatMap(([part, ids]) => (Array.isArray(ids) ? ids : []).map((id) => ({ id: String(id), part })));
-  if (!rows.length || !tasks.length) return [];
-  return ["", "  Skills used per task (new version):", ...tasks.map((t) => {
-    const used = rows.filter((u) => (u.tasks as unknown[]).includes(t.id)).map((u) => String(u.name).slice(name.length + 1));
-    return `    ${t.id} [${t.part}]: ${used.length ? used.join(", ") : "none"}`;
-  })];
+const change = (e: unknown) => {
+  const x = obj(e) as Estimate | undefined;
+  return x && typeof x.value === "number" ? `${x.value >= 0 ? "+" : ""}${(x.value * 100).toFixed(1)} points${interval(x, (n) => (n * 100).toFixed(1))}` : "n/a";
+};
+
+/** The gate's floor for cost, time and steps (MIN_EFFECT_TASKS in the engine): below it a change has no direction. */
+export const MIN_EFFECT_TASKS = 5;
+/** Fewer tasks than this read "not enough tasks" (MIN_RULE_TASKS in the engine's rule table). */
+const MIN_RULE_TASKS = 2;
+/** The smallest change a reading names a direction for when the interval includes 0 (10 points or 10 %; the web's READING_MIN_CHANGE). */
+const READING_MIN_CHANGE = 10;
+
+/** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
+type Est = { value: number; ciLow: number; ciHigh: number; n: number };
+type Metric = { previous: number | null; new: number | null; change: Est | null };
+const minutes = (ms: number | null) => { if (ms == null) return "n/a"; const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
+const signedPct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}%`;
+const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0 ? "0 points" : `${v > 0 ? "+" : "−"}${Math.abs(v)} points`; };
+
+/**
+ * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0, "…, not proven" from a
+ * change of 10 points or 10 %, else "no change"; cost and time below 5 tasks "not enough tasks"; never better or worse.
+ */
+export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false): string {
+  if (!e || typeof e.value !== "number") return "-";
+  if (unit === "%" && e.n < MIN_EFFECT_TASKS) return "not enough tasks";
+  if (e.ciLow === e.ciHigh && e.value !== 0) return "-";
+  const [down, up] = success ? ["drop", "gain"] : ["lower", "higher"];
+  if (e.ciLow > 0) return `proven ${up}`;
+  if (e.ciHigh < 0) return `proven ${down}`;
+  const size = unit === "pp" ? e.value * 100 : e.value;
+  return Math.abs(size) < READING_MIN_CHANGE ? "no change" : `${size > 0 ? up : down}, not proven`;
+}
+
+/** One metric of a skill's row: previous → new and the change; with the interval and its reading on the skill's page. */
+function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x: number | null) => string, full: boolean, success = false): string | null {
+  if (!m) return null;
+  const e = m.change;
+  const values = m.previous !== null ? `${f(m.previous)} → ${f(m.new)}` : m.new !== null ? f(m.new) : "";
+  const ch = !e ? "" : unit === "pp" ? signedPts(e.value) : signedPct(e.value);
+  if (!full) return `${name} ${values}${ch ? ` (${ch})` : ""}`.replace(/ +/g, " ");
+  const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
+  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success)}`;
+}
+
+type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, { taskId: string; n: number; c: number }[]> };
+const scoresOf = (x: unknown) => obj(x) as unknown as Scores | undefined;
+const scoreLines = (s: Scores, full: boolean) => [
+  metricText("success rate", s.success, "pp", (x) => pct(x), full, true),
+  metricText("rules followed", s.rules, "pp", (x) => pct(x), full),
+  metricText("time per run", s.timePerRun, "%", minutes, full),
+  metricText("cost per run", s.costPerRun, "%", (x) => usd(x), full),
+].filter((x): x is string => !!x);
+
+/** RESULT of a whole-plugin row: the success change read as the web's Scores; fewer than 2 tasks not enough tasks. */
+const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true));
+const usedText = (u: Record<string, unknown> | undefined) => (u ? `used on ${String(u.ownTasks)} of ${String(u.ownTotal)} own tasks${Number(u.otherTasks) ? `, and on ${String(u.otherTasks)} other task${u.otherTasks === 1 ? "" : "s"}` : ""}` : "");
+
+/**
+ * The plugin's skills (item 168): changed first; a changed skill's own step and the whole plugin on its tasks as
+ * separate lines, never added together; the tasks across skills last. A report from before per-skill scores (23 Dec
+ * 2026) prints each skill's success changes only.
+ */
+function pluginSkillsText(p: Record<string, unknown>): string[] {
+  const skills = (Array.isArray(p.skills) ? p.skills : []).map((x) => obj(x) ?? {}).sort((a, b) => Number(!!b.changed) - Number(!!a.changed));
+  if (!skills.length) return [];
+  // An eval from before per-skill scores: the one-line form it always had, in its own order.
+  if (!skills.some((sk) => sk.ownScores || sk.wholeScores))
+    return (p.skills as unknown[]).map((x) => obj(x) ?? {}).map((sk) => {
+      const alone = obj(sk.alone), used = obj(sk.used);
+      return `  ${String(sk.name)}${sk.changed ? " (changed)" : ""}: alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`
+        + (used ? `; used on ${String(used.ownTasks)} of its ${String(used.ownTotal)} tasks and ${String(used.otherTasks)} other tasks` : "");
+    });
+  const out = ["", "  Skills (previous → new, the change; each skill's own page: orcanaut report --eval <id> --skill <name>)"];
+  for (const sk of skills) {
+    const alone = obj(sk.alone), used = obj(sk.used), own = scoresOf(sk.ownScores), whole = scoresOf(sk.wholeScores);
+    out.push(`  ${String(sk.skill ?? sk.name)} (${sk.changed ? "changed" : "unchanged"})`);
+    if (alone && own) out.push(`    own step: ${verdictText(String(alone.verdict))} · ${own.tasks} tasks · ${scoreLines(own, false).join(" · ")}`);
+    if (whole) out.push(`    in the whole plugin: ${wholeResult(whole, whole.success.change ?? undefined)} · ${whole.tasks} task${whole.tasks === 1 ? "" : "s"} · ${scoreLines(whole, false).join(" · ")}${used ? ` · ${usedText(used)}` : ""}`);
+  }
+  const across = scoresOf(p.across);
+  if (across) out.push("  across skills", `    in the whole plugin: ${wholeResult(across, across.success.change ?? undefined)} · ${across.tasks} tasks · ${scoreLines(across, false).join(" · ")}`);
+  return out;
+}
+
+/** One skill of a plugin's eval (orcanaut report --skill): both steps with intervals, own step first, never combined; its rules and runs. */
+export function pluginSkillText(report: unknown, name: string): string[] | null {
+  const r = obj(report) ?? {};
+  const p = obj(r.plugin);
+  const sk = (Array.isArray(p?.skills) ? p!.skills : []).map((x) => obj(x) ?? {}).find((x) => x.skill === name || x.name === name);
+  if (!p || !sk) return null;
+  const skill = String(sk.skill);
+  const alone = obj(sk.alone), used = obj(sk.used), own = scoresOf(sk.ownScores), whole = scoresOf(sk.wholeScores);
+  const out = [`Skill ${skill} of plugin ${String(p.name)} (${sk.changed ? "changed" : "unchanged: no own step"})`];
+  if (!own && !whole) {
+    out.push("This eval is from before per-skill scores (23 Dec 2026): only its success changes.",
+      `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`);
+    return out;
+  }
+  const labels = [obj(obj(r.versions)?.baseline)?.label, obj(obj(r.versions)?.candidate)?.label].filter((x): x is string => typeof x === "string");
+  const runs = (s: Scores) => {
+    const by = s.perTask ?? {};
+    const ids = [...new Set(labels.flatMap((l) => (by[l] ?? []).map((t) => t.taskId)))].sort();
+    return ids.map((id) => `    ${id}: ${labels.map((l) => { const t = (by[l] ?? []).find((x) => x.taskId === id); return `${l} ${t ? `${t.c}/${t.n}` : "-"}`; }).join(", ")}`);
+  };
+  if (alone && own) out.push("", `Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, ...scoreLines(own, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(own));
+  if (whole) out.push("", `In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, ...scoreLines(whole, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(whole));
+  out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more for a reading; the two steps are never added together.`);
+  const rules = (t: unknown, title: string) => {
+    const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
+    return rows.length ? ruleTestsText({ versions: r.versions, ruleTests: { rows } }, title).slice(1) : [];
+  };
+  const ownRules = rules(sk.ownRules, `Rules of ${skill} · own step`), wholeRules = rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`);
+  if (ownRules.length) out.push("", ...ownRules);
+  if (wholeRules.length) out.push("", ...wholeRules);
+  return out;
 }
 
 /** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked. */

@@ -160,7 +160,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--eval <id>", "one eval")
     .option("--limit <n>", "how many evals", "10"), status, { json: true });
   run(program.command("report [skill] [version]").description("report of the latest finished eval of a skill (or version)")
-    .option("--eval <id>", "report of this eval"), report, { json: "the whole report (orcanaut.report/v1)" });
+    .option("--eval <id>", "report of this eval")
+    .option("--skill <name>", "a plugin's eval: one skill of the plugin, its own step and the whole plugin on its tasks"), report,
+  { json: "the whole report (orcanaut.report/v1); with --skill that skill's part (plugin.skills[]) and its rules in the whole plugin" });
 
   return program;
 }
