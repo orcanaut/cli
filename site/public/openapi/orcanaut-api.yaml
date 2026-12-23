@@ -4203,6 +4203,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ProjectCheck"
             - type: "null"
+        largestPackTasks:
+          type:
+            - integer
+            - "null"
+          description: Tasks of the project's largest ready pack (each skill's newest; a plugin's parts together); null without one
         createdAt:
           type: string
           format: date-time
@@ -4344,7 +4349,7 @@ components:
                   minimum: 0
                   maximum: 100
                   title: Largest drop (points)
-                  description: In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %.
+                  description: "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
               required:
                 - maxDrop
               additionalProperties: false
@@ -4455,7 +4460,7 @@ components:
                       minimum: 0
                       maximum: 100
                       title: Largest drop (points)
-                      description: In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %.
+                      description: "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
                   required:
                     - maxDrop
                   additionalProperties: false
@@ -4863,7 +4868,7 @@ components:
                   minimum: 1
                 gate:
                   title: Rules gate
-                  description: Makes the rules check a gate rule.
+                  description: Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check.
                   type: object
                   properties:
                     minConformance:
@@ -5837,6 +5842,9 @@ components:
           type: number
         budgetUsd:
           type: number
+        gateWarning:
+          type: string
+          description: "The gate allows so small a drop that this eval's tasks can hardly pass it, even when every run passes: how many tasks it needs. A warning; the eval starts anyway. Absent when the tasks are enough or no rule limits a drop"
         monthLeftUsd:
           type:
             - number
@@ -6910,7 +6918,10 @@ components:
                     description: "better or worse: the interval leaves 0; not-enough-tasks: fewer than 2 tasks ran its tests in both versions; not-checked: no task linked, or no hidden test can check it"
                   oneRun:
                     const: true
-                    description: "1 run per task: the 95 % interval leaves out 0, the stricter one such an eval needs does not"
+                    description: "1 run per task, fewer than 10 tasks: the 95 % interval leaves out 0, the stricter one such an eval needs does not"
+                  sideBySide:
+                    const: true
+                    description: "10 tasks or more: the 95 % interval leaves out 0, the 97.5 % one that numbers read side by side need does not"
                   notTestable:
                     type: string
                     description: A rule no hidden test can check (testable trajectory or no)
