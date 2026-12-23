@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- b7a5915: `orcanaut push` hashes a skill or plugin folder in a new way, the same on every computer: a push from a computer whose language sorts letters in another order (Czech "ch") is no longer refused. The API needs this version for every command and tells an older CLI to update. Versions already uploaded stay as they are, and pushing one of them again still says `unchanged`.
+- 5c9a1d3: `orcanaut eval resume <id>` also continues an eval that an infrastructure error ended: its finished runs are kept and only the missing ones run. `eval --wait` says so when such an eval ends.
+
+### Patch Changes
+
+- f5ac407: `eval resume --dry-run` only estimates, as its help says, and prints the smallest budget that likely finishes the eval; options that choose what a new eval runs are refused on a resume (they were ignored before). A wrong `--timeout` of `pack generate`, `pack push`, `pack validate` and `project check` is exit 3 before anything starts. `pack validate --task` with a task the pack does not have is exit 3 instead of a pass. `whoami` accepts an API token when its organization is set.
+- 62d4288: `login` keeps waiting through a dropped connection or a server error instead of ending the sign-in. When the API cannot be reached, the message says why (unknown host, connection refused, certificate). `pack validate --timeout` ends a hung test command with everything it started. `pack instructions` keeps the skill's files on Windows. `project check` without `--wait` says where its result is, not how to start another check. A `--timeout` above a week is exit 3.
+
 ## 0.12.4
 
 ### Patch Changes
