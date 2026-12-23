@@ -9,8 +9,8 @@ repository at the head of its default branch, and its tests check the agent's wo
 ## The default project
 
 Every organization starts with a project called `default` without a repository. A skill pushed
-without a project goes there, and a skill without a project runs its evals there. Link a
-repository to it from **Projects** (the **Use** button next to a repository) or from its settings.
+without a project goes there, and a skill without a project runs its evals there. Connect a
+repository to it in its **Settings → Repository**.
 An admin can make another project the default in **Settings → General**.
 
 ## Creating a project
@@ -47,7 +47,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `runs` | Runs of each task per version (default 3) |
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `environment.resources` | The size of every sandbox (the agent runs, the hidden tests, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
-| `agent` | The agent both versions run: `harness` (`claude-code` or `codex`) and `model`; see [The agent](#the-agent) |
+| `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
@@ -72,29 +72,16 @@ and on the eval's page.
 
 ### The agent
 
-An eval runs one agent, the same for both versions: **Claude Code** with a Claude model, or
-**Codex** with an OpenAI model. The project's `agent` block chooses it; without it the agent is
-Claude Code with `claude-sonnet-5-5`.
+An eval runs one agent, the same for both versions: **Claude Code** with a Claude
+model. The project's `agent` block chooses the model; without it the agent uses `claude-sonnet-5-5`. Other models are
+for example `claude-opus-5-5` and `claude-haiku-5-5`.
 
 ```json
 "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" }
 ```
 
-```json
-"agent": { "harness": "codex", "model": "gpt-5.5" }
-```
-
-| Harness | Models |
-|---|---|
-| `claude-code` | Claude models, e.g. `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5` |
-| `codex` | OpenAI models: `gpt-5.5` (default), `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.3-codex`, `gpt-5.2`, `gpt-5.1` |
-
-A model of the other provider is refused when you save, with the harness that runs it. One eval
-can use another agent with `orcanaut eval --harness` and `--model`; **Run again** keeps the
-project's. Spend of both providers counts against the same eval budget and plan limits. Codex
-runs without web search. Orcanaut's own model (writing task packs, calibrating them, the blind
-review) stays on Claude. For Codex, skill usage comes from the commands that read a skill's
-`SKILL.md`; when the runs do not show that, the report says "not measured for Codex".
+One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. Orcanaut's own model
+(writing task packs, calibrating them, the blind review) is Claude too.
 
 Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add

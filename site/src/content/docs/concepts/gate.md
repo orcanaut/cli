@@ -4,8 +4,9 @@ description: The gate rules (success rate, cost per run and the security check),
 ---
 
 The gate turns an eval into a yes or no for CI. Without it, an eval only shows what was measured
-and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE · Success**,
-**Fail** or **Inconclusive**, the rule that decided, and the exit code of `orcanaut eval --wait`.
+and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE** with **Success**,
+**Fail** or **Inconclusive** and the rule that decided. Its **Details** have the exit code of `orcanaut eval --wait`. The CLI and
+the API say PASS where the web app says SUCCESS.
 
 ## Success rate and cost per run
 
@@ -15,9 +16,7 @@ and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. W
 | Cost per run | `gate.costPerRun.maxIncrease` | percent | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
 
 Every gate rate is in percent, never a share: `gate.maxInfraErrorRate: 10`, `gate.floor.successRate: 50`,
-`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`. Before 18 Dec 2026 `maxDrop` was a share
-(`0.05`) and the increase key was `maxIncreasePct`; the API now refuses `maxIncreasePct` with the new key named, and
-saved settings were converted.
+`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`.
 
 Both compare the new version with the previous one **in the same eval**, task by task, with a 95 %
 confidence interval around the difference. Cost per run is what the agent's model calls cost at
@@ -55,7 +54,7 @@ runs never reached the agent (infrastructure errors) is **invalid**.
 ## Set it
 
 The gate has no form. Add a `"gate"` block to the project's settings JSON (the project's
-**Settings → Settings (JSON)** in Orcanaut Cloud, then **Save new version**):
+**Settings → Eval settings** in Orcanaut Cloud, then **Save eval settings**):
 
 ```json
 {

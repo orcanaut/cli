@@ -11,8 +11,8 @@ is and why, and where the difference comes from.
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
 [phases](/cloud/evals/):
 
-- **Result**: is the new version better, worse, not worse, or can the runs not tell, and why (see
-  [The result](#the-result)). Under it rules followed and task works, previous → new with the change in points
+- **Result**: is the new version better, worse, not worse, or can the runs not tell (see
+  [The result](#the-result); `orcanaut report` also says it in a sentence with the reason): rules followed and task works, previous → new with the change in points
   (66 % → 72 % is +6 points), cost and time per run when their change is proven, and the
   [gate](/concepts/gate/).
 - **Scores**: one table in three groups. **Rules and result**: rules followed (**which rules** leads to each rule), task works, success
@@ -29,10 +29,10 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   from 3 runs per task on, more runs help little, because the interval counts tasks.
   The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
   interval.
-- **Where the time goes**: the mean per run of each version's sandbox setup, model time (the
+- **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
   and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
-  task**. In Orcanaut Cloud it is in the eval's **Details**, under the line below the title.
+  task**.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
@@ -45,13 +45,15 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   off with `review: false` in the project settings. When an eval has no AI review, the section says
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
-- **Skill usage**: how often the agent loaded the skill, and the success rate when it did and when
+- **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, and the success rate when it did and when
   it did not, per version.
+- **Rules**: each rule of the skill with the share of runs that followed it, previous → new.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
 ## The result
 
-Two numbers decide it, each a mean over the tasks, with the change paired by task:
+Two numbers decide it, each a mean over the tasks, with the change paired by task. The eval page shows the two numbers;
+the word from the table below is in the **Result** line of `orcanaut report`.
 
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
@@ -69,7 +71,7 @@ Two numbers decide it, each a mean over the tasks, with the change paired by tas
 The result is not the [verdict](/concepts/verdicts/): the gate and the exit code of `orcanaut eval --wait` read the full
 success rate, rule tests included, and cost. An eval can be better and still not pass your gate.
 
-A report from before 23 Dec 2026 gets its result when it is opened. When its test results are no longer
+An older report gets its result when it is opened. When its test results are no longer
 there, it shows **Task success rate**, rule tests included, instead of task works, and says so.
 
 ### When a change is proven
@@ -107,5 +109,5 @@ because the success interval is paired by task.
 
 ## History
 
-The **Evals** page lists every eval with its gate badge (column **GATE**: SUCCESS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Stats** shows evals, verdicts and spend
+The **Evals** page lists every eval with its gate badge (column **GATE**: SUCCESS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Home** shows evals, verdicts and spend
 over time. How long reports are kept depends on the [plan](/plans/).

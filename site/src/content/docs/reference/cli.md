@@ -98,12 +98,10 @@ key, only that value (text as is, anything else as JSON); exit 3 when it is not 
 ### `orcanaut project settings set <key> <value>`
 
 Set one key and save the settings as a new version (the history stays in the cloud). The value is
-read as JSON when it parses (`12`, `0.8`, `true`, `{"runs":5}`), else as text. The save sends
+read as JSON when it parses (`12`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
 again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead, which every eval
-needs. Keys carry no unit in their names: a renamed key such as `evalBudgetUsd`,
-`packs.budgetUsd`, `environment.resources.memoryMb` or `gate.costPerRun.maxIncreasePct` is refused (exit 3) with
-the key to use.
+needs. Keys carry no unit in their names; a key with one, such as `packs.budgetUsd`, is refused (exit 3) with the key to use.
 
 The API checks every save against the [project settings schema v1](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
@@ -113,8 +111,8 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 |---|---|
 | `evalBudget` | The project's eval budget (USD) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
-| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack as shares, e.g. `{"easy":0.2,"medium":0.5,"hard":0.3}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (shares 0 to 1) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":0.2,"max":0.8,"rounds":1}`; only tasks solved above `max` are dropped) |
+| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
 | `packs.budget` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudget`) |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 5 and 20) |
@@ -290,7 +288,7 @@ or verified, with its progress; and a newer pack whose verification failed, with
 outcome.
 
 A generated pack is calibrated in the cloud, within the pack's budget ($5 by default,
-`packs.budgetUsd`): the agent without the skill runs every task up to a few times (2 by default,
+`packs.budget`): the agent without the skill runs every task up to a few times (2 by default,
 stopping early once a task has failed), and tasks it solves every time (above 80% by default) are
 dropped and replaced, while tasks it fails stay: that is where the skill can help. For such a pack
 `pack show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds

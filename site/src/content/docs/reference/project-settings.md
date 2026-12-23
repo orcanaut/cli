@@ -36,34 +36,13 @@ rate in percent: `gate.success.maxDrop: 5` lets the success rate drop by at most
 calibration band (`packs.calibration.min: 20`) and the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`,
 adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
 
-**No `questions` (18 Dec 2026).** Pre-registered questions are not a project setting: the API refuses the key
-(`questions: unknown key: pre-registered questions were removed from the settings …`). Gate a skill with the gate's
-limits instead (`gate.success.maxDrop`, `gate.costPerRun.maxIncrease`, …). Stored settings that still have it run
-with the key left out.
-
-**Renamed keys (18 Dec 2026).** Keys that carried a unit were renamed before the schema was published as v1; the API
-refuses the old names with the new one named (`packs.budgetUsd: unknown key: renamed; use packs.budget (USD)`).
-Stored settings were converted.
-
-| Old key | Key | Unit |
-|---|---|---|
-| `packs.budgetUsd` | `packs.budget` | USD (same number) |
-| `review.budgetUsd` | `review.budget` | USD (same number) |
-| `environment.resources.memoryMb` | `environment.resources.memory` | GB (8192 → 8) |
-| `gate.tokens.maxIncreasePct`, `gate.costPerRun.maxIncreasePct` | `….maxIncrease` | percent (same number) |
-| `gate.success.maxDrop`, `gate.passHatK.maxDrop` | the same | percentage points (0.05 → 5) |
-| `gate.maxInfraErrorRate`, `gate.floor.successRate` | the same | percent (0.1 → 10) |
-| `thresholds.analysis.maxInfraErrorRate`, `thresholds.analysis.maxArmImbalance` | the same | percent (0.05 → 5) |
-| `review.gate.minConformance` | the same | percent (0.8 → 80) |
-| `packs.calibration.min`, `packs.calibration.max` (also per skill) | the same | percent (0.2 → 20) |
-| `packs.difficulty.easy`, `.medium`, `.hard` (also per skill) | the same | percent, adding up to 100 (0.4 → 40) |
-| `questions` | removed (18 Dec 2026) | use the gate's limits |
-| the project's `evalBudgetUsd` | `evalBudget` | USD (same number) |
+A key with a unit in its name (`packs.budgetUsd`, `environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)
+is refused with the key to use. Pre-registered `questions` are not a setting: use the gate's limits.
 
 The eval budget is not a setting: it is a field of the project (on the web under Name and budget, or
 `orcanaut project settings set evalBudget <usd>`, in US dollars). Some values are also held to your plan (runs per task, the
-sandbox's size, difficulty and calibration): see [Plans and limits](/plans/). Settings saved before the schema
-was strict keep running without their unknown keys; the next save must remove them (the web's editor lists them).
+sandbox's size, difficulty and calibration): see [Plans and limits](/plans/). Stored settings with an unknown key run
+without it; the next save must remove it (the web's editor lists it).
 
 ## Keys
 

@@ -11,10 +11,10 @@ projects, start and follow evals, read reports and administer your organization.
 | Item | What it is for |
 |---|---|
 | Organization switcher | Switch organizations, or create one with **New organization…** |
+| Home | The **Get started** steps until they are done, and evals, verdicts and spend of the last 7, 30 or 90 days |
 | [Projects](/cloud/projects/) | Repositories, their settings and checks |
-| [Skills](/cloud/skills/) | Skills, versions, task packs; start evals |
 | [Evals](/cloud/evals/) | Every eval, live progress, verdicts and reports |
-| [Stats](/cloud/stats/) | Evals, verdicts and spend over time |
+| Instructions | [Skills](/cloud/skills/) and Plugins: versions, task packs; start evals |
 | Settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
 | Docs | These docs |
 
