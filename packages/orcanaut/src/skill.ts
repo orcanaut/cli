@@ -104,6 +104,21 @@ export function collectFiles(dir: string, alwaysKeep: readonly string[] = []): {
   return { files, ignored };
 }
 
+const LEFT_OUT_PATHS = 50;
+
+/**
+ * The X-Left-Out header: the names of what push does not upload, so an eval's security check can say what it did not
+ * see. Names only, at most 50 and 4 KB, dependency folders first; undefined when nothing was left out.
+ */
+export function leftOutHeader(ignored: readonly string[]): string | undefined {
+  if (!ignored.length) return undefined;
+  const isDeps = (p: string) => /(?:^|\/)(?:node_modules|\.?venv)\/$/.test(p);
+  const paths = [...ignored.filter(isDeps), ...ignored.filter((p) => !isDeps(p))].slice(0, LEFT_OUT_PATHS);
+  const text = () => encodeURIComponent(JSON.stringify({ count: ignored.length, paths }));
+  while (paths.length && text().length > 4096) paths.pop();
+  return paths.length ? text() : undefined;
+}
+
 /** The SHA-256 the API recomputes from the unpacked tarball. */
 export function hashFiles(files: SkillFile[]): string {
   interface Dir { dirs: Map<string, Dir>; files: Map<string, Buffer> }

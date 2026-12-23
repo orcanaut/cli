@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashFiles, listFiles, parseFrontmatter, readPlugin, readSkill, tarGz } from "./skill.js";
+import { hashFiles, listFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
 
@@ -122,4 +122,16 @@ test("readPlugin refuses what is not a plugin, with a message that says what to 
 
 test("readSkill on a plugin folder points to --kind plugin", () => {
   assert.throws(() => readSkill(skillDir(PLUGIN)), /no SKILL\.md at the top, but a plugin manifest \(\.claude-plugin\/plugin\.json\); to push a plugin, use --kind plugin/);
+});
+
+test("leftOutHeader: at most 50 names and 4 KB; nothing left out, no header", () => {
+  assert.equal(leftOutHeader([]), undefined);
+  const parse = (h?: string) => JSON.parse(decodeURIComponent(h!)) as { count: number; paths: string[] };
+  const many = parse(leftOutHeader(Array.from({ length: 70 }, (_, i) => `f${i}`)));
+  assert.equal(many.count, 70);
+  assert.equal(many.paths.length, 50);
+  const long = leftOutHeader(Array.from({ length: 40 }, (_, i) => `ž${i}`.repeat(40)))!;
+  assert.ok(long.length <= 4096);
+  assert.match(long, /^[\x21-\x7e]+$/);
+  assert.equal(parse(long).count, 40);
 });
