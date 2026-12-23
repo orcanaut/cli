@@ -32,7 +32,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Where the time goes**: the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
   and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
-  task**.
+  task**. In Orcanaut Cloud it is in the eval's **Details**, under the line below the title.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
