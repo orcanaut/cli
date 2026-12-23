@@ -70,8 +70,9 @@ section, because every run was told to use the skill; `--json` keeps the data.
 `--skill-start natural` (in the web: **How the skill starts**, **Agent chooses**), when the project's setting
 `skillStart` is `natural`, or when only the skill's description changed between the versions: the description
 decides only whether the agent picks the skill, so telling it to use the skill would hide the change. The estimate and
-the report say which and why. A plugin eval starts each changed skill in its own step as chosen; the whole plugin's
-step always lets the agent choose, because it measures whether the agent picks the right skill. Runs are reused only
+the report say which and why. A plugin eval decides this per changed skill in that skill's own step, by the same
+rules: a skill whose only change is its description lets the agent choose there too. The whole plugin's step always
+lets the agent choose, because it measures whether the agent picks the right skill. Runs are reused only
 from evals started the same way; older evals count as natural.
 
 ## Reused runs
