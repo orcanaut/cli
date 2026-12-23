@@ -12,7 +12,7 @@ the API say PASS where the web app says SUCCESS.
 
 | Rule | Key | Unit | Meaning |
 |---|---|---|---|
-| Success rate | `gate.success.maxDrop` | percentage points | The success rate of the new version may drop by at most this many points. `5` = 5 points (71 % → 66 % is −5 points) |
+| Success rate | `gate.success.maxDrop` | percentage points | The success rate of the new version may drop by at most this many points. `20` = 20 points (90 % → 70 % is −20 points) |
 | Cost per run | `gate.costPerRun.maxIncrease` | percent | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
 
 Every gate rate is in percent, never a share: `gate.maxInfraErrorRate: 10`, `gate.floor.successRate: 50`,
@@ -44,6 +44,8 @@ runs fail you need more:
 | `5` | about 75 |
 | `10` | 38 |
 | `20` | 18 |
+
+Start with `20`: a new pack aims for 20 tasks. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
 
 With fewer tasks the gate can hardly be **Success**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a
@@ -90,13 +92,16 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-The gate has no form. Add a `"gate"` block to the project's settings JSON (the project's
-**Settings → Eval settings** in Orcanaut Cloud, then **Save eval settings**):
+In Orcanaut Cloud, open the project's **Settings** and fill the two fields under **Gate**: how many points the success
+rate may drop, and by how many percent the cost per run may grow. Leave a field empty for no limit, then **Save**.
+
+Every rule, also those without a field, is in the `"gate"` block of the settings (**All settings as JSON** on the same
+page, or [`orcanaut project settings`](/reference/cli/)):
 
 ```json
 {
   "gate": {
-    "success": { "maxDrop": 5 },
+    "success": { "maxDrop": 20 },
     "costPerRun": { "maxIncrease": 20 },
     "security": "fail"
   }

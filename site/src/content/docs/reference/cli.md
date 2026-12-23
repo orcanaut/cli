@@ -116,7 +116,7 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
 | `packs.budget` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudget`) |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
-| `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 5 and 20) |
+| `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 20 and 20) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
@@ -319,7 +319,7 @@ unless `--regenerate`. To write a pack on your own machine with your own coding 
 [`pack instructions`](#orcanaut-pack-instructions-name).
 
 For a plugin, it makes one pack per skill of the plugin's newest version. Each pack is a
-part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. Each skill gets $5. Boundary
+part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. Each skill gets its own budget. Boundary
 tasks (where no skill, or another one, should be used) are not generated; write them with `pack instructions` and
 `pack push`. `--wait` follows each part.
 
@@ -327,8 +327,9 @@ tasks (where no skill, or another one, should be used) are not generated; write 
 |---|---|
 | `--skill <skill>` | The skill or plugin (required) |
 | `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
+| `--budget <usd>` | The most this pack may cost (a plugin: the pack of each skill). Default and most: $30, the project's `packs.budget` or its eval budget, the lowest of them. When it runs out, the pack pauses and keeps its tasks |
 | `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
-| `--timeout <minutes>` | How long `--wait` waits (default 120) |
+| `--timeout <minutes>` | How long `--wait` waits (default 240) |
 
 ### `orcanaut pack instructions [name]`
 
@@ -351,6 +352,10 @@ writes. [`pack push`](#orcanaut-pack-push-dir) stores the version's rule list an
 that leaves a base rule out, counts it twice or reuses an id. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
+Before anything is written the command checks what every task would fail on. It exits 3 when the commit
+you are on has no `AGENTS.md` or `CLAUDE.md` at the top, and it warns when that commit is on no remote
+branch or when the test command seems to write no test report (for example `npm test`).
+
 The document then tells the agent to build every task in a temporary git worktree (your working
 tree is never touched), to run [`pack validate --json`](#orcanaut-pack-validate-dir) and fix what
 it reports, and to upload the pack with [`pack push`](#orcanaut-pack-push-dir). The agent runs
@@ -362,12 +367,12 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 | `--version <vN>` | The uploaded version to write against (default: latest) |
 | `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 10) |
+| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 20) |
 | `--test-command <cmd>` | The test command (default: the project's `tests.command`); its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
-| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, document }` |
+| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
 
 ### `orcanaut pack pull <skill>`
 
@@ -561,7 +566,7 @@ Result: Cannot tell if v3 is better or worse
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate changed by +4 points, likely between -6 and +15 points.
-To pass or fail evals, set gate rules, e.g. at most 5 points down: orcanaut project settings set gate.success.maxDrop 5 --project shop (https://docs.orcanaut.com/concepts/gate/)
+To pass or fail evals, set gate rules, e.g. at most 20 points down: orcanaut project settings set gate.success.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`

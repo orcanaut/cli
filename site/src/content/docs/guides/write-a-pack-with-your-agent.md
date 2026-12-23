@@ -15,6 +15,15 @@ orcanaut pack validate .orcanaut/packs/skill/ef-migrations --json
 orcanaut pack push .orcanaut/packs/skill/ef-migrations
 ```
 
+## Before you start
+
+- **`AGENTS.md` or `CLAUDE.md`** is at the top of the repository and committed: the agent reads it during an eval.
+  Without one, `orcanaut pack instructions` stops.
+- **The commit you are on is pushed to GitHub.** Every task starts from it.
+- **The project's test command writes a test report.** `dotnet test`, `pytest`, `vitest` and `node --test` need nothing
+  more. For `npm test` or a script, set `tests.command` to the runner itself (for example `npx vitest run`), or let it
+  write [a report](/guides/author-a-task-pack/). `orcanaut pack instructions` warns when it sees none.
+
 ## How it works
 
 1. **Upload first.** The pack is written against a version you uploaded with `orcanaut push <folder> --kind`, so

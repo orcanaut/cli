@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
@@ -418,6 +418,32 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
     assert.match(doc, /- R1: NaN for a word\n- R2 \[removed\]: gone/);
     assert.match(doc, /- add-fix: rules R1; written against version 1/);
     assert.match(readFileSync(join(packDir, "pack.yaml"), "utf8"), /id: R2[\s\S]*removed: true/);
+  } finally { await api.stop(); }
+});
+
+test("pack instructions: what every task would fail on is said before the agent writes one: no AGENTS.md stops it, a test command without a report and an unpushed commit are warnings", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo } = fixture();
+    skillApi(api, { kind: "skill" });
+    const cfg = signedIn(api.url);
+    const deps = { gitRepo: () => "acme/math" };
+    const run = (...more: string[]) => runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo, ...more], { api, configDir: cfg, deps });
+    const quiet = await run();
+    assert.equal(quiet.code, 0, quiet.err);
+    assert.doesNotMatch(quiet.err, /test report/);
+    assert.match(quiet.err, /warning: commit [0-9a-f]{10} is on no remote branch: push it to GitHub/);
+    const script = await run("--test-command", "npm test", "--json");
+    assert.equal(script.code, 0, script.err);
+    assert.match(script.err, /warning: npm test may write no test report, and without one no task passes the check: it runs no test runner Orcanaut recognises .*; to fix: run dotnet test, pytest, vitest or node --test directly/);
+    assert.equal((JSON.parse(script.out) as { warnings: string[] }).warnings.length, 2);
+    rmSync(join(repo, ".orcanaut"), { recursive: true });
+    git(repo, "rm", "-q", "AGENTS.md");
+    git(repo, "commit", "-qm", "no AGENTS.md");
+    const none = await run();
+    assert.equal(none.code, 3);
+    assert.match(none.err, /commit [0-9a-f]{10} has no AGENTS\.md or CLAUDE\.md at the top \(the agent reads it during an eval\)/);
+    assert.equal(existsSync(join(repo, ".orcanaut")), false);
   } finally { await api.stop(); }
 });
 

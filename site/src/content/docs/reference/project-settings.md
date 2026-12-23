@@ -54,7 +54,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `agent.model` | string |  | The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model. |
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
-| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 5}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
+| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 20}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
 | `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
@@ -105,8 +105,8 @@ without it; the next save must remove it (the web's editor lists it).
 | `run` | object |  | How an eval's runs are scheduled. |
 | `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or a pack's calibration, both versions together (1 to 8, default 6); the plan's cap applies. |
 | `packs` | object |  | How task packs are made: for every skill, and per skill under the skill's name. |
-| `packs.budget` | number (≥ 1, ≤ 5) | USD | The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5). |
-| `packs.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 10). |
+| `packs.budget` | number (≥ 1, ≤ 30) | USD | The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30). |
+| `packs.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 20). |
 | `packs.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `packs.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
@@ -118,7 +118,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `packs.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
 | `packs.<skill>` | object |  | Pack settings of one skill (the key is the skill's name); over the ones for every skill. |
 | `packs.<skill>.dir` | string |  | The skill's pack folder in the repository (pack.yaml and one folder per task); evals import it instead of generating a pack. |
-| `packs.<skill>.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 10). |
+| `packs.<skill>.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 20). |
 | `packs.<skill>.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `packs.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |

@@ -55,7 +55,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 5}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "maxInfraErrorRate": {
@@ -496,16 +496,16 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "budget": {
           "title": "Pack budget (USD)",
-          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 5 (default 5).",
+          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30).",
           "type": "number",
           "minimum": 1,
-          "maximum": 5
+          "maximum": 30
         },
         "target": {
           "type": "integer",
           "minimum": 1,
           "title": "Tasks",
-          "description": "How many tasks a generated pack aims for (default 10)."
+          "description": "How many tasks a generated pack aims for (default 20)."
         },
         "difficulty": {
           "type": "object",
@@ -600,7 +600,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             "type": "integer",
             "minimum": 1,
             "title": "Tasks",
-            "description": "How many tasks a generated pack aims for (default 10)."
+            "description": "How many tasks a generated pack aims for (default 20)."
           },
           "difficulty": {
             "type": "object",

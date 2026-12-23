@@ -18,9 +18,11 @@ One page, top to bottom:
   code for CI, what it spent of its budget, how the skill started, the phases and **Where the time goes** (see
   [Reports](/concepts/reports/)).
 - **Phases**, while the eval runs or when it stopped: Task pack, Prepare, Run agents, Verify, Verdict, each with its
-  status, what happened, and duration · cost. A line under them says what happens now, or why it stopped; if the live
-  connection drops, **Reconnect**. A paused eval (its LLM budget ran out) has **Continue** here, with what it spent of
-  its budget. A finished eval has its phases in Details.
+  status, what happened, and duration · cost. If the live connection drops, **Reconnect**. A finished eval has its
+  phases in Details.
+- **When it did not finish**: an eval that failed says why in one line and gives the next step, for example the setting
+  to change; the full error is folded under it. When the cause was ours, it says so. A paused eval (its LLM budget ran
+  out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
 - **Result**: rules followed and task works, the previous version first, with the change in points and its interval (see
   [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under them the
   [gate](/concepts/gate/) with **Success**, **Fail** or **Inconclusive** and the rule that decided, or **No gate** when

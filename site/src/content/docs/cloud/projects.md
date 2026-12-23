@@ -31,16 +31,19 @@ in its settings instead.
 
 ## A project's settings
 
+One form with one **Save**; each save is a new version of the settings.
+
 - **Name** and **Eval budget (USD)**.
-- **Repository**: **Connect repository** or **Change repository**. The eval history stays.
-- **Eval settings**: the **Test command** has its own field (**Save test command**). Every other setting is in the JSON
-  editor under it, saved with **Save eval settings**; each save is a new version. If someone saved a newer
-  version meanwhile, your save is refused and your edit stays, so you can load the newest and
-  apply it again. Under the field, **Gate rules** shows the `"gate"` block to add and links to
+- **Tests**: the test command.
+- **Gate**: how many points the success rate may drop and by how much the cost per run may grow. An empty field is no
+  limit. When the current task pack is too small for the limit, a line says how many tasks it needs. See
   [The gate](/concepts/gate/).
-  The editor suggests keys and values as you type (Ctrl+Space), explains a key on hover and
-  underlines what the API would refuse (an unknown key, with the key you probably meant; a wrong value), listing the
-  problems under it before you save.
-- The settings history: every version with who saved it and when.
+- **All settings as JSON** (folded): every setting, also those without a field, and the earlier versions with who saved
+  them and when. The editor suggests keys and values as you type (Ctrl+Space), explains a key on hover and underlines
+  what the API would refuse, with the problems listed under it.
+- **Repository**: **Connect repository** or **Change repository**, in a dialog of its own. The eval history stays.
+
+If someone saved a newer version meanwhile, your save is refused and your edit stays, so you can load the newest and
+apply it again.
 
 The keys are described in [Projects](/concepts/projects/#settings).
