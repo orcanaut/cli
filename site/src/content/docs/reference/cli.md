@@ -512,7 +512,7 @@ versions the same way.
 | `--version <vN\|label>` | The version under test, or a [preview](#previews)'s label (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
-| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`) |
+| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Check and estimate only; start nothing |

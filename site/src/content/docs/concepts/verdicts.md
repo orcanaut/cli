@@ -28,7 +28,7 @@ partial and the exit code is 2, with or without gate rules.
 - **FAIL**: read which rule decided under the result and the **Scores**; fix the
   skill and push again. For a security finding, read the file and line it names first.
 - **INCONCLUSIVE**: the change is small compared with the noise. Run more runs per task
-  (`--runs 5`), add tasks to the pack (`packs.target`), or allow a larger change in the
+  (`--runs 5`, on Team and Enterprise; a Developer eval always runs 3), add tasks to the pack (`packs.target`), or allow a larger change in the
   [gate](/concepts/gate/) if that is fine for you.
 - **NO GATE**: read the measured change, and set [gate rules](/concepts/gate/#set-it) if CI should
   fail on a regression.

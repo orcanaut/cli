@@ -23,7 +23,7 @@ JSON Schema aware editors), and check a file before saving it with
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json",
   "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" },
-  "tests": { "command": "npm test" },
+  "tests": { "command": "npx vitest run" },
   "environment": { "resources": { "memory": 8 } },
   "gate": { "success": { "maxDrop": 5 }, "costPerRun": { "maxIncrease": 20 } }
 }

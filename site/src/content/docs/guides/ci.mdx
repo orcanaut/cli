@@ -46,10 +46,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - if: github.event_name == 'pull_request'
+        id: preview
         run: |
+          set -o pipefail
           label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop --preview --json | jq -r .preview.label)
+          echo "label=$label" >> "$GITHUB_OUTPUT"
           npx @orcanaut/cli eval db-migrations --version "$label" --wait
-          npx @orcanaut/cli report db-migrations "$label"
+      - if: always() && steps.preview.outputs.label
+        run: npx @orcanaut/cli report db-migrations "${{ steps.preview.outputs.label }}"
       - if: github.event_name == 'push'
         run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
 ```
@@ -58,7 +62,8 @@ In the pull request, `push --preview` uploads the pull request's skill and takes
 number and head commit from the job; `eval --version "$label"` evaluates exactly that preview
 against the latest version and waits for the verdict. Pass the label from `push` to `eval` as
 above: a bare `eval db-migrations` evaluates the latest version, and another pull request's preview
-never becomes one. A new commit in the pull request pushes a new preview (other content, another
+never becomes one. The report has its own step with `always()`, so it is printed when the eval fails the
+job too. A new commit in the pull request pushes a new preview (other content, another
 label); the same content again is the same preview.
 
 On `main`, the merged skill becomes a new version. When it is the content of a preview that was

@@ -26,8 +26,8 @@ orcanaut project check --wait                  # check this folder's project; ex
 orcanaut project link acme/shop --project default   # link the default project to a repository
 orcanaut project settings get                  # every setting as key = value
 orcanaut project settings get packs.target     # one value
-orcanaut project settings set evalBudget 20 # the eval budget, in USD
-orcanaut project settings set tests.command "npm test"
+orcanaut project settings set evalBudget 5  # the eval budget, in USD
+orcanaut project settings set tests.command "npx vitest run"
 orcanaut project settings set packs.calibration '{"runs":3,"max":70}'
 orcanaut project settings unset packs.target   # back to the default
 ```
@@ -62,8 +62,8 @@ orcanaut eval db-migrations --dry-run              # estimate only
 orcanaut eval db-migrations --wait                 # latest vs previous; exit code = verdict
 orcanaut eval db-migrations --version v3 --against v1 --wait
 orcanaut eval db-migrations --against none --wait  # against no skill at all
-orcanaut eval db-migrations --runs 5 --wait        # more runs per task, narrower intervals
-orcanaut eval db-migrations --limit 3 --runs 1     # a cheap trial of the setup
+orcanaut eval db-migrations --runs 5 --wait        # more runs per task, narrower intervals (Team and Enterprise)
+orcanaut eval db-migrations --limit 3 --wait       # a cheap trial of the setup
 orcanaut status                                    # running and recent evals
 orcanaut status --eval <id>                        # one eval with its phases
 orcanaut report db-migrations                      # the latest finished eval
