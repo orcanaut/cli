@@ -194,6 +194,15 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     ["", "Rules: The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests."]);
   assert.deepEqual(ruleTestsText({}), []);
   assert.doesNotMatch(ruleTestsText(r).join("\n"), /\bpp\b/);
+  // a version without its own rule list: not known, the text from the previous list marked as such; 1 run; an older report's "same" without text reads not known too
+  const listless = { versions: r.versions, ruleTests: { overall: {}, rows: [
+    { id: "R1", text: "Error messages start with Error:", textFrom: 3, change: "unknown", tasks: ["t1"], byVersion: { v2: { runs: 1, followed: 0, rate: 0 }, v1: { runs: 1, followed: 1, rate: 1 } }, result: "not-enough-tasks" },
+    { id: "R2", change: "same", tasks: [], byVersion: {}, result: "not-checked" }] } };
+  assert.deepEqual(ruleTestsText(listless).slice(3), [
+    "  R1 [not known] Error messages start with Error: (from v3's rule list)",
+    "      1 task · v1 100% (1 run) · v2 0% (1 run) · not enough tasks",
+    "  R2 [not known] (no text in the rule list)",
+    "      not checked by this eval"]);
 });
 
 test("report: an explicit eval says the agent was told to use the skill and counts runs that did not load it; natural and older reports say it chose", () => {
@@ -257,6 +266,9 @@ test("report text: the result first, then the number that leads, Task works, and
   assert.match(lone[2]!, /^  Task success rate: 54% → 90%, .* not proven: 1 run per task needs stronger proof · every hidden test passed, rule tests included/);
   assert.equal(lone[3], "  Rules followed: not checked. This eval has no rule results, so task success rate leads here.");
   assert.equal(reportText(base)[0], "Compared: v3 (new) vs v2 (previous)");
+  // a version without its own rule list counts not known and never says same
+  assert.match(reportText({ ...base, conclusion: { ...conclusion, rules: { ...rules, same: 0, changed: 0, new_: 0, unknown: 6 } }, ruleTests: { overall: {}, rows: [] } })[2]!, /6 of 9 rules checked: 6 not known · 24 tasks$/);
+  assert.match(reportText({ ...base, conclusion, ruleTests: { overall: {}, rows: [{ id: "R1", change: "same" }] } })[2]!, /6 of 9 rules checked · 24 tasks$/);
   // eval --wait has the summary only
   const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
   assert.deepEqual(evalResult(e).slice(0, 2).map((x) => x.slice(0, 21)), ["Result: v3 is worse", "Verdict: INCONCLUSIVE"]);

@@ -234,7 +234,7 @@ export function reusedText(r: Json): string[] {
 const RULE_RESULT: Record<string, string> = { better: "better", worse: "worse", "no-difference": "no difference shown", "not-enough-tasks": "not enough tasks", "not-checked": "not checked by this eval" };
 /** Why a change whose 95% interval leaves out 0 is not proven (the engine's ONE_RUN_REASON): a rule, or a number of the conclusion. */
 const ONE_RUN = "1 run per task needs stronger proof";
-const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]" };
+const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
 
 /**
@@ -278,7 +278,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const versions = obj(r.versions);
   const labels = [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
   // each task alike; beside a change, the means it is the difference of (pairedSides)
-  const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} runs)` : "n/a");
+  const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
   const out = ["", title ?? "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
   const overall = obj(t.overall);
@@ -291,7 +291,10 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   rows.forEach((x, i) => {
     if (grouped && x.skill !== rows[i - 1]?.skill) out.push(`  ${String(x.skill ?? "the plugin")}:`);
     const tasks = Array.isArray(x.tasks) ? x.tasks.length : 0;
-    out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[String(x.change)] ?? ""} ${typeof x.text === "string" ? x.text : "(no text in the rule list)"}`);
+    // a version without its own rule list: not known whether a rule is new, changed or the same; an older report says "same" without text
+    const change = t.version === undefined && x.change === "same" && typeof x.text !== "string" ? "unknown" : String(x.change);
+    const text = typeof x.text === "string" ? `${x.text}${typeof x.textFrom === "number" ? ` (from v${x.textFrom}'s rule list)` : ""}` : "(no text in the rule list)";
+    out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[change] ?? ""} ${text}`);
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
@@ -323,7 +326,10 @@ export function conclusionText(r: Json): string[] {
   const out = [`Result: ${c.headline}`, ...(typeof c.why === "string" && c.why ? [`  ${c.why}`] : [])];
   const x = obj(c.rules), t = obj(c.tasks), num = (y: Json) => y as unknown as ConclusionNumber;
   const count = (y: unknown, w: string) => `${String(y)} ${w}${y === 1 ? "" : "s"}`;
-  const kinds = x ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
+  // a version without its own rule list never reads "same": its rules are "not known"; an older report has no count of them
+  const rt = obj(r.ruleTests);
+  const listless = !!rt && rt.version === undefined && !x?.unknown && !(Array.isArray(rt?.rows) && rt.rows.some((y) => typeof obj(y)?.text === "string"));
+  const kinds = x && !listless ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"], [x.unknown, "not known"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
   const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`} · ${count(x.tasks, "task")}`
     : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
   const own = t?.basis === "own-tests";
