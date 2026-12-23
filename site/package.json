@@ -20,5 +20,8 @@
     "starlight-openapi": "^0.27.2",
     "yaml": "^2.9.1"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
 }

@@ -73,7 +73,8 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
    **chore: version packages**: it bumps `packages/orcanaut/package.json` and writes
    `packages/orcanaut/CHANGELOG.md` from the changesets (`pnpm version-packages`).
 3. Merging that pull request publishes: when the version in `packages/orcanaut/package.json` is not on
-   npm yet, the `publish` job runs `npm publish` of `@orcanaut/cli`, pushes the git tag
+   npm yet, the `package` job builds, tests and packs it and the `publish` job runs `npm publish` on that
+   tarball of `@orcanaut/cli`, pushes the git tag
    `@orcanaut/cli@<version>` and creates a GitHub release from that version's changelog section. The docs
    site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
 4. A version that is already released is nothing to do: its git tag exists, or npm already has it with
