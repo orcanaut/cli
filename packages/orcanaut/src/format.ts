@@ -58,13 +58,28 @@ export const candidateName = (c: Eval["candidate"]) => (c.preview ? c.preview : 
 export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
   e.baseline.kind === "version" ? `v${e.baseline.version} → ${candidateName(e.candidate)}` : `without skill → ${candidateName(e.candidate)}`;
 
+/** The two versions as the web names them: vN or "preview", and the previous version (vN) or "without skill". */
+export interface VersionNames { cand: string; prev: string }
+export const versionNames = (e: Pick<Eval, "candidate" | "baseline">): VersionNames =>
+  ({ cand: e.candidate.preview ? "preview" : `v${e.candidate.version}`, prev: e.baseline.kind === "version" ? `v${e.baseline.version}` : "without skill" });
+
 export function progressText(p: Progress | undefined): string {
   if (!p) return "";
   const parts: string[] = [];
   if (p.phase) parts.push(p.phase);
-  if (typeof p.tasksTotal === "number") parts.push(`${p.tasksDone ?? 0}/${p.tasksTotal} tasks`);
+  // the counts are runs (every task × runs × versions), never tasks
+  if (typeof p.tasksTotal === "number") parts.push(`${p.tasksDone ?? 0} of ${p.tasksTotal} runs`);
   if (typeof p.spentUsd === "number") parts.push(`${usd(p.spentUsd)} spent`);
   if (p.message) parts.push(p.message);
+  return parts.join(", ");
+}
+
+/** The last status line of an eval that ended: its runs and what it spent, without the last phase or message ("status: done, 12 of 12 runs, $1.32 spent"). */
+export function endedText(status: string, p: Progress | undefined): string {
+  const parts = [`status: ${status}`];
+  if (typeof p?.tasksTotal === "number") parts.push(`${p.tasksDone ?? 0} of ${p.tasksTotal} runs`);
+  const spent = p?.spentUsd;
+  if (typeof spent === "number") parts.push(`${usd(spent)} spent`);
   return parts.join(", ");
 }
 
@@ -86,14 +101,14 @@ export function seconds(ms: number): string {
  * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
  * ended phase took.
  */
-export function phaseLine(p: EvalPhase, i: number, n: number): string {
+export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNames): string {
   const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
     : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? `${p.done ?? 0}/${p.total} verified, ${p.passed ?? 0} passed`
     : p.id === "verdict" && p.verdict ? verdictText(p.verdict)
     : (p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
-  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
+  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
   if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
   if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt)));
@@ -101,7 +116,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number): string {
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
 }
 
-export const phaseLines = (phases: EvalPhase[] | null | undefined): string[] => (phases ?? []).map((p, i, all) => phaseLine(p, i, all.length));
+export const phaseLines = (phases: EvalPhase[] | null | undefined, names?: VersionNames): string[] => (phases ?? []).map((p, i, all) => phaseLine(p, i, all.length, names));
 
 /** The phase that runs now as a short cell for lists: `3/5 Run agents 31/48`; the last ended one when none runs. */
 export function currentPhase(phases: EvalPhase[] | null | undefined): string {
@@ -186,17 +201,17 @@ export function evalResult(e: Eval): string[] {
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
   }
-  out.push(...summaryLines(e.summary));
+  out.push(...summaryLines(e.summary, versionNames(e)));
   if (e.webUrl) out.push(`Report: ${e.webUrl}`);
   return out;
 }
 
-export function summaryLines(s: EvalSummary | null | undefined): string[] {
+export function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
   if (!s) return [];
   const out: string[] = [];
   if (s.successRate != null) {
-    let line = `Success rate: ${pct(s.successRate)}${interval(s.successRate, (n) => pct(n))}`;
-    if (s.baselineSuccessRate != null) line += ` (baseline ${pct(s.baselineSuccessRate)})`;
+    let line = `Success rate: ${names ? `${names.cand} ` : ""}${pct(s.successRate)}${interval(s.successRate, (n) => pct(n))}`;
+    if (s.baselineSuccessRate != null) line += ` (${names?.prev ?? "baseline"} ${pct(s.baselineSuccessRate)})`;
     out.push(line);
   }
   const d = value(s.successDelta);
@@ -393,11 +408,19 @@ export function securityText(r: Json, at: { version?: string; webUrl?: string } 
   return out;
 }
 
-export function reportText(report: unknown, at: { version?: string; webUrl?: string } = {}): string[] {
+/** A report's arm label (its skill's name, "previous") as the web names the version; unchanged without names. */
+export function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => string {
+  const c = obj(obj(r.versions)?.candidate)?.label, p = obj(obj(r.versions)?.baseline)?.label;
+  return (l) => (l === c && names?.cand ? names.cand : l === p && names?.prev ? names.prev : l);
+}
+
+export function reportText(report: unknown, at: { version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
   const out: string[] = [...securityText(r, at), ...conclusionText(r)];
   const versions = obj(r.versions);
-  if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
+  const shown = shownOf(r, at.names);
+  if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
+  else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r));
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
@@ -416,13 +439,13 @@ export function reportText(report: unknown, at: { version?: string; webUrl?: str
     out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included; the gate reads this)" : "Test success");
     for (const [label, v] of Object.entries(success)) {
       const sr = obj(v)?.successRate as Estimate | undefined;
-      out.push(`  ${label}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
+      out.push(`  ${shown(label)}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
     }
     const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
     // beside the change, the means it is the difference of: new − previous is the change
     const sides = delta && typeof delta.value === "number" ? pairedSides(r, delta, (t) => (t.n ? t.c / t.n : null)) : null;
     const vs = obj(r.versions), cl = obj(vs?.candidate)?.label, pl = obj(vs?.baseline)?.label;
-    if (sides) out.push(`  on the tasks both ran: ${String(pl)} ${pct(sides.prev)} → ${String(cl)} ${pct(sides.cand)}`);
+    if (sides) out.push(`  on the tasks both ran: ${shown(String(pl))} ${pct(sides.prev)} → ${shown(String(cl))} ${pct(sides.cand)}`);
     if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} points${interval(delta, (n) => (n * 100).toFixed(1))}`);
   }
   const tokens = obj(obj(r.tokens)?.byVersion);
@@ -430,13 +453,13 @@ export function reportText(report: unknown, at: { version?: string; webUrl?: str
     out.push("", "Tokens per verified task");
     for (const [label, v] of Object.entries(tokens)) {
       const t = value(obj(v)?.tokensPerVerifiedTask as Estimate | number | null | undefined);
-      out.push(`  ${label}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
+      out.push(`  ${shown(label)}: ${t == null ? "n/a" : Math.round(t).toLocaleString("en-US")}`);
     }
   }
-  out.push(...ruleTestsText(r));
-  out.push(...pluginReportText(r));
-  out.push(...timeSplitText(r));
-  out.push(...aiReviewText(r));
+  out.push(...ruleTestsText(r, undefined, shown));
+  out.push(...pluginReportText(r, shown));
+  out.push(...timeSplitText(r, shown));
+  out.push(...aiReviewText(r, at.names));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
@@ -469,7 +492,7 @@ function notUsedInOldReport(r: Json): string | undefined {
 }
 
 /** A plugin eval's report: each step's verdict, and each skill alone and in the whole plugin on its own tasks. */
-function pluginReportText(r: Record<string, unknown>): string[] {
+function pluginReportText(r: Record<string, unknown>, shown: (label: string) => string = (l) => l): string[] {
   const p = obj(r.plugin);
   if (!p) return [];
   const out = ["", `Plugin ${String(p.name ?? "")}`.trim()];
@@ -479,7 +502,7 @@ function pluginReportText(r: Record<string, unknown>): string[] {
     const how = start ? (start.mode === "explicit" ? ` (told to use ${String(start.skill)}${typeof start.notLoaded === "number" && start.notLoaded > 0 ? `; did not load in ${start.notLoaded} of ${String(start.runs)} runs` : ""})` : " (the agent chose the skills)") : "";
     out.push(`  ${stepName(String(st.id))}${how}: ${verdictText(String(st.verdict ?? "-"))}, success ${change(st.successDelta)}`);
   }
-  out.push(...pluginSkillsText(p), ...pluginRunsText(r));
+  out.push(...pluginSkillsText(p), ...pluginRunsText(r, shown));
   return out;
 }
 
@@ -611,7 +634,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
 }
 
 /** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked. */
-export function pluginRunsText(r: Record<string, unknown>): string[] {
+export function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => string = (l) => l): string[] {
   const by = obj(obj(r.plugins)?.byVersion);
   if (!by) return [];
   const n = (x: unknown) => (typeof x === "number" ? x : 0);
@@ -621,7 +644,7 @@ export function pluginRunsText(r: Record<string, unknown>): string[] {
     for (const p of (Array.isArray(ps) ? ps : []).map(obj)) {
       if (!p) continue;
       const total = n(p.runs);
-      out.push(`    ${label}: loaded in ${total - n(p.notLoaded)} of ${runs(total)}${n(p.notLoaded) ? ` (not in ${n(p.notLoaded)}: infra errors)` : ""}`);
+      out.push(`    ${shown(label)}: loaded in ${total - n(p.notLoaded)} of ${runs(total)}${n(p.notLoaded) ? ` (not in ${n(p.notLoaded)}: infra errors)` : ""}`);
       for (const sv of (Array.isArray(p.servers) ? p.servers : []).map(obj)) {
         if (!sv) continue;
         if (n(sv.started)) out.push(`      MCP ${String(sv.name)}: started in ${runs(n(sv.started))}`);
@@ -636,7 +659,7 @@ export function pluginRunsText(r: Record<string, unknown>): string[] {
     }
   }
   const versions = obj(obj(r.environment)?.agentVersions);
-  if (versions) out.push(`    Claude Code: ${Object.entries(versions).map(([l, v]) => `${l} ${(Array.isArray(v) ? v : []).join(", ")}`).join("; ")}`);
+  if (versions) out.push(`    Claude Code: ${Object.entries(versions).map(([l, v]) => `${shown(l)} ${(Array.isArray(v) ? v : []).join(", ")}`).join("; ")}`);
   return out;
 }
 
@@ -645,12 +668,13 @@ export function pluginRunsText(r: Record<string, unknown>): string[] {
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
  */
-export function aiReviewText(report: unknown): string[] {
+export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const r = obj(report) ?? {};
   const versions = obj(r.versions);
   const base = obj(versions?.baseline);
   const without = base?.role === "without" || (base?.role === undefined && /\(without\)/.test(String(versions?.compared ?? "")));
-  const prev = without ? "without skill" : "previous";
+  const prev = names?.prev ?? (without ? "without skill" : "previous");
+  const cand = names?.cand ?? "new";
   const p = obj(r.aiReview);
   const head = ["", "AI review (blind comparison, advisory)"];
   if (!p) {
@@ -665,11 +689,35 @@ export function aiReviewText(report: unknown): string[] {
     return [...head, `  ${notes.length ? notes.join(" ") : "The review compared no pairs."}`];
   }
   const est = s.estimate as Estimate | undefined;
-  const out = [...head, `  preference for new: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
-    `  ${prev} preferred in ${n(s.previousWins)} · new in ${n(s.newWins)} · tie in ${n(s.ties)}`];
+  const out = [...head, `  preference for ${cand}: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
+    `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · tie in ${n(s.ties)}`];
   const brief = obj(p.brief);
+  const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
   if (typeof brief?.summary === "string") out.push(`  ${brief.summary}`);
+  else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);
+  const compared = comparedText(notes);
+  if (compared) out.push(`  ${compared}`);
   return out;
+}
+
+const plainWhy = (why: string) => (/^review budget reached\b/.test(why) || why === "the review budget ran out" ? "the review budget ran out" : why);
+const num = (x: number) => x.toLocaleString("en-US");
+
+/** The line where the summary would be when none was written, as on the web: "No preference: all 3 pairs were ties. No summary: the review budget ran out." */
+export function noSummaryText(newWins: number, previousWins: number, ties: number, notes: string[]): string {
+  const why = notes.find((x) => /no summary written/.test(x));
+  const n = newWins + previousWins + ties;
+  const lead = ties === n && n > 0 ? (n === 1 ? "No preference: the pair was a tie. " : `No preference: all ${num(n)} pairs were ties. `) : "";
+  return `${lead}No summary${why ? `: ${plainWhy(why.replace(/: no summary written$/, ""))}` : " was written"}.`;
+}
+
+/** How many pairs the review compared when it stopped early ("Compared 2 of 6 pairs: the review budget ran out."), as on the web. */
+export function comparedText(notes: string[]): string | null {
+  for (const note of notes) {
+    const m = /^(.*): (\d+) of (\d+) pairs (?:compared|judged)/.exec(note);
+    if (m) return `Compared ${num(Number(m[2]))} of ${num(Number(m[3]))} pairs: ${plainWhy(m[1]!)}.`;
+  }
+  return null;
 }
 
 /** Minutes and seconds of a duration in ms ("n/a" when it was not measured). */
@@ -684,20 +732,20 @@ const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], 
  * Where the runs' time went (report time.byVersion[..].split and each run's time in testSuccess …perTask[..].runs):
  * per version the mean per run, then every run. Nothing for a report without it (before 2026-12-18).
  */
-export function timeSplitText(r: Json): string[] {
+export function timeSplitText(r: Json, shown: (label: string) => string = (l) => l): string[] {
   const time = obj(obj(r.time)?.byVersion);
   if (!time || !Object.values(time).some((v) => obj(obj(v)?.split))) return [];
   const out = ["", "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · hidden tests"];
   for (const [label, v] of Object.entries(time)) {
     const s = obj(obj(v)?.split);
-    if (s) out.push(`  ${label}: ${minSec(obj(v)?.durationMsPerRun)} = ${PARTS.map(([k, n]) => `${n} ${minSec(s[k])}`).join(" · ")}`);
+    if (s) out.push(`  ${shown(label)}: ${minSec(obj(v)?.durationMsPerRun)} = ${PARTS.map(([k, n]) => `${n} ${minSec(s[k])}`).join(" · ")}`);
   }
   for (const [label, v] of Object.entries(obj(obj(r.testSuccess)?.byVersion) ?? {})) {
     for (const t of Array.isArray(obj(v)?.perTask) ? (obj(v)!.perTask as unknown[]) : []) {
       const task = obj(t);
       (Array.isArray(task?.runs) ? task.runs : []).forEach((run: unknown, k: number) => {
         const x = obj(obj(run)?.time);
-        if (x) out.push(`  ${label} · ${String(task?.taskId)} run ${k + 1}: ${minSec(obj(run)?.durationMs)} = ${PARTS.map(([key, n]) => `${n} ${minSec(x[key])}`).join(" · ")}`);
+        if (x) out.push(`  ${shown(label)} · ${String(task?.taskId)} run ${k + 1}: ${minSec(obj(run)?.durationMs)} = ${PARTS.map(([key, n]) => `${n} ${minSec(x[key])}`).join(" · ")}`);
       });
     }
   }

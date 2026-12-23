@@ -4,7 +4,7 @@
 import { followEvents } from "./api.js";
 import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
-import { phaseLine, progressText } from "./format.js";
+import { phaseLine, progressText, type VersionNames } from "./format.js";
 import type { Progress } from "./types.js";
 
 export interface Followed {
@@ -22,6 +22,8 @@ export interface FollowOptions<T> {
   onTimeout: string;
   /** The line printed for a `status` event. */
   statusLine: (s: T) => string;
+  /** The versions' names for the phase lines (v3 and v4, preview, or without skill). */
+  names?: VersionNames;
 }
 
 export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOptions<T>): Promise<T> {
@@ -35,15 +37,18 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
     if (line && line !== last) ctx.info(line);
     last = line;
   };
-  // an eval's phases: a line for each phase whose line changed (`[3/5] Run agents  31/48`)
+  // an eval's phases: a line for each phase whose line changed (`[3/5] Run agents  31/48`); a phase printed as
+  // finished is not printed again (a late cost update, or the whole list again after a dropped stream)
   const shown = new Map<string, string>();
+  const ended = new Set<string>();
   const phases = (p: Progress): boolean => {
     if (!Array.isArray(p.phases) || !p.phases.length) return false;
     p.phases.forEach((ph, i) => {
-      if (ph.status === "waiting") return;
-      const line = phaseLine(ph, i, p.phases!.length);
+      if (ph.status === "waiting" || ended.has(ph.id)) return;
+      const line = phaseLine(ph, i, p.phases!.length, o.names);
       if (shown.get(ph.id) !== line) ctx.info(line);
       shown.set(ph.id, line);
+      if (ph.status === "done" || ph.status === "skipped" || ph.status === "failed") ended.add(ph.id);
     });
     return true;
   };

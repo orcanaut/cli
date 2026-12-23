@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, estimateLines, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
+import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -362,4 +362,25 @@ test("eval result: new serious findings of the summary first, with the page; acc
   assert.equal(e({ newSerious: 1, open: 0 })[0], "Security: 1 new serious finding, accepted by an admin");
   assert.match(e({ newSerious: 0, open: 0 })[0]!, /^Verdict: FAIL/);
   assert.match(e()[0]!, /^Verdict: FAIL/);
+});
+
+test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI review without a summary in plain words", () => {
+  const r = {
+    versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } },
+    verdict: { decision: { verdict: "inconclusive", reasons: [] } },
+    testSuccess: { byVersion: { "migrations-agentgen": { successRate: { value: 1 } }, previous: { successRate: { value: 1 } } } },
+    time: { byVersion: { "migrations-agentgen": { durationMsPerRun: 80000, split: { setupMs: 1000, modelMs: 2000, toolMs: 3000, testsMs: 4000 } } } },
+    aiReview: { summary: { estimate: { value: 0.5 }, tasks: 3, newWins: 0, previousWins: 0, ties: 3 }, notes: ["review budget reached (100,000 tokens): 3 of 6 pairs compared (3 of 3 tasks)", "review budget reached: no summary written"] },
+  };
+  const text = reportText(r, { names: { cand: "v4", prev: "v3" } });
+  assert.equal(text[0], "Compared: v3 → v4");
+  assert.ok(text.includes("  v4: 100%"), text.join("\n"));
+  assert.ok(text.includes("  v3: 100%"));
+  assert.ok(text.some((l) => l.startsWith("  v4: 1m 20s = ")));
+  assert.ok(text.includes("  preference for v4: 50% over 3 tasks (50% = no preference)"));
+  assert.ok(text.includes("  v3 preferred in 0 · v4 in 0 · tie in 3"));
+  assert.ok(text.includes("  No preference: all 3 pairs were ties. No summary: the review budget ran out."));
+  assert.ok(text.includes("  Compared 3 of 6 pairs: the review budget ran out."));
+  assert.equal(noSummaryText(1, 0, 0, []), "No summary was written.");
+  assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });

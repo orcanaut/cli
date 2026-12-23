@@ -489,16 +489,19 @@ With `--wait` it prints the eval's five phases to stderr as they change, one lin
 ```text
 [1/5] Task pack  reused pack 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
-[3/5] Run agents  31/48 (previous 15/24, new 16/24, $1.20)
+[3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
 [4/5] Verify  31/48 verified, 20 passed
 [5/5] Verdict  PASS (done)
 ```
 
 Task pack is `skipped` when a ready pack is reused; otherwise it shows the pack being made (writing
 tasks, calibration round 2) and its cost. Prepare is the clone, the dependency install and the sandbox
-templates (`cached` when they were reused). Run agents counts the runs per version (new and previous)
-and their cost so far, Verify the runs whose hidden tests ran and how many passed, Verdict the gate and
-the report.
+templates (`cached` when they were reused). Run agents counts the runs per version, named as on the web
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far, Verify the runs whose hidden tests ran
+and how many passed, Verdict the gate and the report. A phase is printed again only while it changes; once it
+has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
+the eval spent: `status: done, 12 of 12 runs, $1.32 spent`. The report text (`orcanaut report`) names the
+versions the same way.
 
 | Option | Meaning |
 |---|---|
