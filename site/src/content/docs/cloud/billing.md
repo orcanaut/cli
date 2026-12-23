@@ -9,7 +9,7 @@ description: This month's spend, the plan, the budget and project budgets. Cloud
   monthly budget that applies, and when the credits renew. On Developer, what your Developer organizations spent
   of this month's credits; the Developer plan cannot buy extra credits, so when they are used up new evals and
   packs are refused until the next month or until the organization moves to Team.
-- **The plan**, the credits it includes each month and what it allows: projects, members, eval history, task packs, runs per task, evals at a time and CI tokens. An action your plan does not allow is greyed out where you would start it, with the reason. See [What each plan allows](/plans/#what-each-plan-allows).
+- **The plan**, the credits it includes each month and what it allows: projects, members, eval history, task packs, runs per task, evals at a time, and CI and API tokens (every plan has them). An action your plan does not allow is greyed out where you would start it, with the reason. See [What each plan allows](/plans/#what-each-plan-allows).
 - **Plans**: every plan and whether you can have it. Developer is available now; Team and
   Enterprise are coming soon, so there is no upgrade yet (Enterprise has Contact us). See
   [Plans and limits](/plans/).

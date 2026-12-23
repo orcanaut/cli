@@ -31,7 +31,7 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | Runs at once in an eval | 4 | 8 | 8 |
 | Sandbox size (default and largest) | 2 vCPU, 4 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
 | Evals at a time | 1 | 10 | Unlimited |
-| CI and API tokens | No | Yes | Yes |
+| CI and API tokens | Yes | Yes | Yes |
 | SSO | No | No | On request, set up with you |
 | Audit log, SLA | No | No | Yes |
 
@@ -75,10 +75,10 @@ the CLI and CI:
 | `runsAtOnce` | 4 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
 | `sandboxMax` | 2 vCPU, 4096 MB | 8 vCPU, 8192 MB | 8 vCPU, 8192 MB | Saving project settings whose `environment.resources` asks for more (HTTP 422, see below). Without `environment.resources` every sandbox gets this size (`sandboxDefault`, the same values) |
 | `concurrentEvals` | 1 | 10 | No limit | Starting (or continuing) an eval while the organization already has this many queued or running (HTTP 409 `concurrency_limit`, see below). Finished, failed, canceled and paused evals free their place |
-| `apiTokens` | No | Yes | Yes | Creating a CI or API token |
+| `apiTokens` | Yes | Yes | Yes | Nothing: every plan has CI and API tokens. What a token starts counts toward the limits above and the credits |
 
 **Nothing is taken away.** When a plan's limit is lower than what an organization already has (for
-example after moving to Developer), the projects, members, invitations, tokens, task packs and settings
+example after moving to Developer), the projects, members, invitations, task packs and settings
 stay and keep working; only new ones are refused. Evals and reports older than the history are not
 deleted: they show again on a plan with longer history.
 
