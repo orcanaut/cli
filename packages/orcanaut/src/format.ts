@@ -132,10 +132,12 @@ const BASIS = { project: "from earlier runs of this skill on this project", orga
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
-  if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`];
+  const old = (e.packWarnings ?? []).map((w) => `Warning: ${w}`);
+  if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
   const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   out.push(...skillStartLines(e));
+  out.push(...old);
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
   return out;
@@ -200,6 +202,7 @@ export function evalResult(e: Eval): string[] {
     out.push(`Continue it (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
+    if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${e.verdict.next.text}`);
     if (canContinue(e)) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
   out.push(...summaryLines(e.summary, versionNames(e)));
