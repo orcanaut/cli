@@ -76,6 +76,9 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
    npm yet, the `publish` job runs `npm publish` of `@orcanaut/cli`, pushes the git tag
    `@orcanaut/cli@<version>` and creates a GitHub release from that version's changelog section. The docs
    site's [changelog](https://docs.orcanaut.com/changelog/) is generated from the same files.
+4. A version that is already released is nothing to do: its git tag exists, or npm already has it with
+   the same files (npm can take minutes to list a new version, so a run right after a release may still
+   try). If npm has other files under that version, the job fails; a version is never published twice.
 
 The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
 does not let Actions' own token open pull requests); without it the workflow only leaves a notice,
