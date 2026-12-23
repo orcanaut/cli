@@ -1268,7 +1268,7 @@ paths:
                 reuse:
                   type: boolean
                   default: true
-                  description: "`false`: both versions run every task; none of the previous version's runs is taken from earlier evals. By default the previous version's runs on unchanged tasks are reused from earlier evals of this organization, project, skill and commit with the same agent, Claude Code version, template, sandbox, run settings and skill start; the report lists them (`reused`)."
+                  description: "`false`: both versions run every task; none of the previous version's runs is taken from earlier evals. By default the previous version's runs on unchanged tasks are reused from earlier evals of this organization, project, skill and commit with the same agent, agent version, template, sandbox, run settings and skill start; the report lists them (`reused`)."
                 skillStart:
                   enum:
                     - explicit
@@ -6809,7 +6809,7 @@ components:
           $ref: "#/components/schemas/SecuritySection"
         reused:
           type: object
-          description: The previous version's runs this eval did not run but took from earlier evals (same tasks, model, Claude Code version, template and sandbox). Absent when every run is the eval's own
+          description: The previous version's runs this eval did not run but took from earlier evals (same tasks, model, agent version, template and sandbox). Absent when every run is the eval's own
           required:
             - version
             - runs

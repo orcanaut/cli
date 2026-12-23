@@ -160,6 +160,18 @@ test("report text: the previous version's runs reused from earlier evals, per ev
   ]);
   assert.deepEqual(reportText(r).slice(0, 2), ["Compared: v3 (new) vs v2 (previous)", reusedText(r)[0]]);
   assert.deepEqual(reusedText({}), []);
+  // the project's agent, not always Claude Code
+  const codex = { ...r, versions: { ...r.versions, candidate: { arm: { harness: "codex" } } } };
+  assert.match(reusedText(codex)[0]!, /same tasks, model, Codex version, template and sandbox/);
+});
+
+test("eval result: the model provider refused the agent's calls on Orcanaut's side: said so, no resume hint; another infra error keeps it", () => {
+  const e = (reason: string) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "error",
+    verdict: { verdict: "error", reasons: [`infra: ${reason}`], exitCode: 4 }, summary: null, phases: [{ id: "run", status: "failed", done: 2 }] } as unknown as Eval);
+  const refused = e("the model provider refused the agent's calls on Orcanaut's side (the quota or billing of Orcanaut's account with it), so the eval stopped early; nothing on your side needs to change, and this says nothing about the skill");
+  assert.ok(refused.includes("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill."));
+  assert.ok(!refused.some((l) => l.includes("eval resume")));
+  assert.ok(e("the run ended with exit code 4").some((l) => l.includes("orcanaut eval resume e1")));
 });
 
 test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
