@@ -190,7 +190,12 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
     id = e.id;
   }
   const r = await api.request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}/report`);
-  if (o.skill) return reportSkill(ctx, r, o.skill, id, !!o.json);
+  if (o.skill) {
+    // the versions as the web names them: vN or "preview", and the previous version or "without skill"
+    e ??= o.json ? undefined : await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
+    return reportSkill(ctx, r, o.skill, id, !!o.json, e ? { cand: e.candidate.preview ? "preview" : `v${e.candidate.version}`,
+      prev: e.baseline.kind === "version" ? `v${e.baseline.version}` : "without skill" } : {});
+  }
   if (o.json) return ctx.json(r);
   e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
@@ -201,7 +206,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
 }
 
 /** One skill of a plugin's eval (report --skill): its own step and the whole plugin on its tasks, never combined. */
-function reportSkill(ctx: Ctx, r: unknown, name: string, id: string, json: boolean) {
+function reportSkill(ctx: Ctx, r: unknown, name: string, id: string, json: boolean, names: { cand?: string; prev?: string }) {
   const p = (r as { plugin?: { skills?: { skill: string; name: string }[] } } | null)?.plugin;
   if (!p) throw new ExitError(EXIT.config, `Eval ${id} is not a plugin's eval: --skill picks a skill of a plugin`);
   const sk = p.skills?.find((x) => x.skill === name || x.name === name);
@@ -210,5 +215,5 @@ function reportSkill(ctx: Ctx, r: unknown, name: string, id: string, json: boole
     const rows = ((r as { ruleTests?: { rows?: { skill?: string }[] } }).ruleTests?.rows ?? []).filter((x) => x.skill === sk.skill);
     return ctx.json({ ...sk, wholeRules: rows });
   }
-  for (const l of pluginSkillText(r, name) ?? []) ctx.out(l);
+  for (const l of pluginSkillText(r, name, names) ?? []) ctx.out(l);
 }

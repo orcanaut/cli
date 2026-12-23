@@ -269,7 +269,7 @@ const rulesShare = (ids: Set<string>, tasks?: Set<string>) => (t: TaskCounts) =>
   return x.n ? x.c / x.n : null;
 };
 
-export function ruleTestsText(r: Record<string, unknown>, title?: string): string[] {
+export function ruleTestsText(r: Record<string, unknown>, title?: string, shown: (label: string) => string = (l) => l): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
   if (typeof t.noLinks === "string") return ["", `Rules: ${t.noLinks}`];
@@ -284,7 +284,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
   const all = pairedSides(r, diff, rulesShare(new Set(rows.filter((x) => x.change !== "removed").flatMap((x) => [String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]))));
-  if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${l} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(side(all, l) ?? o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
+  if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${shown(l)} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(side(all, l) ?? o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
   // a plugin's rules by skill (rule ids belong to their skill)
   const grouped = !!r.plugin && rows.some((x) => typeof x.skill === "string");
   if (grouped) rows.sort((a, b) => String(a.skill ?? "").localeCompare(String(b.skill ?? "")));
@@ -295,7 +295,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
-    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
     out.push(`      ${[...parts, x.oneRun === true ? `not proven: ${ONE_RUN}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
@@ -569,7 +569,7 @@ function pluginSkillsText(p: Record<string, unknown>): string[] {
 }
 
 /** One skill of a plugin's eval (orcanaut report --skill): both steps with intervals, own step first, never combined; its rules and runs. */
-export function pluginSkillText(report: unknown, name: string): string[] | null {
+export function pluginSkillText(report: unknown, name: string, names: { cand?: string; prev?: string } = {}): string[] | null {
   const r = obj(report) ?? {};
   const p = obj(r.plugin);
   const sk = (Array.isArray(p?.skills) ? p!.skills : []).map((x) => obj(x) ?? {}).find((x) => x.skill === name || x.name === name);
@@ -583,17 +583,20 @@ export function pluginSkillText(report: unknown, name: string): string[] | null 
     return out;
   }
   const labels = [obj(obj(r.versions)?.baseline)?.label, obj(obj(r.versions)?.candidate)?.label].filter((x): x is string => typeof x === "string");
+  // the versions as the eval names them (v3, preview), not the report's arm labels (previous, the plugin's name)
+  const candLabel = obj(obj(r.versions)?.candidate)?.label, prevLabel = obj(obj(r.versions)?.baseline)?.label;
+  const shown = (l: string) => (l === candLabel && names.cand ? names.cand : l === prevLabel && names.prev ? names.prev : l);
   const runs = (s: Scores) => {
     const by = s.perTask ?? {};
     const ids = [...new Set(labels.flatMap((l) => (by[l] ?? []).map((t) => t.taskId)))].sort();
-    return ids.map((id) => `    ${id}: ${labels.map((l) => { const t = (by[l] ?? []).find((x) => x.taskId === id); return `${l} ${t ? `${t.c}/${t.n}` : "-"}`; }).join(", ")}`);
+    return ids.map((id) => `    ${id}: ${labels.map((l) => { const t = (by[l] ?? []).find((x) => x.taskId === id); return `${shown(l)} ${t ? `${t.c}/${t.n}` : "-"}`; }).join(", ")}`);
   };
   if (alone && own) out.push("", `Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, ...scoreLines(own, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(own));
   if (whole) out.push("", `In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, ...scoreLines(whole, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(whole));
   out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more for a reading; the two steps are never added together.`);
   const rules = (t: unknown, title: string) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
-    return rows.length ? ruleTestsText({ versions: r.versions, ruleTests: { rows } }, title).slice(1) : [];
+    return rows.length ? ruleTestsText({ versions: r.versions, ruleTests: { rows } }, title, shown).slice(1) : [];
   };
   const ownRules = rules(sk.ownRules, `Rules of ${skill} · own step`), wholeRules = rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`);
   if (ownRules.length) out.push("", ...ownRules);

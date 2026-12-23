@@ -5898,7 +5898,12 @@ components:
           $ref: "#/components/schemas/EvalEstimate"
         budgetUsd:
           type: number
-          description: "After a resume: what it spent before plus the new budget"
+          description: "The most the eval may spend in all: its start's budget; after a resume what it spent before plus the resume's budget"
+        resumeBudgetUsd:
+          type:
+            - number
+            - "null"
+          description: "After a resume: the budget given at the last one (budgetUsd − resumeBudgetUsd is what it had spent before it); null before any"
         verdict:
           oneOf:
             - type: object
