@@ -117,9 +117,6 @@ export function dotnetUsesMtp(files: { path: string; text: string }[]): boolean 
 /** The files dotnetUsesMtp reads. */
 export const isDotnetSetupFile = (path: string) => /(^|\/)(global\.json|dotnet\.config)$/i.test(path);
 
-/** The test command with the reporter added when Orcanaut recognises it (reportPlan), else as it is. */
-export const withTestReport = (command: string, repo: RepoTestSetup = {}): string => { const p = reportPlan(command, repo); return p.kind === "added" ? p.command : command; };
-
 /** How to make a test command write a report, for messages. */
 export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test directly in tests.command (Orcanaut adds the reporter), `
   + `or make the command write JUnit XML to ${REPORT_DIR}/junit.xml or TRX to ${REPORT_DIR}/<name>.trx`;
