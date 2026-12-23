@@ -47,7 +47,7 @@ export interface VersionRules extends VersionRulesStatus {
   skill: string; version: number; packId?: string; inheritedFrom?: number; storedAt: string | null;
   rules: VersionRule[] | null; removed: { id: string; skill?: string }[] | null;
 }
-export interface Skill { name: string; kind: string; project: string | null; latestVersion: SkillVersion | null }
+export interface Skill { name: string; kind: string; project: string | null; latestVersion: SkillVersion | null; offer?: { version: number; offeredBy: string; offeredAt: string } | null }
 export interface SkillFiles { skill: string; version: number; sha256: string; files: { path: string; size: number; binary: boolean }[] }
 /** `content` is null for a binary file or one over 512 KB (`omitted` says which). */
 export interface SkillFile { skill: string; version: number; path: string; size: number; binary: boolean; omitted: "binary" | "too_large" | null; content: string | null }
@@ -64,7 +64,7 @@ export interface SkillContents {
   mcpServers: string[];
   other: string[];
 }
-export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null }
+export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
 export interface PreviewResult {
@@ -93,7 +93,9 @@ export interface Preview {
   lastUsedAt: string;
   deletesAfter: string;
 }
-export interface PreviewPushResult { status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null }
+export interface PreviewPushResult { status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
+/** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
+export interface SecretFinding { path: string; line: number | null; kind: string }
 
 /** paused: its LLM budget ran out mid-run; the finished runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";

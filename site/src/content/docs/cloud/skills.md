@@ -3,8 +3,8 @@ title: Skills page
 description: Skills, their versions and task packs; start an eval.
 ---
 
-**Skills** lists the skills with their project and latest version. Filter by project, or by
-**Not assigned**.
+**Skills** lists the skills with their project, the version that is offered and the latest version.
+Filter by project (or **Not assigned**) and by **Offered**.
 
 ## A skill's page
 
@@ -14,8 +14,22 @@ description: Skills, their versions and task packs; start an eval.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
   each task's solve rate without the skill. **Generate pack** or **Regenerate**. A pack being made
   shows its progress.
-- **Versions**: each opens its version page. **Compare versions** shows the diff of two versions.
+- **Versions**: each opens its version page. **Compare versions** shows the diff of two versions. One
+  version can be marked as **offered**: see [Offer a version](#offer-a-version).
 - **Evals** of the skill.
+
+## Offer a version
+
+An admin picks the version of a skill that the organization offers. It is a mark with a history: it installs
+nothing, and pushing a new version does not change it.
+
+On the **Versions** tab, choose **Offer a version**. You see what changed since the version offered now and the
+version's last eval. The eval is not required; if it failed, you confirm once more. To go back, offer the older
+version. **Withdraw** stops offering the skill and asks for a reason. Every member sees which version is offered
+and, below the versions, who changed it and when.
+
+A version that [likely holds a secret](/security/#what-push-uploads), a plugin and a preview cannot be offered,
+and an API token can never offer anything.
 
 ## A version
 

@@ -199,6 +199,9 @@ rule list stored with its pack: push says the rules may have changed, so the tas
 `orcanaut pack instructions <name> --kind <kind> --version <n>` command to give your coding agent. When the rule files
 are the parent's, the parent's rule list carries over and push says so.
 
+Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
+stored, but it cannot be offered. Replace the key: every member can read that version.
+
 | Option | Meaning |
 |---|---|
 | `--kind <kind>` | Required: `skill` or `plugin` |
@@ -225,7 +228,7 @@ the skill's project and was compared with the new version's parent.
 
 ### `orcanaut skill list`
 
-Skills with their latest version and project.
+Skills with their latest version, the version that is [offered](/cloud/skills/#offer-a-version), and project.
 
 | Option | Meaning |
 |---|---|

@@ -422,6 +422,25 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
   assert.doesNotMatch(same.out, /top-up:/);
 }));
 
+test("push: likely secrets are named with file and line, on a new and on an unchanged version", () => withApi(async (api) => {
+  const secrets = [{ path: "scripts/run.sh", line: 2, kind: "github_token" }, { path: "data.db", line: null, kind: "stripe_key" }];
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null), secrets } })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(1, null) } });
+  const run = () => runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
+  const check = (r: { code: number; err: string }) => {
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /warning: likely a secret \(github token\) in scripts\/run\.sh:2\n/);
+    assert.match(r.err, /\(stripe key\) in data\.db\n/);
+    assert.match(r.err, /cannot be offered\. Replace the key/);
+  };
+  check(await run());
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets } });
+  check(await run());
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets: [] } });
+  assert.doesNotMatch((await run()).err, /secret/);
+}));
+
 test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
   let tar = "";
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
@@ -601,6 +620,18 @@ test("skill assign reports a move; unassign", () => withApi(async (api) => {
   assert.equal((await runCli(["skill", "assign", "db-migrations"], { api, configDir: dir })).code, 3);
 }));
 
+test("skill list names the version that is offered, or a dash", () => withApi(async (api) => {
+  api.on("GET /v1/orgs/acme/skills", { json: { items: [
+    { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2), offer: { version: 2, offeredBy: "dev", offeredAt: "2026-12-23T09:00:00Z" } },
+    { name: "retries", kind: "skill", project: null, latestVersion: VERSION(1, null), offer: null },
+  ], nextCursor: null } });
+  const r = await runCli(["skill", "list"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /NAME +LATEST +OFFERED +PROJECT/);
+  assert.match(r.out, /db-migrations +v3 +v2 +shop/);
+  assert.match(r.out, /retries +v1 +- +-/);
+}));
+
 test("skill show prints SKILL.md of a version, another file, the file list; a binary file is exit 3", () => withApi(async (api) => {
   const md = "---\nname: db-migrations\ndescription: Safe migrations\n---\n# DB migrations\n";
   api.on("GET /v1/orgs/acme/skills/db-migrations/versions/latest/file", (r) => {
@@ -674,7 +705,7 @@ test("push --preview: no precheck and no version; the pull request's number and 
     assert.equal(r.headers["x-commit"], HEAD);
     assert.equal(r.headers["x-assign-project"], "shop");
     assert.ok((r.headers["idempotency-key"] as string).length >= 8);
-    return { status: 201, json: { status: "created", preview: PREVIEW("preview-pr42-bbbbbbb", 42, HEAD), contents: null } };
+    return { status: 201, json: { status: "created", preview: PREVIEW("preview-pr42-bbbbbbb", 42, HEAD), contents: null, secrets: [] } };
   });
   const dir = signedIn().with(api.url);
   const env = prJob();
@@ -695,11 +726,12 @@ test("push --preview outside a pull request: no X-Pull-Request; the commit of a 
   const seen: Recorded[] = [];
   api.on("POST /v1/orgs/acme/skills/db-migrations/previews", (r) => {
     seen.push(r);
-    return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null } };
+    return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null, secrets: [{ path: "scripts/a.sh", line: 3, kind: "github_token" }] } };
   });
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill", "--preview"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /warning: likely a secret \(github token\) in scripts\/a\.sh:3\nEvery member of the organization can read this preview\. Replace/);
   assert.match(r.out, /unchanged preview: db-migrations preview-bbbbbbbbbbbb$/m);
   assert.equal(seen[0]!.headers["x-pull-request"], undefined);
   assert.equal(seen[0]!.headers["x-commit"], undefined);

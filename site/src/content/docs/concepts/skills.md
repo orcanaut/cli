@@ -26,7 +26,8 @@ Versions never change. In Orcanaut Cloud a version page shows `SKILL.md`, every 
 and when; **Compare versions** shows a file-by-file diff (`orcanaut skill diff` in the terminal).
 What push uploads and what it leaves out is in [Security and data](/security/#what-push-uploads).
 
-A push never starts an eval.
+A push never starts an eval, and does not change which version is offered: an admin
+[picks that](/cloud/skills/#offer-a-version).
 
 ## Plugins
 
