@@ -425,7 +425,7 @@ const READING_MIN_CHANGE = 10;
 
 /** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
 type Est = { value: number; ciLow: number; ciHigh: number; ciHighStrict?: number; n: number };
-type Metric = { previous: number | null; new: number | null; change: Est | null };
+type Metric = { previous: number | null; new: number | null; change: Est | null; oneRun?: boolean };
 const minutes = (ms: number | null) => { if (ms == null) return "n/a"; const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
 const signedPct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}%`;
 const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0 ? "0 points" : `${v > 0 ? "+" : "−"}${Math.abs(v)} points`; };
@@ -433,21 +433,22 @@ const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0
 /**
  * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0 (cost, time and steps, read
  * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10 %,
+ * (oneRun, the engine's: with 1 run per task the 95% interval is not enough, so not proven, with the reason),
  * "not proven" below that, "no change seen" at 0; cost and time below 5 tasks "not enough tasks"; never better or worse.
  */
 const strictEffort = (e: Est): Est => (e.ciHighStrict === undefined || e.ciHighStrict < e.ciHigh ? e
   : { ...e, ciLow: Math.min(e.ciLow, 100 * ((1 + e.value / 100) ** 2 / (1 + e.ciHighStrict / 100) - 1)), ciHigh: e.ciHighStrict });
-export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false): string {
+export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false, oneRun = false): string {
   if (!e || typeof e.value !== "number") return "-";
   if (unit === "%" && e.n < MIN_EFFECT_TASKS) return "not enough tasks";
   if (e.ciLow === e.ciHigh && e.value !== 0) return "-";
   const [down, up] = success ? ["drop", "gain"] : ["lower", "higher"];
   const x = unit === "%" ? strictEffort(e) : e;
-  if (x.ciLow > 0) return `proven ${up}`;
-  if (x.ciHigh < 0) return `proven ${down}`;
+  if (!oneRun && x.ciLow > 0) return `proven ${up}`;
+  if (!oneRun && x.ciHigh < 0) return `proven ${down}`;
   const size = unit === "pp" ? e.value * 100 : e.value;
   if (Math.abs(size) < 1e-7) return "no change seen";
-  return Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`;
+  return `${Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`}${oneRun ? `: ${ONE_RUN}` : ""}`;
 }
 
 /** One metric of a skill's row: previous → new and the change; with the interval and its reading on the skill's page. */
@@ -458,7 +459,7 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   const ch = !e ? "" : unit === "pp" ? signedPts(e.value) : signedPct(e.value);
   if (!full) return `${name} ${values}${ch ? ` (${ch})` : ""}`.replace(/ +/g, " ");
   const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
-  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success)}`;
+  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success, m.oneRun === true)}`;
 }
 
 type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, { taskId: string; n: number; c: number }[]> };
@@ -471,7 +472,7 @@ const scoreLines = (s: Scores, full: boolean) => [
 ].filter((x): x is string => !!x);
 
 /** RESULT of a whole-plugin row: the success change read as the web's Scores; fewer than 2 tasks not enough tasks. */
-const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true));
+const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true, s?.success.oneRun === true));
 const usedText = (u: Record<string, unknown> | undefined) => (u ? `used on ${String(u.ownTasks)} of ${String(u.ownTotal)} own tasks${Number(u.otherTasks) ? `, and on ${String(u.otherTasks)} other task${u.otherTasks === 1 ? "" : "s"}` : ""}` : "");
 
 /**

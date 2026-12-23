@@ -272,4 +272,14 @@ test("ruleTestsText: with 1 run per task a rule held back by the stricter limit 
   const scores = { tasks: 2, runs: { previous: 2, new: 2 }, success: m, timePerRun: { previous: 1, new: 1, change: null } };
   const text = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores, ownRules: { rows: [row] } }] } }, "a")!;
   assert.ok(text.includes(line), text.join("\n"));
+  // the skill's rates and the whole plugin's result by the same limit (oneRun, the engine's)
+  const held = { ...scores, success: { ...m, oneRun: true }, rules: { ...m, oneRun: true } };
+  const plugin = { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: held, wholeScores: held }], across: held };
+  const page = pluginSkillText({ versions, plugin }, "a")!.join("\n");
+  assert.equal(page.match(/gain, not proven: 1 run per task needs stronger proof/g)?.length, 2);
+  assert.equal(page.match(/higher, not proven: 1 run per task needs stronger proof/g)?.length, 2);
+  assert.doesNotMatch(page, /proven (gain|higher)/);
+  const all = reportText({ versions, plugin }).join("\n");
+  assert.equal(all.match(/in the whole plugin: gain, not proven: 1 run per task needs stronger proof/g)?.length, 2);
+  assert.doesNotMatch(all, /proven gain/);
 });
