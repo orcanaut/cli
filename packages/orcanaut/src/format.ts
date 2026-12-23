@@ -151,6 +151,8 @@ export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v
 /** The lines `eval --wait` prints for a finished eval. */
 export function evalResult(e: Eval): string[] {
   const out: string[] = [];
+  const headline = obj(obj(e.summary)?.conclusion)?.headline;
+  if (typeof headline === "string") out.push(`Result: ${headline}`);
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
@@ -279,9 +281,46 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
   return out;
 }
 
+/** One of the conclusion's two numbers, or its cost and time, as the engine writes them (report conclusion). */
+type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number; oneRun?: boolean };
+const ONE_RUN = "1 run per task needs stronger proof";
+/** The reading of a number of the conclusion, the words of the eval page. */
+const numberReading = (n: ConclusionNumber) => ({ better: "proven", worse: "proven", "not-worse": "a larger drop than the gate allows is ruled out", "not-proven": n.oneRun ? `not proven: ${ONE_RUN}` : "not proven", "no-change-seen": "no change seen", "not-enough-tasks": "not enough tasks" })[n.reading] ?? "";
+const numberText = (n: ConclusionNumber) => [
+  `${n.previous === null ? "" : `${pct(n.previous)} → `}${pct(n.new)}`,
+  n.change ? `${signedPts(n.change.value)} (95% CI ${signedPts(n.change.ciLow)} to ${signedPts(n.change.ciHigh)})` : "",
+  numberReading(n),
+].filter(Boolean).join(", ");
+
+/**
+ * The report's conclusion (the cloud's; nothing is computed here): whether the new version is better, worse, not worse
+ * or the runs cannot tell, why, then rules followed and Task works, the one that leads first, and cost or time when
+ * proven. It is not the verdict and does not change the exit code. Nothing for a report without one.
+ */
+export function conclusionText(r: Json): string[] {
+  const c = obj(r.conclusion);
+  if (typeof c?.headline !== "string") return [];
+  const out = [`Result: ${c.headline}`, ...(typeof c.why === "string" && c.why ? [`  ${c.why}`] : [])];
+  const x = obj(c.rules), t = obj(c.tasks), num = (y: Json) => y as unknown as ConclusionNumber;
+  const count = (y: unknown, w: string) => `${String(y)} ${w}${y === 1 ? "" : "s"}`;
+  const kinds = x ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
+  const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`} · ${count(x.tasks, "task")}`
+    : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
+  const own = t?.basis === "own-tests";
+  const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every hidden test passed" : "the task's own tests passed, rule tests left out") : "every hidden test passed, rule tests included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
+  out.push(...(c.lead === "tasks" ? [tasks, rules] : [rules, tasks]).filter((y): y is string => !!y));
+  for (const p of (Array.isArray(c.alsoProven) ? c.alsoProven : []).map(obj)) {
+    const e = obj(p?.change) as unknown as Est | undefined;
+    if (!p || !e) continue;
+    const f = (v: unknown) => (typeof v !== "number" ? "n/a" : p.metric === "Time per run" ? minutes(v) : usd(v));
+    out.push(`  ${String(p.metric)}: ${f(p.previous)} → ${f(p.new)}, ${signedPct(e.value)} (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)}), proven`);
+  }
+  return out;
+}
+
 export function reportText(report: unknown): string[] {
   const r = obj(report) ?? {};
-  const out: string[] = [];
+  const out: string[] = conclusionText(r);
   const versions = obj(r.versions);
   if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r));
@@ -298,7 +337,8 @@ export function reportText(report: unknown): string[] {
   if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);
   const success = obj(obj(r.testSuccess)?.byVersion);
   if (success) {
-    out.push("", "Test success");
+    const t = obj(obj(r.conclusion)?.tasks);
+    out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included; the gate reads this)" : "Test success");
     for (const [label, v] of Object.entries(success)) {
       const sr = obj(v)?.successRate as Estimate | undefined;
       out.push(`  ${label}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
@@ -381,25 +421,30 @@ const MIN_RULE_TASKS = 2;
 const READING_MIN_CHANGE = 10;
 
 /** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
-type Est = { value: number; ciLow: number; ciHigh: number; n: number };
+type Est = { value: number; ciLow: number; ciHigh: number; ciHighStrict?: number; n: number };
 type Metric = { previous: number | null; new: number | null; change: Est | null };
 const minutes = (ms: number | null) => { if (ms == null) return "n/a"; const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
 const signedPct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}%`;
 const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0 ? "0 points" : `${v > 0 ? "+" : "−"}${Math.abs(v)} points`; };
 
 /**
- * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0, "…, not proven" from a
- * change of 10 points or 10 %, else "no change"; cost and time below 5 tasks "not enough tasks"; never better or worse.
+ * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0 (cost, time and steps, read
+ * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10 %,
+ * "not proven" below that, "no change seen" at 0; cost and time below 5 tasks "not enough tasks"; never better or worse.
  */
+const strictEffort = (e: Est): Est => (e.ciHighStrict === undefined || e.ciHighStrict < e.ciHigh ? e
+  : { ...e, ciLow: Math.min(e.ciLow, 100 * ((1 + e.value / 100) ** 2 / (1 + e.ciHighStrict / 100) - 1)), ciHigh: e.ciHighStrict });
 export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false): string {
   if (!e || typeof e.value !== "number") return "-";
   if (unit === "%" && e.n < MIN_EFFECT_TASKS) return "not enough tasks";
   if (e.ciLow === e.ciHigh && e.value !== 0) return "-";
   const [down, up] = success ? ["drop", "gain"] : ["lower", "higher"];
-  if (e.ciLow > 0) return `proven ${up}`;
-  if (e.ciHigh < 0) return `proven ${down}`;
+  const x = unit === "%" ? strictEffort(e) : e;
+  if (x.ciLow > 0) return `proven ${up}`;
+  if (x.ciHigh < 0) return `proven ${down}`;
   const size = unit === "pp" ? e.value * 100 : e.value;
-  return Math.abs(size) < READING_MIN_CHANGE ? "no change" : `${size > 0 ? up : down}, not proven`;
+  if (Math.abs(size) < 1e-7) return "no change seen";
+  return Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`;
 }
 
 /** One metric of a skill's row: previous → new and the change; with the interval and its reading on the skill's page. */

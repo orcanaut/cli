@@ -99,7 +99,7 @@ test("a plugin's skills (168): changed first; own step and the whole plugin as s
   assert.ok(at > 0, text.join("\n"));
   assert.equal(text[at + 1], "  kit:beta (changed)");
   assert.match(text[at + 2]!, /^ {4}own step: INCONCLUSIVE · 4 tasks · success rate 75(\.0)?% → 50(\.0)?% \(−25 points\) · /);
-  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no change · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
+  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no change seen · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
   assert.equal(text[at + 4], "  kit:gamma (unchanged)");
   assert.match(text[at + 5]!, /^ {4}in the whole plugin: not enough tasks · 1 task · /, "one task: no reading, whatever the change");
   assert.ok(text.includes("  across skills"));
@@ -126,7 +126,11 @@ test("orcanaut report --skill: own step first, then the whole plugin, each with 
 test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost and time read not enough tasks; never better or worse", () => {
   assert.equal(readingOf(est(-0.3, -0.5, -0.1, 6), "pp", true), "proven drop");
   assert.equal(readingOf(est(0.2, -0.1, 0.5, 6), "pp", true), "gain, not proven");
-  assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "no change");
+  assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "not proven");
+  assert.equal(readingOf(est(0, -0.1, 0.1, 6), "pp", true), "no change seen");
+  // cost and time: the 97.5 % interval (the strict upper bound) must leave out 0 too
+  assert.equal(readingOf({ ...est(20, 1, 43, 6), ciHighStrict: 48 }, "%"), "higher, not proven");
+  assert.equal(readingOf({ ...est(20, 10, 31, 6), ciHighStrict: 33 }, "%"), "proven higher");
   assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "not enough tasks");
   assert.equal(readingOf(est(-40, -60, -20, 5), "%"), "proven lower");
   assert.equal(readingOf(null, "%"), "-");
@@ -229,4 +233,31 @@ test("a rate beside its change: the means the change is the difference of, so ne
   const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
   assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
   assert.equal(pairedSides(r, null, share), null);
+});
+
+test("report text: the result first, then the number that leads, Task works, and cost when proven; none in an older report", () => {
+  const change = (value: number, ciLow: number, ciHigh: number) => ({ value, ciLow, ciHigh, n: 24 });
+  const rules = { previous: 0.61, new: 0.93, change: change(0.32, 0.08, 0.52), reading: "better", tasks: 24, checked: 6, total: 9, same: 4, changed: 1, new_: 1 };
+  const tasks = { previous: 0.54, new: 0.54, change: change(0, -0.26, 0.26), reading: "no-change-seen", tasks: 24, basis: "own-tests" };
+  const base = { versions: { compared: "v3 (new) vs v2 (previous)" }, verdict: { decision: { verdict: "inconclusive", reasons: [] } }, testSuccess: { byVersion: { v3: { successRate: { value: 0.53 } } } } };
+  const conclusion = { kind: "better-rules", word: "Better", headline: "v3 is better at following the rules", why: "Rules followed rose by 32 points, proven on 24 tasks.", tone: "good", lead: "rules", rules, tasks,
+    alsoProven: [{ metric: "Cost per run", previous: 0.07, new: 0.1, change: change(42, 37, 47), reading: "worse" }] };
+  const text = reportText({ ...base, conclusion });
+  assert.deepEqual(text.slice(0, 6), [
+    "Result: v3 is better at following the rules",
+    "  Rules followed rose by 32 points, proven on 24 tasks.",
+    "  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points), proven · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
+    "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks",
+    "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%), proven",
+    "Compared: v3 (new) vs v2 (previous)"]);
+  assert.ok(text.includes("Test success (every hidden test, rule tests included; the gate reads this)"));
+  // no rules: Task works leads; 1 run per task says why it is not proven; the full rate under its own name
+  const lone = reportText({ ...base, conclusion: { ...conclusion, lead: "tasks", rules: undefined, alsoProven: undefined, noRules: "This eval has no rule results, so task success rate leads here.",
+    tasks: { ...tasks, basis: "all-tests", new: 0.9, change: change(0.36, 0.02, 0.6), reading: "not-proven", oneRun: true } } });
+  assert.match(lone[2]!, /^  Task success rate: 54% → 90%, .* not proven: 1 run per task needs stronger proof · every hidden test passed, rule tests included/);
+  assert.equal(lone[3], "  Rules followed: not checked. This eval has no rule results, so task success rate leads here.");
+  assert.equal(reportText(base)[0], "Compared: v3 (new) vs v2 (previous)");
+  // eval --wait has the summary only
+  const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
+  assert.deepEqual(evalResult(e).slice(0, 2).map((x) => x.slice(0, 21)), ["Result: v3 is worse", "Verdict: INCONCLUSIVE"]);
 });
