@@ -1,5 +1,15 @@
 # @orcanaut/cli
 
+## 0.11.0
+
+### Minor Changes
+
+- 5c67aa3: `orcanaut push --preview` pushes a skill or plugin as a preview for a pull request: it never becomes a version. In a GitHub Actions `pull_request` job it takes the pull request's number and head commit from the job. `orcanaut eval <skill> --version <label>` evaluates a preview against the latest version, and `orcanaut report <skill> <label>` shows its report. A plain `push` in a `pull_request` job warns that it makes a version, and a push whose content was evaluated as a preview shows that result and whether it holds for the new version.
+- 269a847: `orcanaut report` and a finished `orcanaut eval --wait` start with the result: is the new version better, worse, not worse, or can the runs not tell, and why. The report then shows the two numbers it rests on, rules followed and Task works (the runs where the task's own tests passed, rule tests left out), and cost and time per run when their change is proven. `orcanaut status` has a RESULT column. The verdict and the exit codes do not change.
+  
+  A plugin skill's readings say "no change seen" for a change of 0 and "not proven" for a small one instead of "no change", and cost and time read proven only when their 97.5 % interval leaves out 0.
+- 6b813f3: `orcanaut push` and `orcanaut push --preview` warn about likely secrets with the file and line, and `orcanaut skill list` shows the version of each skill that is offered.
+
 ## 0.10.1
 
 ### Patch Changes
