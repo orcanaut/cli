@@ -57,6 +57,10 @@ fixtures/large/
 `SKILL.md` at the top is always uploaded. Symbolic links and special files are refused. A version
 is at most 10 MB compressed and 50 MB unpacked.
 
+Orcanaut looks for likely secrets in the uploaded files: private keys, and keys of AWS, GitHub, GitLab, Anthropic,
+OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Push warns with the file and line, never the
+value, and such a version cannot be offered. Passwords and other formats are not found.
+
 ## Your data in Orcanaut
 
 Skill versions, task packs, eval results and reports are stored in Orcanaut Cloud for your

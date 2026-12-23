@@ -8,7 +8,7 @@ import { EXIT, ExitError } from "../errors.js";
 import { table } from "../format.js";
 import { MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
-import type { PreviewPushResult, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 export interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
 
@@ -23,6 +23,15 @@ function contentsLines(c: SkillContents): string[] {
   if (c.mcpServers.length) lines.push(`MCP servers (${c.mcpServers.length}): ${names(c.mcpServers)}`);
   if (c.other.length) lines.push(`Other parts: ${names(c.other)}`);
   return lines;
+}
+
+/** Likely secrets the API found: where and what kind; the value is never sent back. */
+function secretLines(found: SecretFinding[] | null | undefined, preview = false): string[] {
+  if (!found?.length) return [];
+  return [
+    ...found.map((f) => `warning: likely a secret (${f.kind.replaceAll("_", " ")}) in ${f.path}${f.line ? `:${f.line}` : ""}`),
+    `Every member of the organization can read this ${preview ? "preview" : "version, and it cannot be offered"}. Replace the key where it was issued, remove it from the skill and push again.`,
+  ];
 }
 
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
@@ -47,9 +56,9 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null }>("POST", `${base}/versions/precheck`,
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null; secrets?: SecretFinding[] | null }>("POST", `${base}/versions/precheck`,
       { body: { sha256: s.sha256, kind } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents };
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents, secrets: pre.secrets };
   }
   if (!result) {
     const gz = gzipOf(s);
@@ -80,6 +89,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
     }
   }
 
+  for (const l of secretLines(result.secrets)) ctx.info(l);
   if (o.json) return ctx.json({ ...result, skill, ignored: s.ignored });
   const v = result.version;
   const what = kind === "plugin" ? "plugin " : "";
@@ -124,6 +134,7 @@ async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: P
       ...(o.project ? { "x-assign-project": o.project } : {}),
     },
   });
+  for (const l of secretLines(result.secrets, true)) ctx.info(l);
   if (o.json) return ctx.json({ ...result, ignored: s.ignored });
   const p = result.preview;
   const where = [p.pullRequest ? `pull request #${p.pullRequest}` : "", p.commit ? `commit ${p.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ");
@@ -168,7 +179,7 @@ export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean 
   const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder> --kind skill");
-  ctx.out(table(["NAME", "LATEST", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.project ?? "-"])));
+  ctx.out(table(["NAME", "LATEST", "OFFERED", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.offer ? `v${s.offer.version}` : "-", s.project ?? "-"])));
 }
 
 export interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }
