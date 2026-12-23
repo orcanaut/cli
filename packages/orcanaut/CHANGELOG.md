@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.12.2
+
+### Patch Changes
+
+- a391831: `orcanaut report --eval <id> --skill <name>` names the versions as the eval page does: `v3` and `preview` (or `without skill`), not the report's arm labels (`previous`, the plugin's name).
+
 ## 0.12.1
 
 ### Patch Changes
