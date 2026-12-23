@@ -64,7 +64,36 @@ export interface SkillContents {
   mcpServers: string[];
   other: string[];
 }
-export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null }
+export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null }
+
+/** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
+export interface PreviewResult {
+  label: string;
+  evalId: string;
+  verdict: string | null;
+  /** the version the preview was compared with (null: none) */
+  baseline: number | null;
+  settingsVersion: number;
+  finishedAt: string | null;
+  pullRequest: number | null;
+  commit: string | null;
+  applies: boolean;
+  /** why not: compared with another version than this version's parent, or run on another project */
+  differs: "baseline" | "project" | null;
+}
+
+/** A preview: content pushed from a pull request that never takes a version number. */
+export interface Preview {
+  skill: string;
+  label: string;
+  sha256: string;
+  pullRequest: number | null;
+  commit: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  deletesAfter: string;
+}
+export interface PreviewPushResult { status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null }
 
 /** paused: its LLM budget ran out mid-run; the finished runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
@@ -108,7 +137,8 @@ export interface Eval {
   id: string;
   project: string;
   skill: string;
-  candidate: { version: number; sha256?: string };
+  /** version null: a preview, named by its label */
+  candidate: { version: number | null; sha256?: string; preview?: string | null; pullRequest?: number | null; commit?: string | null };
   baseline: { kind: "version"; version: number } | { kind: "none" };
   commit?: string;
   status: EvalStatus;
