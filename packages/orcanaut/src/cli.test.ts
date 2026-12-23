@@ -442,10 +442,11 @@ test("push: likely secrets are named with file and line, on a new and on an unch
 }));
 
 test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
-  let tar = "";
+  let tar = "", leftOut = "";
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
       tar = gunzipSync(r.body).toString("latin1");
+      leftOut = String(r.headers["x-left-out"]);
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
     .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
@@ -460,6 +461,8 @@ test("push: .env, .git and node_modules are not uploaded and the CLI says what i
   assert.match(tar, /scripts\/run\.sh/);
   assert.doesNotMatch(tar, /supersecret|\.env|\.git\/|node_modules|notes\.tmp/);
   assert.match(r.err, /Left out .*: \.env, \.git\/, node_modules\/, notes\.tmp/);
+  // the names go to the API, dependencies first
+  assert.deepEqual(JSON.parse(decodeURIComponent(leftOut)), { count: 4, paths: ["node_modules/", ".env", ".git/", "notes.tmp"] });
 }));
 
 test("push: unchanged content uploads nothing; --project goes in X-Assign-Project", () => withApi(async (api) => {

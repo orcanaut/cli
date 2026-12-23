@@ -54,6 +54,9 @@ fixtures/large/
 !keep.log
 ```
 
+The names of what was left out go to Orcanaut with the upload (at most 50, never the content), because nobody can check
+a file that was not uploaded.
+
 `SKILL.md` at the top is always uploaded. Symbolic links and special files are refused. A version
 is at most 10 MB compressed and 50 MB unpacked.
 

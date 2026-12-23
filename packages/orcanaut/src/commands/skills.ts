@@ -6,7 +6,7 @@ import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table } from "../format.js";
-import { MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
+import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import type { PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
@@ -61,7 +61,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
     if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents, secrets: pre.secrets };
   }
   if (!result) {
-    const gz = gzipOf(s);
+    const gz = gzipOf(s), leftOut = leftOutHeader(s.ignored);
     result = await api.request<PushResult>("POST", `${base}/versions`, {
       raw: gz,
       retry: true, // safe: the server replays the stored response for the same Idempotency-Key
@@ -71,6 +71,7 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
         "x-content-sha256": s.sha256,
         "x-source": "cli-push",
         "x-kind": kind,
+        ...(leftOut ? { "x-left-out": leftOut } : {}),
         ...(o.project ? { "x-assign-project": o.project } : {}),
       },
     });
@@ -116,7 +117,7 @@ function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
  * and head commit go with it; the same content in the same pull request is the same preview.
  */
 async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: Parameters<typeof tarGz>[0]; ignored: string[] }, kind: UploadKind, base: string, o: PushOptions) {
-  const pr = pullRequestOf(ctx.deps.env);
+  const pr = pullRequestOf(ctx.deps.env), leftOut = leftOutHeader(s.ignored);
   // outside a pull request, the commit a GitHub job runs on (a push or a manual run), if any
   const sha = ctx.deps.env.GITHUB_SHA ?? "";
   const commit = pr ? pr.commit : /^[0-9a-f]{40}$/i.test(sha) ? sha.toLowerCase() : null;
@@ -129,6 +130,7 @@ async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: P
       "x-content-sha256": s.sha256,
       "x-source": "cli-push",
       "x-kind": kind,
+      ...(leftOut ? { "x-left-out": leftOut } : {}),
       ...(pr ? { "x-pull-request": String(pr.number) } : {}),
       ...(commit ? { "x-commit": commit } : {}),
       ...(o.project ? { "x-assign-project": o.project } : {}),
