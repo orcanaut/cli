@@ -103,6 +103,7 @@ export interface EvalSummary {
   runs?: number;
   [k: string]: unknown;
 }
+export interface SkillStart { mode: "explicit" | "natural"; reason?: string }
 export interface Eval {
   id: string;
   project: string;
@@ -127,6 +128,11 @@ export interface Eval {
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;
   budgetUsd?: number;
+  /**
+   * How the runs reach the skill: explicit (told to use it by name) or natural (the agent chooses), with the reason
+   * when it is not the default; null or absent for an eval from before it was recorded (natural).
+   */
+  skillStart?: SkillStart | null;
   /** the agent both versions run: claude-code (Claude models) or codex (OpenAI models), and its model */
   harness?: string;
   model?: string | null;

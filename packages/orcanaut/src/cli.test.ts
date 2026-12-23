@@ -1196,3 +1196,24 @@ test("terminalSafe strips CSI, OSC and C0/C1 controls but keeps newline and tab"
   assert.equal(terminalSafe("tab\there\nnext"), "tab\there\nnext");
   assert.equal(terminalSafe("ünïcödé — ok"), "ünïcödé — ok");
 });
+
+test("eval --skill-start sends the mode; the dry run says how the runs reach the skill; a wrong value is a config error", () => withApi(async (api) => {
+  const bodies: Record<string, unknown>[] = [];
+  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+    const body = r.json as Record<string, unknown>;
+    bodies.push(body);
+    const skillStart = body.skillStart === "natural" ? { mode: "natural", reason: "Chosen at the start of this eval." } : { mode: "explicit" };
+    return { status: 202, json: { ...EVAL, id: "", estimateUsd: 3.6, budgetUsd: 5, estimate, skillStart } };
+  });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^Skill start: every run of a version with the skill is told to use it\. This eval does not measure whether the agent would find the skill by itself\.$/m);
+  const n = await runCli(["eval", "db-migrations", "--dry-run", "--skill-start", "natural"], { api, configDir: dir });
+  assert.match(n.out, /^Skill start: the agent chooses the skills itself\. Chosen at the start of this eval\.$/m);
+  assert.deepEqual(bodies, [{ dryRun: true }, { dryRun: true, skillStart: "natural" }]);
+  const bad = await runCli(["eval", "db-migrations", "--skill-start", "forced"], { api, configDir: dir });
+  assert.equal(bad.code, 3);
+  assert.match(bad.err, /--skill-start: explicit .* or natural/);
+}));

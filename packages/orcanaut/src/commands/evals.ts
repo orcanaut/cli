@@ -30,7 +30,7 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-export interface EvalOptions { version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+export interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues a paused one. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -100,6 +100,10 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
   if (o.dryRun) body.dryRun = true;
   // both versions run every task: none of the previous version's runs is taken from earlier evals
   if (o.fresh) body.reuse = false;
+  if (o.skillStart) {
+    if (o.skillStart !== "explicit" && o.skillStart !== "natural") throw new ExitError(EXIT.config, "--skill-start: explicit (every run is told to use the skill) or natural (the agent chooses)");
+    body.skillStart = o.skillStart;
+  }
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const api = ctx.api();
   const e = await api.request<Eval>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, {

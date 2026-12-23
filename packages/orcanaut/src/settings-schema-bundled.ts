@@ -44,6 +44,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "type": "integer",
       "minimum": 1
     },
+    "skillStart": {
+      "title": "Skill start",
+      "description": "explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural.",
+      "type": "string",
+      "enum": [
+        "explicit",
+        "natural"
+      ]
+    },
     "gate": {
       "title": "Gate",
       "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 5}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 5 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
