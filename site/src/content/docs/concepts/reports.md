@@ -77,7 +77,7 @@ there, it shows **Task success rate**, rule tests included, instead of task work
 The interval shown is the 95 % confidence interval. A change is proven when that interval leaves out 0, with two
 stricter cases, so that two identical versions rarely look different:
 
-- With **1 run per task** rules followed and task works need the 99.5 % interval to leave out 0. Otherwise they read
+- With **1 run per task** rules followed, task works and each rule of the **Rules** table need the 99.5 % interval to leave out 0. Otherwise they read
   *not proven: 1 run per task needs stronger proof*. Run the eval again with 3 runs per task.
 - **Cost, time and steps** are read side by side, so each needs its 97.5 % interval to leave out 0, on at least 5 tasks.
 

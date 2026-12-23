@@ -215,6 +215,8 @@ export function reusedText(r: Json): string[] {
  * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
  */
 const RULE_RESULT: Record<string, string> = { better: "better", worse: "worse", "no-difference": "no difference shown", "not-enough-tasks": "not enough tasks", "not-checked": "not checked by this eval" };
+/** Why a change whose 95% interval leaves out 0 is not proven (the engine's ONE_RUN_REASON): a rule, or a number of the conclusion. */
+const ONE_RUN = "1 run per task needs stronger proof";
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]" };
 const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
 
@@ -277,7 +279,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${l} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
-    out.push(`      ${[...parts, RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    out.push(`      ${[...parts, x.oneRun === true ? `not proven: ${ONE_RUN}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
   return out;
@@ -285,7 +287,6 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string): strin
 
 /** One of the conclusion's two numbers, or its cost and time, as the engine writes them (report conclusion). */
 type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number; oneRun?: boolean };
-const ONE_RUN = "1 run per task needs stronger proof";
 /** The reading of a number of the conclusion, the words of the eval page. */
 const numberReading = (n: ConclusionNumber) => ({ better: "proven", worse: "proven", "not-worse": "a larger drop than the gate allows is ruled out", "not-proven": n.oneRun ? `not proven: ${ONE_RUN}` : "not proven", "no-change-seen": "no change seen", "not-enough-tasks": "not enough tasks" })[n.reading] ?? "";
 const numberText = (n: ConclusionNumber) => [

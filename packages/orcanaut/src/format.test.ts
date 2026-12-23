@@ -261,3 +261,15 @@ test("report text: the result first, then the number that leads, Task works, and
   const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
   assert.deepEqual(evalResult(e).slice(0, 2).map((x) => x.slice(0, 21)), ["Result: v3 is worse", "Verdict: INCONCLUSIVE"]);
 });
+
+test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {
+  const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 2, followed: 2, rate: 1 }, v1: { runs: 2, followed: 0, rate: 0 } },
+    difference: { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, result: "no-difference", oneRun: true };
+  const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
+  const line = "      2 tasks · v1 0% (2 runs) · v2 100% (2 runs) · +100 points [5, 100] · not proven: 1 run per task needs stronger proof";
+  assert.ok(ruleTestsText({ versions, ruleTests: { rows: [row] } }).includes(line));
+  const e = { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, m = { previous: 0, new: 1, change: e };
+  const scores = { tasks: 2, runs: { previous: 2, new: 2 }, success: m, timePerRun: { previous: 1, new: 1, change: null } };
+  const text = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores, ownRules: { rows: [row] } }] } }, "a")!;
+  assert.ok(text.includes(line), text.join("\n"));
+});
