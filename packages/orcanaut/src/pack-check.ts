@@ -106,7 +106,7 @@ export const passed = (code: number, junit: string | null): boolean => code === 
 export function ruleBrokenProblem(rule: { id: string; tests?: string[] }, code: number, junit: string | null, log: string, howTo = REPORT_HOW_TO): string | null {
   const file = `${RULE_BROKEN_DIR}/${rule.id}.patch`;
   if (code === 124) return `rule ${rule.id}: the tests with ${file} timed out, see ${log}`;
-  if (junit === null) return `rule ${rule.id}: the test command wrote no test report to /logs/verifier (JUnit junit.xml or TRX *.trx), which check V4 needs to tell the rule's tests from the others: ${howTo}; see ${log}`;
+  if (junit === null) return `rule ${rule.id}: the test command wrote no test report to /logs/verifier (JUnit junit.xml or TRX *.trx), which the check needs to tell the rule's tests from the others: ${howTo}; see ${log}`;
   const marks = ruleTestMarks(rule).map((m) => m.toLowerCase());
   const cases = reportCases(junit);
   const mine = cases.filter((c) => c.ran && marks.some((m) => c.name.toLowerCase().includes(m)));
@@ -236,7 +236,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       if (!withSol.ok) { done("failed", `the test suite fails with the reference solution, see ${join(logs, "with.log")}`); continue; }
       // check V4: per rule, a clean copy of the commit with the hidden tests and the rule-broken answer in place of the solution
       const rules = taskRules(spec);
-      if (!rules.length) { done("failed", "the task checks no rule: list the skill's rules it checks in task.yaml (rules), each with rule-broken/<id>.patch (check V4)"); continue; }
+      if (!rules.length) { done("failed", "the task checks no rule: list the skill's rules it checks in task.yaml (rules), each with rule-broken/<id>.patch"); continue; }
       const v0 = Date.now();
       let problem: string | null = null;
       for (const rule of rules) {

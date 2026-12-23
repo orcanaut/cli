@@ -352,6 +352,10 @@ writes. [`pack push`](#orcanaut-pack-push-dir) stores the version's rule list an
 that leaves a base rule out, counts it twice or reuses an id. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
+Before anything is written the command checks what every task would fail on. It exits 3 when the commit
+you are on has no `AGENTS.md` or `CLAUDE.md` at the top, and it warns when that commit is on no remote
+branch or when the test command seems to write no test report (for example `npm test`).
+
 The document then tells the agent to build every task in a temporary git worktree (your working
 tree is never touched), to run [`pack validate --json`](#orcanaut-pack-validate-dir) and fix what
 it reports, and to upload the pack with [`pack push`](#orcanaut-pack-push-dir). The agent runs
@@ -368,7 +372,7 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
-| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, document }` |
+| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
 
 ### `orcanaut pack pull <skill>`
 

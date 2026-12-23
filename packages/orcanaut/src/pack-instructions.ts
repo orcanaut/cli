@@ -14,7 +14,9 @@ import { versionParam } from "./args.js";
 import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
 import { originRepo } from "./git.js";
+import { repoProblems, repoUsesMtp } from "./pack-check.js";
 import { BOUNDARY_PART, PACK_FILE, PACK_FORMAT_VERSION } from "./pack-format.js";
+import { reportPlan } from "./test-report.js";
 import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion, VersionRules } from "./types.js";
 
 /** What GET /v1/generation-instructions answers (the fields the CLI reads). */
@@ -141,6 +143,9 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   if (!slug) throw new ExitError(EXIT.config, `${root} has no GitHub remote (origin): the pack names the project's repository`);
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (!/^[0-9a-f]{40}$/.test(head)) throw new ExitError(EXIT.config, `${root} has no commit yet`);
+  // what every task would fail on, said now and not after the agent has written them
+  const { errors, warnings } = repoProblems(root, [head]);
+  if (errors.length) throw new ExitError(EXIT.config, errors.join("\n"));
   let target = o.target === undefined ? undefined : Number(o.target);
   if (target !== undefined && (!Number.isInteger(target) || target < 1 || target > 100)) throw new ExitError(EXIT.config, "--target: 1 to 100 tasks");
 
@@ -166,6 +171,10 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
     if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
     say(`Project ${project} (settings v${s.version}): tests ${test}${install ? `; install: ${install}` : ""}; ${target} task(s)`);
   }
+
+  const plan = reportPlan(test, { dotnetMtp: /\bdotnet\b/.test(test) && repoUsesMtp(root, head) });
+  if (plan.kind === "none") warnings.push(`${test} may write no test report, and without one no task passes the check: ${plan.why}; to fix: ${plan.howTo}`);
+  for (const w of warnings) say(`warning: ${w}`);
 
   const instructions = await api.request<GenerationInstructions>("GET", "/v1/generation-instructions");
   const doc = instructions.prompts.agent;
@@ -209,7 +218,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
     repo: slug, head, install: install ?? "none", test: test!, target: String(target), packDir,
   });
   say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}); pack.yaml written to ${packDir}. Give the text below to your coding agent; it runs on your machine and subscription: no credits`);
-  if (o.json) return ctx.json({ skill: name, kind, version: version.version, packDir, skillDir, commit: head, target, instructions: { version: instructions.version, sha256: instructions.sha256 }, document: text });
+  if (o.json) return ctx.json({ skill: name, kind, version: version.version, packDir, skillDir, commit: head, target, instructions: { version: instructions.version, sha256: instructions.sha256 }, warnings, document: text });
   ctx.out(text.replace(/\n$/, ""));
 }
 
