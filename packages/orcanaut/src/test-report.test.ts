@@ -125,3 +125,19 @@ test("a run passes only when a test ran: skipped cases (a filter that matched no
   assert.equal(reportPassed(1, null), false);
   assert.equal(reportPassed(0, null), true);
 });
+
+test("a JUnit attribute may hold \">\": node --test writes the failure message into a failure attribute with \">\" unescaped", () => {
+  const xml = `<testsuites><testsuite name="t">
+\t<testcase name="ok one" classname="test"/>
+\t<testcase name="Convention_R1_ hides the value" classname="test" failure="Input: &quot;error: option '--token &lt;value>' argument 's3' is invalid&quot;">
+\t\t<failure type="testCodeFailure" message="option '--token &lt;value>' argument"/>
+\t</testcase>
+\t<testcase name="ok two" classname="test"/>
+</testsuite></testsuites>`;
+  assert.deepEqual(reportCases(xml), [
+    { name: "test > ok one", failed: false, ran: true },
+    { name: "test > Convention_R1_ hides the value", failed: true, ran: true },
+    { name: "test > ok two", failed: false, ran: true },
+  ]);
+  assert.equal(reportPassed(1, xml), false);
+});
