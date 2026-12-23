@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx @orcanaut/cli push ./skills/db-migrations --project shop
+      - run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
       - run: npx @orcanaut/cli eval db-migrations --wait
       - if: always()
         run: npx @orcanaut/cli report db-migrations

@@ -23,7 +23,7 @@ Or run it without installing; `npx` downloads the package on first use:
 
 ```sh
 npx @orcanaut/cli --help
-npx @orcanaut/cli push ./skills/db-migrations
+npx @orcanaut/cli push ./skills/db-migrations --kind skill
 ```
 
 pnpm, Yarn and Bun work too: `pnpm add -g @orcanaut/cli`, `yarn global add @orcanaut/cli`,
