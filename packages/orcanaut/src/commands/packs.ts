@@ -6,7 +6,7 @@ import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { ProjectCommands } from "../config.js";
 import type { Ctx } from "../context.js";
-import { ApiError, EXIT } from "../errors.js";
+import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
@@ -14,8 +14,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { ExitError } from "../errors.js";
-import { checkLocalPack, checkTasks, packTarball, repoProblems, type TaskOutcome } from "../pack-check.js";
+import { checkLocalPack, checkTasks, packTarball, repoProblems, type LocalPack, type CheckOptions, type TaskOutcome } from "../pack-check.js";
 import { PACK_LAYOUT, PACK_SCHEMA } from "../pack-format.js";
 
 const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
@@ -176,6 +175,103 @@ async function acceptCommands(ctx: Ctx, key: string, project: string, commands: 
   ctx.store.saveSettings({ ...settings, acceptedCommands: { ...settings.acceptedCommands, [key]: { ...before, ...commands } } });
 }
 
+type SelectedTask = { part: LocalPack["parts"][number]; id: string; key: string; commit: string };
+type Say = (line: string) => void;
+
+/** A short id selects every matching plugin part, a prefixed key only that part. */
+function selectTasks(pack: LocalPack, only: string[] = []) {
+  const all: SelectedTask[] = pack.parts.flatMap((part) => part.check.tasks.map((id) => ({
+    part, id, key: `${part.prefix}${id}`, commit: String(part.check.specs[id]?.baseCommit),
+  })));
+  if (!only.length) return { chosen: all, total: all.length };
+  const names = new Set(all.flatMap((task) => [task.key, task.id]));
+  const unknown = only.filter((name) => !names.has(name));
+  if (unknown.length) {
+    const error = `--task ${unknown.join(", ")}: not in this pack; it has ${all.map((t) => t.key).join(", ") || "no tasks"}`;
+    return { error };
+  }
+  const requested = new Set(only);
+  const chosen = all.filter((task) => requested.has(task.key) || requested.has(task.id));
+  return { chosen, total: all.length };
+}
+
+async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask[], repo: string, say: Say) {
+  const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
+  const tasks = chosen.map(({ key, part, id, commit }) => ({
+    key, commit, instruction: readFileSync(join(part.dir, id, "instruction.md"), "utf8"),
+  }));
+  const rules = await rulesCheck(ctx, pack.manifest!, tasks, isRepo ? repo : null);
+  if (rules.status === "invalid") return rules;
+  if (rules.status === "skipped") ctx.info(`warning: the rules check was skipped (${rules.reason}); Orcanaut runs it on push`);
+  else {
+    const n = Object.keys(rules.leaks).length;
+    say(`Rules check: ${plural(chosen.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
+    for (const [key, hits] of Object.entries(rules.warnings)) {
+      ctx.info(`warning: ${key}: the instruction uses ${hits.map((h) => h.text).join(", ")} from the ${pack.kind}'s example code; fine when the task asks to build it, not when it hands the agent a rule`);
+    }
+  }
+  return rules;
+}
+
+/** Only commands supplied by the project need confirmation. */
+async function validationCommands(ctx: Ctx, manifest: Record<string, unknown>, o: ValidateOptions, say: Say) {
+  let test = o.testCommand, install = o.installCommand;
+  if (!test) {
+    const org = await ctx.org();
+    const project = o.project ?? (await ctx.projectOfRepo(org, String(manifest.repo)));
+    if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
+    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
+    test = s.tests?.command;
+    const fetched: ProjectCommands = { ...(test ? { test } : {}), ...(!install && s.tests?.install ? { install: s.tests.install } : {}) };
+    install ??= s.tests?.install;
+    if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
+    say(`Test command of project ${project} (settings v${s.version}): ${shown(test)}${install ? `; install: ${shown(install)}` : ""}`);
+    if (!o.acceptCommands) await acceptCommands(ctx, `${ctx.apiUrl}/${org}/${project}`, project, fetched);
+  }
+  return { test, ...(install ? { install } : {}) };
+}
+
+async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
+  const { say, repo, logDir } = options;
+  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
+    + "and with each rule-broken answer one of that rule's tests must fail and every other pass");
+  const results: TaskOutcome[] = [];
+  const byPart = new Map<SelectedTask["part"], string[]>();
+  for (const { part, id } of chosen) {
+    const ids = byPart.get(part);
+    if (ids) ids.push(id);
+    else byPart.set(part, [id]);
+  }
+  for (const [p, ids] of byPart) {
+    if (p.part) say(`Part ${p.part} (${p.prefix}):`);
+    const r = await checkTasks(p.dir, p.check, { ...options, logDir: p.part ? join(logDir, p.part) : logDir, only: ids });
+    results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
+  }
+  return results;
+}
+
+function applyLeaks(results: TaskOutcome[], leaks: RulesCheckResult["leaks"], say: Say) {
+  for (const task of results) {
+    const hits = leaks[task.id];
+    if (!hits) continue;
+    const reason = leakReason(hits);
+    task.status = "failed";
+    task.reason = task.reason ? `${task.reason}; ${reason}` : reason;
+    say(`FAIL  ${task.id}  ${reason}`);
+  }
+}
+
+function ruleTimings(results: TaskOutcome[]) {
+  const checks = results.flatMap((task) => task.ruleBroken ? [task.ruleBroken] : []);
+  const seconds = (items: { seconds: number }[]) => Number(items.reduce((sum, item) => sum + item.seconds, 0).toFixed(1));
+  return {
+    tasks: checks.length,
+    rules: checks.reduce((sum, check) => sum + check.rules.length, 0),
+    seconds: seconds(checks),
+    totalSeconds: seconds(results),
+  };
+}
+
 /**
  * Checks a pack folder: the format first (exit 3 with every problem); then every instruction against the skill's rules
  * (the rule-text match, through the API, unless --no-rules-check); then, unless --no-run, every task in a temporary
@@ -193,92 +289,49 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     return EXIT.config;
   }
   const manifest = pack.manifest!;
-  const all = pack.parts.flatMap((p) => p.check.tasks.map((id) => ({ part: p, id, key: `${p.prefix}${id}` })));
-  const only = o.task?.length ? o.task : undefined;
-  const chosen = all.filter((t) => !only || only.includes(t.key) || only.includes(t.id));
-  // a mistyped task must not pass as checked
-  const unknown = only?.filter((x) => !all.some((t) => t.key === x || t.id === x)) ?? [];
-  if (unknown.length) {
-    const error = `--task ${unknown.join(", ")}: not in this pack; it has ${all.map((t) => t.key).join(", ") || "no tasks"}`;
+  const selection = selectTasks(pack, o.task);
+  if (selection.error !== undefined) {
+    const { error } = selection;
     if (!o.json) throw new ExitError(EXIT.config, error);
     ctx.json({ ok: false, errors: [error], tasks: [] });
     return EXIT.config;
   }
-  say(`Format: ok (formatVersion ${String(manifest.formatVersion)}, ${pack.kind} ${String(manifest.skill)}, ${pack.kind === "plugin" ? `${plural(pack.parts.length, "part")}, ` : ""}${plural(all.length, "task")})`);
+  const { chosen, total } = selection;
+  say(`Format: ok (formatVersion ${String(manifest.formatVersion)}, ${pack.kind} ${String(manifest.skill)}, ${pack.kind === "plugin" ? `${plural(pack.parts.length, "part")}, ` : ""}${plural(total, "task")})`);
   const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
-  const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
-
-  // the rule-text match: no tokens, no credits
-  let rules: RulesCheckResult = { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} };
-  if (o.rulesCheck !== false) {
-    rules = await rulesCheck(ctx, manifest, chosen.map((t) => ({
-      key: t.key, instruction: readFileSync(join(t.part.dir, t.id, "instruction.md"), "utf8"), commit: String(t.part.check.specs[t.id]?.baseCommit),
-    })), isRepo ? repo : null);
-    if (rules.status === "invalid") {
-      if (o.json) ctx.json({ ok: false, errors: [rules.reason], tasks: [], rulesCheck: rules });
-      else ctx.info(`Rules check failed: ${rules.reason}`);
-      return EXIT.config;
-    }
-    if (rules.status === "skipped") ctx.info(`warning: the rules check was skipped (${rules.reason}); Orcanaut runs it on push`);
-    else {
-      const n = Object.keys(rules.leaks).length;
-      say(`Rules check: ${plural(chosen.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
-      for (const [key, hits] of Object.entries(rules.warnings)) {
-        ctx.info(`warning: ${key}: the instruction uses ${hits.map((h) => h.text).join(", ")} from the ${pack.kind}'s example code; fine when the task asks to build it, not when it hands the agent a rule`);
-      }
-    }
+  const rules: RulesCheckResult = o.rulesCheck === false
+    ? { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} }
+    : await checkInstructions(ctx, pack, chosen, repo, say);
+  if (rules.status === "invalid") {
+    if (o.json) ctx.json({ ok: false, errors: [rules.reason], tasks: [], rulesCheck: rules });
+    else ctx.info(`Rules check failed: ${rules.reason}`);
+    return EXIT.config;
   }
-  const leaked = (key: string) => rules.leaks[key];
   const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings };
 
   if (o.run === false) {
-    const failed = chosen.filter((t) => leaked(t.key)).map((t) => ({ id: t.key, status: "failed" as const, reason: leakReason(leaked(t.key)!), seconds: 0, logs: "" }));
+    const failed = chosen.flatMap(({ key }) => {
+      const hits = rules.leaks[key];
+      return hits ? [{ id: key, status: "failed", reason: leakReason(hits), seconds: 0, logs: "" }] : [];
+    });
     for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
     if (o.json) ctx.json({ ok: failed.length === 0, errors: [], tasks: failed, rulesCheck: rulesJson });
     return failed.length ? EXIT.fail : EXIT.ok;
   }
-  const commits = chosen.map((t) => String(t.part.check.specs[t.id]?.baseCommit));
-  const rp = repoProblems(repo, commits);
+  const rp = repoProblems(repo, chosen.map((t) => t.commit));
   for (const w of rp.warnings) ctx.info(`warning: ${w}`);
   if (rp.errors.length) {
     if (o.json) ctx.json({ ok: false, errors: rp.errors, tasks: [] });
     else ctx.out(rp.errors.map((e) => `  ${e}`).join("\n"));
     return EXIT.config;
   }
-  let test = o.testCommand, install = o.installCommand;
-  if (!test) {
-    const org = await ctx.org();
-    const project = o.project ?? (await ctx.projectOfRepo(org, String(manifest.repo)));
-    if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
-    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
-    test = s.tests?.command;
-    const fetched: ProjectCommands = { ...(test ? { test } : {}), ...(!install && s.tests?.install ? { install: s.tests.install } : {}) };
-    install ??= s.tests?.install;
-    if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
-    say(`Test command of project ${project} (settings v${s.version}): ${shown(test)}${install ? `; install: ${shown(install)}` : ""}`);
-    if (!o.acceptCommands) await acceptCommands(ctx, `${ctx.apiUrl}/${org}/${project}`, project, fetched);
-  }
+  const commands = await validationCommands(ctx, manifest, o, say);
   const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
-  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
-    + "and with each rule-broken answer one of that rule's tests must fail and every other pass");
-  const results: TaskOutcome[] = [];
-  for (const p of pack.parts) {
-    const ids = chosen.filter((t) => t.part === p).map((t) => t.id);
-    if (!ids.length) continue;
-    if (p.part) say(`Part ${p.part} (${p.prefix}):`);
-    const r = await checkTasks(p.dir, p.check, { repo, test, ...(install ? { install } : {}), timeoutSec, logDir: p.part ? join(logDir, p.part) : logDir, say, only: ids });
-    results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
-  }
-  for (const r of results) {
-    const hits = leaked(r.id);
-    if (hits) { r.status = "failed"; r.reason = r.reason ? `${r.reason}; ${leakReason(hits)}` : leakReason(hits); say(`FAIL  ${r.id}  ${leakReason(hits)}`); }
-  }
+  const results = await runSelectedTasks(chosen, { repo, ...commands, timeoutSec, logDir, say });
+  applyLeaks(results, rules.leaks, say);
   const bad = results.filter((r) => r.status !== "passed");
-  // what check V4 added: one test run per rule, timed apart from the rest of each task's check
-  const v4 = results.filter((r) => r.ruleBroken);
-  const ruleBroken = { tasks: v4.length, rules: v4.reduce((n, r) => n + r.ruleBroken!.rules.length, 0), seconds: Number(v4.reduce((n, r) => n + r.ruleBroken!.seconds, 0).toFixed(1)),
-    totalSeconds: Number(results.reduce((n, r) => n + r.seconds, 0).toFixed(1)) };
-  if (v4.length) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
+  const ruleBroken = ruleTimings(results);
+  if (ruleBroken.tasks) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
   if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
   else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;

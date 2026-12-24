@@ -536,6 +536,12 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
     assert.match(r.out, /Part adder \(skills\/adder\/\):/);
     assert.match(r.out, /All 1 task pass the check/);
 
+    for (const task of ["add-fix", "skills/adder/add-fix"]) {
+      const pick = await runCli(["pack", "validate", plugin, "--repo", repo, "--task", task, "--test-command", TEST, "--no-rules-check", "--json"], { api });
+      assert.equal(pick.code, 0, pick.err);
+      assert.deepEqual(JSON.parse(pick.out).tasks.map((t: { id: string }) => t.id), ["skills/adder/add-fix"]);
+    }
+
     // a boundary task's rules name their skill
     mkdirSync(join(plugin, "boundary"));
     execFileSync("cp", ["-R", join(pack, "add-fix"), join(plugin, "boundary", "add-fix")]);
@@ -687,5 +693,40 @@ test("pack instructions isolates overlapping checkouts and removes only a failed
     assert.equal(interrupted.code, 4, interrupted.err);
     assert.deepEqual(copies(), before);
     for (const dir of dirs) assert.match(readFileSync(join(dir, "SKILL.md"), "utf8"), /Say NaN for a word/);
+  } finally { await api.stop(); }
+});
+
+test("pack validate JSON distinguishes selection errors, explicit skip, rule failures and executed tasks", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack } = fixture();
+    const opts = { api, configDir: signedIn(api.url) };
+    const validate = (...args: string[]) => runCli(["pack", "validate", pack, "--repo", repo, "--json", ...args], opts);
+    const bad = await validate("--task", "add-fix", "missing", "--no-run");
+    assert.equal(bad.code, 3);
+    assert.deepEqual(JSON.parse(bad.out), { ok: false, errors: ["--task missing: not in this pack; it has add-fix, already-ok"], tasks: [] });
+    const skip = await validate("--no-rules-check", "--no-run");
+    assert.equal(skip.code, 0);
+    assert.deepEqual(JSON.parse(skip.out), { ok: true, errors: [], tasks: [],
+      rulesCheck: { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} } });
+    assert.doesNotMatch(skip.err, /warning:/);
+    assert.equal(api.requests.length, 0);
+
+    const leaks = { "already-ok": [{ kind: "phrase", text: "hidden rule" }] };
+    api.on("POST /v1/orgs/acme/skills/shell-math/rules-check", { json: { tasks: leaks } });
+    for (const run of [false, true]) {
+      const result = await validate("--task", "already-ok", ...(run ? ["--test-command", TEST] : ["--no-run"]));
+      assert.equal(result.code, 1, result.err);
+      const output = JSON.parse(result.out);
+      assert.deepEqual(Object.keys(output), run ? ["ok", "errors", "tasks", "ruleBroken", "rulesCheck", "logs"] : ["ok", "errors", "tasks", "rulesCheck"]);
+      assert.deepEqual(output.rulesCheck, { status: "checked", leaks, warnings: {} });
+      assert.equal(output.tasks.length, 1);
+      const [task] = output.tasks;
+      assert.equal(task.id, "already-ok");
+      assert.equal(task.status, "failed");
+      assert.match(task.reason, /instruction gives a rule away: phrase "hidden rule"/);
+      assert.equal(task.reason.includes("hidden tests pass without the solution"), run);
+      assert.match(result.err, /FAIL  already-ok/);
+    }
   } finally { await api.stop(); }
 });

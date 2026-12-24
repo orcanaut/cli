@@ -36,7 +36,7 @@ export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] 
 
 /** One part of a pack on disk: the whole pack of a skill (part null), or one part of a plugin's pack (its folder). */
 interface LocalPart { part: string | null; prefix: string; dir: string; check: PackFileCheck }
-interface LocalPack { errors: string[]; manifest?: Record<string, unknown>; kind: "skill" | "plugin"; parts: LocalPart[]; files: SkillFile[] }
+export interface LocalPack { errors: string[]; manifest?: Record<string, unknown>; kind: "skill" | "plugin"; parts: LocalPart[]; files: SkillFile[] }
 
 /**
  * A pack folder checked against the format, a skill's pack or a plugin's (kind: plugin in pack.yaml): a plugin's pack is
@@ -76,7 +76,7 @@ const gitOk = (cwd: string, args: string[]) => git(cwd, args).status === 0;
 
 /** ruleBroken: check V4 passed for these rules, its test runs taking seconds (the rest of the task's time is V1 and V2) */
 export interface TaskOutcome { id: string; status: "passed" | "failed"; reason?: string; seconds: number; logs: string; ruleBroken?: { rules: string[]; seconds: number } }
-interface CheckOptions {
+export interface CheckOptions {
   /** the user's checkout of the project's repository */
   repo: string;
   test: string;
