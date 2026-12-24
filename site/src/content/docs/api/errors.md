@@ -73,5 +73,7 @@ The CLI prints the message and exits **3** for anything you can fix (4xx), and *
 ## Rate limits
 
 Requests are limited per client address per minute: 20 for sign-in, 600 for the rest of the API.
-An organization can have at most 20 evals queued, and one caller can follow at most 10 eval
+An organization can have at most 20 evals queued. Starting or resuming an eval with `dryRun: true`
+also checks this queue limit and the [plan’s concurrency limit](/plans/#evals-at-a-time).
+One caller can follow at most 10 eval
 streams at once. Over a limit the API answers `429 rate_limited` with `Retry-After`.

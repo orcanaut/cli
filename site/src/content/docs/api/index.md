@@ -12,9 +12,11 @@ start evals from your own tooling, export reports or build dashboards.
   (`text/event-stream`, server-sent events).
 - **Addresses**: organizations, projects and skills by name
   (`/v1/orgs/acme/projects/shop`); evals, packs, checks and tokens by id.
-- **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`.
+- **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`. Use an integer for `limit` to avoid `400 validation_failed`.
+- **Project updates**: sending `{}` to `PATCH /v1/orgs/{org}/projects/{project}` returns the project unchanged. To clear its budget, send `{"evalBudget": null}`.
 - **Idempotency**: send `Idempotency-Key` when you upload a version or start an eval; a retry with
-  the same key and body returns the first answer for 24 hours.
+  the same key and body returns the first answer for 24 hours. An eval keeps that protection
+  longer while it is queued, building, running or paused.
 - **Client header**: the CLI sends `Orcanaut-Client: cli/<version>` and
   `User-Agent: orcanaut-cli/<version>`.
 
@@ -22,6 +24,13 @@ start evals from your own tooling, export reports or build dashboards.
 curl -s https://api.orcanaut.com/v1/orgs/acme/evals?limit=5 \
   -H "Authorization: Bearer $ORCANAUT_TOKEN"
 ```
+
+## Reading results
+
+`LastResult`, `LatestEval` and `ValidationSummary` can include two optional fields.
+`rulesFollowed` summarizes adherence to measured rules. Its scores are shares from 0 to 1.
+`taskWorksChange` reports the paired change in task success. A change of 0.05 means five
+percentage points. Treat missing or null values as unavailable.
 
 ## Versions
 

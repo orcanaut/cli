@@ -109,7 +109,9 @@ An eval holds one of the plan's places while it is queued or running; when it fi
 canceled or pauses (its budget ran out), the place is free again. Starting or continuing an eval
 while all places are taken answers **HTTP 409** with the code `concurrency_limit`, and nothing is
 started or charged. Two starts at the same moment cannot both take the last place. Wait for an
-eval to finish, or cancel one, then start again; an estimate (`--dry-run`) is not refused.
+eval to finish, or cancel one, then start again. Both `eval --dry-run` and `eval resume --dry-run`
+check the same limits without reserving a place. A full queue (20 waiting evals) returns
+`429 rate_limited`, even for an estimate.
 
 ```json
 {
