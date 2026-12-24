@@ -228,12 +228,36 @@ interface StreamOptions {
   idleMs?: number;
 }
 
+/** One connection owns its idle timer and decoder. A partial event cannot carry over to another response. */
+async function* readEvents(api: Api, path: string, lastId: string | undefined, { signal, idleMs }: StreamOptions) {
+  const fetchFn = api.o.fetch ?? fetch;
+  const idle = new AbortController();
+  const quiet = () => setTimeout(() => idle.abort(new Error("no sign of life from the API")), idleMs ?? 60_000);
+  let timer = quiet();
+  try {
+    const res = await fetchFn(api.url(path), {
+      headers: api.headers({ accept: "text/event-stream", ...(lastId ? { "last-event-id": lastId } : {}) }),
+      signal: signal ? AbortSignal.any([signal, idle.signal]) : idle.signal,
+    });
+    if (!res.ok) throw await api.toError(res);
+    if (!res.body) return;
+    const parser = new SseParser();
+    const decoder = new TextDecoder();
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      clearTimeout(timer);
+      timer = quiet();
+      yield* parser.push(decoder.decode(chunk, { stream: true }));
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Follows an SSE endpoint until onEvent returns true. A dropped connection is opened again with
  * `Last-Event-ID`, so no event is lost or repeated; after `maxFailures` failures in a row it gives up.
  */
 export async function followEvents(api: Api, path: string, o: StreamOptions): Promise<void> {
-  const fetchFn = api.o.fetch ?? fetch;
   const sleep: typeof defaultSleep = api.o.sleep ?? defaultSleep;
   const maxFailures = o.maxFailures ?? 8;
   let lastId: string | undefined;
@@ -241,37 +265,16 @@ export async function followEvents(api: Api, path: string, o: StreamOptions): Pr
   for (;;) {
     if (o.signal?.aborted) throw o.signal.reason;
     let error: unknown;
-    const idle = new AbortController();
-    const quiet = () => setTimeout(() => idle.abort(new Error("no sign of life from the API")), o.idleMs ?? 60_000);
-    let timer = quiet();
     try {
-      const res = await fetchFn(api.url(path), {
-        headers: api.headers({ accept: "text/event-stream", ...(lastId ? { "last-event-id": lastId } : {}) }),
-        signal: o.signal ? AbortSignal.any([o.signal, idle.signal]) : idle.signal,
-      });
-      if (!res.ok) {
-        const e = await api.toError(res);
-        if (e.code !== EXIT.infra) throw e; // 4xx: retrying will not help
-        error = e;
-      } else if (res.body) {
-        const parser = new SseParser();
-        const decoder = new TextDecoder();
-        for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-          clearTimeout(timer);
-          timer = quiet();
-          for (const ev of parser.push(decoder.decode(chunk, { stream: true }))) {
-            failures = 0;
-            if (ev.id) lastId = ev.id;
-            if (await o.onEvent(ev)) return;
-          }
-        }
+      for await (const ev of readEvents(api, path, lastId, o)) {
+        failures = 0;
+        if (ev.id) lastId = ev.id;
+        if (await o.onEvent(ev)) return;
       }
     } catch (e) {
       if (o.signal?.aborted) throw o.signal.reason;
       if (e instanceof ExitError && e.code === EXIT.config) throw e;
       error = e;
-    } finally {
-      clearTimeout(timer);
     }
     failures++;
     if (failures > maxFailures) {
