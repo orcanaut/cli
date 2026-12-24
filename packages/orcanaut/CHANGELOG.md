@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.16.4
+
+### Patch Changes
+
+- 43e400c: Follow pack history across pages, isolate each instructions download, and check upload limits while reading files. Keep installation compatible with Node.js 22.0.
+
 ## 0.16.3
 
 ### Patch Changes
