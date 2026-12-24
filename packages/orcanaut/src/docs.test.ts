@@ -1,12 +1,14 @@
 // The docs against the real command tree: every command and option is in the docs site's CLI
 // reference (site/src/content/docs/reference/cli.md, the one source; docs.orcanaut.com/reference/cli/),
 // and every `orcanaut …` the docs mention exists.
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
+import { tempDir } from "./test/fake-api.js";
 import { program } from "./cli.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -64,5 +66,36 @@ test("every `orcanaut <command>` in the docs exists", () => {
         assert.ok(m[2] && c.commands.some((s) => s.name() === m[2]), `${f}: "${m[0]}" is not a command`);
       }
     }
+  }
+});
+
+test("all three pack budget defaults agree with the published schema", () => {
+  const schema = JSON.parse(read("site/public/schemas/project-settings-v1.json"));
+  const budget = schema.properties.packs.properties.budget.maximum;
+  const lines = read("site/src/content/docs/reference/cli.md").split("\n").filter(l =>
+    l.startsWith("| `packs.budget`") || l.startsWith("A generated pack is calibrated") || l.includes("The most this pack may cost"));
+  assert.equal(lines.length, 3);
+  for (const line of lines) assert.ok(line.includes("$" + budget), line);
+});
+
+test("CI example propagates every exit code and selects only this completed eval", () => {
+  const guide = read("site/src/content/docs/guides/ci.mdx");
+  const script = guide.slice(guide.indexOf("set -o pipefail"), guide.indexOf("      - if: always()"));
+  assert.match(guide, /report --eval "\$EVAL_ID"/);
+  assert.doesNotMatch(guide, /continue-on-error/);
+  const mock = `npx() {
+    if [ "$2" = push ]; then echo '{"preview":{"label":"same"}}'; return; fi
+    echo "$RESULT"
+    return "$CODE"
+  }
+  GITHUB_OUTPUT=/dev/stdout
+  `;
+  for (const code of [0, 1, 2, 3, 4]) {
+    const status = code < 3 ? "done" : "paused";
+    const run = spawnSync("bash", ["-e", "-c", mock + script], { encoding: "utf8", env: {
+      ...process.env, RUNNER_TEMP: tempDir(), CODE: String(code), RESULT: JSON.stringify({ status, id: "run" + code }),
+    } });
+    assert.equal(run.status, code, run.stderr);
+    assert.equal(run.stdout.trim(), code < 3 ? "id=run" + code : "");
   }
 });

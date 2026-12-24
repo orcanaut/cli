@@ -126,6 +126,10 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
     if (s.multipleOf !== undefined && Math.abs(v / s.multipleOf - Math.round(v / s.multipleOf)) > 1e-9) out.push({ path: at, message: `a multiple of ${s.multipleOf}` });
   }
   if (typeof v === "string") {
+    if (s.minLength === 1 && v && !v.trim()) out.push({ path: at, message: "must not be blank" });
+    if (/^packs\.[^.]+\.dir$/.test(path) && (v.trim().startsWith("/") || v.trim().split("/").includes(".."))) {
+      out.push({ path: at, message: "expected a folder inside the repository" });
+    }
     if (s.minLength !== undefined && v.length < s.minLength) out.push({ path: at, message: s.minLength === 1 ? "must not be empty" : `at least ${s.minLength} characters` });
     if (s.maxLength !== undefined && v.length > s.maxLength) out.push({ path: at, message: `at most ${s.maxLength} characters` });
     if (s.pattern !== undefined && !new RegExp(s.pattern, "u").test(v)) out.push({ path: at, message: `must match ${s.pattern}` });
@@ -137,6 +141,16 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
   }
   if (v && typeof v === "object" && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
+    // Cross-field rules in the API are not represented in JSON Schema.
+    if (/^packs\.(?:[^.]+\.)?calibration$/.test(path)) {
+      for (const key of ["min", "max"]) {
+        const n = o[key];
+        if (typeof n === "number" && n > 0 && n < 1) out.push({ path: join(path, key), message: "use percent, not a share" });
+      }
+      if (typeof o.min === "number" && typeof o.max === "number" && o.min > o.max) out.push({ path: join(path, "min"), message: "min must not be above max" });
+    }
+    if (/^packs\.(?:[^.]+\.)?difficulty$/.test(path) && typeof o.easy === "number" && typeof o.medium === "number" && typeof o.hard === "number"
+      && Math.abs(o.easy + o.medium + o.hard - 100) >= 1e-6) out.push({ path, message: "easy, medium and hard must add up to 100 percent" });
     const props = s.properties ?? {};
     for (const r of s.required ?? []) if (!(r in o)) out.push({ path: join(path, r), message: "required" });
     for (const [k, x] of Object.entries(o)) {

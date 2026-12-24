@@ -271,7 +271,8 @@ export interface PackVerification {
   ruleBroken?: { tasks: number; rules: number; seconds: number; usd: number } | null;
 }
 /** GET …/skills/:skill/pack: the current pack on the skill's project, the one being made, and a newer one whose check failed. */
-export interface SkillPack { project: string; current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
+interface PackState { current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
+export interface SkillPack extends PackState { project: string; parts?: (PackState & { part: string })[] | null }
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
 
 /** One hit of the rules check (POST …/rules-check): what of the skill's text an instruction contains, and where it is from. */

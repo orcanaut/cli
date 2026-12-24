@@ -29,8 +29,10 @@ export interface FollowOptions<T> {
 export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOptions<T>): Promise<T> {
   if (o.terminal.includes(start.status)) return start;
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(new ExitError(EXIT.infra,
-    `Stopped waiting after ${Math.round(o.timeoutMs / 60_000)} minutes; ${o.onTimeout}`)), o.timeoutMs);
+  const expired = new ExitError(EXIT.infra,
+    `Stopped waiting after ${Math.max(0, Math.round(o.timeoutMs / 60_000))} minutes; ${o.onTimeout}`);
+  if (o.timeoutMs <= 0) throw expired;
+  const timer = setTimeout(() => ac.abort(expired), o.timeoutMs);
   let final: T | undefined;
   let last = "";
   const say = (line: string) => {
@@ -85,9 +87,9 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
         return false;
       },
     });
+    // Prefer a complete read, falling back to the terminal event at the deadline.
+    return await ctx.api().request<T>("GET", o.path, { signal: ac.signal }).catch(() => final ?? start);
   } finally {
     clearTimeout(timer);
   }
-  // The done event carries the object; read it again so the verdict, summary or tasks are complete.
-  return await ctx.api().request<T>("GET", o.path).catch(() => final ?? start);
 }

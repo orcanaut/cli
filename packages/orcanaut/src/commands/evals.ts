@@ -57,7 +57,7 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
   const body: Record<string, unknown> = {};
   if (o.budget) {
     const n = Number(o.budget);
-    if (!(n > 0) || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
+    if (n < 0.0001 || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: at least 0.0001 US dollars");
     body.budget = n;
   }
   if (o.dryRun) body.dryRun = true;

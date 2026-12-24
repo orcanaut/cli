@@ -49,9 +49,19 @@ async function waitCheck(ctx: Ctx, org: string, project: string, k: ProjectCheck
   let last = k.status;
   ctx.info(`Check ${k.id}: ${k.status}`);
   while (k.status === "queued" || k.status === "running") {
-    if (ctx.now() > limit) throw new ExitError(EXIT.infra, `Timed out waiting for check ${k.id}; it goes on in the cloud: orcanaut project list`);
-    await ctx.sleep(3000);
-    k = await ctx.api().request<ProjectCheck>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks/${seg(k.id)}`);
+    const expired = new ExitError(EXIT.infra, `Timed out waiting for check ${k.id}; it goes on in the cloud: orcanaut project list`);
+    const remaining = limit - ctx.now();
+    if (remaining <= 0) throw expired;
+    await ctx.sleep(Math.min(3000, remaining));
+    const readMs = limit - ctx.now();
+    if (readMs <= 0) throw expired;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(expired), readMs);
+    try {
+      k = await ctx.api().request<ProjectCheck>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks/${seg(k.id)}`, { signal: ac.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     if (k.status !== last) ctx.info(`Check ${k.id}: ${k.status}`);
     last = k.status;
   }
@@ -201,7 +211,7 @@ export async function settingsUnset(ctx: Ctx, key: string, o: { project?: string
 async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: { project?: string; json?: boolean }) {
   refuseRenamed(key);
   const path = BUDGET_KEYS.has(key) ? null : keyPath(key);
-  if (!path && value !== undefined && (typeof value !== "number" || value < 0)) throw new ExitError(EXIT.config, `${key}: a number of US dollars, 0 or more`);
+  if (!path && value !== undefined && value !== null && (typeof value !== "number" || !Number.isFinite(value) || value < 0.0001)) throw new ExitError(EXIT.config, `${key}: at least 0.0001 US dollars, or null to unset`);
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
   const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;

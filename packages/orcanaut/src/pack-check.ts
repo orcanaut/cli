@@ -9,7 +9,7 @@ import { cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSy
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
-import { BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
+import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, MAX_UNPACKED, tarGz, type SkillFile } from "./skill.js";
 import { dotnetUsesMtp, isDotnetSetupFile, isReportFile, REPORT_HOW_TO, reportCases, reportPassed, reportPlan, testReport } from "./test-report.js";
 
@@ -48,6 +48,8 @@ export interface LocalPack { errors: string[]; manifest?: Record<string, unknown
 export function checkLocalPack(dir: string, o: { skill?: string } = {}): LocalPack {
   const files = readPackFolder(dir);
   const map = new Map<string, Buffer | string>(files.map((f) => [f.path, f.data]));
+  const errors = yamlLimits(map);
+  if (errors.length) return { errors, kind: "skill", parts: [], files };
   const top = checkPackFiles(new Map([...map].filter(([p]) => p === PACK_FILE)), o);
   if (top.manifest?.kind === "plugin") {
     const listed = Array.isArray(top.manifest.parts) ? top.manifest.parts.map(String) : [];

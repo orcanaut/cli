@@ -21,8 +21,8 @@ test("the bundled schema is v1, the only version, and the same file the docs sit
 });
 
 test("the validator accepts and refuses the API's fixtures as the published JSON Schema does", () => {
-  for (const f of [...fixtures.valid, ...fixtures.zodOnly]) assert.deepEqual(validateSettings(f, schema), [], `refused ${JSON.stringify(f)}`);
-  for (const f of fixtures.invalid) {
+  for (const f of fixtures.valid) assert.deepEqual(validateSettings(f, schema), [], `refused ${JSON.stringify(f)}`);
+  for (const f of [...fixtures.invalid, ...fixtures.zodOnly]) {
     if (Array.isArray(f)) continue; // the command refuses a non-object before the schema
     assert.notDeepEqual(validateSettings(f, schema), [], `accepted ${JSON.stringify(f)}`);
   }
@@ -80,3 +80,10 @@ test("project settings validate: without a file, the project's current settings;
   assert.match(r.err, /using the one bundled/);
   assert.match(r.out, /the settings of shop \(version 5\): 1 problem .*\n {2}legacy: unknown key; valid keys here: \$schema, agent/);
 }));
+
+test("skill overrides also check calibration and difficulty", () => {
+  for (const part of [{ calibration: { min: 80, max: 20 } }, { calibration: { max: 0.9 } }, { difficulty: { easy: 40, medium: 30, hard: 20 } }]) {
+    assert.ok(validateSettings({ packs: { shop: part } }, schema).length);
+  }
+  assert.deepEqual(validateSettings({ packs: { shop: { calibration: { min: 0, max: 80 } } } }, schema), []);
+});

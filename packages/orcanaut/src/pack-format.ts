@@ -266,14 +266,16 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
  * folder names equal to ids, the solution a git diff. `files` maps paths relative to the pack folder (with /) to bytes.
  * Nothing is run here: that the tests fail and pass is checked in a sandbox (or by `orcanaut pack validate`).
  */
-export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string } = {}): PackFileCheck {
-  const errors: string[] = [];
+export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
+  const errors = o.manifest ? [] : yamlLimits(files);
+  if (errors.length) return { errors, tasks: [], specs: {} };
   const specs: Record<string, Record<string, unknown>> = {};
   const yamlOf = (path: string): unknown => {
     try { return parse(text(files.get(path)) ?? ""); } catch (e) { errors.push(`${path}: not valid YAML (${(e as Error).message.split("\n")[0]})`); return undefined; }
   };
   let manifest: Record<string, unknown> | undefined;
-  if (!files.has(PACK_FILE)) errors.push(`${PACK_FILE}: missing (the manifest at the top of the pack folder)`);
+  if (o.manifest) manifest = o.manifest;
+  else if (!files.has(PACK_FILE)) errors.push(`${PACK_FILE}: missing (the manifest at the top of the pack folder)`);
   else {
     const m = yamlOf(PACK_FILE);
     if (m !== undefined) {
@@ -340,19 +342,23 @@ export interface PackPart { part: string; files: Map<string, Buffer | string>; c
  * a boundary task whose rules do not name a skill of the plugin. The errors name the files as the developer wrote them.
  */
 export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; skills: string[] }): { errors: string[]; manifest?: Record<string, unknown>; parts: PackPart[] } {
+  const sizes = yamlLimits(files);
+  if (sizes.length) return { parts: [], errors: sizes };
   const top = checkPackFiles(new Map([...files].filter(([p]) => p === PACK_FILE)), o);
   const errors = top.errors.filter((e) => !e.startsWith("no task folders"));
   const manifest = top.manifest;
   if (!manifest) return { errors, parts: [] };
   if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's pack`);
-  const listed = Array.isArray(manifest.parts) ? manifest.parts.map(String) : [];
-  if (!listed.length) errors.push(`${PACK_FILE}: parts: required for a plugin's pack (one per skill of the plugin, and ${BOUNDARY_PART})`);
+  const listed = new Set(Array.isArray(manifest.parts) ? manifest.parts.map(String) : []);
+  if (listed.size > 200) return { parts: [], errors: ["pack.yaml: at most 200 plugin parts"] };
+  if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's pack (one per skill of the plugin, and ${BOUNDARY_PART})`);
   for (const p of files.keys()) {
     if (p === PACK_FILE || p === "brief.md" || p.startsWith(".")) continue;
     const m = /^skills\/([^/]+)\//.exec(p);
     const part = m ? m[1]! : p.startsWith(`${BOUNDARY_PART}/`) ? BOUNDARY_PART : undefined;
     if (!part) { errors.push(`${p}: a plugin's pack holds only pack.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
-    if (!listed.includes(part)) { errors.push(`${p}: part ${part} is not in pack.yaml's parts`); listed.push(part); }
+    if (!listed.has(part)) { errors.push(`${p}: part ${part} is not in pack.yaml's parts`); listed.add(part); }
+    if (listed.size > 200) return { errors, manifest, parts: [] };
   }
   const parts: PackPart[] = [];
   for (const part of [...new Set(listed)]) {
@@ -363,7 +369,7 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
     const { parts: _, ...rest } = manifest;
     own.set(PACK_FILE, stringify({ ...rest, part }));
     if (files.has("brief.md")) own.set("brief.md", files.get("brief.md")!);
-    const check = checkPackFiles(own, o.skill ? { skill: o.skill } : {});
+    const check = checkPackFiles(own, { manifest: { ...rest, part } });
     errors.push(...check.errors.map((e) => (e.startsWith(PACK_FILE) ? `${prefix}: ${e}` : `${prefix}${e}`)));
     if (part === BOUNDARY_PART) {
       for (const [id, spec] of Object.entries(check.specs)) {
@@ -378,4 +384,19 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
   }
   if (!parts.length && !errors.length) errors.push(`no task folders in any part (skills/<skill>/<task>/ or ${BOUNDARY_PART}/<task>/)`);
   return { errors, manifest, parts };
+}
+
+// Apply the upload limits to the original files, before parsing or splitting a plugin.
+export function yamlLimits(files: Map<string, Buffer | string>): string[] {
+  const errors: string[] = [];
+  let total = 0;
+  for (const [file, contents] of files) {
+    const kb = file === PACK_FILE ? 256 : file.endsWith("/task.yaml") ? 64 : 0;
+    if (!kb) continue;
+    const bytes = Buffer.byteLength(contents);
+    total += bytes;
+    if (bytes > kb * 1024) errors.push(`${file}: larger than ${kb} KB`);
+  }
+  if (total > 2 * 1024 * 1024) errors.push("Pack and task YAML exceed 2 MB together");
+  return errors;
 }

@@ -49,11 +49,18 @@ jobs:
         id: preview
         run: |
           set -o pipefail
-          label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop --preview --json | jq -r .preview.label)
-          echo "label=$label" >> "$GITHUB_OUTPUT"
-          npx @orcanaut/cli eval db-migrations --version "$label" --wait
-      - if: always() && steps.preview.outputs.label
-        run: npx @orcanaut/cli report db-migrations "${{ steps.preview.outputs.label }}"
+          label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop --preview --json | jq -er '.preview.label | select(type == "string" and length > 0)')
+          code=0
+          result="$RUNNER_TEMP/eval.json"
+          npx @orcanaut/cli eval db-migrations --version "$label" --wait --json > "$result" || code=$?
+          if id=$(jq -er 'select(.status == "done") | .id | select(type == "string" and length > 0)' "$result"); then
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$code"
+      - if: always() && steps.preview.outputs.id
+        env:
+          EVAL_ID: ${{ steps.preview.outputs.id }}
+        run: npx @orcanaut/cli report --eval "$EVAL_ID"
       - if: github.event_name == 'push'
         run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
 ```
@@ -62,8 +69,7 @@ In the pull request, `push --preview` uploads the pull request's skill and takes
 number and head commit from the job; `eval --version "$label"` evaluates exactly that preview
 against the latest version and waits for the verdict. Pass the label from `push` to `eval` as
 above: a bare `eval db-migrations` evaluates the latest version, and another pull request's preview
-never becomes one. The report has its own step with `always()`, so it is printed when the eval fails the
-job too. A new commit in the pull request pushes a new preview (other content, another
+never becomes one. The report step uses the ID from this run only when the eval finished, including a failed verdict. A paused or interrupted run has no report step. A new commit in the pull request pushes a new preview (other content, another
 label); the same content again is the same preview.
 
 On `main`, the merged skill becomes a new version. When it is the content of a preview that was
@@ -78,7 +84,7 @@ A plain `push` in a `pull_request` job warns: it would make a version from an un
 |---|---|---|
 | 0 | PASS; or NO GATE: the project has no gate rules, so nothing can fail the job | Passes |
 | 1 | FAIL: the change made the agent worse, or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | Fails |
-| 2 | INCONCLUSIVE: not enough data to tell | Fails; allow it with `continue-on-error` or by checking for `2` if you prefer |
+| 2 | INCONCLUSIVE: not enough data to tell | Fails by default. To allow only this code, add `if [ "$code" -eq 2 ]; then exit 0; fi` before `exit "$code"` |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
 | 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
 

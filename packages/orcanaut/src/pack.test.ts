@@ -6,7 +6,7 @@ import { chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSy
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
-import { checkPackFiles, PACK_SCHEMA } from "./pack-format.js";
+import { checkPackFiles, checkPluginPackFiles, yamlLimits, PACK_SCHEMA } from "./pack-format.js";
 import { passed, repoUsesMtp, ruleBrokenProblem } from "./pack-check.js";
 import { insideFolder } from "./pack-instructions.js";
 import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
@@ -171,6 +171,7 @@ test("pack validate takes the test command from the project's settings; a commit
   const api = await new FakeApi().start();
   try {
     const { repo, pack } = fixture();
+    api.on("POST /v1/orgs/acme/skills/shell-math/rules-check", { json: { tasks: {} } });
     api.on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "math", repo: "acme/math" }], nextCursor: null } })
       .on("GET /v1/orgs/acme/projects/math/settings", { json: { version: 4, tests: { command: TEST } } });
     const r = await runCli(["pack", "validate", pack, "--repo", repo, "--task", "add-fix", "--accept-commands"], { api, configDir: signedIn(api.url) });
@@ -191,6 +192,7 @@ test("pack validate asks before it runs a project's command for the first time a
     const { repo, pack } = fixture();
     const ran = join(tempDir(), "ran");
     const settings = (install: string) => api.on("GET /v1/orgs/acme/projects/math/settings", { json: { version: 4, tests: { command: TEST, install } } });
+    api.on("POST /v1/orgs/acme/skills/shell-math/rules-check", { json: { tasks: {} } });
     api.on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "math", repo: "acme/math" }], nextCursor: null } });
     settings(`echo one >> ${ran}`);
     const cfg = signedIn(api.url);
@@ -618,4 +620,45 @@ test("pack instructions leaves invalid and unreadable manifests untouched", asyn
     assert.equal((await run()).code, 3);
     assert.equal(readFileSync(join(file, "keep"), "utf8"), "original");
   } finally { await api.stop(); }
+});
+
+test("rules-check refusals fail validation, offline and explicit skips remain optional", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack } = fixture();
+    const path = "POST /v1/orgs/acme/skills/shell-math/rules-check";
+    const args = ["pack", "validate", pack, "--no-run", "--json"];
+    const opts = { api, configDir: signedIn(api.url) };
+    for (const status of [404, 409, 422]) {
+      api.on(path, { status, json: { error: { code: "invalid", message: "wrong pack" } } });
+      const r = await runCli(args, opts);
+      assert.equal(r.code, 3, r.err);
+      assert.equal(JSON.parse(r.out).ok, false);
+      assert.deepEqual(JSON.parse(r.out).errors, ["wrong pack"]);
+    }
+    assert.equal((await runCli([...args, "--no-rules-check"], opts)).code, 0);
+    assert.equal(api.find(path).length, 3);
+    const offline = await runCli(args, { ...opts, deps: { fetch: async () => { throw Error("offline"); } } });
+    assert.equal(offline.code, 0, offline.err);
+    assert.equal(JSON.parse(offline.out).rulesCheck.status, "skipped");
+  } finally { await api.stop(); }
+});
+
+test("YAML byte limits apply before parsing and across plugin parts", () => {
+  const files = new Map<string, string>([["pack.yaml", "é".repeat(128 * 1024)]]);
+  const task = "a".repeat(64 * 1024);
+  for (let i = 0; i < 28; i++) files.set("skills/s" + i + "/task/task.yaml", task);
+  assert.deepEqual(yamlLimits(files), []);
+  for (const file of ["pack.yaml", "skills/s0/task/task.yaml"]) {
+    const over = new Map(files).set(file, files.get(file)! + "a");
+    const errors = checkPluginPackFiles(over, { skills: [] }).errors;
+    assert.equal(errors.length, 2);
+    assert.ok(errors[0]!.startsWith(file));
+    assert.match(errors[1]!, /2 MB/);
+  }
+  for (const n of [200, 201]) {
+    const parts = Array.from({ length: n }, (_, i) => "s" + i);
+    const check = checkPluginPackFiles(new Map([["pack.yaml", JSON.stringify({ kind: "plugin", parts })]]), { skills: parts });
+    assert.equal(check.errors.some(e => e.includes("200 plugin parts")), n > 200);
+  }
 });

@@ -152,3 +152,18 @@ test("followEvents opens a stream again that shows no sign of life; heartbeats k
     assert.equal(n, 2);
   });
 });
+
+test("the wait deadline interrupts reconnect and GET retry backoff", async () => {
+  for (const stream of [true, false]) {
+    const ac = new AbortController();
+    const expired = new ExitError(4, "expired");
+    const client = new Api({ baseUrl: "https://example.test", token: "fake", version: "1", fetch: async () => {
+      setTimeout(() => ac.abort(expired), 10);
+      throw Error("offline");
+    } });
+    const options = { signal: ac.signal, onEvent: () => false };
+    const start = Date.now();
+    await assert.rejects(stream ? followEvents(client, "/events", options) : client.request("GET", "/", options), expired);
+    assert.ok(Date.now() - start < 900);
+  }
+});
