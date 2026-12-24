@@ -49,9 +49,13 @@ one line per change:
 [1/5] Task pack  reused pack 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
 [3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
-[4/5] Verify  31/48 verified, 20 passed
+[4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
 [5/5] Verdict  PASS (done)
 ```
+
+Verify includes infrastructure errors in completed runs. Valid results exclude those errors. Passed runs are a subset of valid results.
+Older measurements omit the error count and valid count. Phase durations exclude recorded pauses.
+Resumed phases with no pause measurement show elapsed time including pauses.
 
 ## Skill start
 
@@ -114,9 +118,9 @@ A running eval is never stopped because the month's budget ran out: it stops at 
 ## Paused evals
 
 When the eval's LLM budget runs out while the agents run, the eval does not fail: it **pauses**
-(`paused`, reason `budget`). Nothing it paid for is lost:
+(`paused`, reason `budget`). The eval keeps usable results.
 
-- Every run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
+- Each valid run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
   budget covers it (estimated from the dearest run so far), so a run is rarely cut short; one that
   is cut short anyway is not counted and runs again later.
 - The pause message says which version stopped, what its share of the budget was, what it spent
@@ -134,8 +138,11 @@ for a start, Orcanaut first checks the plan and that the new budget fits into th
 spends from then on counts in the month you continue it, not in the month it started.
 
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
-about the skill. Its finished runs are kept too, and **Continue** or `orcanaut eval resume <id>` goes on
-from them the same way; only runs the error itself took run again.
+about the skill. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
 
 A task pack whose generation runs out of budget pauses the same way and keeps the tasks it already
 made; continuing it (with its eval, or on its own) generates only the missing tasks.
+
+If another paused pack blocks the eval, continue the owning eval or standalone pack first. Refresh the eval page
+or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
+This also stops the eval's own unfinished pack. History and charges remain.

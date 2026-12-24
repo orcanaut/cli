@@ -96,6 +96,17 @@ function seconds(ms: number): string {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 }
 
+// Older measurements counted infrastructure failures in done without recording their number.
+function verification(p: EvalPhase): string {
+  const done = p.done ?? 0;
+  const counts = [`${done}/${p.total} completed`];
+  if (p.infraErrors != null) {
+    counts.push(`${p.infraErrors} infra error${p.infraErrors === 1 ? "" : "s"}`, `${done - p.infraErrors} valid`);
+  }
+  if (p.passed != null) counts.push(`${p.passed} passed`);
+  return counts.join(", ");
+}
+
 /**
  * One phase as a line: `[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
  * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
@@ -103,7 +114,7 @@ function seconds(ms: number): string {
  */
 export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNames): string {
   const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
-    : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? `${p.done ?? 0}/${p.total} verified, ${p.passed ?? 0} passed`
+    : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? verification(p)
     : p.id === "verdict" && p.verdict ? verdictText(p.verdict)
     : (p.detail ?? "");
   const extra: string[] = [];
@@ -111,7 +122,9 @@ export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNam
   if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
   if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
-  if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt)));
+  if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) {
+    extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt) - (p.pausedMs ?? 0)) + (p.resumed && p.pausedMs == null ? " including pauses" : ""));
+  }
   const tail = [what, extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
 }
@@ -185,6 +198,7 @@ export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v
 /** The lines `eval --wait` prints for a finished eval. */
 export function evalResult(e: Eval): string[] {
   const out: string[] = [];
+  if (e.status === "cancelled") e = { ...e, summary: null };
   const sec = obj(obj(e.summary)?.security);
   if (typeof sec?.open === "number" && sec.open > 0) out.push(`Security: ${plural(sec.open, "new serious finding")}${e.webUrl ? `: ${e.webUrl}/security` : ""}`);
   else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
@@ -197,15 +211,24 @@ export function evalResult(e: Eval): string[] {
     if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
     out.push(...skillStartLines(e));
     if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 20 points down: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
-  } else if (e.status === "paused") {
-    out.push(`The eval paused: its LLM budget ran out (${e.skill} ${versionLabel(e)} on ${e.project}). The finished runs are kept; ${e.gateRules === false ? "the result is partial" : "the verdict is INCONCLUSIVE"} until it is resumed.`);
-    for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
-    out.push(`Continue it (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
+  } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
+    const block = e.blockedByPack;
+    if (block) {
+      const org = e.webUrl?.split("/evals/")[0];
+      if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/pack#pack-${block.packId}`);
+      const next = block.evalId ? `eval resume ${block.evalId}` : `pack resume ${block.packId}`;
+      out.push(`Waiting for paused pack ${block.packId}. First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
+    } else if (e.resume) {
+      out.push(`The eval paused. ${e.gateRules === false ? "The result is partial" : "The verdict is INCONCLUSIVE"} until it is resumed.`);
+      for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
+      out.push(`Continue it: orcanaut eval resume ${e.id} [--budget <usd>]`);
+    } else out.push("The eval paused. Continue is unavailable.");
+    if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This cancels its own unfinished pack. Money already spent stays spent.`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
     if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${e.verdict.next.text}`);
     if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
-    else if (canContinue(e)) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
+    else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
   out.push(...summaryLines(e.summary, versionNames(e)));
   if (e.webUrl) out.push(`Report: ${e.webUrl}`);
@@ -217,10 +240,6 @@ const providerRefused = (e: Eval) => e.status === "error" && !!e.verdict?.reason
 
 /** The agent's name in texts: Codex, Claude Code (the default harness, also when none is known), else the harness id. */
 const agentName = (harness?: unknown): string => (harness === "codex" ? "Codex" : !harness || harness === "claude-code" ? "Claude Code" : String(harness));
-
-/** An infrastructure error ended the eval (not wrong input, exit code 3) after some runs finished: the API goes on from them. */
-const canContinue = (e: Eval) => e.status === "error" && e.verdict?.exitCode === 4 && !!e.verdict.reasons[0]?.startsWith("infra:")
-  && (e.phases?.find((p) => p.id === "run")?.done ?? 0) > 0;
 
 function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
   if (!s) return [];

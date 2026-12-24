@@ -41,6 +41,16 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     }
   }
   if (!skill.trim() || (id !== undefined && !id.trim())) throw new ExitError(EXIT.config, "The skill or eval ID must not be empty");
+  if (skill === "cancel" && id) {
+    if (Object.keys(o).some((key) => !["org", "json", "timeout"].includes(key)) || o.timeout !== "180") {
+      throw new ExitError(EXIT.config, "eval cancel takes only an eval ID, --org and --json");
+    }
+    const org = await ctx.org();
+    const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/cancel`, { body: {} });
+    if (o.json) return ctx.json(e);
+    ctx.out(`Eval ${id} cancelled permanently, including its own unfinished pack. Evals waiting for that pack need a new start. Money already spent stays spent.`);
+    return;
+  }
   if (skill === "resume" && id) return resumeEval(ctx, id, o);
   if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue one that paused or that an infrastructure error ended with orcanaut eval resume <id>`);
   if (o.budget) throw new ExitError(EXIT.config, "--budget is for orcanaut eval resume <id>; a new eval runs within its project's eval budget");
@@ -179,9 +189,10 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     const box = sandboxOf(e);
     if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
     // a finished eval's progress is its last message ("Storing the report"): not shown
-    const live = !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
+    const retry = e.resumes && e.status === "queued";
+    const live = !retry && !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
     ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);
-    for (const l of phaseLines(e.phases, versionNames(e))) ctx.out(l);
+    if (!retry) for (const l of phaseLines(e.phases, versionNames(e))) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
     return;
@@ -192,7 +203,12 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
   ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "RESULT", "VERDICT", "CREATED"],
-    page.items.map((e) => [e.id, e.skill, versionLabel(e), e.project, e.status, TERMINAL.includes(e.status) ? "" : currentPhase(e.phases) || progressText(e.progress), e.summary?.conclusion?.word ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")])));
+    page.items.map((e) => {
+      const live = !TERMINAL.includes(e.status) && !(e.resumes && e.status === "queued");
+      const result = e.status === "done" || e.status === "paused" ? e.summary?.conclusion?.word : null;
+      return [e.id, e.skill, versionLabel(e), e.project, e.status, live ? currentPhase(e.phases) || progressText(e.progress) : "",
+        result ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
+    })));
 }
 
 export async function report(ctx: Ctx, skill: string | undefined, version: string | undefined, o: { eval?: string; json?: boolean; skill?: string }) {
