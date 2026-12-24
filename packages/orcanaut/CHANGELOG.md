@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.18.0
+
+### Minor Changes
+
+- ab854f4: Validate Rules followed, Task works, Time per run and required rules offline with the updated project settings schema v1. The eval summary now shows success rates from previous to new.
+
 ## 0.17.0
 
 ### Minor Changes
