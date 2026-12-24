@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
@@ -567,4 +567,55 @@ test("pack validate's check: a dotnet repository on Microsoft.Testing.Platform i
   // a report of passes with a failed exit (a test project that did not build) is no pass
   assert.equal(passed(1, `<testsuite><testcase name="a"/></testsuite>`), false);
   assert.equal(passed(0, `<testsuite><testcase name="a"/></testsuite>`), true);
+});
+
+test("pack instructions leaves invalid and unreadable manifests untouched", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo } = fixture();
+    const dir = tempDir(), file = join(dir, "pack.yaml");
+    const name = skillApi(api, { kind: "skill" });
+    const run = () => runCli(["pack", "instructions", name, "--kind", "skill", "--repo", repo, "--out", dir],
+      { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
+    for (const raw of ["skill: shell-math\nrules: [broken", "draft", "[]", "", "{}", "rules: pending"]) {
+      const bytes = Buffer.from(raw);
+      writeFileSync(file, bytes);
+      const r = await run();
+      assert.deepEqual(readFileSync(file), bytes);
+      assert.equal(r.code, 3, r.err);
+      assert.match(r.err, /pack\.yaml/);
+    }
+    rmSync(file);
+    assert.equal((await run()).code, 0);
+    const valid = readFileSync(file, "utf8");
+    for (const suffix of ["rules: pending", "rules: [null]", "rules:"]) {
+      const bytes = Buffer.from(valid + suffix);
+      writeFileSync(file, bytes);
+      assert.equal((await run()).code, 3);
+      assert.deepEqual(readFileSync(file), bytes);
+    }
+    writeFileSync(file, valid);
+    if (process.platform !== "win32" && process.getuid?.() !== 0) {
+      chmodSync(file, 0);
+      try { assert.equal((await run()).code, 3); } finally { chmodSync(file, 0o600); }
+      assert.equal(readFileSync(file, "utf8"), valid);
+    }
+    // A user edits the file while the CLI fetches the base rules.
+    api.on("GET /v1/orgs/acme/skills/shell-math/versions/latest", { json: { version: 2, rules: { base: 1 } } })
+      .on("GET /v1/orgs/acme/skills/shell-math/versions/1/rules", () => {
+        writeFileSync(file, "editing");
+        return { json: { rules: [] } };
+      });
+    for (const initial of [true, false]) {
+      if (!initial) rmSync(file);
+      assert.equal((await run()).code, 3);
+      assert.equal(readFileSync(file, "utf8"), "editing");
+      assert.deepEqual(readdirSync(dir), ["pack.yaml"]);
+    }
+    rmSync(file);
+    mkdirSync(file);
+    writeFileSync(join(file, "keep"), "original");
+    assert.equal((await run()).code, 3);
+    assert.equal(readFileSync(join(file, "keep"), "utf8"), "original");
+  } finally { await api.stop(); }
 });

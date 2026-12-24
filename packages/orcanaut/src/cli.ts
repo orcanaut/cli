@@ -44,7 +44,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     if (o.org !== false) c.option("--org <org>", "organization");
     c.action(async (...a: unknown[]) => {
       const opts = (a.at(-2) ?? {}) as GlobalOptions;
-      const ctx = new Ctx(deps, { ...program.opts<GlobalOptions>(), ...(opts.org ? { org: opts.org } : {}) });
+      const ctx = new Ctx(deps, { ...program.opts<GlobalOptions>(), ...(opts.org !== undefined ? { org: opts.org } : {}) });
       const r = await (f as (c: Ctx, ...x: unknown[]) => Promise<number | void>)(ctx, ...a.slice(0, -1));
       if (typeof r === "number") setCode(r);
     });
