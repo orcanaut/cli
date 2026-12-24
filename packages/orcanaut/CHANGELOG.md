@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.16.2
+
+### Patch Changes
+
+- c5becb5: Keep an invalid or unreadable pack.yaml intact when preparing pack instructions. Reject explicitly empty eval and resume arguments before contacting the API so empty CI variables cannot select a default version, task count or budget.
+
 ## 0.16.1
 
 ### Patch Changes
