@@ -6,7 +6,7 @@ import { ApiError, EXIT, ExitError } from "./errors.js";
 
 export type Fetch = typeof fetch;
 
-export interface ApiOptions {
+interface ApiOptions {
   baseUrl: string;
   token?: string;
   version: string;
@@ -20,7 +20,7 @@ export interface ApiOptions {
   unauthenticatedHintOnly?: boolean;
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   signal?: AbortSignal;
   body?: unknown;
   /** Raw body (tarball); `body` is sent as JSON. */
@@ -217,7 +217,7 @@ export class SseParser {
   }
 }
 
-export interface StreamOptions {
+interface StreamOptions {
   /** Called for each event; return true to stop. */
   onEvent: (e: SseEvent) => boolean | void | Promise<boolean | void>;
   /** Called before a reconnect. */

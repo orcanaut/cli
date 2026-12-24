@@ -1107,6 +1107,11 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
   assert.equal(done.code, 0, done.err);
   assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[1]!.json, {});
   assert.match(done.out, /Verdict: PASS/);
+
+  final = { status: "done", verdict: { verdict: "fail", reasons: ["Success dropped"], exitCode: 1 } };
+  const failed = await runCli(["eval", "resume", "ev1", "--wait", "--json"], { api, configDir: dir });
+  assert.equal(failed.code, 1, failed.err);
+  assert.deepEqual(JSON.parse(failed.out), { ...EVAL, ...final });
 }));
 
 const NO_GATE = { verdict: "no_gate", reasons: ["No gate: the project has no gate rules, so the result is measured and nothing passes or fails.", "Success rate -12.5 points (95% CI -30.0 to 5.0)."], exitCode: 0 };

@@ -10,7 +10,7 @@ import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
  * paused (with or without gate rules: it did not finish measuring); 4 for error or cancel. */
-export function evalExitCode(e: Eval): number {
+function evalExitCode(e: Eval): number {
   if (e.status === "paused") return EXIT.inconclusive;
   if (e.status !== "done") return EXIT.infra;
   return verdictExit(e.verdict);
@@ -30,7 +30,7 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-export interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -51,7 +51,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
 
 /** Continues an eval that paused or that an infrastructure error ended: only its missing runs, on the same commit and pack, within a new budget. */
-export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
+async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
   const wrong = (Object.keys(START_ONLY) as (keyof typeof START_ONLY)[]).find((k) => o[k] !== undefined);
   if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started, only its budget can change (--budget)`);
   const body: Record<string, unknown> = {};
@@ -81,19 +81,16 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
     return;
   }
   ctx.info(`Eval ${e.id} resumed: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.webUrl ? ` (${e.webUrl})` : ""}`);
-  const final = await waitEval(ctx, org, e, timeoutMs);
-  if (o.json) ctx.json(final);
-  else for (const l of evalResult(final)) ctx.out(l);
-  return evalExitCode(final);
+  return waitEval(ctx, org, e, timeoutMs, o.json);
 }
 
 /** The agents the cloud runs (the API checks the model against the harness). */
 const HARNESSES = ["claude-code", "codex"];
 
 /** What both versions run: "codex · gpt-5.5" (an API without the fields: nothing). */
-export const agentLabel = (e: Pick<Eval, "harness" | "model">) => [e.harness, e.model].filter(Boolean).join(" · ");
+const agentLabel = (e: Pick<Eval, "harness" | "model">) => [e.harness, e.model].filter(Boolean).join(" · ");
 /** "8 vCPU · 8 GB": the size of the eval's sandboxes. */
-export const sandboxLabel = (s: { cpus: number; memoryMb: number }) => `${s.cpus} vCPU · ${Number((s.memoryMb / 1024).toFixed(1))} GB`;
+const sandboxLabel = (s: { cpus: number; memoryMb: number }) => `${s.cpus} vCPU · ${Number((s.memoryMb / 1024).toFixed(1))} GB`;
 /** The eval's sandbox size, else the report's (environment.sandbox); undefined for an eval from before it was shown. */
 const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number } | undefined => {
   const ok = (x: unknown) => { const s = x as { cpus?: unknown; memoryMb?: unknown } | null | undefined; return typeof s?.cpus === "number" && typeof s.memoryMb === "number" ? { cpus: s.cpus, memoryMb: s.memoryMb } : undefined; };
@@ -101,7 +98,7 @@ const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number 
 };
 const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
 
-export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
+async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
   const body: Record<string, unknown> = {};
   if (o.version) body.version = parseCandidate(o.version, "--version");
   if (o.against) body.against = parseAgainst(o.against);
@@ -153,15 +150,12 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
 
   ctx.info(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${agentText(e)}${e.webUrl ? ` (${e.webUrl})` : ""}`);
   for (const l of estimateLines(e)) ctx.info(l);
-  const final = await waitEval(ctx, org, e, timeoutMs);
-  if (o.json) ctx.json(final);
-  else for (const l of evalResult(final)) ctx.out(l);
-  return evalExitCode(final);
+  return waitEval(ctx, org, e, timeoutMs, o.json);
 }
 
 /** Follows the eval until it ends; prints status and progress changes to stderr. */
-export function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number): Promise<Eval> {
-  return follow(ctx, e, {
+async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json = false): Promise<number> {
+  const final = await follow(ctx, e, {
     path: `/v1/orgs/${seg(org)}/evals/${seg(e.id)}`,
     terminal: TERMINAL,
     timeoutMs,
@@ -169,6 +163,9 @@ export function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number): Pro
     statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
     names: versionNames(e),
   });
+  if (json) ctx.json(final);
+  else for (const line of evalResult(final)) ctx.out(line);
+  return evalExitCode(final);
 }
 
 export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: string; limit?: string; json?: boolean }) {

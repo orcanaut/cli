@@ -11,15 +11,15 @@ const NO_RULES = "rules: required: list the skill's rules this task checks ({ id
   + "(the reference solution with that one rule broken). A pack written before the per-rule check (V4) has none: regenerate it "
   + "(orcanaut pack instructions) or add them by hand";
 
-export const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
+const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
 
 /** Most tasks a pushed pack may hold. */
-export const MAX_PACK_TASKS = 100;
+const MAX_PACK_TASKS = 100;
 
 const COMMIT = { type: "string", pattern: "^[0-9a-f]{40}$", description: "A full commit id (40 hex characters) of the project's repository, pushed to GitHub" } as const;
 const NAME = "^[a-z0-9][a-z0-9-]*$";
-export const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
-export const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
+const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
+const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
 /** The folder of a task's rule-broken answers: rule-broken/<rule id>.patch. */
 export const RULE_BROKEN_DIR = "rule-broken";
 
@@ -171,7 +171,7 @@ tasks, which run only with the whole plugin; pack.yaml lists them in parts:
 Orcanaut stores and verifies each part as a pack of its own.`;
 
 export const PACK_FILE = "pack.yaml";
-export const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
+const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
 
 // ------------------------------------------------------------------ a small JSON Schema validator (the subset above)
 
@@ -334,7 +334,7 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
 export const BOUNDARY_PART = "boundary";
 
 /** One part of a plugin's pack, as a pack folder of its own: its pack.yaml (the plugin's, with `part`) and its tasks. */
-export interface PackPart { part: string; files: Map<string, Buffer | string>; check: PackFileCheck }
+interface PackPart { part: string; files: Map<string, Buffer | string>; check: PackFileCheck }
 
 /**
  * Splits a plugin's pack into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`, and

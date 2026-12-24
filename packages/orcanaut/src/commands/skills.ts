@@ -10,7 +10,7 @@ import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KIN
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import type { PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
-export interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
+interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
 
 
 /** The parts the API found in a plugin, one per line. */
@@ -191,7 +191,7 @@ export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean 
   ctx.out(table(["NAME", "LATEST", "SKILL REGISTRY", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.published ? "published" : "-", s.project ?? "-"])));
 }
 
-export interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }
+interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }
 
 /** `skill show`: SKILL.md (or `--file`) of a version as it was pushed, or its files with `--files`. */
 export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
@@ -242,7 +242,7 @@ const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 10
  * parent, and an earlier version has a rule list), so the agent tops the pack up; or the rule files are the parent's,
  * so the parent's list carries over.
  */
-export function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
+function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
   const r = v.rules;
   if (!r) return [];
   if (r.status === "inherited") return [`Rules: the rule files are v${r.base}'s, so v${r.base}'s rule list carries over (every rule the same); the task set needs no top-up.`];

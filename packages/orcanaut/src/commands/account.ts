@@ -5,7 +5,7 @@ import { defaultOrg, type Ctx } from "../context.js";
 import { table } from "../format.js";
 import type { DeviceStart, DeviceToken, Me, Org } from "../types.js";
 
-export interface LoginOptions { browser?: boolean }
+interface LoginOptions { browser?: boolean }
 
 export async function login(ctx: Ctx, o: LoginOptions) {
   if (ctx.deps.env.ORCANAUT_TOKEN) ctx.info("Note: ORCANAUT_TOKEN is set and takes precedence over this sign-in while it is set.");

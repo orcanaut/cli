@@ -102,7 +102,7 @@ export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   ctx.out(`Task pack format, version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of pack.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
 }
 
-export interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
+interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
 
 const formatProblems = (errors: string[]) => `The pack does not match the format (orcanaut pack spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
 
@@ -110,7 +110,7 @@ const formatProblems = (errors: string[]) => `The pack does not match the format
 const repoHas = (repo: string, commit: string, text: string) =>
   spawnSync("git", ["grep", "-q", "-F", "-e", text, commit, "--", ".", ":(exclude).orcanaut"], { cwd: repo, stdio: "ignore" }).status === 0;
 
-export interface RulesCheckResult {
+interface RulesCheckResult {
   status: "checked" | "skipped" | "invalid"; reason?: string;
   /** per task, what refuses its instruction */
   leaks: Record<string, LeakHit[]>;
@@ -123,7 +123,7 @@ export interface RulesCheckResult {
  * rules-check), as Orcanaut matches it on push. A token or format the repository has at the task's starting commit is
  * no leak. Offline or signed out, the check is skipped with a warning; Orcanaut runs it again on push.
  */
-export async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string }[], repo: string | null): Promise<RulesCheckResult> {
+async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string }[], repo: string | null): Promise<RulesCheckResult> {
   const leaks: Record<string, LeakHit[]> = {};
   const warnings: Record<string, LeakHit[]> = {};
   if (!tasks.length) return { status: "checked", leaks, warnings };
@@ -284,7 +284,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   return bad.length ? EXIT.fail : EXIT.ok;
 }
 
-export interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 /** What POST packs/push answers for a plugin: one pack per changed part, and the parts left as they were. */
 interface PluginPush { kind: "plugin"; packs: Pack[]; unchanged: Pack[] }
@@ -351,14 +351,14 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A table cell of at most `max` characters (titles in full: --json). */
-export const cell = (s: string, max = 60) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+const cell = (s: string, max = 60) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** A task's measured solves without the skill: 67% (2/3); - before calibration. */
 const solved = (t: NonNullable<Pack["tasks"]>[number]) =>
   typeof t.solveRate === "number" ? `${pct(t.solveRate)}${t.solved ? ` (${t.solved.passed}/${t.solved.runs})` : ""}` : "-";
 
 /** One line on how the pack was calibrated: the runs, the band, what was dropped. */
-export function calibrationLine(c: PackCalibration): string {
+function calibrationLine(c: PackCalibration): string {
   const dropped = c.dropped ?? [];
   const label = (fit: string) => (fit === "too-easy" ? "too easy" : fit === "too-hard" ? "too hard" : "beyond the target");
   const counts = new Map<string, number>();
@@ -370,13 +370,13 @@ export function calibrationLine(c: PackCalibration): string {
 }
 
 /** One line on the rules leak check: every instruction checked against the skill's rules, what was sent back. */
-export function rulesCheckLine(c: PackRulesCheck): string {
+function rulesCheckLine(c: PackRulesCheck): string {
   const fixed = [c.rewritten ? `${plural(c.rewritten, "draft")} rewritten` : "", c.rejected ? `${plural(c.rejected, "task")} removed` : ""].filter(Boolean);
   return `Rules hidden from the tasks: every instruction checked against the skill's rules (names, formats, rule phrases${c.judge ? ", LLM judge" : ""}); only the hidden tests check them. `
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
-export interface GenerateOptions { skill: string; regenerate?: boolean; budget?: string; wait?: boolean; timeout?: string; json?: boolean }
+interface GenerateOptions { skill: string; regenerate?: boolean; budget?: string; wait?: boolean; timeout?: string; json?: boolean }
 
 export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
   const timeoutMs = minutes(o.timeout, 240) * 60_000; // before the pack is ordered: a bad value starts nothing

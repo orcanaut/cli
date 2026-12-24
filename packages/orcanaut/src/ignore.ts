@@ -3,7 +3,7 @@
 // (at the top, same syntax). The last matching rule wins, so `!.env.example` brings a file back.
 
 /** Left out of every push unless a later rule brings it back. `.git` is always left out. */
-export const DEFAULT_IGNORE = [
+const DEFAULT_IGNORE = [
   ".git/", ".hg/", ".svn/", "node_modules/", ".venv/", "venv/", "__pycache__/",
   ".DS_Store", "Thumbs.db", "desktop.ini",
   ".env", ".env.*", "!.env.example", "!.env.sample", "!.env.template",

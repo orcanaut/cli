@@ -23,7 +23,7 @@ export function count(raw: string, flag: string, what: string, min = 1, max = Nu
 }
 
 /** `3`, `v3` → 3. */
-export function parseVersion(raw: string, flag: string): number {
+function parseVersion(raw: string, flag: string): number {
   const m = /^v?(\d+)$/i.exec(raw.trim());
   const n = m ? Number(m[1]) : NaN;
   if (!Number.isSafeInteger(n) || n < 1) throw new ExitError(EXIT.config, `${flag}: a version such as v3, not ${raw}`);

@@ -6,9 +6,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
 
-export const DEFAULT_API_URL = "https://api.orcanaut.com";
+const DEFAULT_API_URL = "https://api.orcanaut.com";
 
-export interface Settings {
+interface Settings {
   /** Organization chosen with `orcanaut org use`. */
   org?: string;
   /** Project chosen with `orcanaut project use`, per organization. */
@@ -20,7 +20,7 @@ export interface Settings {
 /** What `pack validate` takes from a project's settings and runs on this machine. */
 export interface ProjectCommands { test?: string; install?: string }
 
-export interface Credentials {
+interface Credentials {
   /** User token from `orcanaut login` (`orc_u_…`). */
   token: string;
   /** The API the token belongs to. */
@@ -89,7 +89,7 @@ export interface Token {
   kind: "user" | "api";
 }
 
-export const tokenKind = (t: string): Token["kind"] => (t.startsWith("orc_u_") ? "user" : "api");
+const tokenKind = (t: string): Token["kind"] => (t.startsWith("orc_u_") ? "user" : "api");
 
 /** ORCANAUT_TOKEN wins over the stored sign-in; the stored token is used only for the API it came from. */
 export function findToken(env: NodeJS.ProcessEnv, store: Store, url: string): Token | undefined {

@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 
 /** `owner/repo` of a GitHub remote URL (https, ssh or scp-like), else null. */
-export function parseGithubRemote(url: string): string | null {
+function parseGithubRemote(url: string): string | null {
   const m = /^(?:https?:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com(?::\d+)?\/|git@github\.com:)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim());
   return m ? `${m[1]}/${m[2]}` : null;
 }

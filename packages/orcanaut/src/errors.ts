@@ -28,7 +28,7 @@ export class ApiError extends ExitError {
 /** Codes that mean the service had a problem, not the request. */
 const INFRA_CODES = new Set(["internal", "rate_limited", "unavailable"]);
 
-export function exitCodeForApi(status: number, code: string): number {
+function exitCodeForApi(status: number, code: string): number {
   if (status >= 500 || status === 429 || INFRA_CODES.has(code)) return EXIT.infra;
   return EXIT.config;
 }

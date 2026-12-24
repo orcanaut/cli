@@ -1,7 +1,7 @@
 // The pull request a GitHub Actions job runs for, read from the job's environment.
 import { readFileSync } from "node:fs";
 
-export interface PullRequest { number: number; commit: string | null }
+interface PullRequest { number: number; commit: string | null }
 
 /** Whether this is a GitHub Actions job started by a pull request. */
 export function inPullRequestJob(env: NodeJS.ProcessEnv): boolean {

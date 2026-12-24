@@ -21,7 +21,7 @@ export function terminalSafe(text: string): string {
  * characters: always cleaned, also when the output is not a terminal, because a CI log is read by people and by GitHub
  * Actions, which runs `##[…]` and `::…::` commands it finds in a log. The line's own first word keeps `::` off its start.
  */
-export function hostile(x: unknown, max = 200): string {
+function hostile(x: unknown, max = 200): string {
   if (typeof x !== "string") return "";
   const t = terminalSafe(x.slice(0, 4000)).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cs}\p{Cn}\u115f\u1160\u3164\uffa0]/gu, "").replace(/##(?=\[)/g, "# #").trim();
   const c = [...t];
@@ -35,7 +35,7 @@ export function table(head: string[], rows: string[][]): string {
 }
 
 /** Orcanaut Cloud on the web, where the organization is administered (members, tokens, GitHub, billing, new projects). */
-export const WEB = "https://cloud.orcanaut.com";
+const WEB = "https://cloud.orcanaut.com";
 export const webUrl = (path: string) => `${WEB}/${path}`;
 
 export const usd = (n: number | null | undefined) => (n == null ? "-" : `$${n.toFixed(2)}`);
@@ -45,7 +45,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const value = (x: Estimate | number | null | undefined): number | null =>
   x == null ? null : typeof x === "number" ? x : typeof x.value === "number" ? x.value : null;
 
-export const pct = (x: Estimate | number | null | undefined) => {
+const pct = (x: Estimate | number | null | undefined) => {
   const v = value(x);
   return v == null ? "n/a" : `${Math.round(v * 100)}%`;
 };
@@ -83,7 +83,7 @@ export function endedText(status: string, p: Progress | undefined): string {
   return parts.join(", ");
 }
 
-export const PHASE_NAMES: Record<EvalPhase["id"], string> = {
+const PHASE_NAMES: Record<EvalPhase["id"], string> = {
   pack: "Task pack", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
 };
 const ARM = { candidate: "new", baseline: "previous" } as const;
@@ -91,7 +91,7 @@ const ARM = { candidate: "new", baseline: "previous" } as const;
 const ARM_ORDER: Record<string, number> = { baseline: 0, candidate: 1 };
 
 /** "2m 05s", "41s". */
-export function seconds(ms: number): string {
+function seconds(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 }
@@ -145,7 +145,7 @@ export function estimateLines(e: Eval): string[] {
 }
 
 /** How the eval's runs reach the skill (eval.skillStart): one line; nothing for an eval without a recorded mode. */
-export function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
+function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
   const s = e.skillStart;
   if (!s) return [];
   if (s.mode === "explicit") return [e.kind === "plugin"
@@ -158,7 +158,7 @@ export function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] 
  * A report's skillStart: told to use the skill (and the runs that did not load it, when some did not) or chose itself.
  * A report without it chose itself. An explicit report has no skill usage lines: every run was told to use the skill.
  */
-export function reportSkillStartText(r: Json): string[] {
+function reportSkillStartText(r: Json): string[] {
   const s = obj(r.skillStart);
   if (s?.mode !== "explicit") return [`Skill start: the agent chose the skills itself.${typeof s?.reason === "string" ? ` ${s.reason}` : ""}`];
   const out = [`Skill start: the agent was told to use the skill ${String(s.skill)}. This eval does not measure whether the agent would find the skill by itself.`];
@@ -168,10 +168,10 @@ export function reportSkillStartText(r: Json): string[] {
 }
 
 /** A step of a plugin's eval as people read it: "beta alone", "the whole plugin". */
-export const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.startsWith("skill-") ? `${id.slice(6)} alone` : id);
+const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.startsWith("skill-") ? `${id.slice(6)} alone` : id);
 
 /** A plugin's eval: its steps with their tasks, and the tasks per skill it runs. */
-export function pluginStepsLines(e: Pick<Eval, "plugin">): string[] {
+function pluginStepsLines(e: Pick<Eval, "plugin">): string[] {
   const p = e.plugin;
   if (!p?.steps?.length) return [];
   const cap = p.tasksPerSkill === null ? "every task of each skill" : `at most ${p.tasksPerSkill} ${p.tasksPerSkill === 1 ? "task" : "tasks"} per skill (the first ids alphabetically)`;
@@ -216,13 +216,13 @@ export function evalResult(e: Eval): string[] {
 const providerRefused = (e: Eval) => e.status === "error" && !!e.verdict?.reasons[0]?.startsWith("infra: the model provider refused");
 
 /** The agent's name in texts: Codex, Claude Code (the default harness, also when none is known), else the harness id. */
-export const agentName = (harness?: unknown): string => (harness === "codex" ? "Codex" : !harness || harness === "claude-code" ? "Claude Code" : String(harness));
+const agentName = (harness?: unknown): string => (harness === "codex" ? "Codex" : !harness || harness === "claude-code" ? "Claude Code" : String(harness));
 
 /** An infrastructure error ended the eval (not wrong input, exit code 3) after some runs finished: the API goes on from them. */
 const canContinue = (e: Eval) => e.status === "error" && e.verdict?.exitCode === 4 && !!e.verdict.reasons[0]?.startsWith("infra:")
   && (e.phases?.find((p) => p.id === "run")?.done ?? 0) > 0;
 
-export function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
+function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
   if (!s) return [];
   const out: string[] = [];
   if (s.successRate != null) {
@@ -353,7 +353,7 @@ const numberText = (n: ConclusionNumber) => [
  * or the runs cannot tell, why, then rules followed and Task works, the one that leads first, and cost or time when
  * proven. It is not the verdict and does not change the exit code. Nothing for a report without one.
  */
-export function conclusionText(r: Json): string[] {
+function conclusionText(r: Json): string[] {
   const c = obj(r.conclusion);
   if (typeof c?.headline !== "string") return [];
   const out = [`Result: ${c.headline}`, ...(typeof c.why === "string" && c.why ? [`  ${c.why}`] : [])];
@@ -427,7 +427,7 @@ export function securityText(r: Json, at: { version?: string; webUrl?: string } 
 }
 
 /** A report's arm label (its skill's name, "previous") as the web names the version; unchanged without names. */
-export function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => string {
+function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => string {
   const c = obj(obj(r.versions)?.candidate)?.label, p = obj(obj(r.versions)?.baseline)?.label;
   return (l) => (l === c && names?.cand ? names.cand : l === p && names?.prev ? names.prev : l);
 }
@@ -530,7 +530,7 @@ const change = (e: unknown) => {
 };
 
 /** The gate's floor for cost, time and steps (MIN_EFFECT_TASKS in the engine): below it a change has no direction. */
-export const MIN_EFFECT_TASKS = 5;
+const MIN_EFFECT_TASKS = 5;
 /** Fewer tasks than this read "not enough tasks" (MIN_RULE_TASKS in the engine's rule table). */
 const MIN_RULE_TASKS = 2;
 /** The smallest change a reading names a direction for when the interval includes 0 (10 points or 10 %; the web's READING_MIN_CHANGE). */
@@ -653,7 +653,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
 }
 
 /** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked. */
-export function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => string = (l) => l): string[] {
+function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => string = (l) => l): string[] {
   const by = obj(obj(r.plugins)?.byVersion);
   if (!by) return [];
   const n = (x: unknown) => (typeof x === "number" ? x : 0);
