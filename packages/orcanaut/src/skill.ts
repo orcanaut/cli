@@ -8,8 +8,8 @@ import { EXIT, ExitError } from "./errors.js";
 import { defaultRules, IGNORE_FILES, isIgnored, parseIgnore } from "./ignore.js";
 
 /** Org and skill names in API paths (openapi.yaml `Name`). */
-export const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export const NAME_MAX = 63;
+const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const NAME_MAX = 63;
 /** Limits of the API (413 payload_too_large above them). */
 export const MAX_COMPRESSED = 10 * 1024 * 1024;
 const MAX_UNPACKED = 50 * 1024 * 1024;
@@ -51,7 +51,7 @@ export interface SkillFile {
   data: Buffer;
 }
 
-export interface Frontmatter {
+interface Frontmatter {
   name?: string;
   description?: string;
 }
@@ -192,7 +192,7 @@ function paxRecord(key: string, value: string): string {
   return `${len}${body}`;
 }
 
-export function tarFiles(files: SkillFile[]): Buffer {
+function tarFiles(files: SkillFile[]): Buffer {
   const parts: Buffer[] = [];
   for (const f of [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
     const s = split(f.path);
@@ -210,7 +210,7 @@ export function tarFiles(files: SkillFile[]): Buffer {
 
 export const tarGz = (files: SkillFile[]) => gzipSync(tarFiles(files));
 
-export interface SkillFolder {
+interface SkillFolder {
   name: string;
   files: SkillFile[];
   sha256: string;
@@ -223,7 +223,7 @@ export interface SkillFolder {
 export type UploadKind = "skill" | "plugin";
 export const UPLOAD_KINDS: readonly UploadKind[] = ["skill", "plugin"];
 /** Where a plugin's manifest may be, in the order the API looks them up. */
-export const MANIFEST_PATHS = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", "plugin.json"];
+const MANIFEST_PATHS = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", "plugin.json"];
 
 function isFile(p: string): boolean {
   try {

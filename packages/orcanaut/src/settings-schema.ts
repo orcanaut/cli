@@ -39,13 +39,13 @@ export interface JsonSchema {
   [k: string]: unknown;
 }
 
-export interface SettingsIssue { path: string; message: string; suggestion?: string }
+interface SettingsIssue { path: string; message: string; suggestion?: string }
 
 /** The schema this CLI version was built with. */
 export const bundledSettingsSchema = (): JsonSchema => PROJECT_SETTINGS_SCHEMA;
 
 /** The schema of the value at a dotted path (an object option of a union; a skill's pack for packs.<skill>). */
-export function schemaAt(path: readonly string[], schema: JsonSchema = PROJECT_SETTINGS_SCHEMA): JsonSchema | undefined {
+function schemaAt(path: readonly string[], schema: JsonSchema = PROJECT_SETTINGS_SCHEMA): JsonSchema | undefined {
   let cur: JsonSchema | undefined = schema;
   for (const k of path) {
     const options: JsonSchema[] = cur?.anyOf ? cur.anyOf : cur ? [cur] : [];
@@ -82,7 +82,7 @@ function distance(a: string, b: string): number {
 }
 
 /** The valid key closest to an unknown one, when it is close enough to be a typo (as the API's closestKey). */
-export function closestKey(key: string, valid: readonly string[]): string | undefined {
+function closestKey(key: string, valid: readonly string[]): string | undefined {
   const k = key.toLowerCase();
   let best: string | undefined, bestD = Infinity;
   for (const v of valid) {

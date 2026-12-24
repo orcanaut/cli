@@ -20,7 +20,7 @@ import { reportPlan } from "./test-report.js";
 import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion, VersionRules } from "./types.js";
 
 /** What GET /v1/generation-instructions answers (the fields the CLI reads). */
-export interface GenerationInstructions {
+interface GenerationInstructions {
   version: string;
   sha256: string;
   status: string;
@@ -28,28 +28,28 @@ export interface GenerationInstructions {
 }
 
 export type Kind = "skill" | "plugin";
-export const KINDS: readonly Kind[] = ["skill", "plugin"];
+const KINDS: readonly Kind[] = ["skill", "plugin"];
 
 /** The cloud's tasks per pack when the settings name none (packs.<skill>.target, packs.target), as the worker. */
-export const DEFAULT_PACK_TARGET = 20;
+const DEFAULT_PACK_TARGET = 20;
 
 /** Where a pack of a skill or plugin lives in the repository, as the cloud imports it. */
 export const packFolder = (kind: Kind, name: string) => join(".orcanaut", "packs", kind, name);
 
 /** A prompt with its {{placeholders}} filled; a placeholder the instructions name but the CLI has no value for throws. */
-export function renderPrompt(p: { text: string; vars: string[] }, values: Record<string, string>): string {
+function renderPrompt(p: { text: string; vars: string[] }, values: Record<string, string>): string {
   for (const v of p.vars) if (!(v in values)) throw new ExitError(EXIT.infra, `the generation instructions need {{${v}}}, which this CLI does not know: update orcanaut`);
   return p.text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) => (k in values ? values[k]! : m));
 }
 
-export function checkKind(raw: string | undefined, flag = "--kind"): Kind {
+function checkKind(raw: string | undefined, flag = "--kind"): Kind {
   if (raw === undefined) throw new ExitError(EXIT.config, `${flag} <skill|plugin> is required: what the name was uploaded as (orcanaut push <folder> --kind)`);
   if (!KINDS.includes(raw as Kind)) throw new ExitError(EXIT.config, `${flag}: skill or plugin, not ${raw}`);
   return raw as Kind;
 }
 
 /** The skills of a plugin's version, by name (an unnamed skill takes its folder's name). */
-export function pluginSkills(contents: SkillContents | null | undefined): { name: string; path: string }[] {
+function pluginSkills(contents: SkillContents | null | undefined): { name: string; path: string }[] {
   return (contents?.skills ?? []).map((s) => ({ name: s.name ?? s.path.split("/").filter(Boolean).pop() ?? s.path, path: s.path }));
 }
 
@@ -125,7 +125,7 @@ function existingPack(dir: string) {
  * The rules Orcanaut stored for the base version (the nearest earlier version with a list), for the agent to map this
  * version's rules onto: each rule with its id, and the ids already used, so a changed or new rule gets a fresh one.
  */
-export function previousRulesText(version: number, base: VersionRules | null): string {
+function previousRulesText(version: number, base: VersionRules | null): string {
   if (!base || !base.rules) return `None: no version before v${version} has a stored rule list. Every rule is new: number them R1, R2, … and leave \`change\` out.`;
   const name = (r: { id: string; skill?: string }) => `${r.id}${r.skill ? ` (${r.skill})` : ""}`;
   const lines = [`Base version: v${base.version} (${base.status === "inherited" ? `inherited from v${base.inheritedFrom ?? "?"}` : "stored from its pack"}). Its rules:`];
@@ -135,7 +135,7 @@ export function previousRulesText(version: number, base: VersionRules | null): s
   return lines.join("\n");
 }
 
-export interface InstructionsOptions {
+interface InstructionsOptions {
   kind?: string; version?: string; out?: string; repo?: string; target?: string; testCommand?: string; installCommand?: string;
   project?: string; bootstrap?: string; json?: boolean;
 }
@@ -277,7 +277,7 @@ const BOOTSTRAP_BODY = `When the developer asks you to write, update or extend a
 
 Never change, commit or stash anything in the developer's checkout: build each task in a temporary git worktree.`;
 
-export const BOOTSTRAP: Record<string, string> = {
+const BOOTSTRAP: Record<string, string> = {
   "claude-code": `---
 name: orcanaut-pack
 description: Write an Orcanaut task pack (evaluation tasks) for an uploaded skill or plugin, with the orcanaut CLI. Use when the developer asks for Orcanaut tasks, a task pack, or to evaluate a skill with Orcanaut.

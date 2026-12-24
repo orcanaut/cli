@@ -7,13 +7,13 @@ import { EXIT, ExitError } from "./errors.js";
 import { phaseLine, progressText, type VersionNames } from "./format.js";
 import type { Progress } from "./types.js";
 
-export interface Followed {
+interface Followed {
   id: string;
   status: string;
   progress?: Progress;
 }
 
-export interface FollowOptions<T> {
+interface FollowOptions<T> {
   /** `…/:id/events`; the object itself is read from the same path without `/events`. */
   path: string;
   terminal: readonly string[];

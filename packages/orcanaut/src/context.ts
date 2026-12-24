@@ -44,7 +44,7 @@ export interface GlobalOptions {
   org?: string;
 }
 
-export function openInBrowser(url: string): Promise<boolean> {
+function openInBrowser(url: string): Promise<boolean> {
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]]
     : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
     : ["xdg-open", [url]];

@@ -14,13 +14,13 @@ import { PACK_FILE } from "./pack-format.js";
 import { insideFolder, packFolder, type Kind } from "./pack-instructions.js";
 
 /** What GET …/skills/:skill/pack/files answers. */
-export interface PulledPack {
+interface PulledPack {
   skill: string; kind: Kind; project: string;
   packs: { id: string; number: number; part: string | null; taskCount: number | null }[];
   files: { path: string; encoding: "utf8" | "base64"; content: string }[];
 }
 
-export interface PullOptions { out?: string; replace?: boolean; json?: boolean }
+interface PullOptions { out?: string; replace?: boolean; json?: boolean }
 
 const stat = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
