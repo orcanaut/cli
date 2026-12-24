@@ -302,14 +302,18 @@ const rulesShare = (ids: Set<string>, tasks?: Set<string>) => (t: TaskCounts) =>
   return x.n ? x.c / x.n : null;
 };
 
+function reportLabels(r: Json): string[] {
+  const versions = obj(r.versions);
+  return [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
+}
+
 export function ruleTestsText(r: Record<string, unknown>, title?: string, shown: (label: string) => string = (l) => l): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
   if (typeof t.noLinks === "string") return ["", `Rules: ${t.noLinks}`];
   const rows = Array.isArray(t.rows) ? t.rows.map((x) => obj(x) ?? {}) : [];
   if (!rows.length) return [];
-  const versions = obj(r.versions);
-  const labels = [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
+  const labels = reportLabels(r);
   // each task alike; beside a change, the means it is the difference of (pairedSides)
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
@@ -432,6 +436,25 @@ function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => str
   return (l) => (l === c && names?.cand ? names.cand : l === p && names?.prev ? names.prev : l);
 }
 
+function testSuccessText(r: Json, shown: (label: string) => string): string[] {
+  const success = obj(obj(r.testSuccess)?.byVersion);
+  if (!success) return [];
+  const out: string[] = [];
+  const t = obj(obj(r.conclusion)?.tasks);
+  out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included; the gate reads this)" : "Test success");
+  for (const [label, v] of Object.entries(success)) {
+    const sr = obj(v)?.successRate as Estimate | undefined;
+    out.push(`  ${shown(label)}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
+  }
+  const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
+  // beside the change, the means it is the difference of: new − previous is the change
+  const sides = delta && typeof delta.value === "number" ? pairedSides(r, delta, (t) => (t.n ? t.c / t.n : null)) : null;
+  const vs = obj(r.versions), cl = obj(vs?.candidate)?.label, pl = obj(vs?.baseline)?.label;
+  if (sides) out.push(`  on the tasks both ran: ${shown(String(pl))} ${pct(sides.prev)} → ${shown(String(cl))} ${pct(sides.cand)}`);
+  if (delta && typeof delta.value === "number") out.push(`  change: ${change(delta)}`);
+  return out;
+}
+
 export function reportText(report: unknown, at: { version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
   const out: string[] = [...securityText(r, at), ...conclusionText(r)];
@@ -451,21 +474,7 @@ export function reportText(report: unknown, at: { version?: string; webUrl?: str
   const questions = obj(obj(r.verdict)?.questions);
   const gate = obj(questions?.gate);
   if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);
-  const success = obj(obj(r.testSuccess)?.byVersion);
-  if (success) {
-    const t = obj(obj(r.conclusion)?.tasks);
-    out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included; the gate reads this)" : "Test success");
-    for (const [label, v] of Object.entries(success)) {
-      const sr = obj(v)?.successRate as Estimate | undefined;
-      out.push(`  ${shown(label)}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
-    }
-    const delta = obj(obj(obj(r.testSuccess)?.effect)?.successDelta) as Estimate | undefined;
-    // beside the change, the means it is the difference of: new − previous is the change
-    const sides = delta && typeof delta.value === "number" ? pairedSides(r, delta, (t) => (t.n ? t.c / t.n : null)) : null;
-    const vs = obj(r.versions), cl = obj(vs?.candidate)?.label, pl = obj(vs?.baseline)?.label;
-    if (sides) out.push(`  on the tasks both ran: ${shown(String(pl))} ${pct(sides.prev)} → ${shown(String(cl))} ${pct(sides.cand)}`);
-    if (delta && typeof delta.value === "number") out.push(`  change: ${delta.value >= 0 ? "+" : ""}${(delta.value * 100).toFixed(1)} points${interval(delta, (n) => (n * 100).toFixed(1))}`);
-  }
+  out.push(...testSuccessText(r, shown));
   const tokens = obj(obj(r.tokens)?.byVersion);
   if (tokens) {
     out.push("", "Tokens per verified task");
@@ -576,7 +585,7 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success, m)}`;
 }
 
-type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, { taskId: string; n: number; c: number }[]> };
+type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, TaskCounts[]> };
 const scoresOf = (x: unknown) => obj(x) as unknown as Scores | undefined;
 const scoreLines = (s: Scores, full: boolean) => [
   metricText("success rate", s.success, "pp", (x) => pct(x), full, true),
@@ -616,6 +625,23 @@ function pluginSkillsText(p: Record<string, unknown>): string[] {
   return out;
 }
 
+/** Index each version once, keeping the first count for each task as in older reports. */
+function taskRunLines(scores: Scores, labels: string[], shown: (label: string) => string): string[] {
+  const ids = new Set<string>();
+  const versions = labels.map((label) => {
+    const counts = new Map<string, string>();
+    for (const { taskId, c, n } of scores.perTask?.[label] ?? []) {
+      ids.add(taskId);
+      if (!counts.has(taskId)) counts.set(taskId, `${c}/${n}`);
+    }
+    return { name: shown(label), counts };
+  });
+  return [...ids].sort().map((id) => {
+    const row = versions.map(({ name, counts }) => `${name} ${counts.get(id) ?? "-"}`);
+    return `    ${id}: ${row.join(", ")}`;
+  });
+}
+
 /** One skill of a plugin's eval (orcanaut report --skill): both steps with intervals, own step first, never combined; its rules and runs. */
 export function pluginSkillText(report: unknown, name: string, names: { cand?: string; prev?: string } = {}): string[] | null {
   const r = obj(report) ?? {};
@@ -630,17 +656,14 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
       `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`);
     return out;
   }
-  const labels = [obj(obj(r.versions)?.baseline)?.label, obj(obj(r.versions)?.candidate)?.label].filter((x): x is string => typeof x === "string");
-  // the versions as the eval names them (v3, preview), not the report's arm labels (previous, the plugin's name)
-  const candLabel = obj(obj(r.versions)?.candidate)?.label, prevLabel = obj(obj(r.versions)?.baseline)?.label;
-  const shown = (l: string) => (l === candLabel && names.cand ? names.cand : l === prevLabel && names.prev ? names.prev : l);
-  const runs = (s: Scores) => {
-    const by = s.perTask ?? {};
-    const ids = [...new Set(labels.flatMap((l) => (by[l] ?? []).map((t) => t.taskId)))].sort();
-    return ids.map((id) => `    ${id}: ${labels.map((l) => { const t = (by[l] ?? []).find((x) => x.taskId === id); return `${shown(l)} ${t ? `${t.c}/${t.n}` : "-"}`; }).join(", ")}`);
+  const labels = reportLabels(r);
+  const shown = shownOf(r, names);
+  const addStep = (title: string, scores: Scores) => {
+    out.push("", title, ...scoreLines(scores, true).map((line) => `  ${line}`),
+      "  Runs by task (passed/runs):", ...taskRunLines(scores, labels, shown));
   };
-  if (alone && own) out.push("", `Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, ...scoreLines(own, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(own));
-  if (whole) out.push("", `In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, ...scoreLines(whole, true).map((l) => `  ${l}`), "  Runs by task (passed/runs):", ...runs(whole));
+  if (alone && own) addStep(`Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, own);
+  if (whole) addStep(`In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
   out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more for a reading; the two steps are never added together.`);
   const rules = (t: unknown, title: string) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);

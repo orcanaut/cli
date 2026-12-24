@@ -417,3 +417,19 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.equal(noSummaryText(1, 0, 0, []), "No summary was written.");
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });
+
+test("plugin task rows keep sorted IDs, first matching counts and a dash for a missing version", () => {
+  const wholeScores = scores(3, [0.5, 0.75, est(0.25, 0, 0.5, 3)], {
+    v1: [{ taskId: "z", c: 1, n: 2 }, { taskId: "b", c: 2, n: 3 }, { taskId: "b", c: 0, n: 3 }],
+    v2: [{ taskId: "b", c: 1, n: 3 }, { taskId: "a", c: 0, n: 1 }],
+  });
+  const plugin = { name: "kit", skills: [{ name: "kit:a", skill: "a", wholeScores }] };
+  const page = pluginSkillText({ versions: pluginReport.versions, plugin }, "a", { cand: "preview" })!;
+  const start = page.indexOf("  Runs by task (passed/runs):");
+  assert.ok(start > 0);
+  assert.deepEqual(page.slice(start + 1, start + 4), [
+    "    a: v1 -, preview 0/1",
+    "    b: v1 2/3, preview 1/3",
+    "    z: v1 1/2, preview -",
+  ]);
+});
