@@ -5118,7 +5118,68 @@ components:
             items:
               type: array
               items:
-                $ref: "#/components/schemas/Skill"
+                allOf:
+                  - $ref: "#/components/schemas/Skill"
+                  - type: object
+                    required:
+                      - lastResult
+                    properties:
+                      lastResult:
+                        $ref: "#/components/schemas/LastResult"
+    LastResult:
+      description: |
+        The last finished eval of the newest version that has one; null while no version has. A version is counted as in
+        `latestEval`: an eval of its own, or a preview's with the same content whose result holds for it. When `version`
+        is lower than `latestVersion.version`, the latest version has no result yet.
+      oneOf:
+        - type: object
+          required:
+            - id
+            - version
+            - gate
+            - baseline
+            - taskWorks
+            - finishedAt
+          properties:
+            id:
+              type: string
+            version:
+              type: integer
+              description: The version the result is of
+            gate:
+              enum:
+                - pass
+                - fail
+                - inconclusive
+                - no_gate
+                - error
+              description: As the `gate` filter of the evals lists
+            baseline:
+              type:
+                - integer
+                - "null"
+              description: "The version it was compared with (null: none)"
+            taskWorks:
+              type:
+                - object
+                - "null"
+              description: Task works of the previous and the new version, shares 0 to 1; null when it is not known
+              required:
+                - previous
+                - new
+              properties:
+                previous:
+                  type:
+                    - number
+                    - "null"
+                new:
+                  type: number
+            finishedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+        - type: "null"
     SkillVersion:
       type: object
       description: Immutable and without state; the verdict belongs to an eval.
