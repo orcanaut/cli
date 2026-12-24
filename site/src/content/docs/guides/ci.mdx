@@ -82,9 +82,9 @@ A plain `push` in a `pull_request` job warns: it would make a version from an un
 
 | Code | Verdict or problem | The job |
 |---|---|---|
-| 0 | PASS; or NO GATE: the project has no gate rules, so nothing can fail the job | Passes |
-| 1 | FAIL: the change made the agent worse, or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | Fails |
-| 2 | INCONCLUSIVE: not enough data to tell | Fails by default. To allow only this code, add `if [ "$code" -eq 2 ]; then exit 0; fi` before `exit "$code"` |
+| 0 | PASS or NO GATE (no applicable rules or a completed trial with fewer than 3 runs per task) | Passes |
+| 1 | FAIL, including a [required rule](/concepts/gate/#required-rules) violation or a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | Fails |
+| 2 | INCONCLUSIVE, missing evidence or a paused eval | Fails by default. To allow only this code, add `if [ "$code" -eq 2 ]; then exit 0; fi` before `exit "$code"` |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
 | 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
 

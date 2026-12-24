@@ -959,7 +959,7 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
   assert.doesNotMatch(r.err, /Storing the report/);
   assert.match(r.out, /Verdict: FAIL \(db-migrations v2 → v3 on shop\)/);
   assert.match(r.out, /success rate dropped by 20 points/);
-  assert.match(r.out, /Success rate: v3 60% \[40%, 80%\] \(v2 80%\)/);
+  assert.match(r.out, /Success rate: v2 80% → v3 60% \[40%, 80%\]/);
   assert.equal(streams, 2);
 }));
 
@@ -1011,6 +1011,57 @@ test("eval --wait: a terminal status event prints the last phase lines (the verd
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 2, r.err);
   assert.match(r.err, /^\[5\/5\] Verdict  INCONCLUSIVE \(done\)$/m);
+}));
+
+test("gate checks: print the API reasons and keep report units, only --wait exits by verdict", () => withApi(async (api) => {
+  const reasons = [
+    'Required rule "R1" must pass in every new run that checks it. Runs following the rule: 4/6 → 5/6.',
+    "Rules followed may drop by at most 10 points. 90% → 84%. A larger drop is ruled out.",
+    "Task works may drop by at most 5 points. 90% → 88%. A larger drop is ruled out.",
+    "Time per run may increase by at most 20%. 1000 ms → 1150 ms. Paired change +15%. A larger increase is ruled out.",
+  ];
+  const gate = { rulesFollowed: { maxDrop: 0.1 }, taskWorks: { maxDrop: 0.05 },
+    timePerRun: { maxIncreasePct: 20 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] };
+  const decision = { verdict: "fail", reasons, exitCode: 1 };
+  const report = { verdict: { thresholds: { source: "project", values: { gate } }, decision } };
+  const final = { ...EVAL, status: "done", verdict: decision };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
+    })
+    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: final }))
+    .on("GET /v1/orgs/acme/evals/ev1/report", { json: report });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const text = await runCli(["report", "--eval", "ev1"], opts);
+  assert.equal(text.code, 0, text.err);
+  const json = await runCli(["report", "--eval", "ev1", "--json"], opts);
+  assert.deepEqual(JSON.parse(json.out), report);
+  const wait = () => runCli(["eval", "db-migrations", "--wait"], opts);
+  const fail = await wait();
+  assert.equal(fail.code, 1, fail.err);
+  for (const reason of reasons) {
+    assert.ok(text.out.includes(reason), text.out);
+    assert.ok(fail.out.includes(reason), fail.out);
+  }
+  final.verdict = { verdict: "inconclusive", reasons: ['Required rule "R1" must pass in every new run that checks it. The ID is missing in this report.'], exitCode: 1 };
+  const missing = await wait();
+  assert.equal(missing.code, 2, missing.err);
+  assert.ok(missing.out.includes(final.verdict.reasons[0]!));
+}));
+
+test("a completed first-version trial keeps NO GATE and the without-skill comparison", () => withApi(async (api) => {
+  const final = { ...EVAL, status: "done", baseline: { kind: "none" }, candidate: { version: 1 },
+    gateRules: false, summary: { baselineSuccessRate: 0.6, successRate: 0.8 },
+    verdict: { verdict: "no_gate", exitCode: 0, reasons: ["No gate: this trial measures fewer than three runs per task."] } };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: final })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: final });
+  const result = await runCli(["eval", "db-migrations", "--limit", "2", "--runs", "1", "--wait"],
+    { api, configDir: signedIn().with(api.url) });
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /Verdict: NO GATE/);
+  assert.match(result.out, /No gate: this trial/);
+  assert.match(result.out, /Success rate: without skill 60% → v1 80%/);
 }));
 
 test("eval --wait: an eval that ends in error is exit 4; pass without exitCode is 0", () => withApi(async (api) => {
@@ -1131,7 +1182,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Verdict: NO GATE \(/m);
   assert.match(r.out, /Success rate -12\.5 points/);
-  assert.match(r.out, /^Success rate: v3 75% \(v2 88%\)/m);
+  assert.match(r.out, /^Success rate: v2 88% → v3 75%/m);
   assert.match(r.out, /orcanaut project settings set gate\.success\.maxDrop 20 --project \S+/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
@@ -1401,7 +1452,7 @@ test("status: an eval's phases as [i/5] lines with --eval; the running phase in 
 
 test("report: latest finished eval of a version; text and --json", () => withApi(async (api) => {
   const report = {
-    schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v2 (previous) → v3 (new)" },
+    schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v2 (previous) → v3 (new)", baseline: { label: "v2" }, candidate: { label: "v3" } },
     verdict: { decision: { verdict: "pass", reasons: ["no regression"] } },
     testSuccess: { byVersion: { v3: { successRate: { value: 0.9, ciLow: 0.8, ciHigh: 1 } }, v2: { successRate: { value: 0.85, ciLow: 0.7, ciHigh: 0.95 } } } },
     tokens: { byVersion: { v3: { tokensPerVerifiedTask: 12000 } } }, environment: { hash: "env123", sandbox: { cpus: 2, memoryMb: 4096 } },
@@ -1417,7 +1468,7 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Compared: v2 → v3$/m);
   assert.match(r.out, /Verdict: PASS/);
-  assert.match(r.out, /v3: 90% \[80%, 100%\]/);
+  assert.match(r.out, /v2: 85%.*\n +v3: 90% \[80%, 100%\]/);
   assert.match(r.out, /v3: 12,000/);
   // an eval without sandbox (older API): the report's environment.sandbox
   assert.match(r.out, /^Sandbox: 2 vCPU · 4 GB$/m);

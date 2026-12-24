@@ -116,7 +116,9 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
-| `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 20 and 20) |
+| `gate.success.maxDrop`, `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop` | Maximum drop in points for all tests, current rule checks or task tests alone, respectively |
+| `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
+| `gate.requiredRules` | List of `{"skill":"db-migrations","ruleId":"R1"}` entries. Use `[]` to clear inherited requirements. See [The gate](/concepts/gate/#required-rules) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
@@ -590,7 +592,7 @@ Result: Cannot tell if v3 is better or worse
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate changed by +4 points, likely between -6 and +15 points.
-To pass or fail evals, set gate rules, e.g. at most 20 points down: orcanaut project settings set gate.success.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
+Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`
@@ -671,8 +673,8 @@ per-skill scores shows only the success changes. With `--json` it prints that sk
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass, or no gate (`eval --wait` of a project without [gate rules](/concepts/gate/): the result is measured, nothing passes or fails), or the command did what it was asked |
-| 1 | Fail: the gate found a regression (`eval --wait`) |
+| 0 | Pass, or no gate (no applicable [gate rules](/concepts/gate/) or a completed limited trial with fewer than 3 runs per task), or the command did what it was asked |
+| 1 | Fail (`eval --wait`), including a verified violation of a required rule |
 | 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression, or the eval paused before it finished measuring (with or without gate rules); the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
 | 4 | Infrastructure: the API cannot be reached or failed, the eval or pack ended in error or was canceled, a timeout while waiting |

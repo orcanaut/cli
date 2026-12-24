@@ -4372,6 +4372,66 @@ components:
           description: "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's."
           type: object
           properties:
+            rulesFollowed:
+              type: object
+              properties:
+                maxDrop:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  title: Largest drop (points)
+                  description: Largest drop in current rules followed, in points (0 to 100, e.g. 20).
+              required:
+                - maxDrop
+              additionalProperties: false
+              title: Rules followed
+              description: Current rules checked by tests, separate from the AI review.
+            taskWorks:
+              type: object
+              properties:
+                maxDrop:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  title: Largest drop (points)
+                  description: Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20).
+              required:
+                - maxDrop
+              additionalProperties: false
+              title: Task works
+              description: Task tests alone, excluding rule tests.
+            timePerRun:
+              type: object
+              properties:
+                maxIncrease:
+                  type: number
+                  exclusiveMinimum: 0
+                  title: Largest increase (%)
+                  description: Allowed increase in time per run, in percent (e.g. 30).
+              required:
+                - maxIncrease
+              additionalProperties: false
+              title: Time per run
+              description: Allowed increase against the previous version.
+            requiredRules:
+              type: array
+              items:
+                type: object
+                properties:
+                  skill:
+                    type: string
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    description: Project target name (skill or plugin).
+                  ruleId:
+                    type: string
+                    pattern: \S
+                    description: Exact rule ID in this target’s report. It must identify one current rule.
+                required:
+                  - skill
+                  - ruleId
+                additionalProperties: false
+              title: Required rules
+              description: Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements.
             maxInfraErrorRate:
               type: number
               minimum: 0
@@ -4483,6 +4543,66 @@ components:
             gate:
               type: object
               properties:
+                rulesFollowed:
+                  type: object
+                  properties:
+                    maxDrop:
+                      type: number
+                      minimum: 0
+                      maximum: 100
+                      title: Largest drop (points)
+                      description: Largest drop in current rules followed, in points (0 to 100, e.g. 20).
+                  required:
+                    - maxDrop
+                  additionalProperties: false
+                  title: Rules followed
+                  description: Current rules checked by tests, separate from the AI review.
+                taskWorks:
+                  type: object
+                  properties:
+                    maxDrop:
+                      type: number
+                      minimum: 0
+                      maximum: 100
+                      title: Largest drop (points)
+                      description: Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20).
+                  required:
+                    - maxDrop
+                  additionalProperties: false
+                  title: Task works
+                  description: Task tests alone, excluding rule tests.
+                timePerRun:
+                  type: object
+                  properties:
+                    maxIncrease:
+                      type: number
+                      exclusiveMinimum: 0
+                      title: Largest increase (%)
+                      description: Allowed increase in time per run, in percent (e.g. 30).
+                  required:
+                    - maxIncrease
+                  additionalProperties: false
+                  title: Time per run
+                  description: Allowed increase against the previous version.
+                requiredRules:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      skill:
+                        type: string
+                        pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                        description: Project target name (skill or plugin).
+                      ruleId:
+                        type: string
+                        pattern: \S
+                        description: Exact rule ID in this target’s report. It must identify one current rule.
+                    required:
+                      - skill
+                      - ruleId
+                    additionalProperties: false
+                  title: Required rules
+                  description: Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements.
                 maxInfraErrorRate:
                   type: number
                   minimum: 0
@@ -4968,18 +5088,141 @@ components:
         createdBy:
           type: string
       additionalProperties: true
+    GateRules:
+      type: object
+      description: |
+        The project's gate (https://docs.orcanaut.com/concepts/gate/), over `thresholds.gate` rule by rule. Without it an
+        eval only shows what was measured. Older keys of `thresholds.gate` still work.
+      properties:
+        rulesFollowed:
+          type: object
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
+              description: Largest drop in rules followed by tests, in points
+          additionalProperties: false
+        taskWorks:
+          type: object
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
+              description: Largest drop in task tests alone, in points
+          additionalProperties: false
+        timePerRun:
+          type: object
+          required:
+            - maxIncrease
+          properties:
+            maxIncrease:
+              type: number
+              exclusiveMinimum: 0
+              description: Largest increase in time per run, in percent
+          additionalProperties: false
+        requiredRules:
+          type: array
+          description: Rules required in the new version, scoped by project target name. Missing or ambiguous evidence is inconclusive.
+          items:
+            type: object
+            required:
+              - skill
+              - ruleId
+            properties:
+              skill:
+                type: string
+                pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+              ruleId:
+                type: string
+                pattern: \S
+            additionalProperties: false
+        floor:
+          type: object
+          required:
+            - successRate
+          properties:
+            successRate:
+              type: number
+              minimum: 0
+              maximum: 100
+          additionalProperties: false
+        passHatK:
+          type: object
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
+          additionalProperties: false
+        tokens:
+          type: object
+          required:
+            - maxIncrease
+          properties:
+            maxIncrease:
+              type: number
+              exclusiveMinimum: 0
+            count:
+              type: array
+              minItems: 1
+              items:
+                enum:
+                  - input
+                  - output
+                  - reasoning
+                  - cacheRead
+                  - cacheWrite
+          additionalProperties: false
+        success:
+          type: object
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
+              description: The largest drop in success rate, in percentage points (5 = 5 points)
+          additionalProperties: false
+        costPerRun:
+          type: object
+          required:
+            - maxIncrease
+          properties:
+            maxIncrease:
+              type: number
+              exclusiveMinimum: 0
+              description: The largest increase in USD per run against the previous version, in percent (20 = 20 %)
+          additionalProperties: false
+        security:
+          enum:
+            - fail
+            - report
+          description: "What a new serious finding of the security check does: `fail` fails the gate (also when the key is not set and the project has any other gate rule), `report` only shows it. `fail` can be the only rule"
+      example:
+        success:
+          maxDrop: 20
+        costPerRun:
+          maxIncrease: 20
     Thresholds:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`maxInfraErrorRate`, `floor.successRate`, `success.maxDrop`, `passHatK.maxDrop`, `tokens`,
+        (`rulesFollowed.maxDrop`, `taskWorks.maxDrop`, `timePerRun.maxIncrease`, `requiredRules`, `maxInfraErrorRate`, `floor.successRate`, `success.maxDrop`, `passHatK.maxDrop`, `tokens`,
         `costPerRun.maxIncrease`, `minSkillUsageTasks`, `security`) and `analysis` (`minTasks`, `maxInfraErrorRate`, `maxArmImbalance`).
         Every rate in percent (since 18 Dec 2026): `success.maxDrop: 5` is 5 points, `maxIncrease: 20` is +20 %.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
         gate:
-          type: object
-          additionalProperties: true
+          $ref: "#/components/schemas/GateRules"
         analysis:
           type: object
           additionalProperties: true
@@ -6408,7 +6651,7 @@ components:
               type: string
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: success, passHatK, tokens, costPerRun or floor, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesFollowed, taskWorks, timePerRun, requiredRules for this target, security fail, success, passHatK, tokens, costPerRun or floor, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:

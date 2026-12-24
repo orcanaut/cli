@@ -51,7 +51,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
-| `gate` | The gate rules in percent: `success.maxDrop` (points) and `costPerRun.maxIncrease` (%); see [The gate](/concepts/gate/) |
+| `gate` | Set drops in Success, Rules followed and Task works in points, increases in time and cost per run in percent, and required rules by target and ID. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size

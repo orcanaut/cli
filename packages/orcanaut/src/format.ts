@@ -210,7 +210,7 @@ export function evalResult(e: Eval): string[] {
     const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
     if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`To pass or fail evals, set gate rules, e.g. at most 20 points down: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
     const block = e.blockedByPack;
     if (block) {
@@ -245,9 +245,8 @@ function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): 
   if (!s) return [];
   const out: string[] = [];
   if (s.successRate != null) {
-    let line = `Success rate: ${names ? `${names.cand} ` : ""}${pct(s.successRate)}${interval(s.successRate, (n) => pct(n))}`;
-    if (s.baselineSuccessRate != null) line += ` (${names?.prev ?? "baseline"} ${pct(s.baselineSuccessRate)})`;
-    out.push(line);
+    const previous = s.baselineSuccessRate == null ? "" : `${names?.prev ?? "baseline"} ${pct(s.baselineSuccessRate)} → `;
+    out.push(`Success rate: ${previous}${names ? `${names.cand} ` : ""}${pct(s.successRate)}${interval(s.successRate, (n) => pct(n))}`);
   }
   const d = value(s.successDelta);
   if (d != null) out.push(`Success change: ${d >= 0 ? "+" : ""}${(d * 100).toFixed(1)} points${interval(s.successDelta, (n) => `${(n * 100).toFixed(1)}`)}`);
@@ -460,8 +459,10 @@ function testSuccessText(r: Json, shown: (label: string) => string): string[] {
   if (!success) return [];
   const out: string[] = [];
   const t = obj(obj(r.conclusion)?.tasks);
-  out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included; the gate reads this)" : "Test success");
-  for (const [label, v] of Object.entries(success)) {
+  out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included)" : "Test success");
+  for (const label of new Set([...reportLabels(r), ...Object.keys(success)])) {
+    if (!Object.hasOwn(success, label)) continue;
+    const v = success[label];
     const sr = obj(v)?.successRate as Estimate | undefined;
     out.push(`  ${shown(label)}: ${pct(sr)}${interval(sr, (n) => pct(n))}`);
   }

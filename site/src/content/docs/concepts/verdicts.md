@@ -11,9 +11,9 @@ thresholds (the **gate**). Whether the new version is better or worse is the rep
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
 | **PASS** | Every rule you set was measured and proven: the data rules out a change larger than it allows (and the success rate meets the floor, if you set one) | 0 |
-| **FAIL** | The new version is worse, and the drop is both statistically clear and larger than your thresholds allow; or it changed protected files; or it has a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | 1 |
+| **FAIL** | The new version clearly exceeds a limit, breaks a [required rule](/concepts/gate/#required-rules), changes protected files or fails the [security check](/concepts/gate/#a-new-serious-security-finding) | 1 |
 | **INCONCLUSIVE** | Neither: at least one rule is not proven, or could not be measured. The reasons say which and why | 2 |
-| **NO GATE** | The project has no gate rules: the result is measured, and nothing passes or fails | 0 |
+| **NO GATE** | No rules apply, including on a limited trial with fewer than 3 runs per task | 0 |
 
 In Orcanaut Cloud the badge of **PASS** reads **SUCCESS**; the column of an evals list is **GATE**. The verdict values in the API, the reports, JUnit and the CLI stay `pass`, `fail`, `inconclusive` and `no_gate`, with the same exit codes.
 
@@ -27,8 +27,8 @@ partial and the exit code is 2, with or without gate rules.
 - **PASS**: ship the change.
 - **FAIL**: read which rule decided under the result and the **Scores**; fix the
   skill and push again. For a security finding, read the file and line it names first.
-- **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no previous version to
-  compare with, or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
+- **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no tests for a required rule,
+  or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
   Otherwise the change is small compared with the noise. Add tasks to the pack (`packs.target`; see
   [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs)), run more runs per task from 10 tasks on
   (`--runs 5`, on Team and Enterprise; a Developer eval always runs 3), or allow a larger change in the
@@ -52,11 +52,13 @@ Runs whose trajectory could not be read are not counted, so they never make a sk
 
 ## The gate
 
-The verdict comes from the project's [gate](/concepts/gate/): success rate may drop by at most N
-points, cost per run may grow by at most N %. Without gate rules the verdict is **NO GATE**. With gate rules, in order:
+The [gate](/concepts/gate/) checks the limits and required rules that apply to the target.
+A completed trial with fewer than three runs per task returns **NO GATE**.
+For a full evaluation with gate rules, the following checks decide the verdict.
 
 1. A run that changed protected files makes the eval **FAIL**.
-2. Too many infrastructure errors, in the new version or in the one it is compared with, make it **invalid**.
-3. A rule that is clearly broken (the whole interval past its limit) is **FAIL**.
-4. When every rule was measured and rules out a change past its limit, it is **PASS**.
-5. Otherwise it is **INCONCLUSIVE**, with a reason for each rule that is not proven.
+2. Too many infrastructure errors on either side make it **invalid**.
+3. A verified violation of a required rule makes it **FAIL**, even if the sample is too small
+   to compare rates. A failed statistical limit or security check also makes it **FAIL**.
+4. When every applicable check passes, it is **PASS**.
+5. Otherwise it is **INCONCLUSIVE**, with reasons for the checks that could not be proven.
