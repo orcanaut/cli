@@ -68,8 +68,9 @@ the word from the table below is in the **Result** line of `orcanaut report`.
 | **Not worse** | Nothing is proven better, the gate has a success limit, and both numbers rule out a larger drop |
 | **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, stronger proof needed, a wide interval, or the skill was not used |
 
-The result is not the [verdict](/concepts/verdicts/): the gate and the exit code of `orcanaut eval --wait` read the full
-success rate, rule tests included, and cost. An eval can be better and still not pass your gate.
+The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
+The [gate](/concepts/gate/) can check Rules followed, Task works, Success (including rule tests),
+time, cost and individual required rules. An eval can be better and still not pass your gate.
 
 An older report gets its result when it is opened. When its test results are no longer
 there, it shows **Task success rate**, rule tests included, instead of task works, and says so.

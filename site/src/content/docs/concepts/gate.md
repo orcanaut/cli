@@ -1,38 +1,37 @@
 ---
 title: The gate
-description: The gate rules (success rate, cost per run and the security check), how to set them as JSON, and the CI exit codes.
+description: Set limits on test results, time and cost, require specific rules, and read the CI exit codes.
 ---
 
-The gate turns an eval into a yes or no for CI. Without it, an eval only shows what was measured
-and the eval page says **NO GATE**, and `orcanaut eval --wait` exits with `0`. With it, the eval page shows **YOUR GATE** with **Success**,
-**Fail** or **Inconclusive** and the rule that decided. Its **Details** have the exit code of `orcanaut eval --wait`. The CLI and
-the API say PASS where the web app says SUCCESS.
+The gate decides whether CI should accept a change. `orcanaut eval --wait` prints the
+verdict and the reasons that led to it. `orcanaut report` shows those reasons again.
+The CLI and API say **PASS** where the web app says **SUCCESS**.
+When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
-## Success rate and cost per run
+## Limits on changes
 
-| Rule | Key | Unit | Meaning |
-|---|---|---|---|
-| Success rate | `gate.success.maxDrop` | percentage points | The success rate of the new version may drop by at most this many points. `20` = 20 points (90 % → 70 % is −20 points) |
-| Cost per run | `gate.costPerRun.maxIncrease` | percent | The cost of one run of the new version may grow by at most this many percent. `20` = 20 % |
+Each comparison runs both sides on the same tasks. Read the numbers **previous → new**.
+For a first version, the comparison is **without skill → v1**. The same agent runs the tasks
+without the skill, so a first version can still be checked for a drop.
 
-Every gate rate is in percent, never a share: `gate.maxInfraErrorRate: 10`, `gate.floor.successRate: 50`,
-`gate.passHatK.maxDrop: 10`, `gate.tokens.maxIncrease: 25`.
+| Measure | Setting | What it checks |
+|---|---|---|
+| Success | `gate.success.maxDrop` | Runs passing every hidden test, including rule tests |
+| Rules followed | `gate.rulesFollowed.maxDrop` | Checks of current rules that passed their tests |
+| Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, excluding rule tests |
+| Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
+| Cost per run | `gate.costPerRun.maxIncrease` | How much more a run's model calls may cost at Orcanaut's LLM proxy |
 
-Both compare the new version with the previous one **in the same eval**, task by task, with a 95 %
-confidence interval around the difference. Cost per run is what the agent's model calls cost at
-Orcanaut's LLM proxy, so it needs no setup.
+Use **points** (0 to 100) for these drops. A change from 90% → 80% is a drop of 10 points.
+Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
 
-- **Fail** when a rule is clearly broken: the whole interval is past the limit (for cost, on at
-  least 5 tasks).
-- **Success** when every rule was measured and rules out a change past its limit (for cost and tokens, on at least
-  5 tasks).
-- **Inconclusive** when an interval spans a limit: there is not enough data to tell. More tasks narrow the interval;
-  [from 10 tasks on](/concepts/reports/#how-wide-the-interval-is) more runs per task do too.
-- **Inconclusive** also when a rule could not be measured, whatever the other rules say: for example a rule about a
-  change without a previous version, or cost and tokens on fewer than 5 tasks. The reasons name the rule.
-
-Only the rules you set count. A skill without a previous version has no hidden limit: set `gate.floor.successRate` to
-ask for a least success rate.
+For a comparison, the gate checks a 95% confidence interval around the change.
+A change clearly beyond the limit fails the check. If the interval spans the limit,
+the check is inconclusive. More tasks narrow the interval, and
+[from 10 tasks on](/concepts/reports/#how-wide-the-interval-is) more runs per task help too.
+The reasons explain when a limit could not be checked, for example when there are no tests
+for current rules. To require a minimum success rate regardless of the comparison, set
+`gate.floor.successRate`.
 
 ### How many tasks a limit needs
 
@@ -53,9 +52,22 @@ warning: the eval starts and the gate decides as before. Add tasks (`packs.targe
 
 ## Rules followed
 
-`review.gate.minConformance` asks for a least share of rules the AI rules check finds followed. The rules check does not run in a
-plugin's eval, so there this limit does not count, and the gate's reasons say so. As the only rule of the
-project it means **no gate** for a plugin's eval.
+A task can pass its own tests and break a rule. That run counts toward **Task works**,
+fails **Success**, and lowers **Rules followed** if the broken rule is current.
+The optional AI rules check has its own setting, `review.gate.minConformance`.
+Plugins skip that AI check. If it is the only rule, a plugin eval has **NO GATE**.
+
+## Required rules
+
+Use `gate.requiredRules` when even one verified violation must fail the check.
+Set `skill` to the project target's name (a skill or plugin) and copy the exact `ruleId`
+from its report. An entry applies only to that target. The check looks at the new
+version alone, so a violation can fail it even if the previous version did worse.
+
+- **FAIL** if a checked run breaks the required rule.
+- **INCONCLUSIVE** if there is no evidence, for example if the ID is missing, ambiguous,
+  or no longer identifies a current rule, or no run checked it.
+- The check passes when there is evidence and every checked run followed the rule.
 
 ## A new serious security finding
 
@@ -92,25 +104,39 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-In Orcanaut Cloud, open the project's **Settings** and fill the two fields under **Gate**: how many points the success
-rate may drop, and by how many percent the cost per run may grow. Leave a field empty for no limit, then **Save**.
-
-Every rule, also those without a field, is in the `"gate"` block of the settings (**All settings as JSON** on the same
-page, or [`orcanaut project settings`](/reference/cli/)):
+Edit **All settings as JSON** in the project's **Settings** or use
+[`orcanaut project settings`](/reference/cli/). For example, to protect task results,
+limit slowdowns and require rule R1 for `db-migrations`, use the following settings.
+Replace the target and ID with your own.
 
 ```json
 {
   "gate": {
-    "success": { "maxDrop": 20 },
-    "costPerRun": { "maxIncrease": 20 },
-    "security": "fail"
+    "rulesFollowed": { "maxDrop": 10 },
+    "taskWorks": { "maxDrop": 5 },
+    "timePerRun": { "maxIncrease": 20 },
+    "requiredRules": [{ "skill": "db-migrations", "ruleId": "R1" }]
   }
 }
 ```
 
-Any rule alone is fine, and so is a floor alone (`gate.floor.successRate`). `gate.maxInfraErrorRate`
-alone is not a gate: it only says when an eval is invalid. Rules of the organization's settings count too. The API checks the block when you save. An eval records the settings
-version it ran with, so changing the gate does not change the result of earlier evals.
+Check the file with `orcanaut project settings validate settings.json --offline`.
+Validation checks the shape of the entry. Only the eval can tell whether a rule was checked.
+
+Settings apply one rule at a time. The project's `gate` overrides its older `thresholds.gate`,
+which overrides the organization's settings. Omitted entries inherit their values.
+A supplied `requiredRules` list replaces the whole inherited list. Use `[]` to clear it.
+`gate.maxInfraErrorRate` alone only sets the limit for an invalid eval.
+An eval keeps the settings version it ran with.
+
+`orcanaut report --json` returns the recorded thresholds under `verdict.thresholds.values.gate`
+when present. A 10 point drop appears as a share (`maxDrop: 0.1`), and a 20% time limit
+as `timePerRun.maxIncreasePct: 20`. In **settings**, write `maxDrop: 10` and
+`timePerRun.maxIncrease: 20`.
+
+A limited trial (`--limit` with `--runs 1` or `--runs 2`) checks the setup.
+A completed trial returns **NO GATE** even with configured rules. Pauses and
+infrastructure failures keep their usual exit codes.
 
 ## Exit codes in CI
 
@@ -118,7 +144,7 @@ version it ran with, so changing the gate does not change the result of earlier 
 
 | Exit code | Means |
 |---|---|
-| `0` | Success, or **NO GATE**: the project has no gate rules |
+| `0` | Success, or **NO GATE** for a trial or when no rules apply |
 | `1` | Fail |
 | `2` | Inconclusive, or the eval paused (with or without gate rules) |
 

@@ -272,7 +272,7 @@ test("report text: the result first, then the number that leads, Task works, and
     "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks",
     "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%), proven",
     "Compared: v3 (new) vs v2 (previous)"]);
-  assert.ok(text.includes("Test success (every hidden test, rule tests included; the gate reads this)"));
+  assert.ok(text.includes("Test success (every hidden test, rule tests included)"));
   // no rules: Task works leads; 1 run per task says why it is not proven; the full rate under its own name
   const lone = reportText({ ...base, conclusion: { ...conclusion, lead: "tasks", rules: undefined, alsoProven: undefined, noRules: "This eval has no rule results, so task success rate leads here.",
     tasks: { ...tasks, basis: "all-tests", new: 0.9, change: change(0.36, 0.02, 0.6), reading: "not-proven", oneRun: true } } });

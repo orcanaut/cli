@@ -55,6 +55,84 @@
       "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
+        "rulesFollowed": {
+          "type": "object",
+          "properties": {
+            "maxDrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest drop (points)",
+              "description": "Largest drop in current rules followed, in points (0 to 100, e.g. 20)."
+            }
+          },
+          "required": [
+            "maxDrop"
+          ],
+          "additionalProperties": false,
+          "title": "Rules followed",
+          "description": "Current rules checked by tests, separate from the AI review."
+        },
+        "taskWorks": {
+          "type": "object",
+          "properties": {
+            "maxDrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest drop (points)",
+              "description": "Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20)."
+            }
+          },
+          "required": [
+            "maxDrop"
+          ],
+          "additionalProperties": false,
+          "title": "Task works",
+          "description": "Task tests alone, excluding rule tests."
+        },
+        "timePerRun": {
+          "type": "object",
+          "properties": {
+            "maxIncrease": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Largest increase (%)",
+              "description": "Allowed increase in time per run, in percent (e.g. 30)."
+            }
+          },
+          "required": [
+            "maxIncrease"
+          ],
+          "additionalProperties": false,
+          "title": "Time per run",
+          "description": "Allowed increase against the previous version."
+        },
+        "requiredRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "skill": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "description": "Project target name (skill or plugin)."
+              },
+              "ruleId": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Exact rule ID in this target’s report. It must identify one current rule."
+              }
+            },
+            "required": [
+              "skill",
+              "ruleId"
+            ],
+            "additionalProperties": false
+          },
+          "title": "Required rules",
+          "description": "Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements."
+        },
         "maxInfraErrorRate": {
           "type": "number",
           "minimum": 0,
@@ -196,6 +274,84 @@
         "gate": {
           "type": "object",
           "properties": {
+            "rulesFollowed": {
+              "type": "object",
+              "properties": {
+                "maxDrop": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "title": "Largest drop (points)",
+                  "description": "Largest drop in current rules followed, in points (0 to 100, e.g. 20)."
+                }
+              },
+              "required": [
+                "maxDrop"
+              ],
+              "additionalProperties": false,
+              "title": "Rules followed",
+              "description": "Current rules checked by tests, separate from the AI review."
+            },
+            "taskWorks": {
+              "type": "object",
+              "properties": {
+                "maxDrop": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "title": "Largest drop (points)",
+                  "description": "Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20)."
+                }
+              },
+              "required": [
+                "maxDrop"
+              ],
+              "additionalProperties": false,
+              "title": "Task works",
+              "description": "Task tests alone, excluding rule tests."
+            },
+            "timePerRun": {
+              "type": "object",
+              "properties": {
+                "maxIncrease": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "title": "Largest increase (%)",
+                  "description": "Allowed increase in time per run, in percent (e.g. 30)."
+                }
+              },
+              "required": [
+                "maxIncrease"
+              ],
+              "additionalProperties": false,
+              "title": "Time per run",
+              "description": "Allowed increase against the previous version."
+            },
+            "requiredRules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "skill": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "Project target name (skill or plugin)."
+                  },
+                  "ruleId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Exact rule ID in this target’s report. It must identify one current rule."
+                  }
+                },
+                "required": [
+                  "skill",
+                  "ruleId"
+                ],
+                "additionalProperties": false
+              },
+              "title": "Required rules",
+              "description": "Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements."
+            },
             "maxInfraErrorRate": {
               "type": "number",
               "minimum": 0,

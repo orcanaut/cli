@@ -1,6 +1,8 @@
 {
   "$comment": "Fixtures of project settings v1. valid and invalid: the zod schema and the published JSON Schema agree. zodOnly: JSON Schema accepts them, the API refuses them (checks JSON Schema cannot express). Used by @orcanaut/core's tests and by the orcanaut CLI's validator.",
   "valid": [
+    { "gate": { "rulesFollowed": { "maxDrop": 20 }, "taskWorks": { "maxDrop": 0 }, "timePerRun": { "maxIncrease": 30 }, "requiredRules": [{ "skill": "my-plugin", "ruleId": "R1" }] } },
+    { "thresholds": { "gate": { "taskWorks": { "maxDrop": 100 }, "requiredRules": [] } } },
     {},
     {
       "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"
@@ -171,6 +173,11 @@
     }
   ],
   "invalid": [
+    { "gate": { "rulesFollowed": { "maxDrop": 101 } } },
+    { "gate": { "taskWorks": { "maxDrop": -1 } } },
+    { "gate": { "timePerRun": { "maxIncrease": 0 } } },
+    { "gate": { "requiredRules": [{ "skill": "my-plugin", "ruleId": " " }] } },
+    { "gate": { "requiredRules": [{ "ruleId": "R1" }] } },
     {
       "tets": {
         "command": "npm test"
