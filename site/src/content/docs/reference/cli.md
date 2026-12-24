@@ -331,7 +331,7 @@ tasks (where no skill, or another one, should be used) are not generated; write 
 |---|---|
 | `--skill <skill>` | The skill or plugin (required) |
 | `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
-| `--budget <usd>` | The most this pack may cost (a plugin: the pack of each skill). Default and most: $30, the project's `packs.budget` or its eval budget, the lowest of them. When it runs out, the pack pauses and keeps its tasks |
+| `--budget <usd>` | The most this pack may cost (a plugin: the pack of each skill). The default cap is the lowest of $30, the project's `packs.budget` and its eval budget. Generation needs at least $1 per part. When it runs out, the pack pauses and keeps its tasks |
 | `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 240) |
 
@@ -522,7 +522,7 @@ the report covers the tasks that have all their runs, and the verdict is INCONCL
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 at least $0.0001, defaulting to the original project's eval budget). Only the missing runs run, on the same commit and task pack.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, use the returned `packId` to resume that part through the API (`POST /v1/orgs/{org}/packs/{packId}/resume`, optional `budget` of at least $0.0001).
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, use the returned `packId` to resume that part through the API (`POST /v1/orgs/{org}/packs/{packId}/resume`, optional `budget` of at least $0.0001). Generating or resuming a generated pack requires at least $1 per part after the project and pack caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.

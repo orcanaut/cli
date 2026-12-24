@@ -854,7 +854,7 @@ paths:
                   type:
                     - number
                     - "null"
-                  minimum: 0
+                  minimum: 0.0001
                   description: The most one eval may spend, in USD; at most the plan's monthly quota (422 above it). Was evalBudgetUsd (refused since 18 Dec 2026 with a 422 naming evalBudget)
       responses:
         "200":
@@ -2760,6 +2760,8 @@ paths:
         A pack whose generation ran out of budget is `paused` and keeps the valid tasks it made. This queues it
         again with a new budget (at most the pack cap and the project's eval budget); it generates only the tasks
         still missing. A pack an eval makes is continued with the eval (`POST …/evals/{evalId}/resume`, `409` here).
+        This includes a paused generated plugin part (an eval reports `409 pack_paused` with its packId).
+        Uses the original project and commit. A different repository returns `409 conflict`.
         Checks the monthly budget like a start.
       requestBody:
         required: false
@@ -2771,7 +2773,7 @@ paths:
               properties:
                 budget:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 0.0001
                   description: USD (was budgetUsd)
       responses:
         "202":
@@ -2989,6 +2991,7 @@ paths:
         missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a pack the eval was making and that paused is continued with it.
+        Uses the original project even after reassignment. A different repository or a deleted preview returns `409 conflict`.
         Needs `evals:start`. Answers with the eval and its `estimate` for the missing runs.
       requestBody:
         required: false
@@ -3000,7 +3003,7 @@ paths:
               properties:
                 budget:
                   type: number
-                  exclusiveMinimum: 0
+                  minimum: 0.0001
                   description: USD (was budgetUsd)
                 dryRun:
                   type: boolean
