@@ -52,11 +52,13 @@ Runs whose trajectory could not be read are not counted, so they never make a sk
 
 ## The gate
 
-The verdict comes from the project's [gate](/concepts/gate/): success rate may drop by at most N
-points, cost per run may grow by at most N %. Without gate rules the verdict is **NO GATE**. With gate rules, in order:
+The [gate](/concepts/gate/) checks the limits and required rules that apply to the target.
+A completed trial with fewer than three runs per task returns **NO GATE**.
+For a full evaluation with gate rules, the following checks decide the verdict.
 
 1. A run that changed protected files makes the eval **FAIL**.
-2. Too many infrastructure errors, in the new version or in the one it is compared with, make it **invalid**.
-3. A rule that is clearly broken (the whole interval past its limit) is **FAIL**.
-4. When every rule was measured and rules out a change past its limit, it is **PASS**.
-5. Otherwise it is **INCONCLUSIVE**, with a reason for each rule that is not proven.
+2. Too many infrastructure errors on either side make it **invalid**.
+3. A verified violation of a required rule makes it **FAIL**, even if the sample is too small
+   to compare rates. A failed statistical limit or security check also makes it **FAIL**.
+4. When every applicable check passes, it is **PASS**.
+5. Otherwise it is **INCONCLUSIVE**, with reasons for the checks that could not be proven.

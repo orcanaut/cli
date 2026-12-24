@@ -25,13 +25,18 @@ without the skill, so a first version can still be checked for a drop.
 Use **points** (0 to 100) for these drops. A change from 90% → 80% is a drop of 10 points.
 Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
 
-For a comparison, the gate checks a 95% confidence interval around the change.
-A change clearly beyond the limit fails the check. If the interval spans the limit,
-the check is inconclusive. More tasks narrow the interval, and
-[from 10 tasks on](/concepts/reports/#how-wide-the-interval-is) more runs per task help too.
-The reasons explain when a limit could not be checked, for example when there are no tests
-for current rules. To require a minimum success rate regardless of the comparison, set
-`gate.floor.successRate`.
+The gate uses the [interval around the paired change](/concepts/reports/#how-wide-the-interval-is)
+to account for uncertainty.
+
+- A drop fails when it exceeds the limit and the stricter interval lies entirely below zero.
+  The check passes when the lower end of the ordinary interval rules out a larger drop.
+  Rules followed and Task works need at least two tasks measured on both sides.
+  Without separate task test results, Success cannot stand in for Task works.
+- Time and cost need at least five tasks measured on both sides. The check fails if
+  the whole interval is above the limit and passes if its upper end is at or below it.
+- Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
+
+To require a minimum success rate regardless of the comparison, set `gate.floor.successRate`.
 
 ### How many tasks a limit needs
 
@@ -61,13 +66,17 @@ Plugins skip that AI check. If it is the only rule, a plugin eval has **NO GATE*
 
 Use `gate.requiredRules` when even one verified violation must fail the check.
 Set `skill` to the project target's name (a skill or plugin) and copy the exact `ruleId`
-from its report. An entry applies only to that target. The check looks at the new
+from its report. An entry applies only to that target. For a plugin, use the whole
+plugin's report. If two rows share an ID, that ID is ambiguous. The check looks at the new
 version alone, so a violation can fail it even if the previous version did worse.
 
 - **FAIL** if a checked run breaks the required rule.
-- **INCONCLUSIVE** if there is no evidence, for example if the ID is missing, ambiguous,
-  or no longer identifies a current rule, or no run checked it.
-- The check passes when there is evidence and every checked run followed the rule.
+- **INCONCLUSIVE** if the ID is missing or ambiguous, the rule was removed or cannot be tested,
+  or some scored runs on the linked tasks lack evidence.
+- The check passes only with evidence that every scored run on the linked tasks followed the rule.
+
+A verified violation still fails a valid, completed eval when the sample is too small
+for statistical comparisons. An inconclusive check does not cancel a failure.
 
 ## A new serious security finding
 
@@ -97,14 +106,19 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 | Key | Effect |
 |---|---|
-| `minTasks` | With gate rules, fewer tasks with a scored run in both versions make the result **Inconclusive**, also when a rule is broken. Without gate rules it is only a warning |
+| `minTasks` | Too few tasks with scored runs on both sides make statistical checks inconclusive. A verified required rule violation still fails. Without gate rules this is only a warning |
 | `maxArmImbalance` | A larger difference between the versions in the share of runs without an infrastructure error, in percentage points, makes the eval **invalid** |
 
 `thresholds.analysis.maxInfraErrorRate` works as `gate.maxInfraErrorRate`; with both set the lower one applies.
 
 ## Set it
 
-Edit **All settings as JSON** in the project's **Settings** or use
+Open the project's **Settings** and find **Gate**. Set limits for Rules followed,
+Task works and cost, choose how to handle security findings and add required rules.
+Expand **Advanced limits** for time, success, reliability and tokens. Clear a limit
+to inherit the value shown below it.
+
+You can also edit the settings as JSON or use
 [`orcanaut project settings`](/reference/cli/). For example, to protect task results,
 limit slowdowns and require rule R1 for `db-migrations`, use the following settings.
 Replace the target and ID with your own.

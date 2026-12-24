@@ -1015,10 +1015,10 @@ test("eval --wait: a terminal status event prints the last phase lines (the verd
 
 test("gate checks: print the API reasons and keep report units, only --wait exits by verdict", () => withApi(async (api) => {
   const reasons = [
-    "Rules followed dropped by 6 points.",
-    "Task works dropped by 2 points.",
-    "Time per run increased by 15%.",
-    "Required rule R1 was broken.",
+    'Required rule "R1" must pass in every new run that checks it. Runs following the rule: 4/6 → 5/6.',
+    "Rules followed may drop by at most 10 points. 90% → 84%. A larger drop is ruled out.",
+    "Task works may drop by at most 5 points. 90% → 88%. A larger drop is ruled out.",
+    "Time per run may increase by at most 20%. 1000 ms → 1150 ms. Paired change +15%. A larger increase is ruled out.",
   ];
   const gate = { rulesFollowed: { maxDrop: 0.1 }, taskWorks: { maxDrop: 0.05 },
     timePerRun: { maxIncreasePct: 20 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] };
@@ -1044,10 +1044,10 @@ test("gate checks: print the API reasons and keep report units, only --wait exit
     assert.ok(text.out.includes(reason), text.out);
     assert.ok(fail.out.includes(reason), fail.out);
   }
-  final.verdict = { verdict: "inconclusive", reasons: ["Required rule R1 has no evidence."], exitCode: 1 };
+  final.verdict = { verdict: "inconclusive", reasons: ['Required rule "R1" must pass in every new run that checks it. The ID is missing in this report.'], exitCode: 1 };
   const missing = await wait();
   assert.equal(missing.code, 2, missing.err);
-  assert.match(missing.out, /Required rule R1 has no evidence/);
+  assert.ok(missing.out.includes(final.verdict.reasons[0]!));
 }));
 
 test("a completed first-version trial keeps NO GATE and the without-skill comparison", () => withApi(async (api) => {
