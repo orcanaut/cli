@@ -34,12 +34,12 @@ const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, w
 
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const org = await ctx.org();
-  const page = await ctx.api().request<{ items: Pack[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { query: { limit: 50 } });
-  if (o.json) return ctx.json(page.items);
-  if (!page.items.length) return ctx.out(`No packs of ${o.skill} yet. ${HOW_TO_ADD(o.skill)}`);
-  const parts = page.items.some((p) => p.part);
+  const items = await ctx.api().all<Pack>(`/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`);
+  if (o.json) return ctx.json(items);
+  if (!items.length) return ctx.out(`No packs of ${o.skill} yet. ${HOW_TO_ADD(o.skill)}`);
+  const parts = items.some((p) => p.part);
   ctx.out(table(["PACK", ...(parts ? ["PART"] : []), "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
-    page.items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, ...(parts ? [p.part ?? "-"] : []), p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
+    items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, ...(parts ? [p.part ?? "-"] : []), p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
       short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt)])));
 }
 

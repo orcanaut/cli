@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXIT, ExitError } from "./errors.js";
 import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
-import { MAX_COMPRESSED, MAX_UNPACKED, tarGz, type SkillFile } from "./skill.js";
+import { MAX_COMPRESSED, uploadReader, tarGz, type SkillFile } from "./skill.js";
 import { dotnetUsesMtp, isDotnetSetupFile, isReportFile, REPORT_HOW_TO, reportCases, reportPassed, reportPlan, testReport } from "./test-report.js";
 
 /** Every regular file of a pack folder (paths relative, with /). Links and special files are refused; dot folders (.git) left out. */
-export function readPackFolder(dir: string): SkillFile[] {
+export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] {
   let st;
   try { st = lstatSync(dir); } catch { throw new ExitError(EXIT.config, `${dir} does not exist`); }
   if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; a pack is a folder with pack.yaml at the top`);
@@ -26,13 +26,11 @@ export function readPackFolder(dir: string): SkillFile[] {
       if (e.name === ".DS_Store") continue;
       if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a pack holds regular files and folders only`);
       if (e.isDirectory()) walk(join(abs, e.name), r);
-      else if (e.isFile()) out.push({ path: r, data: readFileSync(join(abs, e.name)) });
+      else if (e.isFile()) out.push({ path: r, data: read(join(abs, e.name)) });
       else throw new ExitError(EXIT.config, `${r} is not a regular file; a pack holds regular files and folders only`);
     }
   };
   walk(dir, "");
-  const size = out.reduce((n, f) => n + f.data.length, 0);
-  if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The pack is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
   return out;
 }
 

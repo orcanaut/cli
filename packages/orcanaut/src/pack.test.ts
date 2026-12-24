@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
@@ -398,12 +399,12 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
     const r = await runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo], { api, configDir: cfg, deps });
     assert.equal(r.code, 0, r.err);
     const packDir = join(realpathSync(repo), ".orcanaut", "packs", "skill", "shell-math");
-    assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2\\.`));
+    assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+\\.`));
     assert.match(r.out, /PARTS The pack has one part: every task goes into `.*\/\.orcanaut\/packs\/skill\/shell-math\/<task-id>\/`/);
     assert.match(r.out, /EXISTING\nNothing: the pack is new/);
     assert.ok(r.out.endsWith(`repo acme/math at ${base}; tests sh run-tests.sh /logs/verifier/junit.xml; install none; 3 tasks; into ${packDir}`), r.out);
     assert.match(r.err, /left out: logo\.png \(binary\)/);
-    const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2)\./.exec(r.out)![1]!;
+    const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+)\./.exec(r.out)![1]!;
     assert.match(readFileSync(join(skillDir, "SKILL.md"), "utf8"), /Say NaN for a word/);
     const manifest = readFileSync(join(packDir, "pack.yaml"), "utf8");
     for (const l of ["skill: shell-math", "kind: skill", "skillVersion: 2", "repo: acme/math", `commit: ${base}`, "instructions: \"2\"", "where: local", "cli: 1.2.3"]) assert.ok(manifest.includes(l), l);
@@ -416,6 +417,7 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
     writeFileSync(join(packDir, "add-fix", "task.yaml"), "id: add-fix\nskillVersion: 1\nrules: [{ id: R1 }]\n");
     const again = await runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
     assert.equal(again.code, 0, again.err);
+    assert.notEqual(JSON.parse(again.out).skillDir, skillDir);
     const doc = (JSON.parse(again.out) as { document: string }).document;
     assert.match(doc, /- R1: NaN for a word\n- R2 \[removed\]: gone/);
     assert.match(doc, /- add-fix: rules R1; written against version 1/);
@@ -661,4 +663,29 @@ test("YAML byte limits apply before parsing and across plugin parts", () => {
     const check = checkPluginPackFiles(new Map([["pack.yaml", JSON.stringify({ kind: "plugin", parts })]]), { skills: parts });
     assert.equal(check.errors.some(e => e.includes("200 plugin parts")), n > 200);
   }
+});
+
+test("pack instructions isolates overlapping checkouts and removes only a failed transfer", async () => {
+  const api = await new FakeApi().start();
+  try {
+    skillApi(api, { kind: "skill" });
+    const opts = { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } };
+    const prepare = (repo: string) => runCli(["pack", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], opts);
+    const repos = [fixture().repo, fixture().repo];
+    const runs = await Promise.all(repos.map(prepare));
+    const dirs = runs.map(r => {
+      assert.equal(r.code, 0, r.err);
+      return JSON.parse(r.out).skillDir as string;
+    });
+    assert.notEqual(dirs[0], dirs[1]);
+    const copies = () => readdirSync(tmpdir()).filter(n => n.startsWith("orcanaut-acme-skill-shell-math-v2-")).sort();
+    const before = copies();
+    const path = "GET /v1/orgs/acme/skills/shell-math/versions/2/file";
+    api.on(path + "s", { json: { files: [{ path: "SKILL.md" }, { path: "next" }] } })
+      .on(path, r => r.query.get("path") === "next" ? { status: 503 } : { json: { content: "partial" } });
+    const interrupted = await prepare(repos[0]!);
+    assert.equal(interrupted.code, 4, interrupted.err);
+    assert.deepEqual(copies(), before);
+    for (const dir of dirs) assert.match(readFileSync(join(dir, "SKILL.md"), "utf8"), /Say NaN for a word/);
+  } finally { await api.stop(); }
 });

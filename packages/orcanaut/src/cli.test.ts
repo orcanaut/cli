@@ -1576,7 +1576,7 @@ test("project budget rejects amounts below the API minimum before PATCH and acce
   const path = "PATCH /v1/orgs/acme/projects/shop";
   api.on(path, { json: { name: "shop" } });
   const opts = { api, configDir: signedIn().with(api.url) };
-  for (const [value, code] of [["0", 3], ["0.00009", 3], ["0.0001", 0], ["null", 0]] as const) {
+  for (const [value, code] of [["1e999", 3], ["-1e999", 3], ["0", 3], ["0.00009", 3], ["0.0001", 0], ["null", 0]] as const) {
     const r = await runCli(["project", "settings", "set", "evalBudget", value, "--project", "shop"], opts);
     assert.equal(r.code, code, r.err);
   }
@@ -1637,4 +1637,16 @@ test("eval resume minimum is inclusive, omission uses the project, conflicts sta
   const conflict = await runCli(args, opts);
   assert.equal(conflict.code, 3);
   assert.match(conflict.err, /preview deleted/);
+}));
+
+test("pack list follows the cursor to a current pack on the next page", () => withApi(async (api) => {
+  const path = "GET /v1/orgs/acme/skills/kit/packs";
+  api.on(path, r => ({ json: r.query.get("cursor") === "older"
+    ? { items: [PACK], nextCursor: null }
+    : { items: [{ ...PACK, number: 2, current: false }], nextCursor: "older" } }));
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const args = ["pack", "list", "--skill", "kit"];
+  assert.match((await runCli(args, opts)).out, /1 \(current\)/);
+  assert.deepEqual(JSON.parse((await runCli([...args, "--json"], opts)).out).map((p: {number: number}) => p.number), [2, 1]);
+  assert.equal(api.find(path).length, 4);
 }));

@@ -167,10 +167,10 @@ export class Api {
     for (let i = 0; i < 100; i++) {
       const page = await this.request<{ items: T[]; nextCursor?: string | null }>("GET", path, { query: { ...query, limit: 200, cursor } });
       out.push(...page.items);
-      if (!page.nextCursor) break;
+      if (!page.nextCursor) return out;
       cursor = page.nextCursor;
     }
-    return out;
+    throw new ExitError(EXIT.infra, `Cannot return a complete list for ${path}: more than 100 pages`);
   }
 }
 

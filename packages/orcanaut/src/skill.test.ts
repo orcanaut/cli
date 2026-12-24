@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { truncateSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { collectFiles, hashFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
+import { readPackFolder } from "./pack-check.js";
+import { uploadReader, collectFiles, hashFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
 
@@ -145,4 +146,32 @@ test("leftOutHeader: at most 50 names and 4 KB; nothing left out, no header", ()
   assert.ok(long.length <= 4096);
   assert.match(long, /^[\x21-\x7e]+$/);
   assert.equal(parse(long).count, 40);
+});
+
+test("skill, plugin and pack walks stop on the first file over either limit", () => {
+  const dir = skillDir({ a: "é", "b/c": "b", z: "" });
+  for (const walk of [
+    (read: ReturnType<typeof uploadReader>) => collectFiles(dir, [], read).files,
+    (read: ReturnType<typeof uploadReader>) => readPackFolder(dir, read),
+  ]) {
+    assert.equal(walk(uploadReader(3, 3)).length, 3);
+    for (const [bytes, count] of [[2, 3], [3, 1]] as const) {
+      const read = uploadReader(bytes, count);
+      const attempted: string[] = [];
+      assert.throws(() => walk(path => {
+        attempted.push(path);
+        return read(path);
+      }), (e: unknown) => e instanceof ExitError && e.code === 3 && (count === 1 ? /1 files/ : /remaining 0 bytes/).test(e.message));
+      assert.deepEqual(attempted, [join(dir, "a"), join(dir, "b/c")]);
+    }
+  }
+});
+
+test("oversized SKILL.md, plugin manifest and ignore files are rejected before parsing", () => {
+  for (const file of ["SKILL.md", ".claude-plugin/plugin.json", ".gitignore"]) {
+    const dir = skillDir({ "SKILL.md": SKILL, [file]: "" });
+    truncateSync(join(dir, file), 50 * 1024 * 1024 + 1);
+    assert.throws(() => file.endsWith(".json") ? readPlugin(dir) : readSkill(dir),
+      (e: unknown) => e instanceof ExitError && e.code === 3 && /50 MiB/.test(e.message));
+  }
 });

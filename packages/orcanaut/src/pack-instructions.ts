@@ -149,8 +149,6 @@ export function insideFolder(dir: string, target: string, p: typeof path = path)
 /** Fetches the files of an uploaded version into `dir` (text files; binary and very large ones are listed as left out). */
 async function downloadVersion(ctx: Ctx, base: string, dir: string): Promise<{ files: number; omitted: string[] }> {
   const list = await ctx.api().request<SkillFiles>("GET", `${base}/files`);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
   const omitted: string[] = [];
   let n = 0;
   for (const f of list.files) {
@@ -218,11 +216,6 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   const doc = instructions.prompts.agent;
   if (!doc) throw new ExitError(EXIT.infra, `The API serves generation instructions v${instructions.version}, which have no document for your agent: update orcanaut`);
 
-  // the uploaded version's files, read-only for the agent, outside the checkout
-  const skillDir = join(tmpdir(), `orcanaut-${org}-${kind}-${name}-v${version.version}`);
-  const got = await downloadVersion(ctx, vbase, skillDir);
-  say(`${kind} ${name} v${version.version}: ${got.files} file(s) in ${skillDir}${got.omitted.length ? `; left out: ${got.omitted.join(", ")}` : ""}`);
-
   // pack.yaml: written now, the rules and tasks the agent writes are kept
   const packDir = resolve(ctx.deps.cwd, o.out ?? join(root, packFolder(kind, name)));
   const existing = existingPack(packDir);
@@ -241,21 +234,31 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
     generator: { instructions: instructions.version, sha256: instructions.sha256, where: "local", cli: ctx.deps.version },
   };
 
-  const skillsText = kind === "plugin"
-    ? skills.map((s) => `- \`${s.name}\`: \`${join(skillDir, s.path)}\` (its SKILL.md is there)`).join("\n")
-    : `- \`${name}\`: \`${skillDir}\` (SKILL.md at its top)`;
-  const partsText = kind === "plugin"
-    ? `The pack has ${parts!.length} parts (pack.yaml \`parts\`): one per skill, its tasks in \`${packDir}/skills/<skill>/<task-id>/\`, and the boundary tasks in \`${packDir}/${BOUNDARY_PART}/<task-id>/\`.`
-    : `The pack has one part: every task goes into \`${packDir}/<task-id>/\`.`;
-  const text = renderPrompt(doc, {
-    kind, name, skillVersion: String(version.version), skillDir, skills: skillsText, parts: partsText, existing: existing.text,
-    previousRules: previousRulesText(version.version, baseRules),
-    repo: slug, head, install: install ?? "none", test: test!, target: String(target), packDir,
-  });
-  saveManifest(packDir, stringify(manifest), existing.original);
-  say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}); pack.yaml written to ${packDir}. Give the text below to your coding agent; it runs on your machine and subscription: no credits`);
-  if (o.json) return ctx.json({ skill: name, kind, version: version.version, packDir, skillDir, commit: head, target, instructions: { version: instructions.version, sha256: instructions.sha256 }, warnings, document: text });
-  ctx.out(text.replace(/\n$/, ""));
+  // The generated document points here after this process exits. Only clean up our own failed attempt.
+  const skillDir = mkdtempSync(join(tmpdir(), `orcanaut-${org}-${kind}-${name}-v${version.version}-`));
+  try {
+    const got = await downloadVersion(ctx, vbase, skillDir);
+    say(`${kind} ${name} v${version.version}: ${got.files} file(s) in ${skillDir}${got.omitted.length ? `; left out: ${got.omitted.join(", ")}` : ""}`);
+
+    const skillsText = kind === "plugin"
+      ? skills.map((s) => `- \`${s.name}\`: \`${join(skillDir, s.path)}\` (its SKILL.md is there)`).join("\n")
+      : `- \`${name}\`: \`${skillDir}\` (SKILL.md at its top)`;
+    const partsText = kind === "plugin"
+      ? `The pack has ${parts!.length} parts (pack.yaml \`parts\`): one per skill, its tasks in \`${packDir}/skills/<skill>/<task-id>/\`, and the boundary tasks in \`${packDir}/${BOUNDARY_PART}/<task-id>/\`.`
+      : `The pack has one part: every task goes into \`${packDir}/<task-id>/\`.`;
+    const text = renderPrompt(doc, {
+      kind, name, skillVersion: String(version.version), skillDir, skills: skillsText, parts: partsText, existing: existing.text,
+      previousRules: previousRulesText(version.version, baseRules),
+      repo: slug, head, install: install ?? "none", test: test!, target: String(target), packDir,
+    });
+    saveManifest(packDir, stringify(manifest), existing.original);
+    say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}); pack.yaml written to ${packDir}. Give the text below to your coding agent; it runs on your machine and subscription: no credits`);
+    if (o.json) return ctx.json({ skill: name, kind, version: version.version, packDir, skillDir, commit: head, target, instructions: { version: instructions.version, sha256: instructions.sha256 }, warnings, document: text });
+    ctx.out(text.replace(/\n$/, ""));
+  } catch (error) {
+    rmSync(skillDir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 // ---- --bootstrap: a short file that teaches the developer's agent to start with `orcanaut pack instructions`

@@ -1,7 +1,7 @@
 // A skill folder on disk: its SKILL.md frontmatter (Agent Skills format), its files, the content
 // hash the API checks (hashFiles) and the .tar.gz the API takes.
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, lstatSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { EXIT, ExitError } from "./errors.js";
@@ -12,7 +12,39 @@ export const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const NAME_MAX = 63;
 /** Limits of the API (413 payload_too_large above them). */
 export const MAX_COMPRESSED = 10 * 1024 * 1024;
-export const MAX_UNPACKED = 50 * 1024 * 1024;
+const MAX_UNPACKED = 50 * 1024 * 1024;
+const MAX_FILES = 20_000;
+
+// Read no more than the checked size even if another process extends the file during the read.
+function boundedRead(path: string, remaining: number): Buffer {
+  const fd = openSync(path, "r");
+  try {
+    const { size } = fstatSync(fd);
+    if (size > remaining) throw new ExitError(EXIT.config, `${path}: upload exceeds the remaining ${remaining} bytes (50 MiB total)`);
+    const data = Buffer.allocUnsafe(size);
+    let offset = 0;
+    while (offset < size) {
+      const n = readSync(fd, data, offset, size - offset, null);
+      if (!n) break;
+      offset += n;
+    }
+    if (offset !== size || fstatSync(fd).size !== size) throw new ExitError(EXIT.config, `${path} changed size during upload preparation; retry`);
+    return data;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** One budget for the entire tree, including nested skills and plugin parts. */
+export function uploadReader(bytes = MAX_UNPACKED, count = MAX_FILES) {
+  let files = 0;
+  return (path: string) => {
+    if (++files > count) throw new ExitError(EXIT.config, `At most ${count} files per upload`);
+    const data = boundedRead(path, bytes);
+    bytes -= data.length;
+    return data;
+  };
+}
 
 export interface SkillFile {
   path: string;
@@ -52,7 +84,7 @@ export function parseFrontmatter(text: string): Frontmatter | null {
  * .gitignore files and .orcanautignore leave out (`ignored`: those paths, folders with a trailing `/`).
  * The top SKILL.md is always kept (and `alwaysKeep`: a plugin's manifest). Symbolic links and special files that are not ignored are refused.
  */
-export function collectFiles(dir: string, alwaysKeep: readonly string[] = []): { files: SkillFile[]; ignored: string[] } {
+export function collectFiles(dir: string, alwaysKeep: readonly string[] = [], read = uploadReader()): { files: SkillFile[]; ignored: string[] } {
   const files: SkillFile[] = [];
   const ignored: string[] = [];
   const rules = defaultRules();
@@ -61,8 +93,9 @@ export function collectFiles(dir: string, alwaysKeep: readonly string[] = []): {
       if (name === ".orcanautignore" && rel) continue; // only at the top
       try {
         const st = lstatSync(join(abs, name));
-        if (st.isFile()) rules.push(...parseIgnore(readFileSync(join(abs, name), "utf8"), rel));
-      } catch {
+        if (st.isFile()) rules.push(...parseIgnore(boundedRead(join(abs, name), MAX_UNPACKED).toString("utf8"), rel));
+      } catch (error) {
+        if (error instanceof ExitError) throw error;
         // no such file
       }
     }
@@ -78,7 +111,7 @@ export function collectFiles(dir: string, alwaysKeep: readonly string[] = []): {
       }
       if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a skill holds regular files and folders only (or leave it out with .orcanautignore)`);
       if (isDir) walk(p, r);
-      else if (e.isFile()) files.push({ path: r, data: readFileSync(p) });
+      else if (e.isFile()) files.push({ path: r, data: read(p) });
       else throw new ExitError(EXIT.config, `${r} is not a regular file; a skill holds regular files and folders only`);
     }
   };
@@ -259,8 +292,6 @@ export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
   checkName(name, "Plugin");
   const warnings: string[] = [];
   if (nameOverride && fromManifest && fromManifest !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in ${manifestPath} (${fromManifest})`);
-  const size = files.reduce((n, f) => n + f.data.length, 0);
-  if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The plugin is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
   return { name, files, sha256: hashFiles(files), warnings, ignored };
 }
 
@@ -278,7 +309,10 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
     if (manifest) throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top, but a plugin manifest (${manifest}); to push a plugin, use --kind plugin`);
     throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top; a skill folder needs one (Agent Skills format)`);
   }
-  const fm = checkSkillMd(readFileSync(join(dir, "SKILL.md"), "utf8"), "SKILL.md");
+  const { files, ignored } = collectFiles(dir);
+  const md = files.find(f => f.path === "SKILL.md");
+  if (!md) throw new ExitError(EXIT.config, "SKILL.md disappeared during upload preparation");
+  const fm = checkSkillMd(md.data.toString("utf8"), "SKILL.md");
   const warnings: string[] = [];
   const name = nameOverride ?? fm.name;
   if (!name) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no name; add one or pass --name");
@@ -286,8 +320,5 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
   if (nameOverride && fm.name && fm.name !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in SKILL.md (${fm.name})`);
   const folder = basename(dir.replace(/[\\/]+$/, "")) || dir;
   if (!nameOverride && fm.name && folder !== fm.name) warnings.push(`The folder name (${folder}) differs from the skill name (${fm.name}); the Agent Skills format expects them to match`);
-  const { files, ignored } = collectFiles(dir);
-  const size = files.reduce((n, f) => n + f.data.length, 0);
-  if (size > MAX_UNPACKED) throw new ExitError(EXIT.config, `The skill is ${(size / 1024 / 1024).toFixed(1)} MB; at most ${MAX_UNPACKED / 1024 / 1024} MB`);
   return { name, files, sha256: hashFiles(files), warnings, ignored };
 }

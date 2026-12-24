@@ -167,3 +167,14 @@ test("the wait deadline interrupts reconnect and GET retry backoff", async () =>
     assert.ok(Date.now() - start < 900);
   }
 });
+
+test("pagination returns a complete hundredth page or explicitly refuses a partial list", async () => {
+  for (const total of [100, 101]) {
+    let calls = 0;
+    const client = new Api({ baseUrl: "https://example.test", token: "fake", version: "1",
+      fetch: async () => Response.json({ items: [++calls], nextCursor: calls < total ? String(calls) : null }) });
+    if (total === 100) assert.equal((await client.all("/packs")).length, 100);
+    else await assert.rejects(client.all("/packs"), /more than 100 pages/);
+    assert.equal(calls, 100);
+  }
+});
