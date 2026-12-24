@@ -184,8 +184,8 @@ is a skill or a plugin (without it, push stops before any request). A skill (`--
 before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
 Orcanaut found (skills, agents, commands, hooks, MCP servers, other parts). A name keeps its kind: a
 skill cannot get a plugin version. Content that is already a
-version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 50 MB
-unpacked and 10 MB compressed.
+version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 20,000 files, 50 MiB
+unpacked and 10 MiB compressed. The same upload limits apply to task packs.
 
 Push leaves out what does not belong in a skill and says what it left out: `.git/`, `node_modules/`
 and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
@@ -280,7 +280,7 @@ pack compare.
 
 The skill's packs on its project, newest first: number (the current one marked), origin
 (`generated`, `repo` for an import, `pushed (CLI)` for a pack you wrote and pushed), status, whether
-it is verified, tasks, commit, hash and when it was made.
+it is verified, tasks, commit, hash and when it was made. Both the table and `--json` follow all pages. If the history exceeds 100 pages, the command exits with code 4 without printing a partial list.
 
 | Option | Meaning |
 |---|---|
