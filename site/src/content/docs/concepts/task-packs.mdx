@@ -55,7 +55,9 @@ of its budget, so such an eval needs at least $2. When its budget runs out befor
 pack **pauses** and keeps the tasks it made (the message says what was spent, what was held for
 calls still running, and how much budget the pack needs); continuing it generates only the missing ones (see
 [Paused evals](/concepts/evals/#paused-evals)). While a pack of the skill is paused, a new eval or
-pack that would make one is refused (`pack_paused`): continue the paused one.
+pack that would make one is refused (`pack_paused`): continue the paused one or cancel it permanently. Use `orcanaut pack show --skill <name>` to find the owner.
+For a standalone pack use `orcanaut pack resume <id>` or `orcanaut pack cancel <id>`.
+For an eval's pack, use `orcanaut eval resume <id>` or `orcanaut eval cancel <id>` on its owner. Charges remain after cancellation.
 
 ## Calibration
 

@@ -97,7 +97,7 @@ export interface PreviewPushResult { status: "created" | "unchanged"; preview: P
 /** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
 export interface SecretFinding { path: string; line: number | null; kind: string }
 
-/** paused: its LLM budget ran out mid-run; the finished runs are kept and `orcanaut eval resume <id>` runs the rest */
+/** paused: budget or a paused task pack; valid saved runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
 /** One of the five phases of an eval (task pack, prepare, run agents, verify, verdict), as the API returns it. */
 export interface EvalPhase {
@@ -105,6 +105,8 @@ export interface EvalPhase {
   status: "waiting" | "running" | "done" | "skipped" | "failed" | "paused";
   /** how many times the eval was resumed while this phase was paused or still to come */
   resumed?: number;
+  pausedMs?: number;
+  infraErrors?: number;
   startedAt?: string;
   finishedAt?: string;
   costUsd?: number;
@@ -182,7 +184,8 @@ export interface Eval {
   pauseReason?: "budget" | null;
   /** how many times it was resumed */
   resumes?: number;
-  /** answer of a resume's dry run: the smallest budget that likely finishes the eval */
+  blockedByPack?: { packId: string; evalId?: string };
+  /** GET or a resume's dry run: the smallest budget that likely finishes the eval */
   resume?: { minBudgetUsd?: number };
   verdict: Verdict | null;
   summary: EvalSummary | null;

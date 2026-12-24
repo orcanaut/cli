@@ -314,6 +314,17 @@ rewritten and tasks removed.
 |---|---|
 | `--skill <skill>` | The skill (required) |
 
+### `orcanaut pack cancel <id>`
+
+Permanently stop a standalone pack, including a paused one. Charges remain. Evals waiting for that pack need a new start.
+For a pack made by an eval, cancel the owning eval instead. Find IDs with `orcanaut pack list --skill <name>`.
+Supports `--org` and `--json`.
+
+### `orcanaut pack resume <id>`
+
+Continue a paused standalone pack from saved tasks. This spends credits. Use `--budget <usd>` to set the budget
+for remaining work (defaults to the project's eval budget). Supports `--org` and `--json`.
+
 ### `orcanaut pack generate`
 
 Make a pack in the cloud, on Team and Enterprise (on the Developer plan your own agent writes the tasks). The first
@@ -480,6 +491,9 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 
 ### `orcanaut eval <skill> [id]`
 
+Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including its own unfinished pack.
+History and charges remain. A shared pack owned by another eval stays untouched. Only `--org` and `--json` apply.
+
 For both a start and a resume, omit optional values to use the defaults. An explicitly empty
 argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before contacting the API.
 
@@ -517,12 +531,12 @@ Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks pe
 Steps: beta alone FAIL, the whole plugin PASS
 ```
 
-If the LLM budget runs out while the agents run, the eval **pauses**: the finished runs are kept,
+If the LLM budget runs out while the agents run, the eval **pauses**: the valid runs are kept,
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 at least $0.0001, defaulting to the original project's eval budget). Only the missing runs run, on the same commit and task pack.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, use the returned `packId` to resume that part through the API (`POST /v1/orgs/{org}/packs/{packId}/resume`, optional `budget` of at least $0.0001). Generating or resuming a generated pack requires at least $1 per part after the project and pack caps apply. A lower amount returns `422 pack_budget_too_small`.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the owning eval or use `orcanaut pack resume <packId>` for a standalone pack. Check `orcanaut status --eval <id>` again for availability. Generating or resuming a generated pack requires at least $1 per part after the project and pack caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
@@ -540,7 +554,7 @@ With `--wait` it prints the eval's five phases to stderr as they change, one lin
 [1/5] Task pack  reused pack 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
 [3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
-[4/5] Verify  31/48 verified, 20 passed
+[4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
 [5/5] Verdict  PASS (done)
 ```
 

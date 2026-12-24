@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
+import { packCancel, packResume, packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
@@ -144,13 +144,16 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "check the format and the instructions only; run no tests")
     .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
+  run(pack.command("cancel <id>").description("permanently cancel a standalone pack, including a paused one. Money already spent stays spent"), packCancel, { json: true });
+  run(pack.command("resume <id>").description("continue a paused standalone pack")
+    .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
   run(pack.command("push <dir>").description("upload a pack written on this machine for a skill or plugin; once every task is verified, it replaces the current pack for new evals")
     .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
     .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the pack is verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
-  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval resume <id>` continues one that paused or that an infrastructure error ended")
+  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and its unfinished pack, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")

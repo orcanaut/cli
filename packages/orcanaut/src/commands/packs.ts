@@ -31,6 +31,29 @@ const outcomes = (p: Pack) => (p.verification?.tasks ?? []).map((t) => `  ${t.st
 /** A skill without tasks: the way that works on every plan first. */
 const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut pack instructions ${skill} --kind <skill|plugin>. On Team and Enterprise the first eval makes a pack too, or: orcanaut pack generate --skill ${skill}`;
 
+export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
+  if (!id.trim()) throw new ExitError(EXIT.config, "The pack ID must not be empty");
+  const org = await ctx.org();
+  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/cancel`, { body: {} });
+  if (o.json) return ctx.json(p);
+  ctx.out(`Pack ${id} cancelled permanently. Money already spent stays spent. Evals waiting for it need a new pack and a new start.`);
+}
+
+export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budget?: string }) {
+  if (!id.trim()) throw new ExitError(EXIT.config, "The pack ID must not be empty");
+  const budget = o.budget === undefined ? undefined : Number(o.budget);
+  if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
+  const org = await ctx.org();
+  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/resume`, { body: { budget } });
+  if (o.json) return ctx.json(p);
+  ctx.out(`Pack ${id} is ${p.status}. Follow it: orcanaut pack show --skill ${p.skill}`);
+}
+
+function pausedPack(p: Pack): string {
+  return p.evalId ? `Pack ${p.number} paused. Check its owner: orcanaut status --eval ${p.evalId}`
+    : `Pack ${p.number} paused. Continue: orcanaut pack resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut pack cancel ${p.id}. Money already spent stays spent.`;
+}
+
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const org = await ctx.org();
   const items = await ctx.api().all<Pack>(`/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`);
@@ -40,6 +63,7 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   ctx.out(table(["PACK", ...(parts ? ["PART"] : []), "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
     items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, ...(parts ? [p.part ?? "-"] : []), p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
       short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt)])));
+  for (const p of items) if (p.status === "paused") ctx.out(pausedPack(p));
 }
 
 export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
@@ -59,6 +83,7 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
 async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPack) {
   const cur = r.current;
   if (!cur && (r.inProgress?.source === "pushed" || r.failed?.source === "pushed")) ctx.out(`${o.skill} has no verified pack on project ${r.project} yet.`);
+  else if (!cur && r.inProgress?.status === "paused") return ctx.out(pausedPack(r.inProgress));
   else if (!cur) ctx.out(`${o.skill} has no pack on project ${r.project} yet. ${HOW_TO_ADD(o.skill)}`);
   else {
     ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
@@ -80,7 +105,8 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     }
   }
   const next = r.inProgress;
-  if (next) {
+  if (next?.status === "paused") ctx.out(pausedPack(next));
+  else if (next) {
     ctx.out(next.source === "pushed"
       ? `Pack ${next.number}, pushed from the CLI on commit ${short(next.commit)}, is unverified: every task is checked in the sandbox; evals start once it is verified${next.progress?.message ? `\n${next.progress.message}` : ""}`
       : `Pack ${next.number} is ${next.status}${next.evalId ? ` for eval ${next.evalId}` : ""}${next.progress?.message ? `: ${next.progress.message}` : ""}`);
@@ -461,6 +487,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
+      else if (final.status === "paused") ctx.out(pausedPack(final));
       else ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} ${final.status}${final.error ? `: ${final.error}` : ""}`);
     }
     if (final.status !== "ready") code = EXIT.infra;

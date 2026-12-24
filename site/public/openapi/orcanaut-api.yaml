@@ -2743,7 +2743,7 @@ paths:
     post:
       tags:
         - packs
-      summary: Cancel a pack being made
+      summary: Cancel an active or paused standalone pack
       description: A pack that an eval makes is cancelled with the eval (`409` here); a finished pack is `409` too.
       responses:
         "202":
@@ -2991,7 +2991,7 @@ paths:
     post:
       tags:
         - evals
-      summary: Continue a paused eval
+      summary: Continue a paused eval or retry an infrastructure failure
       description: |
         An eval whose LLM budget ran out mid-run is `paused` (`pauseReason: budget`): its finished runs are kept and
         its report covers the tasks with all their runs (verdict `inconclusive` while paused). This queues it again
@@ -2999,6 +2999,9 @@ paths:
         missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a pack the eval was making and that paused is continued with it.
+        An eval can continue its own unfinished pack only from a confirmed pause. Its own queued,
+        generating, cancelled or failed pack returns `409 conflict`, including on dry runs, without a reservation.
+        Another paused pack returns `409 pack_paused`. Continue its owner first, or the standalone pack.
         A dry run also checks queue capacity, concurrency and budget without reserving them.
         Uses the original project even after reassignment. A different repository or a deleted preview returns `409 conflict`.
         Needs `evals:start`. Answers with the eval and its `estimate` for the missing runs.
@@ -3045,7 +3048,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Not paused (`conflict`), its pack cannot be continued, or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
+          description: Cannot resume (`conflict`), another paused pack (`pack_paused`), or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
           content:
             application/json:
               schema:
@@ -3063,7 +3066,8 @@ paths:
     post:
       tags:
         - evals
-      summary: Cancel (sets cancelRequested and cancelled, cancels the job execution and the pack the eval was making; terminal evals → 409)
+      summary: Cancel an active or paused eval
+      description: Sets `cancelRequested` and `cancelled`, stops the execution and cancels only its own unfinished pack. Spend is retained. Done, error and cancelled evals return 409.
       responses:
         "202":
           description: Cancel requested
@@ -6167,10 +6171,18 @@ components:
           description: "prepare: the sandbox templates existed (nothing built)"
         done:
           type: integer
-          description: "run: runs done; verify: runs verified"
+          description: "run: runs done; verify: completed results including infrastructure errors"
         total:
           type: integer
           description: "run and verify: runs in all (tasks × runs × arms)"
+        infraErrors:
+          type: integer
+          minimum: 0
+          description: "Verify: infrastructure errors included in done. New measurements include zero. Absent when unknown."
+        pausedMs:
+          type: integer
+          minimum: 0
+          description: Cumulative pause time in milliseconds to subtract from elapsed phase time. Without it, resumed phases show elapsed time including pauses.
         passed:
           type: integer
           description: "verify: runs whose hidden tests passed"
@@ -6432,6 +6444,16 @@ components:
           items:
             type: string
           description: "What the start already knew about a task pack that is older than the project: its test or install command changed after the pack was checked, or dependency files changed since the pack's commit. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
+        blockedByPack:
+          type: object
+          description: Eval detail only, instead of resume while another paused pack blocks this eval. Continue its owning eval if present, otherwise the pack.
+          required:
+            - packId
+          properties:
+            packId:
+              type: string
+            evalId:
+              type: string
         resume:
           type: object
           required:
@@ -7648,7 +7670,8 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaskPack"
             - type: "null"
-          description: A pack being made (queued or generating)
+          description: Newest queued or generating pack
+          otherwise the newest paused pack. Cancel through evalId when present.: null
         failed:
           oneOf:
             - $ref: "#/components/schemas/TaskPack"
@@ -7658,7 +7681,7 @@ components:
           type:
             - array
             - "null"
-          description: "A plugin's tasks per skill: every skill of its newest version, also one without tasks, then `boundary` when it has such tasks; null for a skill. For a plugin `current`, `inProgress` and `failed` above are the newest of any part"
+          description: "A plugin's tasks per skill: every skill of its newest version, also one without tasks, then `boundary` when it has such tasks; null for a skill. For a plugin the same selection above spans all parts"
           items:
             type: object
             required:
@@ -7676,6 +7699,7 @@ components:
                   - type: "null"
                 description: The pack new evals run for this skill
               inProgress:
+                description: Newest active pack of this part, otherwise its newest paused pack
                 oneOf:
                   - $ref: "#/components/schemas/TaskPack"
                   - type: "null"

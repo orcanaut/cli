@@ -991,7 +991,7 @@ test("eval --wait: prints each phase as it changes ([1/5] Task pack, [3/5] Run a
   assert.match(r.err, /^\[3\/5\] Run agents  31\/48 \(v2 15\/24, v3 16\/24, \$1\.20\)$/m);
   assert.equal(r.err.match(/Prepare/g)!.length, 1);
   assert.equal(r.err.match(/Task pack/g)!.length, 1);
-  assert.match(r.err, /^\[4\/5\] Verify  31\/48 verified, 20 passed$/m);
+  assert.match(r.err, /^\[4\/5\] Verify  31\/48 completed, 20 passed$/m);
   assert.match(r.err, /^\[5\/5\] Verdict  PASS \(done\)$/m);
   assert.equal(r.err.match(/Run agents  31\/48/g)!.length, 1);
   assert.match(r.err, /Run agents  48\/48 \(done, \$2\.00\)/);
@@ -1078,7 +1078,7 @@ test("eval --fresh sends reuse: false; the estimate says how many of the previou
 }));
 
 test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
-  let final: Record<string, unknown> = { status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  let final: Record<string, unknown> = { status: "paused", resume: {}, pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
     .on("POST /v1/orgs/acme/evals/ev1/resume", (r) => ({ status: 202, json: { ...EVAL, status: "queued", resumes: 1, echo: r.json } }))
     .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
@@ -1089,7 +1089,7 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 2, r.err);
-  assert.match(r.out, /The eval paused: its LLM budget ran out/);
+  assert.match(r.out, /The eval paused\. The verdict is INCONCLUSIVE/);
   assert.match(r.out, /orcanaut eval resume ev1/);
 
   const bad = await runCli(["eval", "resume", "ev1", "--budget", "-1"], { api, configDir: dir });
@@ -1154,10 +1154,10 @@ test("eval --wait without gate rules: paused is partial and exit 2, error and ca
     })
     .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
   const dir = signedIn().with(api.url);
-  final = { status: "paused", gateRules: false, verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  final = { status: "paused", resume: {}, gateRules: false, verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
   const paused = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(paused.code, 2, paused.err);
-  assert.match(paused.out, /the result is partial until it is resumed/);
+  assert.match(paused.out, /The result is partial until it is resumed/);
   assert.doesNotMatch(paused.out, /INCONCLUSIVE|Verdict: NO GATE/);
   for (const end of [{ status: "error", gateRules: false, verdict: { verdict: "error", reasons: ["x"], exitCode: 4 } }, { status: "cancelled", gateRules: false, verdict: null }]) {
     final = end;
@@ -1166,7 +1166,7 @@ test("eval --wait without gate rules: paused is partial and exit 2, error and ca
     assert.doesNotMatch(r.out, /eval resume/);
   }
   // ended by the infrastructure, not by the skill or the input: its finished runs are kept, so it can be continued
-  final = { status: "error", verdict: { verdict: "error", reasons: ["infra: cannot store the report: HTTP 503"], exitCode: 4 }, phases: [{ id: "run", status: "done", done: 12, total: 12 }] };
+  final = { status: "error", resume: {}, verdict: { verdict: "error", reasons: ["infra: cannot store the report: HTTP 503"], exitCode: 4 }, phases: [{ id: "run", status: "done", done: 12, total: 12 }] };
   const infra = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(infra.code, 4);
   assert.match(infra.out, /says nothing about the skill\. Continue the eval \(runs only the missing runs\): orcanaut eval resume ev1/);
@@ -1654,4 +1654,86 @@ test("pack list follows the cursor to a current pack on the next page", () => wi
   assert.match((await runCli(args, opts)).out, /1 \(current\)/);
   assert.deepEqual(JSON.parse((await runCli([...args, "--json"], opts)).out).map((p: {number: number}) => p.number), [2, 1]);
   assert.equal(api.find(path).length, 4);
+}));
+
+test("status separates completed, valid and passed runs and excludes pauses from Prepare", () => withApi(async (api) => {
+  const prepare = { id: "prepare", status: "done", resumed: 1, startedAt: "2026-01-01T00:00:00Z", finishedAt: "2026-01-01T01:00:20Z" };
+  const verify = { id: "verify", status: "done", done: 2, total: 2, passed: 1 };
+  let phases: object[] = [{ ...prepare, pausedMs: 3600000 }, { ...verify, infraErrors: 1 }];
+  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", phases } }));
+  const read = async () => (await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) })).out;
+  const current = await read();
+  assert.match(current, /2\/2 completed, 1 infra error, 1 valid, 1 passed/);
+  assert.match(current, /Prepare.*resumed, 20s/);
+  assert.doesNotMatch(current, /eval resume/);
+  phases = [prepare, verify];
+  const old = await read();
+  assert.match(old, /60m 20s including pauses/);
+  assert.match(old, /2\/2 completed, 1 passed/);
+  assert.doesNotMatch(old, /verified|valid/);
+}));
+
+test("status points at the paused dependency first", () => withApi(async (api) => {
+  let blockedByPack: object = { packId: "p1", evalId: "ev2" };
+  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", blockedByPack, pauseReason: "budget" } }));
+  const read = async () => (await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) })).out;
+  const owner = await read();
+  assert.match(owner, /orcanaut eval resume ev2/);
+  assert.ok(owner.includes("https://orcanaut.com/acme/evals/ev2"));
+  assert.doesNotMatch(owner, /budget ran out|eval resume ev1/);
+  blockedByPack = { packId: "p1" };
+  const standalone = await read();
+  assert.match(standalone, /orcanaut pack resume p1/);
+  assert.ok(standalone.includes("https://orcanaut.com/acme/skills/db-migrations/pack"));
+}));
+
+test("cancel a paused eval or separate pack and resume a pack with an explicit budget", () => withApi(async (api) => {
+  const configDir = signedIn().with(api.url);
+  for (const kind of ["eval", "pack"]) {
+    api.on(`POST /v1/orgs/acme/${kind}s/one/cancel`, { json: { id: "one", status: "cancelled" } });
+    const result = await runCli([kind, "cancel", "one"], { api, configDir });
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.out, /cancelled.*spent/i);
+  }
+  api.on("POST /v1/orgs/acme/packs/one/resume", { json: { id: "one", status: "queued" } });
+  const result = await runCli(["pack", "resume", "one", "--budget", "3"], { api, configDir });
+  assert.equal(result.code, 0, result.err);
+  assert.deepEqual(api.requests.at(-1)?.json, { budget: 3 });
+}));
+
+test("a direct resume conflict names the exact pack command", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(409, "pack_paused", "Paused pack.", { packId: "p1" }));
+  const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 3);
+  assert.match(r.err, /orcanaut pack resume p1/);
+}));
+
+test("cancel never treats --dry-run as permission to stop an eval", () => withApi(async (api) => {
+  const r = await runCli(["eval", "cancel", "ev1", "--dry-run"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 3);
+  assert.equal(api.requests.length, 0);
+}));
+
+test("a queued retry does not repeat paused progress or its old conclusion", () => withApi(async (api) => {
+  const e = { ...EVAL, resumes: 1, progress: { message: "Old pause" }, phases: [{ id: "pack", status: "paused" }], summary: { conclusion: { word: "Old result" } } };
+  api.on("GET /v1/orgs/acme/evals/ev1", { json: e });
+  api.on("GET /v1/orgs/acme/evals", { json: { items: [e] } });
+  for (const args of [["status"], ["status", "--eval", "ev1"]]) {
+    const r = await runCli(args, { api, configDir: signedIn().with(api.url) });
+    assert.equal(r.code, 0, r.err);
+    assert.doesNotMatch(r.out, /Old pause|Old result|paused/);
+  }
+}));
+
+test("pack show directs a paused pack to its owner or its standalone actions", () => withApi(async (api) => {
+  const p = { id: "p1", number: 2, status: "paused", evalId: null as string | null };
+  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", () => ({ json: { project: "shop", inProgress: p } }));
+  const read = async () => (await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) })).out;
+  const standalone = await read();
+  assert.match(standalone, /pack resume p1/);
+  assert.match(standalone, /pack cancel p1/);
+  p.evalId = "ev2";
+  const owned = await read();
+  assert.match(owned, /status --eval ev2/);
+  assert.doesNotMatch(owned, /pack cancel/);
 }));
