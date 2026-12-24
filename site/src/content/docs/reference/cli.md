@@ -343,7 +343,8 @@ Run it in your checkout of the project's repository. The CLI checks that `name` 
 `--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
 reads the project's test command and pack size from its settings, fetches Orcanaut's generation
 instructions (free on every plan; you need to be signed in and online), and writes `pack.yaml` to
-the pack folder, `.orcanaut/packs/<kind>/<name>` by default. Rules and tasks the pack already holds
+the pack folder, `.orcanaut/packs/<kind>/<name>` by default. If an existing `pack.yaml` cannot be
+read or fails manifest validation, the command exits 3 and leaves the file untouched. Rules and tasks the pack already holds
 are kept: the document lists them, and also the rules Orcanaut stored for the base version (the
 nearest earlier version with a rule list). For a new version the agent marks each rule `change: same`,
 `changed` (a new id, with `from:` the old one) or `new`, lists rules the version dropped as
@@ -473,6 +474,9 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 ## Evals and reports
 
 ### `orcanaut eval <skill> [id]`
+
+For both a start and a resume, omit optional values to use the defaults. An explicitly empty
+argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before contacting the API.
 
 Start an eval on the skill's project in the cloud: by default the latest version against the
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval

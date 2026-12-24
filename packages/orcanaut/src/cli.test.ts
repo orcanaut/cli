@@ -1535,3 +1535,23 @@ test("eval --skill-start sends the mode; the dry run says how the runs reach the
   assert.equal(bad.code, 3);
   assert.match(bad.err, /--skill-start: explicit .* or natural/);
 }));
+
+test("eval rejects empty CI arguments before org discovery or a POST", () => withApi(async (api) => {
+  api.on("GET /v1/me", { json: ME })
+    .on("POST /v1/orgs/acme/skills/db-migrations/evals", { json: EVAL })
+    .on("POST /v1/orgs/acme/evals/ev1/resume", { json: EVAL });
+  const configDir = signedIn(null).with(api.url);
+  for (const cmd of [["eval", "db-migrations"], ["eval", "resume", "ev1"]]) {
+    const flags = ["--version", "--against", "--limit", "--runs", "--model", "--harness", "--skill-start", "--budget", "--timeout", "--org"];
+    for (const args of [...flags.flatMap((f) => [[...cmd, f, ""], [...cmd, f + "="], [...cmd, f, "  "]]),
+      ["--org", "", ...cmd], ["eval", ""], ["eval", "resume", ""], ["eval", "db-migrations", ""]]) {
+      const r = await runCli(args, { api, configDir });
+      assert.equal(r.code, 3, JSON.stringify(args));
+      assert.equal(api.requests.length, 0, JSON.stringify(args));
+    }
+    const ok = await runCli(cmd, { api, configDir });
+    assert.equal(ok.code, 0, ok.err);
+    assert.deepEqual(api.requests.at(-1)?.json, {});
+    api.requests.length = 0;
+  }
+}));

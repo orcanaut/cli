@@ -5,7 +5,7 @@
 // document with its placeholders filled. The agent then writes the tasks, runs `pack validate --json` and `pack push`.
 // The CLI starts no agent itself. `--bootstrap` prints a short file that teaches Claude Code or Codex to start here.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { dirname, join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
@@ -15,7 +15,7 @@ import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
 import { originRepo } from "./git.js";
 import { repoProblems, repoUsesMtp } from "./pack-check.js";
-import { BOUNDARY_PART, PACK_FILE, PACK_FORMAT_VERSION } from "./pack-format.js";
+import { BOUNDARY_PART, PACK_FILE, PACK_FORMAT_VERSION, PACK_SCHEMA, schemaProblems } from "./pack-format.js";
 import { reportPlan } from "./test-report.js";
 import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion, VersionRules } from "./types.js";
 
@@ -53,13 +53,51 @@ export function pluginSkills(contents: SkillContents | null | undefined): { name
   return (contents?.skills ?? []).map((s) => ({ name: s.name ?? s.path.split("/").filter(Boolean).pop() ?? s.path, path: s.path }));
 }
 
-/** What the pack folder already holds, for the agent to compare with this version: rules, then tasks. */
-export function existingPack(dir: string): { text: string; manifest?: Record<string, unknown> } {
+function readManifest(file: string) {
+  try {
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (!stat) return undefined;
+    if (!stat.isFile()) throw new Error("expected a regular file");
+    return { bytes: readFileSync(file), mode: stat.mode & 0o777 };
+  } catch (e) {
+    throw new ExitError(EXIT.config, `Cannot read ${file}: ${(e as Error).message}`);
+  }
+}
+
+/** Stage the complete file beside its destination. Never replace a manifest created while fetching rules. */
+function saveManifest(dir: string, text: string, original: ReturnType<typeof readManifest>) {
+  mkdirSync(dir, { recursive: true });
   const file = join(dir, PACK_FILE);
-  if (!existsSync(file)) return { text: "Nothing: the pack is new. Write every task." };
-  let manifest: Record<string, unknown> | undefined;
-  try { manifest = parse(readFileSync(file, "utf8")) as Record<string, unknown>; } catch { manifest = undefined; }
-  if (!manifest || typeof manifest !== "object") return { text: `${file} does not parse: fix or remove it, then run orcanaut pack instructions again.` };
+  const stage = mkdtempSync(join(dir, ".instructions-"));
+  const next = join(stage, PACK_FILE);
+  try {
+    writeFileSync(next, text, { mode: original?.mode ?? 0o666 });
+    if (!original) linkSync(next, file);
+    else {
+      if (!readManifest(file)?.bytes.equals(original.bytes)) throw new Error("the manifest changed during this command");
+      renameSync(next, file);
+    }
+  } catch (e) {
+    throw new ExitError(EXIT.config, `Cannot update ${file}: ${(e as Error).message}`);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+/** What the pack folder already holds, for the agent to compare with this version: rules, then tasks. */
+function existingPack(dir: string) {
+  const file = join(dir, PACK_FILE);
+  const original = readManifest(file);
+  if (!original) return { text: "Nothing: the pack is new. Write every task." };
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = parse(new TextDecoder("utf-8", { fatal: true }).decode(original.bytes)) as Record<string, unknown>;
+  } catch {
+    throw new ExitError(EXIT.config, `${file} is not valid YAML. Fix it before running pack instructions again.`);
+  }
+  const problems = schemaProblems(PACK_SCHEMA.$defs.manifest, manifest);
+  if (manifest?.rules === null) problems.push("rules: must be a list");
+  if (problems.length) throw new ExitError(EXIT.config, `${file}: ${problems.join("; ")}`);
   const rules = Array.isArray(manifest.rules) ? manifest.rules as Record<string, unknown>[] : [];
   const lines: string[] = [];
   if (rules.length) {
@@ -80,7 +118,7 @@ export function existingPack(dir: string): { text: string; manifest?: Record<str
     if (existsSync(join(dir, BOUNDARY_PART))) for (const t of folders(BOUNDARY_PART)) taskLine(`${BOUNDARY_PART}/${t}`);
   } else for (const t of folders("")) if (existsSync(join(dir, t, "task.yaml"))) taskLine(t);
   lines.push(tasks.length ? `Tasks:\n${tasks.join("\n")}` : "No tasks yet.");
-  return { text: lines.join("\n"), manifest };
+  return { text: lines.join("\n"), manifest, original };
 }
 
 /**
@@ -197,14 +235,11 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   const prev = existing.manifest ?? {};
   if (prev.skill !== undefined && prev.skill !== name) throw new ExitError(EXIT.config, `${join(packDir, PACK_FILE)} is a pack of ${String(prev.skill)}, not ${name}: pass --out <dir>`);
   const manifest: Record<string, unknown> = {
-    formatVersion: PACK_FORMAT_VERSION, skill: name, kind, skillVersion: version.version, repo: slug, commit: head,
+    ...prev, formatVersion: PACK_FORMAT_VERSION, skill: name, kind, skillVersion: version.version, repo: slug, commit: head,
     ...(parts ? { parts: [...new Set([...(Array.isArray(prev.parts) ? prev.parts.map(String) : []), ...parts])] } : {}),
     source: "authored", target,
     generator: { instructions: instructions.version, sha256: instructions.sha256, where: "local", cli: ctx.deps.version },
-    ...(Array.isArray(prev.rules) ? { rules: prev.rules } : {}),
   };
-  mkdirSync(packDir, { recursive: true });
-  writeFileSync(join(packDir, PACK_FILE), stringify(manifest));
 
   const skillsText = kind === "plugin"
     ? skills.map((s) => `- \`${s.name}\`: \`${join(skillDir, s.path)}\` (its SKILL.md is there)`).join("\n")
@@ -217,6 +252,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
     previousRules: previousRulesText(version.version, baseRules),
     repo: slug, head, install: install ?? "none", test: test!, target: String(target), packDir,
   });
+  saveManifest(packDir, stringify(manifest), existing.original);
   say(`Generation instructions v${instructions.version} (SHA-256 ${instructions.sha256.slice(0, 12)}); pack.yaml written to ${packDir}. Give the text below to your coding agent; it runs on your machine and subscription: no credits`);
   if (o.json) return ctx.json({ skill: name, kind, version: version.version, packDir, skillDir, commit: head, target, instructions: { version: instructions.version, sha256: instructions.sha256 }, warnings, document: text });
   ctx.out(text.replace(/\n$/, ""));

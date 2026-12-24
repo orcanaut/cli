@@ -34,6 +34,13 @@ export interface EvalOptions { skillStart?: string; version?: string; against?: 
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
+  // Shell expansion can supply an empty value. Never fall back to another version, org or budget.
+  for (const [key, value] of Object.entries({ ...o, org: ctx.global.org })) {
+    if (typeof value === "string" && !value.trim()) {
+      throw new ExitError(EXIT.config, `--${key === "skillStart" ? "skill-start" : key} must not be empty`);
+    }
+  }
+  if (!skill.trim() || (id !== undefined && !id.trim())) throw new ExitError(EXIT.config, "The skill or eval ID must not be empty");
   if (skill === "resume" && id) return resumeEval(ctx, id, o);
   if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue one that paused or that an infrastructure error ended with orcanaut eval resume <id>`);
   if (o.budget) throw new ExitError(EXIT.config, "--budget is for orcanaut eval resume <id>; a new eval runs within its project's eval budget");
@@ -47,7 +54,6 @@ const START_ONLY = { version: "--version", against: "--against", limit: "--limit
 export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
   const wrong = (Object.keys(START_ONLY) as (keyof typeof START_ONLY)[]).find((k) => o[k] !== undefined);
   if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started, only its budget can change (--budget)`);
-  const org = await ctx.org();
   const body: Record<string, unknown> = {};
   if (o.budget) {
     const n = Number(o.budget);
@@ -56,6 +62,7 @@ export async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<
   }
   if (o.dryRun) body.dryRun = true;
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
+  const org = await ctx.org();
   const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });
   if (o.dryRun) {
     if (o.json) return ctx.json(e);
@@ -95,7 +102,6 @@ const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number 
 const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
 
 export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
-  const org = await ctx.org();
   const body: Record<string, unknown> = {};
   if (o.version) body.version = parseCandidate(o.version, "--version");
   if (o.against) body.against = parseAgainst(o.against);
@@ -121,6 +127,7 @@ export async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promis
     body.skillStart = o.skillStart;
   }
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
+  const org = await ctx.org();
   const api = ctx.api();
   const e = await api.request<Eval>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, {
     body,
