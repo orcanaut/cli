@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.17.0
+
+### Minor Changes
+
+- 37e3248: Cancel paused evals and standalone task packs, resume standalone packs, and see which pack blocks an eval. Verify distinguishes completed, valid and passed runs from infrastructure errors. Phase times exclude recorded pauses.
+
 ## 0.16.4
 
 ### Patch Changes
