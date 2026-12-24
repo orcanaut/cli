@@ -178,3 +178,52 @@ test("pagination returns a complete hundredth page or explicitly refuses a parti
     assert.equal(calls, 100);
   }
 });
+
+test("followEvents keeps UTF-8, CRLF and multiline data across chunks, discards incomplete events on reconnect", async () => {
+  const headers: (string | null)[] = [], delays: number[] = [], events: SseEvent[] = [];
+  const streams = [
+    ": ping\r\nid: 7\r\nevent: progress\r\ndata: č🐋\r\ndata: next\r\n\r\nid: 8\ndata: incomplete",
+    ": heartbeat\n\n",
+    "id: 9\ndata: complete\n\nevent: done\ndata: end\n\ndata: ignored\n\n",
+  ];
+  const client = new Api({ baseUrl: "https://example.test", version: "1",
+    sleep: async (ms) => { delays.push(ms); },
+    fetch: async (_url, init) => {
+      headers.push(new Headers(init?.headers).get("last-event-id"));
+      const text = streams.shift()!;
+      return new Response(new ReadableStream({
+        start(controller) {
+          for (const byte of new TextEncoder().encode(text)) controller.enqueue(Uint8Array.of(byte));
+          controller.close();
+        },
+      }));
+    },
+  });
+  await followEvents(client, "/events", { onEvent: async (e) => { events.push(e); return e.event === "done"; } });
+  assert.deepEqual(headers, [null, "7", "7"]);
+  assert.deepEqual(delays, [1000, 2000]);
+  assert.deepEqual(events, [
+    { id: "7", event: "progress", data: "č🐋\nnext" },
+    { id: "9", event: "message", data: "complete" },
+    { id: undefined, event: "done", data: "end" },
+  ]);
+});
+
+test("followEvents aborts an active read with the caller's reason without reconnecting", async () => {
+  const ac = new AbortController();
+  const reason = new ExitError(4, "deadline");
+  let calls = 0;
+  const client = new Api({ baseUrl: "https://example.test", version: "1", fetch: async (_url, init) => {
+    calls++;
+    return new Response(new ReadableStream({
+      start(controller) {
+        init!.signal!.addEventListener("abort", () => controller.error(new Error("read interrupted")));
+        controller.enqueue(new TextEncoder().encode("data: first\n\n"));
+      },
+    }));
+  } });
+  await assert.rejects(followEvents(client, "/events", {
+    signal: ac.signal, onEvent: () => ac.abort(reason), onReconnect: () => assert.fail("unexpected retry"),
+  }), (e) => e === reason);
+  assert.equal(calls, 1);
+});
