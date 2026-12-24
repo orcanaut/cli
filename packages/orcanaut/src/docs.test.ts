@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { writeFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
@@ -88,14 +88,16 @@ test("CI example propagates every exit code and selects only this completed eval
     echo "$RESULT"
     return "$CODE"
   }
-  GITHUB_OUTPUT=/dev/stdout
   `;
   for (const code of [0, 1, 2, 3, 4]) {
     const status = code < 3 ? "done" : "paused";
+    const dir = tempDir();
+    const output = join(dir, "output");
+    writeFileSync(output, "");
     const run = spawnSync("bash", ["-e", "-c", mock + script], { encoding: "utf8", env: {
-      ...process.env, RUNNER_TEMP: tempDir(), CODE: String(code), RESULT: JSON.stringify({ status, id: "run" + code }),
+      ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, CODE: String(code), RESULT: JSON.stringify({ status, id: "run" + code }),
     } });
     assert.equal(run.status, code, run.stderr);
-    assert.equal(run.stdout.trim(), code < 3 ? "id=run" + code : "");
+    assert.equal(readFileSync(output, "utf8").trim(), code < 3 ? "id=run" + code : "");
   }
 });
