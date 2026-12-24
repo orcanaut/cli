@@ -27,6 +27,7 @@ jobs:
       # knip (unused files, dependencies, exports), publint, and what the npm tarball contains
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: bash scripts/release-plan.test.sh
       - run: pnpm test
       # prepack builds the package again without tests and source maps
       - run: pnpm pack:check

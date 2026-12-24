@@ -3,12 +3,9 @@
 # On every push to main (or a manual run):
 # - pending changesets (.changeset/*.md) → the "version" job opens or updates the
 #   "chore: version packages" pull request (version bump + packages/orcanaut/CHANGELOG.md);
-# - the version in packages/orcanaut/package.json is not released yet, neither on npm nor as the git tag
-#   @orcanaut/cli@<version> (that pull request was merged) → the "package" job builds, tests and packs it and the "publish" job runs `npm publish` on that tarball, pushes the git tag @orcanaut/cli@<version> and creates the
-#   GitHub release from that version's CHANGELOG.md section. Both can run in the same push.
-#   A version npm already has is nothing to do when npm holds the same content (a run right after the
-#   release, before npm lists it); other content under the same version fails the job.
-#
+# - build the commit introducing the current version and publish it if missing.
+#   If only release metadata is missing, verify npm content before repairing it.
+#   A complete tag and GitHub release need no work.
 # The version pull request is opened with the secret RELEASE_PR_TOKEN (a fine-grained token or GitHub
 # App token with contents and pull requests write on this repository): the enterprise does not let
 # GITHUB_TOKEN create pull requests, and a pull request opened with GITHUB_TOKEN would not run CI.
@@ -31,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   select:
-    if: github.repository == 'orcanaut/cli'
+    if: github.repository == 'orcanaut/cli' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,8 +37,12 @@ jobs:
       has-pr-token: ${{ steps.token.outputs.has }}
       unpublished: ${{ steps.npm.outputs.unpublished }}
       version: ${{ steps.npm.outputs.version }}
+      repair: ${{ steps.npm.outputs.repair }}
+      source: ${{ steps.npm.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -51,23 +52,10 @@ jobs:
       # "version" (changesets pending), "publish" (a version not on npm yet) or "none"
       - id: mode
         uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
-      # is the version in package.json already released? Its git tag counts as released too: the tag is
-      # pushed only after npm accepted the version, and npm can take minutes to list a new version.
       - id: npm
-        run: |
-          version=$(node -p "require('./packages/orcanaut/package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/@orcanaut/cli@$version" >/dev/null; then
-            unpublished=false
-          elif out=$(npm view "@orcanaut/cli@$version" version 2>&1); then
-            [ -n "$out" ] && unpublished=false || unpublished=true
-          elif grep -q E404 <<< "$out"; then
-            unpublished=true
-          else
-            echo "$out"; exit 1
-          fi
-          echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
-          echo "@orcanaut/cli@$version released (tag or npm): $([ "$unpublished" = true ] && echo no || echo yes)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-plan.sh
       - id: token
         env:
           HAS: ${{ secrets.RELEASE_PR_TOKEN != '' }}
@@ -109,12 +97,14 @@ jobs:
   # publishes is what was tested, and nothing is installed or built where the release rights are.
   package:
     needs: select
-    if: needs.select.outputs.unpublished == 'true' && vars.NPM_PUBLISH_ENABLED == 'true'
+    if: (needs.select.outputs.unpublished == 'true' || needs.select.outputs.repair == 'true') && vars.NPM_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.select.outputs.source }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -147,6 +137,8 @@ jobs:
     steps:
       # for the changelog and the git tag; nothing of it is run
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.select.outputs.source }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -170,17 +162,19 @@ jobs:
           npm --version
           # npm adds provenance itself for a public repository.
           # --loglevel verbose prints why an OIDC token exchange failed ("oidc" lines).
-          if npm publish "$RUNNER_TEMP"/ours/*.tgz --ignore-scripts --access public --tag latest --loglevel verbose 2>&1 | tee "$RUNNER_TEMP/publish.log"; then
-            exit 0
+          if [ "${{ needs.select.outputs.repair }}" != true ]; then
+            if npm publish "$RUNNER_TEMP"/ours/*.tgz --ignore-scripts --access public --tag latest --loglevel verbose 2>&1 | tee "$RUNNER_TEMP/publish.log"; then
+              exit 0
+            fi
+            # npm refuses a version it already has (it may not have listed it when the select job asked).
+            # That is nothing to do if npm holds exactly this content; any other failure, or other content
+            # under the same version, fails the job.
+            grep -qE "previously published versions|EPUBLISHCONFLICT" "$RUNNER_TEMP/publish.log" || exit 1
           fi
-          # npm refuses a version it already has (it may not have listed it when the select job asked).
-          # That is nothing to do if npm holds exactly this content; any other failure, or other content
-          # under the same version, fails the job.
-          grep -qE "previously published versions|EPUBLISHCONFLICT" "$RUNNER_TEMP/publish.log" || exit 1
           # Compare the files, not the tarball's hash: another npm or zlib compresses the same files differently.
           mkdir -p "$RUNNER_TEMP/theirs"
           for _ in $(seq 1 20); do
-            npm pack "@orcanaut/cli@$VERSION" --pack-destination "$RUNNER_TEMP/theirs" --silent >/dev/null 2>&1 && break
+            npm pack --ignore-scripts "@orcanaut/cli@$VERSION" --pack-destination "$RUNNER_TEMP/theirs" --silent >/dev/null 2>&1 && break
             sleep 30
           done
           if ! ls "$RUNNER_TEMP"/theirs/*.tgz >/dev/null 2>&1; then
@@ -198,6 +192,7 @@ jobs:
         run: |
           tag="@orcanaut/cli@$VERSION"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            test "$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)" = "$(git rev-parse HEAD)" || exit 1
             echo "Tag $tag exists"
           else
             git tag "$tag"
