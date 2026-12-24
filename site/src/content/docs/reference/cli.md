@@ -561,7 +561,7 @@ versions the same way.
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only together with `--limit`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
-| `--dry-run` | Check and estimate only; start nothing |
+| `--dry-run` | Estimate without starting work. Both start and resume check [available places](/plans/#evals-at-a-time) (`409 concurrency_limit`) and queue capacity (`429 rate_limited`) |
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |

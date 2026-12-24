@@ -840,6 +840,7 @@ paths:
       tags:
         - projects
       summary: Rename the project or set its eval budget
+      description: An empty object returns the current project unchanged.
       requestBody:
         required: true
         content:
@@ -1212,7 +1213,8 @@ paths:
         first as its own `pack` phase (at most half of the eval's budget; an import when the settings
         name `packs.<skill>.dir`), shown as `pack.generatedByThisEval`. Not on Developer: there an eval of a
         skill without tasks is `403 plan_limit` (`packGeneration`) until a pack is pushed.
-        `dryRun` runs the same checks and returns the eval (with an empty `id`) without writing it.
+        `dryRun` checks queue capacity, concurrency and budget like a start. It returns the eval
+        (with an empty `id`) without creating a job, holding funds or reserving a slot.
         Both answer with `estimateUsd` and `estimate` (`EvalEstimate`): the runs at the price of a run from
         earlier runs, the pack, and warnings when that is above the eval's budget or the month's rest.
         `409 pack_paused` while a pack of the skill is paused (its budget ran out): continue it, or the eval
@@ -1296,13 +1298,19 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes; a dry run is not refused. Wait for one to finish (or cancel one) and start again. Also `skill_not_assigned`, `repo_required`, `pack_paused`, `pack_unverified`, `idempotency_conflict`, `pack_required` (a plugin: a changed skill has no tasks in the plugin's pack; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
+          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `skill_not_assigned`, `repo_required`, `pack_paused`, `pack_unverified`, `idempotency_conflict`, `pack_required` (a plugin: a changed skill has no tasks in the plugin's pack; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/Error"
+        "429":
+          description: "`rate_limited` when 20 evals are queued, including on dry runs"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /orgs/{org}/connected-agents:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -2991,6 +2999,7 @@ paths:
         missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a pack the eval was making and that paused is continued with it.
+        A dry run also checks queue capacity, concurrency and budget without reserving them.
         Uses the original project even after reassignment. A different repository or a deleted preview returns `409 conflict`.
         Needs `evals:start`. Answers with the eval and its `estimate` for the missing runs.
       requestBody:
@@ -3037,6 +3046,12 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           description: Not paused (`conflict`), its pack cannot be continued, or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited` when 20 evals are queued, including on dry runs"
           content:
             application/json:
               schema:
@@ -3378,6 +3393,7 @@ components:
     limit:
       name: limit
       in: query
+      description: Non-integer limits return 400 validation_failed.
       schema:
         type: integer
         minimum: 1
@@ -3402,6 +3418,7 @@ components:
           - paused
     idempotencyKey:
       name: Idempotency-Key
+      description: Responses replay for 24 hours or longer while the eval is queued, building, running or paused.
       in: header
       required: true
       schema:
@@ -5162,6 +5179,13 @@ components:
                 - integer
                 - "null"
               description: "The version it was compared with (null: none)"
+            rulesFollowed:
+              $ref: "#/components/schemas/RulesFollowed"
+            taskWorksChange:
+              type:
+                - number
+                - "null"
+              description: Paired Task works difference in share units when available
             taskWorks:
               type:
                 - object
@@ -5183,6 +5207,41 @@ components:
                 - "null"
               format: date-time
         - type: "null"
+    RulesFollowed:
+      type:
+        - object
+        - "null"
+      description: Engine conclusion on measured rules. Shares from 0 to 1 and paired difference in share units when available.
+      required:
+        - previous
+        - new
+        - change
+        - checked
+        - total
+        - changed
+        - added
+        - unknown
+      properties:
+        previous:
+          type:
+            - number
+            - "null"
+        new:
+          type: number
+        change:
+          type:
+            - number
+            - "null"
+        checked:
+          type: integer
+        total:
+          type: integer
+        changed:
+          type: integer
+        added:
+          type: integer
+        unknown:
+          type: integer
     SkillVersion:
       type: object
       description: Immutable and without state; the verdict belongs to an eval.
@@ -5453,6 +5512,13 @@ components:
                 - string
                 - "null"
               description: The preview it ran on
+            rulesFollowed:
+              $ref: "#/components/schemas/RulesFollowed"
+            taskWorksChange:
+              type:
+                - number
+                - "null"
+              description: Paired Task works difference in share units when available
             taskWorks:
               type:
                 - object
@@ -6526,6 +6592,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Estimate"
             - type: "null"
+        rulesFollowed:
+          $ref: "#/components/schemas/RulesFollowed"
+        taskWorksChange:
+          type:
+            - number
+            - "null"
+          description: Paired Task works difference in share units when available
         taskWorks:
           description: The share (0 to 1) of runs whose task's own tests passed, for the previous and the new version; `previous` is null without a baseline. Null when only the full success rate is known, which counts tests of rules too
           oneOf:
