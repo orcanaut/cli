@@ -1,6 +1,7 @@
 // The HTTP client of the Orcanaut API: bearer token, `Orcanaut-Client: cli/<version>`, the
 // `{ error: { code, message, details } }` shape turned into ApiError, retries of safe requests and
 // the server-sent events of an eval with `Last-Event-ID` resume.
+import { setTimeout as delay } from "node:timers/promises";
 import { ApiError, EXIT, ExitError } from "./errors.js";
 
 export type Fetch = typeof fetch;
@@ -20,6 +21,7 @@ export interface ApiOptions {
 }
 
 export interface RequestOptions {
+  signal?: AbortSignal;
   body?: unknown;
   /** Raw body (tarball); `body` is sent as JSON. */
   raw?: Uint8Array;
@@ -39,7 +41,14 @@ const ATTEMPTS = 3;
 /** How long a request may take, its answer included: a read, and a write (an upload over a slow line; the API ends a request after 5 minutes). */
 const TIMEOUT_MS = { read: 60_000, write: 310_000 };
 
-export const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+export const defaultSleep = async (ms: number, signal?: AbortSignal) => {
+  try {
+    await delay(ms, undefined, { signal });
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
+  }
+};
 
 /** Encodes one path segment (names and ids from the user). */
 export const seg = (s: string | number) => encodeURIComponent(String(s));
@@ -55,7 +64,7 @@ function reason(e: unknown): string {
 export class Api {
   readonly baseUrl: string;
   private readonly fetchFn: Fetch;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: typeof defaultSleep;
 
   constructor(readonly o: ApiOptions) {
     this.baseUrl = o.baseUrl.replace(/\/+$/, "");
@@ -100,22 +109,25 @@ export class Api {
     }
     const url = this.url(path, r.query);
     for (let attempt = 1; ; attempt++) {
+      r.signal?.throwIfAborted();
       let res: Response;
       let text = "";
       try {
-        res = await this.fetchFn(url, { method, headers, body, signal: AbortSignal.timeout(this.o.timeoutMs ?? (method === "GET" ? TIMEOUT_MS.read : TIMEOUT_MS.write)) });
+        const timeout = AbortSignal.timeout(this.o.timeoutMs ?? (method === "GET" ? TIMEOUT_MS.read : TIMEOUT_MS.write));
+        res = await this.fetchFn(url, { method, headers, body, signal: r.signal ? AbortSignal.any([r.signal, timeout]) : timeout });
         // the answer too: a connection that dies halfway through it counts as no answer
         if (res.ok) text = await res.text();
       } catch (e) {
+        r.signal?.throwIfAborted();
         if (retry && attempt < ATTEMPTS) {
-          await this.sleep(500 * 2 ** attempt);
+          await this.sleep(500 * 2 ** attempt, r.signal);
           continue;
         }
         throw new ExitError(EXIT.infra, `Cannot reach the Orcanaut API at ${this.baseUrl}: ${reason(e)}`);
       }
       if (retry && attempt < ATTEMPTS && RETRY_STATUS.has(res.status)) {
         await res.body?.cancel();
-        await this.sleep(500 * 2 ** attempt);
+        await this.sleep(500 * 2 ** attempt, r.signal);
         continue;
       }
       if (!res.ok) throw await this.toError(res);
@@ -222,7 +234,7 @@ export interface StreamOptions {
  */
 export async function followEvents(api: Api, path: string, o: StreamOptions): Promise<void> {
   const fetchFn = api.o.fetch ?? fetch;
-  const sleep = api.o.sleep ?? defaultSleep;
+  const sleep: typeof defaultSleep = api.o.sleep ?? defaultSleep;
   const maxFailures = o.maxFailures ?? 8;
   let lastId: string | undefined;
   let failures = 0;
@@ -267,6 +279,6 @@ export async function followEvents(api: Api, path: string, o: StreamOptions): Pr
       throw new ExitError(EXIT.infra, `Lost the progress stream ${failures} times in a row${why}`);
     }
     o.onReconnect?.(failures, lastId);
-    await sleep(Math.min(1000 * 2 ** (failures - 1), 30_000));
+    await sleep(Math.min(1000 * 2 ** (failures - 1), 30_000), o.signal);
   }
 }

@@ -6,7 +6,7 @@ import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { ProjectCommands } from "../config.js";
 import type { Ctx } from "../context.js";
-import { EXIT } from "../errors.js";
+import { ApiError, EXIT } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
@@ -37,8 +37,9 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const page = await ctx.api().request<{ items: Pack[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { query: { limit: 50 } });
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(`No packs of ${o.skill} yet. ${HOW_TO_ADD(o.skill)}`);
-  ctx.out(table(["PACK", "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
-    page.items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
+  const parts = page.items.some((p) => p.part);
+  ctx.out(table(["PACK", ...(parts ? ["PART"] : []), "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
+    page.items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, ...(parts ? [p.part ?? "-"] : []), p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
       short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt)])));
 }
 
@@ -46,6 +47,17 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const org = await ctx.org();
   const r = await ctx.api().request<SkillPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/pack`);
   if (o.json) return ctx.json(r);
+  if (r.parts?.length) {
+    for (const part of r.parts) {
+      ctx.out(`Part ${part.part} of ${o.skill}`);
+      await showPack(ctx, org, o, { ...part, project: r.project });
+    }
+    return;
+  }
+  await showPack(ctx, org, o, r);
+}
+
+async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPack) {
   const cur = r.current;
   if (!cur && (r.inProgress?.source === "pushed" || r.failed?.source === "pushed")) ctx.out(`${o.skill} has no verified pack on project ${r.project} yet.`);
   else if (!cur) ctx.out(`${o.skill} has no pack on project ${r.project} yet. ${HOW_TO_ADD(o.skill)}`);
@@ -99,7 +111,7 @@ const repoHas = (repo: string, commit: string, text: string) =>
   spawnSync("git", ["grep", "-q", "-F", "-e", text, commit, "--", ".", ":(exclude).orcanaut"], { cwd: repo, stdio: "ignore" }).status === 0;
 
 export interface RulesCheckResult {
-  status: "checked" | "skipped"; reason?: string;
+  status: "checked" | "skipped" | "invalid"; reason?: string;
   /** per task, what refuses its instruction */
   leaks: Record<string, LeakHit[]>;
   /** per task, names of the skill's example code its instruction uses: a warning, never a refusal */
@@ -129,6 +141,7 @@ export async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, ta
       warned = { ...warned, ...(r.warnings ?? {}) };
     }
   } catch (e) {
+    if (e instanceof ApiError && e.code === EXIT.config) return { status: "invalid", reason: e.message, leaks, warnings };
     return { status: "skipped", reason: (e as Error).message, leaks, warnings };
   }
   for (const t of tasks) {
@@ -201,6 +214,11 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     rules = await rulesCheck(ctx, manifest, chosen.map((t) => ({
       key: t.key, instruction: readFileSync(join(t.part.dir, t.id, "instruction.md"), "utf8"), commit: String(t.part.check.specs[t.id]?.baseCommit),
     })), isRepo ? repo : null);
+    if (rules.status === "invalid") {
+      if (o.json) ctx.json({ ok: false, errors: [rules.reason], tasks: [], rulesCheck: rules });
+      else ctx.info(`Rules check failed: ${rules.reason}`);
+      return EXIT.config;
+    }
     if (rules.status === "skipped") ctx.info(`warning: the rules check was skipped (${rules.reason}); Orcanaut runs it on push`);
     else {
       const n = Object.keys(rules.leaks).length;
@@ -305,11 +323,12 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     if (pushed.length) ctx.out(`Follow it: orcanaut pack show --skill ${skill}`);
     return;
   }
+  const deadline = ctx.now() + timeoutMs;
   const finals: Pack[] = [];
   let code: number = EXIT.ok;
   for (const p of pushed) {
     ctx.info(`Pack ${p.number} of ${name(p)} pushed to project ${p.project}; verifying${p.webUrl ? ` (${p.webUrl})` : ""}`);
-    const final = await waitPack(ctx, org, p, timeoutMs, skill);
+    const final = await waitPack(ctx, org, p, deadline - ctx.now(), skill);
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") {
@@ -380,11 +399,12 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
     ctx.out(`Follow it: orcanaut pack show --skill ${o.skill}`);
     return;
   }
+  const deadline = ctx.now() + timeoutMs;
   const finals: Pack[] = [];
   let code: number = EXIT.ok;
   for (const p of made) {
     ctx.info(`Pack ${p.number} of ${name(p)} on project ${p.project}, budget ${usd(p.budgetUsd)}${p.webUrl ? ` (${p.webUrl})` : ""}`);
-    const final = await waitPack(ctx, org, p, timeoutMs, o.skill);
+    const final = await waitPack(ctx, org, p, deadline - ctx.now(), o.skill);
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);

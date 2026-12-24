@@ -1555,3 +1555,86 @@ test("eval rejects empty CI arguments before org discovery or a POST", () => wit
     api.requests.length = 0;
   }
 }));
+
+test("plugin show and list identify each part, including a failure and pending verification", () => withApi(async (api) => {
+  const items = ["alpha", "beta"].map((part, i) => ({ ...PACK, part, number: i + 2 }));
+  const parts = [
+    { part: "alpha", current: items[0], inProgress: { ...PACK, source: "pushed", status: "queued", number: 4 } },
+    { part: "beta", current: items[1] },
+    { part: "boundary", current: null, failed: { ...PACK, source: "pushed", status: "failed", error: "bad boundary" } },
+  ];
+  const json = { project: "shop", current: items[1], parts };
+  api.on("GET /v1/orgs/acme/skills/kit/pack", { json }).on("GET /v1/orgs/acme/skills/kit/packs", { json: { items } });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const show = ["pack", "show", "--skill", "kit"];
+  assert.match((await runCli(show, opts)).out, /Part alpha.*Pack 2.*unverified.*Part beta.*Pack 3.*Part boundary.*verification failed.*bad boundary/s);
+  assert.deepEqual(JSON.parse((await runCli([...show, "--json"], opts)).out), json);
+  assert.match((await runCli(["pack", "list", "--skill", "kit"], opts)).out, /PART.*current.*alpha.*current.*beta/s);
+}));
+
+test("project budget rejects amounts below the API minimum before PATCH and accepts null", () => withApi(async (api) => {
+  const path = "PATCH /v1/orgs/acme/projects/shop";
+  api.on(path, { json: { name: "shop" } });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  for (const [value, code] of [["0", 3], ["0.00009", 3], ["0.0001", 0], ["null", 0]] as const) {
+    const r = await runCli(["project", "settings", "set", "evalBudget", value, "--project", "shop"], opts);
+    assert.equal(r.code, code, r.err);
+  }
+  assert.deepEqual(api.find(path).map(r => r.json), [{ evalBudget: 0.0001 }, { evalBudget: null }]);
+}));
+
+test("project check caps its last sleep and does not poll after timeout", () => withApi(async (api) => {
+  let time = 0;
+  api.on("POST /v1/orgs/acme/projects/shop/checks", { json: { id: "c", status: "queued" } });
+  const r = await runCli(["project", "check", "--project", "shop", "--wait", "--timeout", "0.001"], {
+    api, configDir: signedIn().with(api.url), deps: { now: () => time, sleep: async ms => { time += ms; } },
+  });
+  assert.equal(r.code, 4, r.err);
+  assert.equal(time, 60);
+  assert.equal(api.find("GET /v1/orgs/acme/projects/shop/checks/c").length, 0);
+}));
+
+test("pack wait uses terminal SSE if the final read stalls, and shares the deadline between parts", () => withApi(async (api) => {
+  const args = ["pack", "generate", "--skill", "kit", "--wait", "--timeout", "0.001"];
+  for (const plugin of [false, true]) {
+    let time = 0, reads = 0, streams = 0;
+    const queued = { ...PACK, status: "queued" };
+    const r = await runCli(args, { api, configDir: signedIn().with(api.url), deps: {
+      now: () => time,
+      fetch: async (url, init) => {
+        if (init?.method === "POST") return Response.json(plugin ? { kind: "plugin", packs: [queued, { ...queued, id: "pk2" }] } : queued);
+        if (String(url).endsWith("/events")) {
+          streams++;
+          return new Response("event: done\ndata: " + JSON.stringify(PACK) + "\n\n", { headers: { "content-type": "text/event-stream" } });
+        }
+        reads++;
+        if (plugin) { time += 61; return Response.json(PACK); }
+        return new Promise<Response>((_, reject) => {
+          const timer = setTimeout(() => reject(Error("late")), 500);
+          init!.signal!.addEventListener("abort", () => { time = 60; clearTimeout(timer); reject(Error("aborted")); });
+        });
+      },
+    } });
+    assert.equal(r.code, plugin ? 4 : 0, r.err);
+    assert.equal(streams, 1);
+    assert.equal(reads, 1);
+    assert.ok(time >= 60);
+  }
+}));
+
+test("eval resume minimum is inclusive, omission uses the project, conflicts stay visible", () => withApi(async (api) => {
+  const path = "POST /v1/orgs/acme/evals/ev1/resume";
+  api.on(path, { json: EVAL });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const args = ["eval", "resume", "ev1", "--json"];
+  for (const budget of ["0", "0.00009", "null"]) {
+    assert.equal((await runCli([...args, "--budget", budget], opts)).code, 3);
+  }
+  assert.equal((await runCli([...args, "--budget", "0.0001"], opts)).code, 0);
+  assert.equal((await runCli(args, opts)).code, 0);
+  assert.deepEqual(api.find(path).map(r => r.json), [{ budget: 0.0001 }, {}]);
+  api.on(path, apiError(409, "conflict", "preview deleted"));
+  const conflict = await runCli(args, opts);
+  assert.equal(conflict.code, 3);
+  assert.match(conflict.err, /preview deleted/);
+}));

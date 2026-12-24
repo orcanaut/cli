@@ -117,11 +117,25 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
     }
     // the old folder steps aside until the new one is in place
     const old = there ? mkdtempSync(join(parent, `.${basename(dir)}-old-`)) : null;
-    if (old) renameSync(dir, join(old, "pack"));
-    try { renameSync(next, dir); } catch (e) {
-      if (old) renameSync(join(old, "pack"), dir);
-      throw e;
-    } finally { if (old) rmSync(old, { recursive: true, force: true }); }
+    replacePack(dir, next, old);
   } finally { rmSync(next, { recursive: true, force: true }); }
   done(true);
+}
+
+export function replacePack(dir: string, next: string, old: string | null, move = renameSync) {
+  if (!old) return move(next, dir);
+  const backup = join(old, "pack");
+  move(dir, backup);
+  try {
+    move(next, dir);
+  } catch (installError) {
+    try {
+      move(backup, dir);
+    } catch (restoreError) {
+      throw new ExitError(EXIT.infra, `Could not install or restore ${dir}. Your original pack is in ${backup}. ${String(restoreError)}`);
+    }
+    rmSync(old, { recursive: true, force: true });
+    throw installError;
+  }
+  rmSync(old, { recursive: true, force: true });
 }

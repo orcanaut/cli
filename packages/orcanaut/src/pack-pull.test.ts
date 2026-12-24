@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlink
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
-import { badPath } from "./pack-pull.js";
+import { renameSync } from "node:fs";
+import { badPath, replacePack } from "./pack-pull.js";
 import { apiError, FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const C = "a".repeat(40);
@@ -133,3 +134,18 @@ test("pack pull without tasks says how to write them", () => setup(async ({ api,
   assert.equal(r.code, 3);
   assert.match(r.err, /no pack to pull\. To write tasks: orcanaut pack instructions retries --kind/);
 }));
+
+test("a failed install restores the original or reports and keeps its backup", () => {
+  for (const failRestore of [false, true]) {
+    const dir = tempDir(), next = tempDir(), old = tempDir();
+    const bytes = Buffer.from([255, 0, 3]);
+    writeFileSync(join(dir, "pack.yaml"), bytes);
+    const backup = join(old, "pack");
+    assert.throws(() => replacePack(dir, next, old, (from, to) => {
+      if (from === next || (failRestore && from === backup)) throw Error("move failed");
+      renameSync(from, to);
+    }), (e: Error) => failRestore ? e.message.includes(backup) : e.message === "move failed");
+    assert.deepEqual(readFileSync(join(failRestore ? backup : dir, "pack.yaml")), bytes);
+    assert.equal(existsSync(old), failRestore);
+  }
+});

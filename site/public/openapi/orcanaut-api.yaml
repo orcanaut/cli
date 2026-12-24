@@ -7447,7 +7447,7 @@ components:
           $ref: "#/components/schemas/PackStatus"
         current:
           type: boolean
-          description: "The newest `ready` pack of its project × skill: the one evals use"
+          description: The newest ready pack for its project and skill, separately for each part of a plugin
         commit:
           type:
             - string

@@ -110,11 +110,11 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 
 | Key | Meaning |
 |---|---|
-| `evalBudget` | The project's eval budget (USD) |
+| `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
-| `packs.budget` | The most a pack (generation and calibration) may spend, USD (default 5, never above `evalBudget`) |
+| `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.success.maxDrop`, `gate.costPerRun.maxIncrease` | The gate's rules, percentage points and percent (e.g. 20 and 20) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
@@ -134,6 +134,8 @@ strict: keys saved earlier that are no longer accepted show up here). Unknown ke
 closest valid key. The schema is the API's (`GET /v1/schemas/project-settings`, no sign-in needed), or
 the one bundled with this CLI version with `--offline` or when the API cannot be reached. Exit 0 when
 valid, 3 when not; `--json` prints `{ valid, source, schema, issues }`.
+
+The CLI also checks calibration percentages and their order, and that difficulty percentages add up to 100. Offline validation uses the rules bundled with the installed version.
 
 For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"`
 at the top of the file; the API accepts the key.
@@ -291,8 +293,10 @@ pushed from the CLI), the commit it was made on, when, and that it is verified; 
 or verified, with its progress; and a newer pack whose verification failed, with every task's
 outcome.
 
-A generated pack is calibrated in the cloud, within the pack's budget ($5 by default,
-`packs.budget`): the agent without the skill runs every task up to a few times (2 by default,
+For a plugin, `pack show` displays each part, including verification failures, and `pack list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
+
+A generated pack is calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
+`packs.budget`, `evalBudget` or `--budget`). During calibration, the agent without the skill runs every task up to a few times (2 by default,
 stopping early once a task has failed), and tasks it solves every time (above 80% by default) are
 dropped and replaced, while tasks it fails stay: that is where the skill can help. For such a pack
 `pack show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
@@ -411,7 +415,8 @@ task's starting commit does not count): an instruction that gives a rule away fa
 name that the skill uses only in its example code (`HouseNumber` in an example migration) is only a
 warning that names it, since the task may well ask to build exactly that. This
 match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
-Orcanaut runs it again on push. Then, for every task, in a temporary git worktree of your checkout (your working tree is never
+Orcanaut runs it again on push. A request rejected for an invalid pack kind or missing version exits with code 3.
+The CLI checks YAML sizes before parsing (256 KiB for `pack.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's hidden tests copied in, the test command (with the task's
 `testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
 **pass**; then, for each rule in the task's `rules` (check V4), the worktree is reset, the tests copied
@@ -516,7 +521,8 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the finish
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
-default the project's eval budget): only the missing runs run, on the same commit and task pack.
+at least $0.0001, defaulting to the original project's eval budget). Only the missing runs run, on the same commit and task pack.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, use the returned `packId` to resume that part through the API (`POST /v1/orgs/{org}/packs/{packId}/resume`, optional `budget` of at least $0.0001).
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
