@@ -201,6 +201,10 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · not enough tasks",
     "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
   ]);
+  const fallback = ruleTestsText({ ruleTests: { noLinks: "No linked tasks", rows: [
+    { id: "R8", text: "Check input", textSource: "task", change: "changed", from: "R3", tasks: [], result: "not-checked" },
+  ] } });
+  assert.deepEqual(fallback.slice(-2), ["  R8 [not known] Check input (from task.yaml)", "      not checked by this eval"]);
   const lines = reportText(r);
   assert.ok(lines.indexOf("Test success") < lines.indexOf(ruleTestsText(r)[1]!), "after the scores");
   assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests." } }),
@@ -254,6 +258,12 @@ test("a rate beside its change: the means the change is the difference of, so ne
   // the text: overall from the paired means (+50 % − 83 % = −33 points shown as the change)
   const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
   assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
+  // R3 is checked by R1 on t1 only. Ignore unrelated R3 counts on t1 and R1 counts on t2.
+  const mapped = ruleTestsText({ ...r, ruleTests: { ...r.ruleTests, rows: [
+    { ...r.ruleTests.rows[1], testRuleId: "R1", difference: r.ruleTests.difference },
+  ] } });
+  assert.match(mapped[2]!, /followed: v1 33%, v2 100%/);
+  assert.match(mapped[4]!, /1 task · v1 33% .*v2 100%/);
   assert.equal(pairedSides(r, null, share), null);
 });
 
@@ -282,6 +292,13 @@ test("report text: the result first, then the number that leads, Task works, and
   // a version without its own rule list counts not known and never says same
   assert.match(reportText({ ...base, conclusion: { ...conclusion, rules: { ...rules, same: 0, changed: 0, new_: 0, unknown: 6 } }, ruleTests: { overall: {}, rows: [] } })[2]!, /6 of 9 rules checked: 6 not known · 24 tasks$/);
   assert.match(reportText({ ...base, conclusion, ruleTests: { overall: {}, rows: [{ id: "R1", change: "same" }] } })[2]!, /6 of 9 rules checked · 24 tasks$/);
+  // Zero matched definitions does not erase the rate of checks on unmapped rules, even at 0%.
+  for (const rate of [0, 0.75]) {
+    const measured = { ...rules, previous: null, new: rate, change: null, reading: "not-enough-tasks", checked: 0, same: 0, changed: 0, new_: 0, unknown: 2 };
+    const lines = reportText({ ...base, conclusion: { ...conclusion, rules: measured }, ruleTests: { version: 3, rows: [] } });
+    assert.equal(lines[2], `  Rules followed: ${rate * 100}%, not enough tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
+    assert.match(lines[3]!, /^  Task works:/);
+  }
   // eval --wait has the summary only
   const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
   assert.deepEqual(evalResult(e).slice(0, 2).map((x) => x.slice(0, 21)), ["Result: v3 is worse", "Verdict: INCONCLUSIVE"]);

@@ -30,8 +30,8 @@ orcanaut pack push .orcanaut/packs/skill/ef-migrations
    Orcanaut knows what the tasks test.
 2. **`orcanaut pack instructions <name> --kind <kind>`**, run in your checkout of the project's repository, prints the
    document for your agent. It names the skill's files (downloaded to a temporary folder), the repository's test
-   command, how many tasks to aim for, the pack folder (`.orcanaut/packs/<kind>/<name>`, where it has written
-   `pack.yaml`) and what the pack already holds.
+   command, how many tasks to aim for, the pack folder (`.orcanaut/packs/<kind>/<name>`, where it creates
+   `pack.yaml` if missing) and what the pack already holds.
 3. **The agent writes the tasks.** It reads the skill's rules, plans tasks where the rules matter, and builds each one
    in a temporary git worktree (your working tree is never touched): hidden tests, a reference solution, one
    rule-broken answer per rule and an instruction that does not give the rules away.
@@ -73,25 +73,25 @@ plugin. Orcanaut stores each part as a pack of its own; a part you did not chang
 
 ## A new version
 
-The pack belongs to the skill, not to one version, and each rule keeps its identity across versions. When you upload a
-new version whose `SKILL.md` (or a file it references) changed, `orcanaut push` says the task set needs a top-up and
-prints the command to give your agent. When only other files changed, the previous version's rule list carries over
-and nothing is needed.
+Run `orcanaut pack instructions` after pushing a new version. Orcanaut extracts rules on push and can
+inherit a list when the rule files stay the same. The document shows the current list and its source when
+available. Review the proposed `pack.yaml` metadata before uploading. Existing files stay untouched.
 
-Run `orcanaut pack instructions` for the new version. The document lists the rules Orcanaut stored for the base
-version (the nearest earlier version with a rule list), and the agent marks each rule of the new version in
-`pack.yaml`:
+To use the extraction, leave `rules` out of `pack.yaml`. In each new `task.yaml`, set `skillVersion` and
+copy the exact id and text of each rule the task checks. A task records coverage. It cannot define or
+renumber a rule. Check for gaps even when the rules stayed the same. Plugin ids belong to their skill.
+Include `skill` in boundary task rules and use separate tasks if two skills use the same id.
+
+Keep an explicit `pack.yaml` list if you maintain one. Review it against the last explicit list or the current
+extraction. If only an earlier list is available, use it as the base. Mark each rule as follows.
 
 - `change: same`: it says what the base's rule with the same id says. Its tasks stay as they are.
 - `change: changed` with `from: R3`: it asks for something else now. It gets a new id, and new tasks.
 - `change: new`: a new rule, with a new id and tasks.
 - `{ id: R5, removed: true }`: a rule of the base the new version no longer has. Its tasks stay.
 
-An id is never given to another rule. Check the mapping the agent reports and correct `pack.yaml` if needed:
-`orcanaut pack push` stores it for the version, and refuses a mapping that leaves a base rule out, counts it twice or
-reuses an id, saying how to fix it. When every rule turns out the same, the agent writes no tasks, and pushing the pack
-stores the mapping. Every task the agent writes records the version it was written against (`skillVersion` in
-`task.yaml`).
+Keep each id tied to its rule. Review the mapping before `orcanaut pack push`. Orcanaut checks that
+you account for each base rule once and that you never assign an old id to a different rule.
 
 ## Teach your agent once
 

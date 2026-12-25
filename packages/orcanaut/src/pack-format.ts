@@ -7,7 +7,7 @@ import { parse, stringify } from "yaml";
 
 export const PACK_FORMAT_VERSION = 1;
 /** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
-const NO_RULES = "rules: required: list the skill's rules this task checks ({ id: R1, text: … }) and add rule-broken/<id>.patch for each "
+const NO_RULES = "rules: required: copy the exact id and text of each skill rule this task checks and add rule-broken/<id>.patch for each "
   + "(the reference solution with that one rule broken). A pack written before the per-rule check (V4) has none: regenerate it "
   + "(orcanaut pack instructions) or add them by hand";
 

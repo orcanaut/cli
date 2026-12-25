@@ -89,8 +89,11 @@ previous version's runs**). **Run again** always runs both versions fresh.
 
 ## Rules
 
-A skill version with a rule list (each rule with an id, R1, R2, …) has tasks whose hidden tests check its rules:
-a rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
+Orcanaut extracts rules from a skill on push. A rule can appear in the report even when no task checks it.
+An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
+between versions unknown. With a complete rule list, checks that cannot be matched to a definition
+still count toward **Rules followed**. Coverage counts only matched definitions, so you can see a measured
+rate even when coverage is zero. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
 cases pass. The report's **Rules followed** row (in Scores) counts every rule check of the runs, per version, with
 the change in points and its 95% interval. The rule table, in the skill part of the web report and after the scores
 in `orcanaut report`, shows each rule:
@@ -103,7 +106,7 @@ in `orcanaut report`, shows each rule:
 | Change | In points, paired by task, with its 95% interval (the same method as the success rate; a task counts once however many rules it checks) |
 | Result | **better** or **worse** (the interval leaves 0), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only better and worse are coloured |
 
-A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. An eval whose tasks name no rules gets one line instead of the table. Reports from before the rule table have none.
+A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 
 ## Status
 
