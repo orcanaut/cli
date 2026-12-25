@@ -685,7 +685,7 @@ test("push without --kind is exit 3 before any request, and says what to pass", 
 test("push: a folder without SKILL.md is exit 3 before any request", () => withApi(async (api) => {
   const r = await runCli(["push", tempDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
-  assert.match(r.err, /no SKILL\.md/);
+  assert.match(r.err, /missing_skill_md/);
   assert.equal(api.requests.length, 0);
 }));
 
@@ -1794,4 +1794,56 @@ test("pack show directs a paused pack to its owner or its standalone actions", (
   const owned = await read();
   assert.match(owned, /status --eval ev2/);
   assert.doesNotMatch(owned, /pack cancel/);
+}));
+
+test("push lint fails before auth or fetch even on the second plugin skill, preview and --name", () => withApi(async api => {
+  const dir = tempDir();
+  writeFileSync(join(dir, "plugin.json"), '{"name":"demo","skills":["./tools"]}');
+  for (const path of ["skills/a", "tools/b"]) mkdirSync(join(dir, path), { recursive: true });
+  writeFileSync(join(dir, "skills/a/SKILL.md"), "---\nname: a\ndescription: Convert lists to tables\n---\n");
+  writeFileSync(join(dir, "tools/b/SKILL.md"), "---\nname: DO_NOT_PRINT\ndescription: []\n---\n");
+  for (const flags of [[], ["--preview"]]) {
+    const args = ["push", dir, "--kind", "plugin", "--name", "alias", ...flags];
+    const text = await runCli(args, { api });
+    assert.equal(text.code, 3);
+    assert.match(text.err, /tools\/b\/SKILL.md:2 .*invalid_name/);
+    assert.match(text.err, /tools\/b\/SKILL.md:3 .*invalid_description/);
+    const json = await runCli([...args, "--json"], { api, configDir: signedIn().with(api.url) });
+    assert.equal(json.code, 3);
+    const r = JSON.parse(json.out);
+    assert.equal(r.ok, false);
+    assert.equal(r.lint.checked, 2);
+    assert.equal(r.lint.issues.length, 2);
+    assert.doesNotMatch(text.err + json.out + json.err, /DO_NOT_PRINT/);
+  }
+  assert.equal(api.requests.length, 0);
+}));
+
+test("push merges local and API findings once on unchanged, preview and validation errors", () => withApi(async api => {
+  const dir = skillDir();
+  writeFileSync(join(dir, "SKILL.md"), "---\nname: db-migrations\ndescription: test\n---\n");
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const path = "/v1/orgs/acme/skills/db-migrations";
+  const issue = { path: "SKILL.md", line: 3, severity: "warning", code: "generic_description", message: "Server wording" };
+  const lint = { checked: 1, issues: [issue, { ...issue, code: "server_warning" }] };
+  const version = { ...VERSION(1, null), lint: null };
+  api.on("POST " + path + "/versions/precheck", { json: { status: "unchanged", version, lint } })
+    .on("GET " + path, { json: { project: "shop" } })
+    .on("POST " + path + "/previews", { json: { status: "created", preview: { label: "preview-ab", deletesAfter: "2027-01-01", lint } } });
+  for (const flags of [[], ["--preview"]]) {
+    const args = ["push", dir, "--kind", "skill", ...flags];
+    const text = await runCli(args, opts);
+    assert.equal(text.code, 0, text.err);
+    assert.equal(text.err.match(/generic_description/g)?.length, 1);
+    assert.match(text.err, /server_warning/);
+    const data = JSON.parse((await runCli([...args, "--json"], opts)).out);
+    assert.equal(data.lint.issues.length, 2);
+    if (!flags.length) assert.equal(data.version.lint, null);
+  }
+  api.on("POST " + path + "/previews", apiError(422, "validation_failed", "Invalid skill", {
+    lint: { checked: 1, issues: [issue, { ...issue, code: "server_error", severity: "error" }] },
+  }));
+  const r = await runCli(["push", dir, "--kind", "skill", "--preview", "--json"], opts);
+  assert.equal(r.code, 3);
+  assert.equal(JSON.parse(r.out).lint.issues.length, 2);
 }));

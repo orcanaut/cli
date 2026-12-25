@@ -182,7 +182,7 @@ Check the folder, hash it and upload it as a new version (with `--preview`, as a
 is a skill or a plugin (without it, push stops before any request). A skill (`--kind skill`) needs
 `SKILL.md` at the top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
 `.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
-`description`; its name comes from the manifest. Orcanaut checks the folder against the kind again
+`name` and `description`. The plugin name comes from the manifest. Orcanaut checks the folder against the kind again
 before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
 Orcanaut found (skills, agents, commands, hooks, MCP servers, other parts). A name keeps its kind: a
 skill cannot get a plugin version. Content that is already a
@@ -211,9 +211,40 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 | Option | Meaning |
 |---|---|
 | `--kind <kind>` | Required: `skill` or `plugin` |
-| `--name <name>` | Skill or plugin name (default: `name` in `SKILL.md`, or in the plugin manifest) |
+| `--name <name>` | Orcanaut name, up to 63 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
 | `--project <name>` | Assign the skill to this project in the same request |
 | `--preview` | Push a preview, not a version (see below) |
+
+#### Skill lint
+
+Before sign-in or any network request, push checks the files left after ignore rules.
+This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
+each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
+or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
+MCP checks, Rules followed and the eval gate.
+
+**Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
+two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
+
+- `name` must be a string of 1–64 lowercase letters (a–z) or digits, with single hyphens
+  allowed between groups. For a 64-character name, pass a shorter Orcanaut name with
+  `--name`. The name in the file must still be valid.
+- `description` must be a nonblank string of up to 1,024 characters.
+- Optional `metadata` must map strings to strings. Quote numbers and booleans.
+- Optional `compatibility` must be a nonblank string of up to 500 characters.
+
+**Warnings allow the push.** Match the folder to the skill name and keep the file
+within 500 lines. Check local Markdown links and script paths such as `python scripts/run.py`
+against the files included in the upload. Lint also flags these exact descriptions after
+trimming spaces, ignoring case and an optional final period — “a skill”, “this is a skill”,
+“test”, “test skill”, “example skill”, “does things” and “helps with tasks”.
+
+`orcanaut push ./tools --kind plugin --preview --json` returns `lint.checked` (skills
+checked) and up to 100 entries in `lint.issues`, errors first. Each has a severity,
+code, upload-relative path, optional line (starting at 1) and a suggested fix.
+On a lint failure stdout includes `ok: false`, `errors` and `lint`. The top-level result
+includes local checks. A missing or null result on a stored version or preview means
+no result is available.
 
 #### Previews
 

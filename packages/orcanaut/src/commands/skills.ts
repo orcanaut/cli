@@ -4,11 +4,12 @@ import { resolve } from "node:path";
 import { seg } from "../api.js";
 import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
-import { EXIT, ExitError } from "../errors.js";
+import { ApiError, EXIT, ExitError, exitCodeOf } from "../errors.js";
 import { table } from "../format.js";
 import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
-import type { PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import { LintError, formatIssue } from "../skill-lint.js";
+import type { SkillLint, PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
 
@@ -35,11 +36,48 @@ function secretLines(found: SecretFinding[] | null | undefined, preview = false)
 }
 
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
+  let local: SkillLint | undefined;
+  try {
+    const { kind, folder } = prepare(ctx, dir, o);
+    local = folder.lint;
+    if (!o.json) for (const issue of local.issues) ctx.info(formatIssue(issue));
+    return await upload(ctx, folder, kind, o);
+  } catch (e) {
+    const server = e instanceof ApiError && e.apiCode === "validation_failed" ? e.details?.lint as SkillLint | undefined : undefined;
+    const lint = e instanceof LintError ? e.lint : mergeLint(local, server);
+    if (o.json) {
+      const errors = e instanceof LintError ? [e.message.split("\n")[0]] : [(e as Error).message];
+      ctx.json({ ok: false, errors, lint });
+      return exitCodeOf(e);
+    }
+    if (server) for (const issue of additionalIssues(local, server)) ctx.info(formatIssue(issue));
+    throw e;
+  }
+}
+
+// Only the CLI knows the actual folder name. Keep the version's stored result intact.
+function additionalIssues(local: SkillLint | undefined, server?: SkillLint | null) {
+  return (server?.issues ?? []).filter(i => !local?.issues.some(l =>
+    l.code === i.code && l.path === i.path && l.line === i.line && l.severity === i.severity));
+}
+
+function mergeLint(local: SkillLint | undefined, server?: SkillLint | null) {
+  if (!local) return server;
+  const issues = [...local.issues, ...additionalIssues(local, server)];
+  issues.sort((a, b) => Number(a.severity === "warning") - Number(b.severity === "warning"));
+  return { checked: server?.checked ?? local.checked, issues: issues.slice(0, 100) };
+}
+
+function prepare(ctx: Ctx, dir: string, o: PushOptions) {
   // required, no default (owner, 22 Dec 2026): say what the folder is
   if (!o.kind) throw new ExitError(EXIT.config, `--kind is required: --kind skill (SKILL.md at the top) or --kind plugin (a manifest and its skills)`);
   const kind = o.kind as UploadKind;
   if (!UPLOAD_KINDS.includes(kind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
   const s = kind === "plugin" ? readPlugin(resolve(ctx.deps.cwd, dir), o.name) : readSkill(resolve(ctx.deps.cwd, dir), o.name);
+  return { kind, folder: s };
+}
+
+async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKind, o: PushOptions) {
   for (const w of s.warnings) ctx.info(`warning: ${w}`);
   if (s.ignored.length) {
     const shown = s.ignored.slice(0, 10).join(", ");
@@ -56,9 +94,9 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: { version: number } | null }>("POST", `${base}/versions/precheck`,
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; lint?: SkillLint | null; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: { version: number } | null }>("POST", `${base}/versions/precheck`,
       { body: { sha256: s.sha256, kind } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, contents: pre.contents, secrets: pre.secrets, registry: pre.registry };
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, lint: pre.lint, contents: pre.contents, secrets: pre.secrets, registry: pre.registry };
   }
   if (!result) {
     const gz = gzipOf(s), leftOut = leftOutHeader(s.ignored);
@@ -91,7 +129,9 @@ export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   }
 
   for (const l of secretLines(result.secrets)) ctx.info(l);
-  if (o.json) return ctx.json({ ...result, skill, ignored: s.ignored });
+  const server = result.lint ?? result.version.lint;
+  if (o.json) return ctx.json({ ...result, lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
+  for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));
   const v = result.version;
   const what = kind === "plugin" ? "plugin " : "";
   if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
@@ -123,7 +163,7 @@ function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
  * `push --preview`: the content as a preview, never a version. In a GitHub pull_request job the pull request's number
  * and head commit go with it; the same content in the same pull request is the same preview.
  */
-async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: Parameters<typeof tarGz>[0]; ignored: string[] }, kind: UploadKind, base: string, o: PushOptions) {
+async function pushPreview(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKind, base: string, o: PushOptions) {
   const pr = pullRequestOf(ctx.deps.env), leftOut = leftOutHeader(s.ignored);
   // outside a pull request, the commit a GitHub job runs on (a push or a manual run), if any
   const sha = ctx.deps.env.GITHUB_SHA ?? "";
@@ -144,7 +184,9 @@ async function pushPreview(ctx: Ctx, s: { name: string; sha256: string; files: P
     },
   });
   for (const l of secretLines(result.secrets, true)) ctx.info(l);
-  if (o.json) return ctx.json({ ...result, ignored: s.ignored });
+  const server = result.lint ?? result.preview.lint;
+  if (o.json) return ctx.json({ ...result, lint: mergeLint(s.lint, server), ignored: s.ignored });
+  for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));
   const p = result.preview;
   const where = [p.pullRequest ? `pull request #${p.pullRequest}` : "", p.commit ? `commit ${p.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ");
   ctx.out(`${result.status === "created" ? "new preview" : "unchanged preview"}: ${kind === "plugin" ? "plugin " : ""}${s.name} ${p.label}${where ? ` (${where})` : ""}`);

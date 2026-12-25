@@ -10,7 +10,7 @@ endpoints.
 ## Principles
 
 - **No eval engine.** No Docker, Python or model keys; no agent runs on your machine. The
-  dependencies are `commander` and `yaml` (task packs). The one local check is `pack validate`: it runs
+  dependencies are `commander` and `yaml` (task packs). Push lints the upload in memory. `pack validate` runs
   a pack's tests in a temporary git worktree of your checkout before you push the pack.
 - **Nothing in the repository.** The CLI reads the current folder's `git remote origin` to find the
   project, and writes only to its config folder (`~/.config/orcanaut`).
@@ -32,6 +32,7 @@ endpoints.
 | `args.ts` | Option values: minutes, versions, counts |
 | `config.ts` | Config folder, `config.json`, `credentials.json` (0600), token precedence |
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
+| `skill-lint.ts` | Static skill validation against the files selected for upload |
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
 | `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `pack spec` |
 | `pack-check.ts` | `pack validate`: every task in a temporary worktree, without and with its reference solution |
@@ -60,10 +61,10 @@ endpoints.
 
 ## Push
 
-`push` checks `SKILL.md` (frontmatter `name`, `description`; the name is the API's `Name`), refuses
-symbolic links and special files, and hashes the folder the way the server does: at each folder
-level the entries are sorted with `localeCompare`, and each file adds `<relative path>\0<bytes>\0`
-to one SHA-256. It asks `…/versions/precheck` first and uploads nothing when the content is already
+`push` refuses symbolic links and special files. It lints each uploaded `SKILL.md` after ignore rules,
+before any request. A skill name allows 64 characters, the API object name allows 63.
+The CLI checks shared public examples in `src/test/lint-fixtures.json` and adds folder checks when
+it knows the real folder. It hashes sorted, length-prefixed paths and contents with SHA-256. It asks `…/versions/precheck` first and uploads nothing when the content is already
 a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
 `X-Content-SHA256`; the server unpacks it, hashes it again and refuses a mismatch.
 
