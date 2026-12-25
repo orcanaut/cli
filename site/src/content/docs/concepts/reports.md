@@ -17,19 +17,19 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 - **Result**: is the new version better, worse, not worse, or can the runs not tell (see
   [The result](#the-result); `orcanaut report` also says it in a sentence with the reason): rules followed and task works, previous → new with the change in points
-  (66 % → 72 % is +6 points), cost and time per run when their change is proven, and the
+  (66% → 72% is +6 points), cost and time per run when their change is proven, and the
   [gate](/concepts/gate/).
 - **Scores**: one table in three groups. **Rules and result**: rules followed (**which rules** leads to each rule), task works, success
   rate with rule tests included, all runs of a task pass, runs that broke other tests. **Cost and effort**: time, cost and steps per run, cost per verified task
   (as a change in percent). **Scope**: runs that changed protected files. Each
-  row has both versions (previous, then new), the change with its 95 % confidence interval drawn as a bar, and a
+  row has both versions (previous, then new), the change with its 95% confidence interval drawn as a bar, and a
   reading. Success rate and all runs pass read **proven drop**, **drop, not proven**,
   **gain, not proven** or **proven gain**; cost, time, steps and rules followed read **proven
   higher**, **higher, not proven**, **lower, not proven** or **proven lower**.
   *Proven* means the interval leaves out 0, whatever the size of the change; numbers read side by side, and small evals with
   1 run per task, need [stronger proof](#when-a-change-is-proven). When it includes 0, the
   direction is named (with *not proven*) only for a measured change of at least 10 points (rates) or
-  10 % (cost, time, steps); a smaller one reads **not proven**, and a change of 0 **no change seen**. More tasks narrow the interval;
+  10% (cost, time, steps); a smaller one reads **not proven**, and a change of 0 **no change seen**. More tasks narrow the interval;
   from 10 tasks on more runs per task narrow it too.
   The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
   interval.
@@ -81,19 +81,19 @@ there, it shows **Task success rate**, rule tests included, instead of task work
 
 ### When a change is proven
 
-The interval shown is the 95 % confidence interval. A change is proven when that interval leaves out 0, with three
+The interval shown is the 95% confidence interval. A change is proven when that interval leaves out 0, with three
 stricter cases, so that two identical versions rarely look different:
 
 - **From 10 tasks**, in an eval that checks rules, rules followed and task works are read side by side, so each needs its
-  97.5 % interval to leave out 0. The same holds for the two rates of a plugin's skills. Otherwise they read
+  97.5% interval to leave out 0. The same holds for the two rates of a plugin's skills. Otherwise they read
   *not proven: numbers read side by side need stronger proof*.
-- With **1 run per task and fewer than 10 tasks** rules followed, task works and each rule of the **Rules** table need the 99.5 % interval to leave out 0, and so
+- With **1 run per task and fewer than 10 tasks** rules followed, task works and each rule of the **Rules** table need the 99.5% interval to leave out 0, and so
   do the success rate and rules followed of each skill of a plugin. Otherwise they read
   *not proven: 1 run per task needs stronger proof*. Run the eval again with 3 runs per task.
   Reports from before this change keep that limit whatever their number of tasks.
-- **Cost, time and steps** are read side by side, so each needs its 97.5 % interval to leave out 0, on at least 5 tasks.
+- **Cost, time and steps** are read side by side, so each needs its 97.5% interval to leave out 0, on at least 5 tasks.
 
-In simulations two identical versions were called better or worse in about 5 % of evals or fewer. Fewer than 2 tasks never
+In simulations two identical versions were called better or worse in about 5% of evals or fewer. Fewer than 2 tasks never
 read better or worse.
 
 ### How wide the interval is
