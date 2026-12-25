@@ -247,7 +247,8 @@ function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
   if (!r) return [];
   if (r.extracted) {
     const source = r.status === "inherited" ? `inherited the extracted list${r.base == null ? "" : ` from v${r.base}`}` : "extracted from the uploaded files";
-    return [`Rules: ${source}. Check task coverage with orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`];
+    const action = r.topUp ? "Top up tasks for new or changed rules with" : "Check task coverage with";
+    return [`Rules: ${source}. ${action} orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`];
   }
   if (r.status === "inherited") return [`Rules: the rule files are v${r.base}'s, so v${r.base}'s rule list carries over (every rule the same); the task set needs no top-up.`];
   if (!r.topUp) return [];

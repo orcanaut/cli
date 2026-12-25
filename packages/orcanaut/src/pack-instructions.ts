@@ -108,8 +108,8 @@ function existingPack(dir: string) {
   const taskLine = (rel: string) => {
     try {
       const t = parse(readFileSync(join(dir, rel, "task.yaml"), "utf8")) as Record<string, unknown>;
-      const ids = (Array.isArray(t.rules) ? t.rules as Record<string, unknown>[] : []).map((r) => `${String(r.id)}${r.skill ? `@${String(r.skill)}` : ""}`);
-      tasks.push(`- ${rel}: rules ${ids.join(", ") || "none"}; written against version ${String(t.skillVersion ?? manifest!.skillVersion ?? "unknown")}`);
+      const checks = (Array.isArray(t.rules) ? t.rules as Record<string, unknown>[] : []).map((r) => `${String(r.id)}${r.skill ? `@${String(r.skill)}` : ""}${typeof r.text === "string" ? ` ${JSON.stringify(r.text)}` : ""}`);
+      tasks.push(`- ${rel}: rules ${checks.join(", ") || "none"}; written against version ${String(t.skillVersion ?? manifest!.skillVersion ?? "unknown")}`);
     } catch { tasks.push(`- ${rel}: task.yaml does not parse`); }
   };
   const folders = (rel: string) => readdirSync(join(dir, rel), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
@@ -151,7 +151,7 @@ function previousRulesText(version: number, current: VersionRules | null, base: 
     lines.push(`No rule list available for v${version} or its base. Assign stable ids only to rules without an existing id. Leave change out for a first list.`);
   }
   if (explicit && !current?.rules) lines.push("Keep the author's explicit pack.yaml rules and their ids. Review any changes with the developer.");
-  lines.push("In task.yaml copy the exact id and text of each rule checked. Never renumber rules by task or position. Plugin ids belong to their skill. Name the skill in boundary tasks and split tasks if ids collide.");
+  lines.push("In task.yaml copy the exact id and text of each rule checked. Check the wording before linking an existing task. An id alone cannot establish a match. Never renumber rules by task or position. Plugin ids belong to their skill. Name the skill in boundary tasks and split tasks if ids collide.");
   return lines.join("\n");
 }
 

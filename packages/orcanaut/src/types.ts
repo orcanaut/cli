@@ -36,7 +36,7 @@ export interface ProjectSettings { version: number; createdAt?: string; createdB
 
 /**
  * Whether a version has a rule list (`VersionRules`): extracted on push, stored from a pack, inherited from its parent (the rule files did
- * not change), or missing; topUp: missing while an earlier version has a list. Older APIs do not send it.
+ * not change), or missing; topUp: new or revised extracted rules, or missing with an earlier list. Older APIs do not send it.
  */
 export interface VersionRulesStatus { extracted?: true; status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
 export interface SkillVersion { skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }

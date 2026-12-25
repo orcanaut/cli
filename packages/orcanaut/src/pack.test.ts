@@ -502,6 +502,8 @@ test("pack instructions uses the uploaded list on first extraction and keeps exp
     assert.equal(next.code, 0, next.err);
     assert.match(next.out, /Keep the author's explicit/);
     assert.match(next.out, /R55: Custom/);
+    assert.match(next.out, /add-fix: rules R1 "add says NaN for a word"/);
+    assert.match(next.out, /An id alone cannot establish a match/);
     assert.doesNotMatch(next.out, /Leave rules out/);
     assert.equal(readFileSync(file, "utf8"), authored);
     assert.deepEqual(readFileSync(task), before);

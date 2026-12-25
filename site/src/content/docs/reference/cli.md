@@ -199,7 +199,8 @@ starts an eval.
 
 Orcanaut extracts rules from uploaded skills on push. When the rule files are unchanged, the version can
 inherit its parent's list. Run `orcanaut pack instructions <name> --kind <kind> --version <n>` to check
-which rules still need tasks. If only an earlier list is available, push can ask you to update the mapping.
+which rules still need tasks. Push flags new or revised rules that need tasks. If only an earlier list
+is available, push can ask you to update the mapping.
 
 Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
 stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.

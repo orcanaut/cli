@@ -493,9 +493,10 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
   assert.match(same.out, /Rules: the rule files are v2's, so v2's rule list carries over/);
   assert.doesNotMatch(same.out, /top-up:/);
   for (const status of ["stored", "inherited"]) {
-    rules = { status, extracted: true, base: 2, topUp: false };
+    rules = { status, extracted: true, base: 2, topUp: status === "stored" };
     const extracted = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
     assert.match(extracted.out, status === "stored" ? /Rules: extracted from the uploaded files/ : /Rules: inherited the extracted list from v2/);
+    assert.match(extracted.out, status === "stored" ? /Top up tasks for new or changed rules/ : /Check task coverage/);
     assert.match(extracted.out, /pack instructions db-migrations --kind skill --version 3/);
   }
 }));
