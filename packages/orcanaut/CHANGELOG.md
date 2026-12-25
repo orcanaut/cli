@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.21.2
+
+### Patch Changes
+
+- 65ffbcd: A plugin eval's table of skills leads with rules followed, as the web does, with the success rate under it, and says what each result was read from.
+
 ## 0.21.1
 
 ### Patch Changes
