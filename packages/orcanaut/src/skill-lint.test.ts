@@ -79,3 +79,17 @@ test("a plugin error survives a hundred earlier warnings", () => {
   assert.throws(() => readPlugin(folder(files)), (e: unknown) =>
     e instanceof LintError && e.lint.checked === 2 && e.lint.issues.length === 100 && e.lint.issues[0].path === "tools/z/SKILL.md");
 });
+
+test("script commands in prose handle punctuation and skip templates", () => {
+  const skill = readSkill(folder({
+    "SKILL.md": md("Run python scripts/run.py.\nRun bash scripts/step-*.sh\nRun node scripts/task-{id}.js"),
+    "scripts/run.py": "",
+  }));
+  assert.deepEqual(skill.lint.issues, []);
+});
+
+test("syntax failures reveal no YAML snippets", () => {
+  const dir = folder({ "SKILL.md": "---\nname: demo\ndescription: [PRIVATE_MARKER\n---\n" });
+  assert.throws(() => readSkill(dir), (e: unknown) =>
+    e instanceof LintError && e.lint.issues[0].code === "invalid_frontmatter" && !e.message.includes("PRIVATE_MARKER"));
+});

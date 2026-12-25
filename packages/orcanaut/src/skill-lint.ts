@@ -64,13 +64,21 @@ function header(source: string, folder: string | undefined, error: Report, warn:
 
 // Match command positions, including commands in shell fences and inline code.
 // Never open a target or include it in diagnostics.
-const script = /(?:(?:^|[`;&|$>]|\b[Rr]un\b)\s*|(?:^|[\s`;&|$>])(?:python[23]?|node|bash|sh|zsh|ruby|perl|deno run|bun|uv run)\s+)["']?((?:\.\.?\/)*scripts\/[\w./-]+)/g;
+const script = /(?:(?:^|[`;&|$>]|\b[Rr]un\b)\s*|(?:^|[\s`;&|$>])(?:python[23]?|node|bash|sh|zsh|ruby|perl|deno run|bun|uv run)\s+)["']?((?:\.\.?\/)*scripts\/[\w./$*{}-]+)/g;
+const definition = /^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))/;
 const link = /\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))\s*(?:["'][^"']*["']\s*)?\)/g;
 
-function references(lines: string[], start: number, path: string, uploaded: Set<string>, warn: Report) {
+// Scan the body without allocating an array per file proportional to its line count.
+function references(source: string, start: number, path: string, uploaded: Set<string>, warn: Report) {
   let fence = "", shell = false;
-  for (let i = start; i < lines.length; i++) {
-    const text = lines[i];
+  let line = 0;
+  for (let offset = 0; offset < source.length;) {
+    const end = source.indexOf("\n", offset);
+    const from = offset;
+    offset = end < 0 ? source.length : end + 1;
+    if (++line === 501) warn("too_many_lines", "Move supporting detail into linked files to keep SKILL.md within 500 lines.", line);
+    if (from < start || end === from) continue;
+    const text = source.slice(from, end < 0 ? source.length : end).replace(/\r$/, "");
     const marker = /^ {0,3}(`{3,}|~{3,})\s*(\S*)/.exec(text);
     if (marker && !fence) {
       fence = marker[1];
@@ -82,7 +90,7 @@ function references(lines: string[], start: number, path: string, uploaded: Set<
     const missing = new Set<string>();
     function check(raw: string) {
       let target = raw.split(/[?#]/, 1)[0];
-      if (!target || /^(?:[a-z][\w+.-]*:|\/|~|\$)/i.test(target)) return;
+      if (!target || /[$*{}]/.test(target) || /^(?:[a-z][\w+.-]*:|\/|~|\$)/i.test(target)) return;
       try { target = decodeURIComponent(target); } catch { /* literal percent */ }
       const resolved = posix.join(posix.dirname(path), target).replace(/\/$/, "");
       if (uploaded.has(resolved)) return;
@@ -90,12 +98,14 @@ function references(lines: string[], start: number, path: string, uploaded: Set<
     }
     if (!fence && !/^(?: {4}|\t)/.test(text)) {
       const prose = text.replace(/`+[^`]*`+/g, "");
+      const ref = definition.exec(prose);
+      if (ref) check(ref[1] ?? ref[2]);
       for (const match of prose.matchAll(link)) check(match[1] ?? match[2]);
     }
-    for (const match of text.matchAll(script)) check(match[1]);
+    for (const match of text.matchAll(script)) check(match[1].replace(/\.$/, ""));
     for (const code of missing) warn(code, code === "missing_script" ?
       "Include the referenced script in the upload or fix the command or link." :
-      "Fix the local link or include its target in the upload.", i + 1);
+      "Fix the local link or include its target in the upload.", line);
   }
 }
 
@@ -118,18 +128,17 @@ export function lintSkills(files: Map<string, Buffer>, paths: string[], rootFold
       error("missing_skill_md", "Add SKILL.md at the top of the skill folder.");
       continue;
     }
-    const lines = file.toString("utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
-    if (lines.at(-1) === "") lines.pop();
-    const end = lines.findIndex((l, i) => i > 0 && /^---[ \t]*$/.test(l));
-    if (!/^---[ \t]*$/.test(lines[0]) || end < 0) {
+    const source = file.toString("utf8").replace(/^\uFEFF/, "");
+    const opening = /^---[ \t]*\r?\n/.exec(source);
+    const closing = /\n---[ \t]*(?:\r?\n|$)/.exec(source);
+    if (!opening || !closing) {
       error("invalid_frontmatter", "Start SKILL.md with YAML frontmatter between two --- lines.", 1);
     } else {
       const folder = path === "SKILL.md" ? rootFolder : posix.basename(posix.dirname(path));
-      const parsed = header(lines.slice(1, end).join("\n") + "\n", folder, error, warn);
+      const parsed = header(source.slice(opening[0].length, closing.index + 1), folder, error, warn);
       if (path === "SKILL.md") name = parsed;
-      references(lines, end + 1, path, uploaded, warn);
     }
-    if (lines.length > 500) warn("too_many_lines", "Move supporting detail into linked files to keep SKILL.md within 500 lines.", 501);
+    references(source, opening && closing ? closing.index + closing[0].length : source.length, path, uploaded, warn);
   }
   return { name, lint: { checked: paths.length, issues: [...errors, ...warnings].slice(0, 100) } };
 }

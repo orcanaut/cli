@@ -78,5 +78,52 @@
     "warnings": [
       "folder_mismatch"
     ]
+  },
+  {
+    "id": "definition",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: Convert lists to tables.\n---\n[guide]: references/missing.md\n"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": [
+      "missing_link"
+    ]
+  },
+  {
+    "id": "prose",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: Convert lists to tables.\n---\nRun python3 scripts/not-found.py\n"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": [
+      "missing_script"
+    ]
+  },
+  {
+    "id": "templates",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: Convert lists to tables.\n---\n[doc](references/{id}.md)\n[doc](references/$name.md)\n[template](references/*.md)\n[x](missing.md\n"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": []
+  },
+  {
+    "id": "parentheses",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: Convert lists to tables.\n---\n[present](references/notes(1).md#intro)\n[absent](references/notes(2).md)\n",
+      "references/notes(1).md": "# Intro"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": [
+      "missing_link"
+    ]
   }
 ]
