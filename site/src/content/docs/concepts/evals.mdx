@@ -109,9 +109,10 @@ pass alone holds a PASS at INCONCLUSIVE, unless the whole plugin proves its task
 
 The previous version's runs on tasks that did not change can come from an earlier eval instead of running again:
 from the same organization, project, skill and commit, with the same agent, Claude Code version, sandbox template,
-sandbox size and run settings. They cost nothing, and the estimate says how many. The report lists each one (task,
-run, the eval it comes from and when that eval started), on the web, in `orcanaut report` and in `--json`; the
-new version always runs. To run both versions on every task, start with `--fresh` (in the web: untick **Reuse the
+sandbox size and run settings. They cost nothing, and the estimate says how many. The report says how many
+came from which eval, on the web and in `orcanaut report` (`120 runs of v1 reused from eval a64e4ee5, 25 Dec 2026`),
+and names the tasks when only a part was reused. `--json` lists each run (task, run number, the eval it comes from and
+when that eval started). The new version always runs. To run both versions on every task, start with `--fresh` (in the web: untick **Reuse the
 previous version's runs**). **Run again** always runs both versions fresh.
 
 ## Rules

@@ -316,9 +316,6 @@ export function evalResult(e: Eval, report?: unknown): string[] {
 /** The model provider refused the agent's calls on Orcanaut's side (its quota or billing): Continue would meet it again. */
 const providerRefused = (e: Eval) => e.status === "error" && !!e.verdict?.reasons[0]?.startsWith("infra: the model provider refused");
 
-/** The agent's name in texts: Codex, Claude Code (the default harness, also when none is known), else the harness id. */
-const agentName = (harness?: unknown): string => (harness === "codex" ? "Codex" : !harness || harness === "claude-code" ? "Claude Code" : String(harness));
-
 function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): string[] {
   if (!s) return [];
   const out: string[] = [];
@@ -339,19 +336,57 @@ function summaryLines(s: EvalSummary | null | undefined, names?: VersionNames): 
 type Json = Record<string, unknown>;
 const obj = (x: unknown): Json | undefined => (x && typeof x === "object" && !Array.isArray(x) ? (x as Json) : undefined);
 
+type ReusedRow = { taskId: string; series: number };
+/** More pieces than this and the tasks are only counted ("31 tasks"). */
+const MAX_PIECES = 8;
+
+/** "tasks 01–12, 15", or "31 tasks" when naming them takes too long. */
+function taskNames(ids: string[]): string {
+  const pieces: string[][] = [];
+  for (const id of ids) {
+    const last = pieces.at(-1), before = last?.at(-1);
+    if (before !== undefined && /^\d+$/.test(before) && /^\d+$/.test(id) && Number(id) === Number(before) + 1) last!.push(id);
+    else pieces.push([id]);
+  }
+  const names = pieces.flatMap((p) => (p.length > 2 ? [`${p[0]}–${p.at(-1)}`] : p));
+  return names.length > MAX_PIECES ? plural(ids.length, "task") : `${ids.length === 1 ? "task" : "tasks"} ${names.join(", ")}`;
+}
+
+/** "tasks 01–12, 15, 3 runs each; task 20, 1 run", the same words as the web's report (lib/reused.ts of the web app). */
+export function reusedTasks(runs: ReusedRow[]): string {
+  const perTask = new Map<string, number>();
+  for (const x of runs) perTask.set(x.taskId, (perTask.get(x.taskId) ?? 0) + 1);
+  const byRuns = new Map<number, string[]>();
+  for (const [id, n] of [...perTask].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))) byRuns.set(n, [...(byRuns.get(n) ?? []), id]);
+  return [...byRuns].sort(([a], [b]) => b - a).map(([n, ids]) => `${taskNames(ids)}, ${plural(n, "run")}${ids.length === 1 ? "" : " each"}`).join("; ");
+}
+
+/** "25 Dec 2026" (UTC), or nothing for what is not a date. */
+const day = (iso: unknown) => {
+  const d = new Date(typeof iso === "string" ? iso : NaN);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+
 /**
- * The previous version's runs the eval took from earlier evals (report.reused): how many, then per eval when it started
- * and which task and run each is. Nothing when every run is the eval's own.
+ * The previous version's runs the eval took from earlier evals (report.reused), a line per source eval: how many, the eval,
+ * its day and its address. When only a part was reused, which tasks; each run is in --json. Nothing when every run is the
+ * eval's own.
  */
-export function reusedText(r: Json): string[] {
+export function reusedText(r: Json, webUrl?: string): string[] {
   const reused = obj(r.reused);
-  const runs = Array.isArray(reused?.runs) ? (reused!.runs as Json[]) : [];
+  const runs = (Array.isArray(reused?.runs) ? (reused!.runs as Json[]) : []).map((x) => ({ taskId: hostile(x.taskId), series: Number(x.series), evalId: hostile(x.evalId), at: x.at }));
   if (!runs.length) return [];
-  const by = new Map<string, Json[]>();
-  for (const x of runs) by.set(String(x.evalId), [...(by.get(String(x.evalId)) ?? []), x]);
-  const out = [`Reused: ${runs.length} ${runs.length === 1 ? "run" : "runs"} of v${String(reused!.version)} not run again, from ${by.size === 1 ? "an earlier eval" : `${by.size} earlier evals`} (same tasks, model, ${agentName(obj(obj(obj(r.versions)?.candidate)?.arm)?.harness)} version, template and sandbox)`];
-  for (const [id, xs] of by) out.push(`  ${id}${typeof xs[0]!.at === "string" ? ` (started ${xs[0]!.at})` : ""}: ${xs.map((x) => `${String(x.taskId)} run ${String(x.series)}`).join(", ")}`);
-  return out;
+  const by = new Map<string, typeof runs>();
+  for (const x of runs) by.set(x.evalId, [...(by.get(x.evalId) ?? []), x]);
+  // a paused eval's report counts only its complete tasks, so how many runs the version has is not known
+  const label = obj(obj(r.versions)?.baseline)?.label;
+  const stats = r.paused || typeof label !== "string" ? undefined : obj(obj(obj(r.testSuccess)?.byVersion)?.[label])?.perTask;
+  const total = (Array.isArray(stats) ? (stats as Json[]) : []).reduce((a, t) => a + (Number(t.n) || 0) + (Number(t.infra) || 0), 0);
+  const all = total > 0 && runs.length >= total, base = webUrl?.includes("/evals/") ? webUrl.split("/evals/")[0] : undefined;
+  return [...by].flatMap(([id, xs]) => [
+    `${total > runs.length ? `${xs.length} of ${total} runs` : plural(xs.length, "run")} of v${String(reused!.version)} reused from eval ${base ? id.slice(0, 8) : id}${day(xs[0]!.at) && `, ${day(xs[0]!.at)}`}${base ? ` (${base}/evals/${id})` : ""}`,
+    ...(all ? [] : [`  ${reusedTasks(xs)}`]),
+  ]);
 }
 
 /**
@@ -580,7 +615,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const shown = shownOf(r, at.names);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
-  out.push(...reusedText(r));
+  out.push(...reusedText(r, at.webUrl));
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);

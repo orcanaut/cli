@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
+import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -158,18 +158,24 @@ test("skill not used in any run: an older report gets the line from skillUsage; 
   assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a newer report says it once, in its reasons");
 });
 
-test("report text: the previous version's runs reused from earlier evals, per eval with when it started; nothing without", () => {
-  const r = { versions: { compared: "v3 (new) vs v2 (previous)" }, reused: { version: 2, runs: [
-    { taskId: "t1", series: 1, evalId: "e-old", at: "2026-12-22T10:00:00.000Z" }, { taskId: "t2", series: 1, evalId: "e-old", at: "2026-12-22T10:00:00.000Z" }] } };
-  assert.deepEqual(reusedText(r), [
-    "Reused: 2 runs of v2 not run again, from an earlier eval (same tasks, model, Claude Code version, template and sandbox)",
-    "  e-old (started 2026-12-22T10:00:00.000Z): t1 run 1, t2 run 1",
-  ]);
-  assert.deepEqual(reportText(r).slice(0, 2), ["Compared: v3 (new) vs v2 (previous)", reusedText(r)[0]]);
+test("report text: reused runs in one line per source eval, the tasks in short only when a part was reused", () => {
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(2, "0"));
+  const runs = (tasks: string[], evalId = "a64e4ee5-d7a9-439e-b05d-871d673bb315", k = 3) => tasks.flatMap((taskId) => Array.from({ length: k }, (_, i) => ({ taskId, series: i + 1, evalId, at: "2026-12-25T12:47:37.235Z" })));
+  const report = (reused: ReturnType<typeof runs>, more: object = {}) => ({ versions: { compared: "v2 (new) vs v1 (previous)", baseline: { label: "previous" } }, reused: { version: 1, runs: reused },
+    testSuccess: { byVersion: { previous: { perTask: ids(1, 40).map((taskId) => ({ taskId, n: 3, c: 3 })) } } }, ...more });
+  const url = "https://cloud.orcanaut.com/acme/evals/a1e432ef-0000";
+  const all = "120 runs of v1 reused from eval a64e4ee5, 25 Dec 2026 (https://cloud.orcanaut.com/acme/evals/a64e4ee5-d7a9-439e-b05d-871d673bb315)";
+  assert.deepEqual(reusedText(report(runs(ids(1, 40))), url), [all]);
+  assert.ok(reportText(report(runs(ids(1, 40))), { webUrl: url }).includes(all));
+  // without the web's address the whole id, which `report --eval` takes
+  assert.deepEqual(reusedText(report(runs(ids(1, 40)))), ["120 runs of v1 reused from eval a64e4ee5-d7a9-439e-b05d-871d673bb315, 25 Dec 2026"]);
+  assert.deepEqual(reusedText(report(runs([...ids(1, 12), "15"], "e1"))), ["39 of 120 runs of v1 reused from eval e1, 25 Dec 2026", "  tasks 01–12, 15, 3 runs each"]);
+  assert.deepEqual(reusedText(report([...runs(ids(1, 30), "e1"), ...runs(ids(31, 40), "e2")])), ["90 runs of v1 reused from eval e1, 25 Dec 2026", "30 runs of v1 reused from eval e2, 25 Dec 2026"]);
+  // a paused eval: no total is claimed
+  assert.deepEqual(reusedText(report(runs(["01"], "e1", 1), { paused: {} })), ["1 run of v1 reused from eval e1, 25 Dec 2026", "  task 01, 1 run"]);
+  assert.equal(reusedTasks([...runs(["01", "02"]), ...runs(["20"], "e1", 1)]), "tasks 01, 02, 3 runs each; task 20, 1 run");
+  assert.equal(reusedTasks(runs(ids(1, 40).filter((x) => Number(x) % 2))), "20 tasks, 3 runs each");
   assert.deepEqual(reusedText({}), []);
-  // the project's agent, not always Claude Code
-  const codex = { ...r, versions: { ...r.versions, candidate: { arm: { harness: "codex" } } } };
-  assert.match(reusedText(codex)[0]!, /same tasks, model, Codex version, template and sandbox/);
 });
 
 test("eval result: the model provider refused the agent's calls on Orcanaut's side: said so, no resume hint; another infra error keeps it", () => {
