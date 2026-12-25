@@ -15,7 +15,7 @@ projects, start and follow evals, read reports and administer your organization.
 | [Projects](/cloud/projects/) | Repositories, their settings and checks |
 | [Evals](/cloud/evals/) | Every eval, live progress, results and reports |
 | Instructions | [Skills](/cloud/skills/) and Plugins: versions, task packs; start evals |
-| Settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
+| Settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [Skill Registry](/cloud/skills/#skill-registry), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
 | Docs | These docs |
 
 At the bottom: your GitHub login and **Sign out**.
@@ -26,7 +26,7 @@ Some things are done only in Orcanaut Cloud, not in the CLI:
 
 - members and their roles,
 - API tokens for CI,
-- GitHub connections,
+- GitHub connections, Skill Registry settings and agent connections,
 - billing and the monthly budget,
 - creating projects.
 
