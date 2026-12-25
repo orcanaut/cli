@@ -15,7 +15,7 @@ thresholds (the **gate**). Whether the new version is better or worse is the rep
 | **INCONCLUSIVE** | Neither: at least one rule is not proven, or could not be measured. The reasons say which and why | 2 |
 | **NO GATE** | No rules apply, including on a limited trial with fewer than 3 runs per task | 0 |
 
-In Orcanaut Cloud the badge of **PASS** reads **SUCCESS**; the column of an evals list is **GATE**. The verdict values in the API, the reports, JUnit and the CLI stay `pass`, `fail`, `inconclusive` and `no_gate`, with the same exit codes.
+Orcanaut Cloud and the CLI show the same words; the column of an evals list is **GATE**. The verdict values in the API, the reports and JUnit are `pass`, `fail`, `inconclusive` and `no_gate`, with the same exit codes.
 
 An eval can also end **invalid** (exit code 4): too many runs never reached the agent because of an
 infrastructure problem, so there is nothing fair to judge. Such runs never count as failures of

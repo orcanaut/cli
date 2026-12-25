@@ -52,7 +52,7 @@
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "rulesFollowed": {
@@ -166,7 +166,7 @@
               "minimum": 0,
               "maximum": 100,
               "title": "Largest drop (points)",
-              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
+              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
             }
           },
           "required": [
@@ -385,7 +385,7 @@
                   "minimum": 0,
                   "maximum": 100,
                   "title": "Largest drop (points)",
-                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
+                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
                 }
               },
               "required": [
@@ -890,7 +890,7 @@
             },
             "budget": {
               "title": "Budget (USD)",
-              "description": "The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off.",
+              "description": "The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20% of the eval's budget; 0 turns it off.",
               "type": "number",
               "minimum": 0
             },

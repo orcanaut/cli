@@ -101,3 +101,10 @@ test("CI example propagates every exit code and selects only this completed eval
     assert.equal(readFileSync(output, "utf8").trim(), code < 3 ? "id=run" + code : "");
   }
 });
+
+test("percent has no space before it (20%) in the CLI's source, its docs and the settings schema (owner, 25 December 2026)", () => {
+  const files = ["packages/orcanaut/src", "site/src/content/docs", "site/public/schemas", "site/public/openapi"].flatMap((d) =>
+    readdirSync(join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|mdx?|json|yaml)$/.test(f) && !f.endsWith("changelog.md") && !f.endsWith(".d.ts")).map((f) => `${d}/${f}`));
+  assert.ok(files.length > 50);
+  assert.deepEqual(files.flatMap((f) => read(f).split("\n").flatMap((line, i) => (/[0-9}][ \u00a0\u202f]%(?!\s*\d)/.test(line) ? [`${f}:${i + 1}`] : []))), []);
+});

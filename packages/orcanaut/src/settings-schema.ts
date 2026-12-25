@@ -62,12 +62,12 @@ export function unitAt(path: readonly string[], schema?: JsonSchema): string | u
   return /\(([^)]+)\)\s*$/.exec(o?.title ?? "")?.[1];
 }
 
-/** A number with its unit for output: $5, 8 GB, 20 %, 5 points. */
+/** A number with its unit for output: $5, 8 GB, 20%, 5 points. */
 export function withUnit(value: unknown, unit: string | undefined): string {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   if (typeof value !== "number" || !unit) return text;
   if (unit === "USD") return `$${value}`;
-  if (unit === "%") return `${value} %`;
+  if (unit === "%") return `${value}%`;
   return `${value} ${unit}`;
 }
 

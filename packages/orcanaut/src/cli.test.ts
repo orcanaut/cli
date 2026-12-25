@@ -376,7 +376,7 @@ test("project settings get: the eval budget and the settings document as dotted 
   assert.match(r.out, /packs\.budget\s+\$3\n/);
   assert.match(r.out, /environment\.resources\.memory\s+8 GB/);
   assert.match(r.out, /gate\.success\.maxDrop\s+5 points/);
-  assert.match(r.out, /gate\.costPerRun\.maxIncrease\s+20 %/);
+  assert.match(r.out, /gate\.costPerRun\.maxIncrease\s+20%/);
   assert.match(r.out, /packs\.target\s+12/);
   assert.match(r.out, /packs\.db-migrations\.difficulty\.hard\s+2/);
   assert.match(r.out, /packs\.calibration\.max\s+0\.8/);

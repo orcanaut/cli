@@ -135,7 +135,7 @@ test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost 
   assert.equal(readingOf(est(0.2, -0.1, 0.5, 6), "pp", true), "gain, not proven");
   assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "not proven");
   assert.equal(readingOf(est(0, -0.1, 0.1, 6), "pp", true), "no change seen");
-  // cost and time: the 97.5 % interval (the strict upper bound) must leave out 0 too
+  // cost and time: the 97.5% interval (the strict upper bound) must leave out 0 too
   assert.equal(readingOf({ ...est(20, 1, 43, 6), ciHighStrict: 48 }, "%"), "higher, not proven");
   assert.equal(readingOf({ ...est(20, 10, 31, 6), ciHighStrict: 33 }, "%"), "proven higher");
   assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "not enough tasks");
@@ -247,7 +247,7 @@ test("report: an explicit eval says the agent was told to use the skill and coun
 });
 
 test("a rate beside its change: the means the change is the difference of, so new − previous is the change; a stored report gets them from its per-task counts", () => {
-  // t1 checks two rules, t2 one: pooled over checks a stored report read 85 % → 82 % beside +2 points
+  // t1 checks two rules, t2 one: pooled over checks a stored report read 85% → 82% beside +2 points
   const per = (rows: [string, number, number, Record<string, { n: number; c: number }>][]) => rows.map(([taskId, n, c, rules]) => ({ taskId, n, c, rules }));
   const v2 = per([["t1", 3, 3, { R1: { n: 3, c: 3 }, R3: { n: 3, c: 3 } }], ["t2", 3, 1, { R1: { n: 3, c: 0 } }], ["t3", 3, 3, {}]]);
   const v1 = per([["t1", 3, 1, { R1: { n: 3, c: 1 }, R3: { n: 3, c: 3 } }], ["t2", 3, 3, { R1: { n: 3, c: 3 } }]]);
@@ -262,7 +262,7 @@ test("a rate beside its change: the means the change is the difference of, so ne
   assert.ok(Math.abs(stored.cand - stored.prev - value) < 1e-9);
   // the newer report carries the means
   assert.deepEqual(pairedSides(r, { ...r.ruleTests.difference, means: { candidate: 0.5, baseline: 0.4 } }, share), { cand: 0.5, prev: 0.4 });
-  // the text: overall from the paired means (+50 % − 83 % = −33 points shown as the change)
+  // the text: overall from the paired means (+50% − 83% = −33 points shown as the change)
   const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
   assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
   // R3 is checked by R1 on t1 only. Ignore unrelated R3 counts on t1 and R1 counts on t2.

@@ -120,7 +120,7 @@ function refuseRenamed(key: string) {
   }
 }
 
-/** A settings value with its unit (from the schema's title): $5, 8 GB, 20 %, 5 points. */
+/** A settings value with its unit (from the schema's title): $5, 8 GB, 20%, 5 points. */
 const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
 /** Fields the API adds to the settings document; not settings. */
 const META = ["version", "createdAt", "createdBy"] as const;
