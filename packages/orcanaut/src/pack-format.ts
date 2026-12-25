@@ -149,11 +149,15 @@ export const PACK_LAYOUT = `<pack>/
     instruction.md     what the agent is asked to do (it never sees the rest of the folder)
     tests/…            the hidden tests at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
     solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
-    alternatives/<id>.patch   optionally supply 1 to 3 distinct solutions (letter then alphanumerics, up to 40 characters)
-    behavior-broken.patch     required with alternatives, breaks functionality while preserving every rule
-    review.json               optional independent review with alternatives (status passed|uncertain|contradiction, evidence, uncertainty, fix of 1–500 characters each)
     tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
     rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
+
+    alternatives/<id>.patch   one to three distinct correct answers from baseCommit (id uses rule id syntax)
+    behavior-broken.patch     a compiling answer with one behavior broken and all rules satisfied
+    review.json               optional local review with status, evidence, uncertainty and fix
+
+Without these three additions the task gets basic checks only. Adding any requires both the alternatives and the
+behavior-broken answer. Use executable behavior tests with JUnit or TRX results. A local review is advisory.
 
 A task is valid when, at baseCommit with its tests/ copied in, the project's test command fails (with testArgs, when
 set), and passes, the whole suite, once solution.patch is applied. baseCommit must be pushed to the repository on

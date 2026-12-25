@@ -78,6 +78,7 @@ test("pack spec prints the layout and the schema; --json the schema alone, the s
     assert.equal(r.code, 0);
     assert.match(r.out, /pack\.yaml +manifest: formatVersion 1, skill, repo/);
     assert.match(r.out, /solution\.patch/);
+    assert.match(r.out, /alternatives\/<id>\.patch[\s\S]*behavior-broken\.patch[\s\S]*review\.json/);
     const j = await runCli(["pack", "spec", "--json"], { api });
     assert.deepEqual(JSON.parse(j.out), JSON.parse(JSON.stringify(PACK_SCHEMA)));
     assert.equal(api.requests.length, 0);
