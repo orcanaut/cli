@@ -80,7 +80,7 @@ export async function logout(ctx: Ctx) {
   } else {
     ctx.out("Not signed in.");
   }
-  if (ctx.deps.env.ORCANAUT_TOKEN) ctx.info("ORCANAUT_TOKEN is still set; API tokens are revoked on the web (Settings → API tokens).");
+  if (ctx.deps.env.ORCANAUT_TOKEN) ctx.info("ORCANAUT_TOKEN is still set; API tokens are revoked on the web (Organization settings → API tokens).");
 }
 
 export async function whoami(ctx: Ctx, o: { json?: boolean }) {

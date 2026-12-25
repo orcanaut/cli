@@ -114,7 +114,7 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-An admin opens the project's **Settings** and finds **Gate**. Set limits for Rules followed,
+An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for Rules followed,
 Task works and cost, and choose how to handle security findings.
 Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
 to inherit the value shown below it.

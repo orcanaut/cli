@@ -8,7 +8,7 @@ import { packCancel, packResume, packGenerate, packList, packPush, packShow, pac
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
-import { push, skillAssign, skillDiff, skillList, skillShow, skillUnassign } from "./commands/skills.js";
+import { push, skillAssign, skillDiff, skillList, skillShow } from "./commands/skills.js";
 import { skillSettingsGet, skillSettingsSet, skillSettingsUnset } from "./commands/skill-settings.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, exitCodeOf } from "./errors.js";
@@ -93,15 +93,14 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(program.command("push <folder>").description("upload a skill or plugin folder as a new version (never starts an eval)")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
-    .option("--project <name>", "assign the skill to this project in the same request (without it, a new skill goes to the organization's default project)")
+    .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")
     .option("--preview", "push a preview, not a version: for a pull request (its number and head commit are taken from a GitHub pull_request job); evaluate it with eval --version <label>"), push, { json: true });
 
   const skill = program.command("skill").description("skills of the organization");
-  run(skill.command("assign <skill>").description("assign (or move) a skill to a project")
+  run(skill.command("assign <skill>").description("move a skill to another project (every skill is in one)")
     .requiredOption("--project <name>", "project"), skillAssign, { json: true });
-  run(skill.command("unassign <skill>").description("remove a skill's project (its evals then run on the organization's default project)"), skillUnassign, { json: true });
   run(skill.command("list").description("skills with their latest version, whether they are in the Skill Registry, and project")
-    .option("--project <name>", "only this project's skills (`none`: unassigned)"), skillList, { json: true });
+    .option("--project <name>", "only this project's skills"), skillList, { json: true });
   run(skill.command("show <skill>").description("print SKILL.md (or another file) of a version as it was pushed")
     .option("--version <vN>", "version (default: latest)")
     .option("--file <path>", "this file instead of SKILL.md (path inside the skill folder)")

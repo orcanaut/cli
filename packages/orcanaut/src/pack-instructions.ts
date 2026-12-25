@@ -216,8 +216,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   // the project's commands and pack size, unless given
   let test = o.testCommand, install = o.installCommand;
   if (!test || target === undefined) {
-    const project = o.project ?? skill.project ?? (await ctx.projectOfRepo(org, slug));
-    if (!project) throw new ExitError(EXIT.config, `${name} runs on no project and ${slug} is not linked to one in ${org}: pass --project <name>, or --test-command <cmd> and --target <n>`);
+    const project = o.project ?? skill.project;
     const s = await api.request<{ version: number; tests?: { command?: string; install?: string }; packs?: Record<string, unknown> }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
     test ??= s.tests?.command;
     install ??= s.tests?.install;

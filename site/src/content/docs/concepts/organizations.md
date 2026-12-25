@@ -18,7 +18,7 @@ time, you join that organization instead and no organization of your own is crea
 ## Name and address
 
 The organization's name is part of every address: `cloud.orcanaut.com/<org>/…`, and the CLI uses
-it with `--org` or `ORCANAUT_ORG`. An admin can rename it in **Settings → General**; the old name
+it with `--org` or `ORCANAUT_ORG`. An admin can rename it in **Organization settings → General**; the old name
 keeps working and no one else can take it.
 
 ## Roles

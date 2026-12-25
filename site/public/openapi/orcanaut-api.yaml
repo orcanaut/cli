@@ -1067,7 +1067,7 @@ paths:
     get:
       tags:
         - skills
-      summary: Skills of the organization (latest version each); ?project= = skills assigned to a project (project page), ?project=none = unassigned
+      summary: Skills of the organization (latest version each); ?project= = skills assigned to a project (project page), every skill is in one, so ?project=none is an empty page
       parameters:
         - name: project
           in: query
@@ -1213,7 +1213,7 @@ paths:
         - skills
       summary: skill assign <skill> --project p — assign or move the skill to a project
       description: |
-        A skill belongs to at most one project. Assigning an assigned skill moves it: evals already
+        A skill is always in exactly one project. Assigning it to another one moves it: evals already
         run stay with the project they ran on (an eval keeps its project); new evals run on the new
         project. A running eval is not affected. Idempotent: assigning the same project again returns 200.
         Once the skill has an eval, or a limit an admin loosened, only admins move it (`403 forbidden`); the same holds for
@@ -1232,21 +1232,6 @@ paths:
       responses:
         "200":
           description: Assigned
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Skill"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-    delete:
-      tags:
-        - skills
-      summary: skill unassign <skill> — the skill stays in the registry without a project (users only)
-      responses:
-        "200":
-          description: Unassigned
           content:
             application/json:
               schema:
@@ -1300,9 +1285,6 @@ paths:
         only the skill name, and a project in the request could only repeat or contradict the
         assignment. Resolves the latest settings version of that project, the pack, the commit
         (default branch HEAD) and the budget, stores the eval as `queued` and starts it. Errors, all before anything is written:
-        A skill without a project runs on the organization's default project.
-        - `409 skill_not_assigned` — only when there is no default project either; message "Skill commander-options is not assigned to a project.
-         Assign it with `orcanaut skill assign commander-options --project <project>` or on the skill page.";
         - `409 repo_required` — the project has no repository yet;
         - `409 repo_unavailable`, `409 connection_lost` — the project's repo cannot be read;
         - `402 budget_exceeded` (the
@@ -1418,7 +1400,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `skill_not_assigned`, `repo_required`, `pack_paused`, `pack_unverified`, `idempotency_conflict`, `pack_required` (a plugin: a changed skill has no tasks in the plugin's pack; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
+          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `pack_paused`, `pack_unverified`, `idempotency_conflict`, `pack_required` (a plugin: a changed skill has no tasks in the plugin's pack; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
           content:
             application/json:
               schema:
@@ -2142,7 +2124,7 @@ paths:
       tags:
         - skills
       summary: Rule history and measured candidate results for a standalone skill, or for one skill of a plugin
-      description: Requires evals:read or evals:start. Returns definitions and changes through this version and up to five columns ending here. Each column uses the latest completed candidate eval in the assigned or default project.
+      description: Requires evals:read or evals:start. Returns definitions and changes through this version and up to five columns ending here. Each column uses the latest completed candidate eval in the skill's project.
       parameters:
         - name: mode
           in: query
@@ -2359,8 +2341,8 @@ paths:
         - packs
       summary: Make a pack for the skill on its project — generate one, or import a folder of the repo
       description: |
-        Runs on the skill's project (or the organization's default project) with the same checks as
-        starting an eval (`409 skill_not_assigned`, `plugin_not_supported`, `repo_required`, `repo_unavailable`,
+        Runs on the skill's project with the same checks as
+        starting an eval (`plugin_not_supported`, `repo_required`, `repo_unavailable`,
         `connection_lost`; `422 settings_invalid`). Then:
         - `402 budget_exceeded` when the pack's budget does not fit in the month (the same rule and
          `details` as starting an eval: the pack holds its budget while it is queued or generating);
@@ -2454,8 +2436,7 @@ paths:
         10 MB compressed and 50 MB unpacked (`413 payload_too_large`), regular files only, in the public pack format
         (`GET /pack-format`, formatVersion 1). The server checks every file against the format, that `pack.yaml`'s
         `skill` is the skill of the path and its `repo` the project's repository: otherwise `422 pack_invalid` with
-        every problem by file in `details.errors`. Then the same checks as making a pack (`409 skill_not_assigned`,
-        `repo_unavailable`, `connection_lost`, `pack_in_progress`; `402 budget_exceeded`). Of two
+        every problem by file in `details.errors`. Then the same checks as making a pack (`repo_unavailable`, `connection_lost`, `pack_in_progress`; `402 budget_exceeded`). Of two
         pushes at the same time one is stored and the other is `409 pack_in_progress`. The pack is stored as a new pack of project × skill (`source: pushed`, the
         next `number`, `commit` from `pack.yaml`, the tasks from the task.yaml files) and is `unverified`: Orcanaut
         checks every task in the project's sandbox (from the image of `environment.base`, as an eval): its hidden
@@ -3938,7 +3919,7 @@ components:
                 - plan_not_available
                 - settings_invalid
                 - limit_not_stricter
-                - skill_not_assigned
+                - project_required
                 - repo_required
                 - eval_not_finished
                 - pack_exists
@@ -4123,10 +4104,8 @@ components:
         thresholds:
           $ref: "#/components/schemas/Thresholds"
         defaultProject:
-          type:
-            - string
-            - "null"
-          description: Where a skill pushed without a project goes, and where a skill without a project runs its evals. Every organization is made with a project `default` without a repository.
+          type: string
+          description: Where a skill pushed without a project goes. Every organization is made with a project `default` without a repository, and always has a default project.
         role:
           $ref: "#/components/schemas/Role"
           description: The caller's role (absent for an API token)
@@ -5818,10 +5797,8 @@ components:
         kind:
           $ref: "#/components/schemas/UploadKind"
         project:
-          oneOf:
-            - $ref: "#/components/schemas/ProjectName"
-            - type: "null"
-          description: The one project the skill is assigned to, or null. Stored as project id, so a project rename does not break it.
+          $ref: "#/components/schemas/ProjectName"
+          description: The one project the skill is in. Stored as project id, so a project rename does not break it.
         latestVersion:
           oneOf:
             - $ref: "#/components/schemas/SkillVersionWithContents"
@@ -5839,7 +5816,7 @@ components:
       enum:
         - latest
         - latest_passing
-      description: Latest numbered version (default), or highest numbered candidate with at least one completed PASS in its assigned or default project. A later failure does not erase a PASS.
+      description: Latest numbered version (default), or highest numbered candidate with at least one completed PASS in its project. A later failure does not erase a PASS.
     RegistrySettings:
       type: object
       required:
@@ -6788,6 +6765,9 @@ components:
           enum:
             - created
             - unchanged
+        project:
+          type: string
+          description: "The project the skill is in: without `X-Assign-Project` a new skill goes to the default one"
         preview:
           $ref: "#/components/schemas/Preview"
         contents:
@@ -7175,6 +7155,9 @@ components:
           enum:
             - created
             - unchanged
+        project:
+          type: string
+          description: "The project the skill is in: without `X-Assign-Project` a new skill goes to the default one"
         version:
           $ref: "#/components/schemas/SkillVersion"
         contents:

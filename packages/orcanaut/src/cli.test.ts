@@ -143,7 +143,7 @@ test("logout revokes the session and removes the token", () => withApi(async (ap
 test("logout with ORCANAUT_TOKEN set says where API tokens are revoked", () => withApi(async (api) => {
   const r = await runCli(["logout"], { api, env: { ORCANAUT_TOKEN: "orc_ci_token" } });
   assert.equal(r.code, 0);
-  assert.match(r.err, /revoked on the web \(Settings → API tokens\)/);
+  assert.match(r.err, /revoked on the web \(Organization settings → API tokens\)/);
 }));
 
 test("whoami: user and --json; API token without /v1/me", () => withApi(async (api) => {
@@ -550,12 +550,12 @@ test("push: unchanged content uploads nothing; --project goes in X-Assign-Projec
       assert.equal(r.headers["x-assign-project"], "shop");
       return { json: { status: "unchanged", version: VERSION(2, 1) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: null, latestVersion: VERSION(2, 1) } });
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /unchanged, db-migrations v2/);
-  assert.match(r.out, /orcanaut skill assign db-migrations --project <project>/);
+  assert.match(r.out, /Project: default$/); // nothing about moving: the skill is not new
   assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 0);
 
   const p = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--json"], { api, configDir: dir });
@@ -571,7 +571,7 @@ test("push: a retried upload keeps its Idempotency-Key", () => withApi(async (ap
       keys.push(r.headers["idempotency-key"] as string);
       return keys.length === 1 ? { status: 503 } : { status: 201, json: { status: "created", version: VERSION(1, null) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: null, latestVersion: VERSION(1, null) } });
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.equal(keys.length, 2);
@@ -580,7 +580,8 @@ test("push: a retried upload keeps its Idempotency-Key", () => withApi(async (ap
 
 test("push: interactive offer to assign the git remote's project", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null) } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: null, latestVersion: VERSION(1, null) } })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } })
+    .on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
     .on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
     .on("PUT /v1/orgs/acme/skills/db-migrations/project", (r) => {
       assert.deepEqual(r.json, { project: "shop" });
@@ -592,7 +593,7 @@ test("push: interactive offer to assign the git remote's project", () => withApi
     deps: { interactive: true, gitRepo: () => "acme-gh/shop", ask: async (q) => (questions.push(q), "") },
   });
   assert.equal(r.code, 0, r.err);
-  assert.match(questions[0]!, /Assign db-migrations to project shop \(from git remote\)\? \[Y\/n\]/);
+  assert.match(questions[0]!, /Move db-migrations from default to project shop \(from git remote\)\? \[Y\/n\]/);
   assert.match(r.out, /Project: shop/);
 }));
 
@@ -609,8 +610,8 @@ test("push: a new skill in the default project is offered the git remote's proje
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir, deps });
   assert.equal(r.code, 0, r.err);
-  assert.match(questions[0]!, /Assign db-migrations to project shop/);
-  assert.match(r.out, /Project: default/);
+  assert.match(questions[0]!, /Move db-migrations from default to project shop/);
+  assert.match(r.out, /Project: default\nAnother project: orcanaut skill assign db-migrations --project <project>$/);
 
   project = "billing";
   const again = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir, deps });
@@ -632,7 +633,7 @@ test("push --kind plugin: shared files, what changed, skills without tasks and t
   let noTasks = ["notes"];
   api.on("POST /v1/orgs/acme/skills/kit/versions/precheck", { json: { status: "upload" } })
     .on("POST /v1/orgs/acme/skills/kit/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(2, 1), skill: "kit" }, contents, plugin: { ...plugin, noTasks } } }))
-    .on("POST /v1/orgs/acme/skills/kit/previews", () => ({ status: 201, json: { status: "created", contents, plugin, preview: { skill: "kit", label: "preview-pr7-abc", sha256: "x", pullRequest: 7, commit: null, createdAt: "", lastUsedAt: "", deletesAfter: "2027-01-30T00:00:00Z" } } }))
+    .on("POST /v1/orgs/acme/skills/kit/previews", () => ({ status: 201, json: { status: "created", project: "shop", contents, plugin, preview: { skill: "kit", label: "preview-pr7-abc", sha256: "x", pullRequest: 7, commit: null, createdAt: "", lastUsedAt: "", deletesAfter: "2027-01-30T00:00:00Z" } } }))
     .on("GET /v1/orgs/acme/skills/kit", { json: { name: "kit", kind: "plugin", project: "shop", latestVersion: VERSION(2, 1) } });
   const run = (...more: string[]) => runCli(["push", dir, "--kind", "plugin", ...more], { api, configDir: signedIn().with(api.url) });
   const changes = ["  fix               changed", "  old               removed", "  shared/style.md   changed, used by api and fix", "  hooks/hooks.json  added", "No tasks: notes"].join("\n");
@@ -715,16 +716,16 @@ test("push: a folder without SKILL.md is exit 3 before any request", () => withA
   assert.equal(api.requests.length, 0);
 }));
 
-test("skill assign reports a move; unassign", () => withApi(async (api) => {
+test("skill assign reports a move, and a skill that is there already; unassign is gone", () => withApi(async (api) => {
   api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "old" } })
-    .on("PUT /v1/orgs/acme/skills/db-migrations/project", { json: { name: "db-migrations", project: "shop" } })
-    .on("DELETE /v1/orgs/acme/skills/db-migrations/project", { json: { name: "db-migrations", project: null } });
+    .on("PUT /v1/orgs/acme/skills/db-migrations/project", { json: { name: "db-migrations", project: "shop" } });
   const dir = signedIn().with(api.url);
   const a = await runCli(["skill", "assign", "db-migrations", "--project", "shop"], { api, configDir: dir });
   assert.equal(a.code, 0, a.err);
   assert.match(a.out, /Moved db-migrations from old to shop\. Earlier evals stay with old\./);
-  const u = await runCli(["skill", "unassign", "db-migrations"], { api, configDir: dir });
-  assert.equal(u.code, 0);
+  api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop" } });
+  assert.match((await runCli(["skill", "assign", "db-migrations", "--project", "shop"], { api, configDir: dir })).out, /db-migrations is in shop already/);
+  assert.notEqual((await runCli(["skill", "unassign", "db-migrations"], { api, configDir: dir })).code, 0);
   assert.equal((await runCli(["skill", "assign", "db-migrations"], { api, configDir: dir })).code, 3);
 }));
 
@@ -759,13 +760,13 @@ test("push: a skill in the Skill Registry says which version connected agents ge
 test("skill list says which skills are in the Skill Registry", () => withApi(async (api) => {
   api.on("GET /v1/orgs/acme/skills", { json: { items: [
     { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2), published: { by: "dev", at: "2026-12-23T09:00:00Z" } },
-    { name: "retries", kind: "skill", project: null, latestVersion: VERSION(1, null), published: null },
+    { name: "retries", kind: "skill", project: "default", latestVersion: VERSION(1, null), published: null },
   ], nextCursor: null } });
   const r = await runCli(["skill", "list"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /NAME +LATEST +SKILL REGISTRY +PROJECT/);
   assert.match(r.out, /db-migrations +v3 +published +shop/);
-  assert.match(r.out, /retries +v1 +- +-/);
+  assert.match(r.out, /retries +v1 +- +default/);
 }));
 
 test("skill show prints SKILL.md of a version, another file, the file list; a binary file is exit 3", () => withApi(async (api) => {
@@ -1018,11 +1019,11 @@ test("push: when only an admin may move the skill, the push succeeds and says so
   assert.match(r.out, /Project: default/);
 }));
 
-test("eval: skill_not_assigned is exit 3 with the API's message", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", apiError(409, "skill_not_assigned", "Skill db-migrations is not assigned to a project. Assign it with `orcanaut skill assign db-migrations --project <project>` or on the skill page."));
+test("eval: a refused start is exit 3 with the API's message", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", apiError(409, "repo_required", "Project default has no repository yet. Link one with `orcanaut project link <owner/repo> --project default`"));
   const r = await runCli(["eval", "db-migrations"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
-  assert.match(r.err, /orcanaut skill assign db-migrations --project <project>/);
+  assert.match(r.err, /orcanaut project link <owner\/repo> --project default/);
   const bad = await runCli(["eval", "db-migrations", "--version", "latest"], { api, configDir: signedIn().with(api.url) });
   assert.equal(bad.code, 3);
 }));

@@ -407,8 +407,8 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();
   if (o.project) {
-    const s = await ctx.api().request<{ project: string | null }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}`);
-    if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project ?? "(none: the organization's default)"}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
+    const s = await ctx.api().request<{ project: string }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}`);
+    if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
   }
   const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/packs/push`, {
     raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}), ...(o.confirmValidation ? { confirmValidation: "true" } : {}) },

@@ -38,12 +38,12 @@ lists what it found. A name keeps its kind. A plugin is evaluated in steps: each
 
 ## Skills and projects
 
-A skill's name is unique in the organization. A skill belongs to **at most one project**, and its
+A skill's name is unique in the organization. A skill or plugin is always in **one project**, and its
 evals run there:
 
-- `orcanaut push <folder> --kind skill --project <name>` assigns it in the same step.
-- `orcanaut skill assign <skill> --project <name>` assigns or moves it; earlier evals stay with the
-  old project.
-- A skill without a project runs its evals on the [default project](/concepts/projects/#the-default-project).
+- `orcanaut push <folder> --kind skill --project <name>` puts it there in the same step. Without `--project` a new skill goes to
+  the [default project](/concepts/projects/#the-default-project), and push says which one that is; later pushes leave it where it is.
+- `orcanaut skill assign <skill> --project <name>` moves it; earlier evals stay with the
+  old project. A skill with evals, or with a limit looser than its project's, is moved only by an admin.
 
-The skill's page in Orcanaut Cloud does the same with its project selector.
+The skill's page in Orcanaut Cloud does the same: **change** beside its project.

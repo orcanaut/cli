@@ -44,7 +44,7 @@ Every error has the same shape:
 | 409 | `connection_lost` | The project's GitHub connection was removed |
 | 409 | `kind_conflict` | The name is a skill and the upload a plugin, or the other way; `details.kind` has the stored kind. Push it under another name |
 | 409 | `plugin_not_supported` | The skill is a plugin and this is not available for plugins (importing its pack from the repo). Nothing was started or charged |
-| 409 | `skill_not_assigned` | The skill has no project and there is no default project |
+| 409 | `project_required` | A skill or plugin is always in a project: move it to another one (`PUT …/skills/{skill}/project`), it cannot be taken out |
 | 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
 | 409 | `pack_in_progress` | A pack for the skill is being made |
 | 409 | `pack_paused` | A pack of the skill paused when its budget ran out; continue it (or the eval that makes it, `details.evalId`) instead of starting another |

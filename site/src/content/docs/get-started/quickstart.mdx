@@ -20,21 +20,21 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
 
 3. **Connect a repository.** On **Home**, choose **Connect GitHub**. GitHub asks where to
    install the Orcanaut GitHub App; pick the repositories Orcanaut may read. Back in the app, open the
-   `default` project's **Settings → Repository** and connect one of them. You can manage this later in **Settings → Connections**.
+   settings of the `default` project (the gear at the project in the top bar) and connect one of them under **Repository**. You can manage this later in **Organization settings → Connections**.
 
-4. **Or create a project.** To keep several repositories apart, choose **Add project** on
-   **Projects** and pick a repository. A project is one repository; see
+4. **Or create a project.** To keep several repositories apart, choose **Add project…** in the
+   project switcher in the top bar and pick a repository. A project is one repository; see
    [Projects](/concepts/projects/). The Developer plan has one project, the `default` one, so on Developer
    use step 3.
 
-5. **Set the test command.** Open the project's **Settings**:
+5. **Set the test command.** Open the project's settings:
    - **Test command**: the command that runs your repository's tests, for example `npx vitest run` or `node --test`.
      Name the test runner itself: behind a script such as `npm test` Orcanaut cannot add the test report it needs
      to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
    - **Eval budget** is optional: the most one eval may spend. Empty means your plan's default
      (see [Plans and limits](/plans/)).
 
-   Then open the project page: **Ready for evals** lists what is still missing, with **Check repository** beside it.
+   After **Save**, **Repository** on the same page lists what is still missing, with **Check again** beside it.
 
 6. **Push your skill.** With the [CLI](/cli/), from a clone of the repository:
 

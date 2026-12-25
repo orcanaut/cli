@@ -8,14 +8,14 @@ repository at the head of its default branch, and its tests check the agent's wo
 
 ## The default project
 
-Every organization starts with a project called `default` without a repository. A skill pushed
-without a project goes there, and a skill without a project runs its evals there. Connect a
-repository to it in its **Settings → Repository**.
-An admin can make another project the default in **Settings → General**.
+Every organization starts with a project called `default` without a repository. A skill or plugin
+pushed for the first time without a project goes there: every skill is in a project, and an organization always has a default one.
+Connect a repository to it in its settings, under **Repository**.
+An admin can make another project the default in **Organization settings → General**.
 
 ## Creating a project
 
-Admins create projects in Orcanaut Cloud: **Projects → Add project**, then pick a repository the
+Admins create projects in Orcanaut Cloud: **Add project** in the [project switcher](/cloud/projects/), then pick a repository the
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
@@ -31,7 +31,7 @@ connect your repository to it instead of adding a project.
 | `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the hidden tests') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
-**Check repository**, on the project page under **Ready for evals** (or `orcanaut project check`) confirms the repository is readable, the
+**Check again**, in the project's settings under **Repository** (or `orcanaut project check`) confirms the repository is readable, the
 settings are valid and `tests.command` is set, and lists what is missing.
 
 ## Settings
@@ -83,7 +83,7 @@ for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. Orcanaut's own model
 (writing task packs, calibrating them, the blind review) is Claude too.
 
-Edit them in the project's **Settings** in Orcanaut Cloud, or with `orcanaut project settings`. Every
+Edit them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/), or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add
 `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"` to a settings file for help in your
 editor, and check it with `orcanaut project settings validate <file>`.

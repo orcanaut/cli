@@ -3,16 +3,16 @@ title: Skills page
 description: Skills, their versions and task packs; start an eval.
 ---
 
-**Skills** lists the skills with their project, the mark **In Skill Registry** and the latest version.
-Filter by project (or **Not assigned**) and by **Skill Registry**.
+**Skills** lists the skills with the mark **In Skill Registry** and the latest version, and with their project when several
+are in view. Choose the projects in the [top bar](/cloud/projects/) and filter by **Skill Registry**.
 
 ## A skill's page
 
 **Settings** in the head opens the skill's own eval budget, limits and required rules, each with a line saying where the
 value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
 
-The head also has the project the skill is evaluated on (**change** assigns another; without one it runs on the default
-project) and **Publish to Skill Registry**, see [below](#skill-registry). Then three tabs:
+The head also has the project the skill is evaluated on (**change** moves it to
+another; every skill is in one) and **Publish to Skill Registry**, see [below](#skill-registry). Then three tabs:
 
 - **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
@@ -31,12 +31,12 @@ project) and **Publish to Skill Registry**, see [below](#skill-registry). Then t
 ## Skill Registry
 
 On Team and Enterprise an organization admin can turn on **Enable Skill Registry** in
-**Settings → Skill Registry**. New organizations start with it off. An admin selects skills with
+**Organization settings → Skill Registry**. New organizations start with it off. An admin selects skills with
 **Publish to Skill Registry** on each skill page. The organization's **Publication policy** applies to all of them.
 
 - **Latest version** (default) offers the newest regular version as soon as anyone pushes it, including CI.
 - **Latest passing version** offers the highest version number with a final PASS as the candidate
-  on the skill's current project (the default project if unassigned). One PASS qualifies even if a later
+  on the skill's current project . One PASS qualifies even if a later
   eval of that version fails. Previews and results without a gate never qualify. No eval starts automatically.
 
 If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it replaces v2.
