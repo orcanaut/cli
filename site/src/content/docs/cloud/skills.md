@@ -26,8 +26,8 @@ project) and **Publish to Skill Registry**, see [below](#skill-registry). Then t
 ## Skill Registry
 
 An admin ticks **Publish to Skill Registry** on a skill's page. While it is ticked, the agents that people in the
-organization connected get this skill, **always in its latest version**. Connecting agents is part of the Team and
-Enterprise plans.
+organization [connected](/cloud/connect-an-agent/) get this skill, **always in its latest version**. Connecting agents is
+part of the Team and Enterprise plans.
 
 - **A push reaches people at once**, whoever pushes, also a CI job with an API token. Evaluate a change as a
   [preview](/reference/cli/#previews) first: a preview never reaches anybody.
@@ -39,7 +39,8 @@ Every member sees whether a skill is published, by whom and since when. Only adm
 never can. A plugin cannot be published.
 
 A skill whose latest version [likely holds a secret](/security/#what-push-uploads) cannot be published. Once it is
-published, a push with a likely secret, or one that agents could not load, is refused and nothing is stored.
+published, a push with a likely secret, or one that
+[agents could not load](/cloud/connect-an-agent/#what-differs-from-an-eval), is refused and nothing is stored.
 
 ## A plugin's page
 

@@ -15,6 +15,22 @@ Sign-in is only through GitHub. Orcanaut never sees your GitHub password; the CL
 GitHub token, only its own Orcanaut token. API tokens are shown once, can be limited to one project
 and to the permissions they need, and can be revoked at once. See [API tokens](/cloud/api-tokens/).
 
+## Connected agents
+
+On Team and Enterprise, a member can let a coding agent [read the skills in the Skill Registry](/cloud/connect-an-agent/) over MCP:
+
+- A person approves every sign-in in the browser, on a page that names the app and the organization.
+- The agent gets its own token, for this one organization's address, that only reads the Skill Registry. It works nowhere else,
+  and no CLI, web or API token works there.
+- Every request checks that the person is still a member and that the plan still has it.
+- A sign-in ends after 90 days, after 30 days without use, or at once when the member or an admin
+  [disconnects it](/cloud/connections/#connected-agents). Disconnecting takes a session in the browser, never a token.
+- Admins see who downloaded which skill for 90 days.
+
+A published skill is text and code that your agents follow, and a push of a published skill reaches them at once. So
+read a change before it is pushed, and give the permission `skills:push` only to jobs you trust with that. Publishing and
+pushing check a skill only for likely secrets and what agents cannot load.
+
 ## The sandboxes
 
 Every run of the agent happens in its own isolated sandbox with a copy of the repository at the
