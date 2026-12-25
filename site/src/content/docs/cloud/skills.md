@@ -19,7 +19,8 @@ project) and **Publish to Skill Registry**, see [below](#skill-registry). Then t
   and says the most it can cost first. A pack being made shows its progress. Under the tasks, **Rules it checks**
   shows how many tasks check each rule of the skill, the least covered first: an eval can say that a rule got better
   or worse when 2 or more tasks check it.
-- **Versions**: each version with its **last eval** (the result and **Task works** of both versions) and who pushed it.
+- **Versions**: each version with its **Last result** (the gate, and **Rules followed** or **Task works** of both versions) and
+  when it was pushed and by whom.
   Each opens its version page. While the newest version has no eval, **Eval v5** starts one. **Compare versions** shows
   the diff of two versions.
 
