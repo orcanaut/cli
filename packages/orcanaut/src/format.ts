@@ -385,8 +385,10 @@ function conclusionText(r: Json): string[] {
   // a version without its own rule list never reads "same": its rules are "not known"; an older report has no count of them
   const rt = obj(r.ruleTests);
   const listless = !!rt && rt.version === undefined && !x?.unknown && !(Array.isArray(rt?.rows) && rt.rows.some((y) => typeof obj(y)?.text === "string"));
-  const kinds = x && !listless ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"], [x.unknown, "not known"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
-  const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`} · ${count(x.tasks, "task")}`
+  // With a version list, unmatched checks contribute to the measured rate but not to definition coverage.
+  const unmatched = rt?.version !== undefined && typeof x?.unknown === "number" && x.unknown > 0 ? x.unknown : 0;
+  const kinds = x && !listless ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"], [unmatched ? 0 : x.unknown, "not known"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
+  const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`}${unmatched ? ` · ${count(unmatched, "measured rule")} without a matching definition` : ""} · ${count(x.tasks, "task")}`
     : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
   const own = t?.basis === "own-tests";
   const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every hidden test passed" : "the task's own tests passed, rule tests left out") : "every hidden test passed, rule tests included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;

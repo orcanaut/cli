@@ -91,7 +91,9 @@ previous version's runs**). **Run again** always runs both versions fresh.
 
 Orcanaut extracts rules from a skill on push. A rule can appear in the report even when no task checks it.
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
-between versions unknown. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
+between versions unknown. With a complete rule list, checks that cannot be matched to a definition
+still count toward **Rules followed**. Coverage counts only matched definitions, so you can see a measured
+rate even when coverage is zero. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
 cases pass. The report's **Rules followed** row (in Scores) counts every rule check of the runs, per version, with
 the change in points and its 95% interval. The rule table, in the skill part of the web report and after the scores
 in `orcanaut report`, shows each rule:
