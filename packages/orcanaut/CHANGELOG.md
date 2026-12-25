@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.20.0
+
+### Minor Changes
+
+- 30911bc: Check alternative solutions in task packs and see comparison warnings alongside the gate. Use `eval re-verify` to preview a corrected pack on archived runs. Starting requires explicit cost approval.
+
 ## 0.19.1
 
 ### Patch Changes
