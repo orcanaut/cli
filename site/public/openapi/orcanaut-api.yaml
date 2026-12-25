@@ -6125,6 +6125,9 @@ components:
                           - good
                           - bad
                           - none
+                      why:
+                        type: string
+                        description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
         - type: "null"
     RulesFollowed:
       type:
@@ -7554,6 +7557,12 @@ components:
             by:
               type: string
               description: The measure the result was read from
+            why:
+              type: string
+              description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
+            whyAll:
+              type: string
+              description: Every other skill the agent used, when there were several
         alone:
           type: object
           required:
@@ -8196,6 +8205,9 @@ components:
                   word:
                     type: string
                     description: As shown
+                  why:
+                    type: string
+                    description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
         rulesFollowed:
           $ref: "#/components/schemas/RulesFollowed"
         taskWorksChange:
@@ -8620,6 +8632,12 @@ components:
                       by:
                         type: string
                         description: "The measure the result was read from: success rate, or what the gate of the skill's own step stands on. Absent for not-used and not-tested"
+                      why:
+                        type: string
+                        description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
+                      whyAll:
+                        type: string
+                        description: Every other skill the agent used, when there were several
         reused:
           type: object
           description: The previous version's runs this eval did not run but took from earlier evals (same tasks, model, agent version, template and sandbox). Absent when every run is the eval's own

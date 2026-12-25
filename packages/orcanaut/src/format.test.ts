@@ -525,3 +525,15 @@ test("a plugin's result per skill: worse first, the table and the skills' conclu
   const without = evalResult(e);
   assert.ok(without.includes("Skills: api Worse in the plugin") && without.includes("Steps: the whole plugin FAIL"), "status, or a report that could not be read");
 });
+
+test("a plugin's skill nobody used: which other skill the agent used under the table, all of them with --skill, nothing when it is not known", () => {
+  const why = "The agent used repo-skill from the repository in 6 of 9 runs, and 1 other skill.", whyAll = "The agent used repo-skill from the repository in 6 of 9 runs and c from the same plugin in 2 of 9 runs.";
+  const skill = (name: string, o = {}) => ({ name: `kit:${name}`, skill: name, changed: false, inWhole: { tasks: 1, successDelta: null }, result: { kind: "not-used", word: "Not used", tone: "none", ...o } });
+  const report = { versions: { candidate: { label: "v2" } }, plugin: { name: "kit", conclusion: { headline: "The agent used none of the 3 skills.", detail: "" }, skills: [skill("a", { why, whyAll }), skill("b", { why, whyAll }), skill("d")] } };
+  const text = reportText(report);
+  assert.deepEqual(text.filter((l) => l.startsWith("Not used:")), [`Not used: a, b. ${why}`]);
+  assert.equal(pluginSkillText(report, "a")![1], `Not used. ${whyAll}`);
+  assert.equal(pluginSkillText(report, "d")![1], "Not used.");
+  const works = { ...report, plugin: { ...report.plugin, skills: [{ ...skill("a"), result: { kind: "works", word: "Works", tone: "good" } }] } };
+  assert.ok(!pluginSkillText(works, "a")!.some((l) => l.includes("Works")));
+});

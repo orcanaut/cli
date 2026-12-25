@@ -39,8 +39,11 @@ partial and the exit code is 2, with or without gate rules.
 ## When the skill was not used
 
 If the new version did not use the skill (or, in a plugin's eval, any skill of the plugin) in any
-of its runs, the eval says nothing about it, whatever the numbers. The reasons say so and name the
-skill the agent called instead, if any. Check the skill's description (the agent picks a skill by
+of its runs, the eval says nothing about it, whatever the numbers. The reasons say so and name
+every other skill the agent used, for example "The agent used commander-options from the repository in 6 of 9 runs.",
+or "The agent used no skill." A skill comes "from the repository" when it is one of the tested repository's own, and
+"from the same plugin" when the plugin has it. The report counts the runs; it does not say that one skill replaced
+the other. Evals from before 23 December 2026 did not store it, so they say only that the skill was not used. Check the skill's description (the agent picks a skill by
 it) and whether the tasks need the skill; more runs or tasks will not help.
 
 - A result that would **PASS** is **INCONCLUSIVE** (exit code 2) with that reason first.
