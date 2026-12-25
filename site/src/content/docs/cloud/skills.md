@@ -25,15 +25,23 @@ project) and **Publish to Skill Registry**, see [below](#skill-registry). Then t
 
 ## Skill Registry
 
-An admin ticks **Publish to Skill Registry** on a skill's page. While it is ticked, the agents that people in the
-organization connected get this skill, **always in its latest version**. Connecting agents is part of the Team and
-Enterprise plans.
+On Team and Enterprise an organization admin can turn on **Enable Skill Registry** in
+**Settings → Skill Registry**. New organizations start with it off. An admin selects skills with
+**Publish to Skill Registry** on each skill page. The organization's **Publication policy** applies to all of them.
 
-- **A push reaches people at once**, whoever pushes, also a CI job with an API token. Evaluate a change as a
-  [preview](/reference/cli/#previews) first: a preview never reaches anybody.
-- **To go back**, push a corrected version, or untick the skill. Pushing the files of an older version again makes no
-  new version, so agents keep the latest one.
-- **Unticking** takes the skill away: connected agents no longer find it or load it.
+- **Latest version** (default) offers the newest regular version as soon as anyone pushes it, including CI.
+- **Latest passing version** offers the highest version number with a final PASS as the candidate
+  on the skill's current project (the default project if unassigned). One PASS qualifies even if a later
+  eval of that version fails. Previews and results without a gate never qualify. No eval starts automatically.
+
+If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it replaces v2.
+Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
+the skill. Compare **Published version** with **Latest version** on its page to see what is waiting and why.
+
+Copy the MCP URL or choose **Connect an agent** in Settings → Skill Registry. **Connections** lists
+your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
+connections, listing and loading while keeping the policy and selections for when you turn it back on.
+Unticking a skill removes it from MCP. Neither action removes copies agents already loaded.
 
 Every member sees whether a skill is published, by whom and since when. Only admins can tick or untick, and an API token
 never can. A plugin cannot be published.

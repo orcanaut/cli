@@ -1377,6 +1377,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrgEventPage"
+  /orgs/{org}/registry:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    get:
+      tags:
+        - orgs
+      summary: Skill Registry settings and counts (members, no API tokens)
+      responses:
+        "200":
+          description: Current settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrySettings"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags:
+        - orgs
+      summary: Set the Skill Registry switch and version policy (Team and Enterprise admins, no API tokens)
+      description: Turning it off pauses delivery and new connections. Selections and existing sign-ins are retained. Changing policy never starts an eval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - enabled
+                - policy
+              properties:
+                enabled:
+                  type: boolean
+                policy:
+                  $ref: "#/components/schemas/RegistryPolicy"
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrySettings"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/registry:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -1386,8 +1439,8 @@ paths:
         - skills
       summary: Publish the skill to the Skill Registry (admins only, never an API token)
       description: |
-        From then on the agents people of the organization connected over MCP get the skill, always in its latest version:
-        a push reaches them at once, a preview never. Published already: nothing changes. `422 secrets_found` when the
+        Team and Enterprise. The organization switch and policy determine which version agents get over MCP.
+        A preview is never distributed. Published already: nothing changes. `422 secrets_found` when the
         latest version likely holds a secret (`details.secrets`); `422 mcp_unsupported` when agents could not get it
         (`details.problems`, see `McpNotes`); `409 registry_full` when the Skill Registry has as many skills as agents can
         list (100 skills, 512 KB in all); `409 no_version`; `409 plugin_not_supported` for a plugin; `409 conflict` when a
@@ -1659,6 +1712,8 @@ paths:
                     properties:
                       lint:
                         $ref: "#/components/schemas/SkillLint"
+                      registryStatus:
+                        $ref: "#/components/schemas/RegistryStatus"
                       registry:
                         $ref: "#/components/schemas/AgentsGet"
                       status:
@@ -1714,7 +1769,7 @@ paths:
         SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). Creates the skill
         on first push (the name comes from the path, which the CLI takes from the frontmatter `name`,
         a plugin manifest's `name`, or `--name`). Same content as an existing version → `200 unchanged`.
-        While the skill is in the Skill Registry, connected agents get the new version at once (`registry`); a version they
+        For a selected skill, the organization policy determines what agents get. Replays refresh registry fields. A version they
         must not or cannot get is refused and not stored: `422 secrets_found`, `422 mcp_unsupported`, `409 registry_full`.
         Nothing is started (push never runs an eval).
 
@@ -3816,7 +3871,7 @@ components:
           type: object
           required:
             - address
-          description: Skills over MCP; only when the plan has it (Team and Enterprise). `GET /orgs/{org}` only
+          description: Skills over MCP; only while enabled and available (Team and Enterprise). `GET /orgs/{org}` only
           properties:
             address:
               type: string
@@ -3824,7 +3879,7 @@ components:
               description: The MCP address of the organization's Skill Registry, for an agent
         connectedAgents:
           type: boolean
-          description: "true: `GET /orgs/{org}/connected-agents` has something for the caller, or the plan has skills over MCP; else absent. `GET /orgs/{org}` only"
+          description: "true: `GET /orgs/{org}/connected-agents` has something for the caller, or the Skill Registry is enabled and available; else absent. `GET /orgs/{org}` only"
     ConnectedAgent:
       type: object
       description: One sign-in of an agent over MCP that can still read the Skill Registry.
@@ -5285,14 +5340,88 @@ components:
             - $ref: "#/components/schemas/SkillVersionWithContents"
             - type: "null"
           description: The newest version, with what it holds (`contents`)
+        registryStatus:
+          $ref: "#/components/schemas/RegistryStatus"
         published:
           $ref: "#/components/schemas/SkillPublishedOrNull"
         createdAt:
           type: string
           format: date-time
+    RegistryPolicy:
+      type: string
+      enum:
+        - latest
+        - latest_passing
+      description: Latest numbered version (default), or highest numbered candidate with at least one completed PASS in its assigned or default project. A later failure does not erase a PASS.
+    RegistrySettings:
+      type: object
+      required:
+        - enabled
+        - policy
+        - available
+        - canManage
+        - publishedSkills
+        - distributedSkills
+        - connectedAgents
+      properties:
+        enabled:
+          type: boolean
+          description: Saved switch. New organizations start off.
+        policy:
+          $ref: "#/components/schemas/RegistryPolicy"
+        available:
+          type: boolean
+          description: The plan and service allow the registry.
+        canManage:
+          type: boolean
+          description: The caller can change settings.
+        publishedSkills:
+          type: integer
+          description: Selected skills including paused and waiting skills
+        distributedSkills:
+          type: integer
+          description: Skills agents can get now
+        connectedAgents:
+          type: integer
+          description: Live sign-ins across the organization for admins and the caller's own for members
+    RegistryStatus:
+      type: object
+      required:
+        - enabled
+        - policy
+        - latestVersion
+        - publishedVersion
+        - status
+        - reason
+      properties:
+        enabled:
+          type: boolean
+        policy:
+          $ref: "#/components/schemas/RegistryPolicy"
+        latestVersion:
+          type:
+            - integer
+            - "null"
+          description: Newest numbered version
+        publishedVersion:
+          type:
+            - integer
+            - "null"
+          description: Version served now or null when none is served
+        status:
+          enum:
+            - unpublished
+            - disabled
+            - unavailable
+            - waiting
+            - unsupported
+            - active
+            - held_back
+        reason:
+          type: string
     SkillPublished:
       type: object
-      description: Who published the skill to the Skill Registry, and when. Agents get its latest version.
+      description: Who published the skill to the Skill Registry, and when. Delivery follows the organization policy.
       required:
         - by
         - at
@@ -5313,13 +5442,16 @@ components:
       required:
         - skill
         - published
+        - registryStatus
       properties:
         skill:
           type: string
+        registryStatus:
+          $ref: "#/components/schemas/RegistryStatus"
         published:
           $ref: "#/components/schemas/SkillPublishedOrNull"
     AgentsGet:
-      description: The version connected agents get now, always the latest; null when they get none of this skill (not in the Skill Registry, or the plan does not have it)
+      description: The version connected agents get now or null when none is served
       oneOf:
         - type: object
           required:
@@ -6405,6 +6537,8 @@ components:
           $ref: "#/components/schemas/SecretFindings"
         previewResult:
           $ref: "#/components/schemas/PreviewResultOrNull"
+        registryStatus:
+          $ref: "#/components/schemas/RegistryStatus"
         registry:
           $ref: "#/components/schemas/AgentsGet"
         mcp:

@@ -15,3 +15,12 @@ the GitHub accounts and organizations it is installed on.
 
 The app has read-only access to the contents and metadata of the repositories you choose. It never
 writes to them.
+
+## Connected agents
+
+To connect an agent on Team or Enterprise, open **Settings → [Skill Registry](/cloud/skills/#skill-registry)**
+and choose **Connect an agent**. Follow the instructions for your app and sign in.
+
+Under **Settings → Connections**, members see their own agent sign-ins. Admins see everyone's.
+Choose **Disconnect** to end a sign-in, even while the organization has the registry turned off.
+This prevents further reads through that sign-in. Files already loaded can remain on the device.
