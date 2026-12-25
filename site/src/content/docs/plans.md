@@ -138,7 +138,7 @@ Three limits keep spending predictable:
 |---|---|---|
 | **Included credits** | The plan | What the organization can spend each month (on Developer, shared by the founder's Developer organizations) |
 | **Budget** | Settings → Billing | An admin can set another monthly limit. Without extra credits it is never above the included credits; with them (Team, and Enterprise by agreement) it can be |
-| **Eval budget** | A project's settings | The most one eval may spend; required before the first eval |
+| **Eval budget** | A project's settings (admins), or a skill's (members) | The most one eval may spend. Without one the plan's default applies: $9 on Developer, $30 on Team and Enterprise |
 
 Before an eval or a task pack starts, Orcanaut checks that its budget fits into what is left of
 the month. Evals and packs still running count with their whole budget until they finish; finished
@@ -151,7 +151,6 @@ charged:
 
 | Code | Means | What to do |
 |---|---|---|
-| `budget_required` | The project has no eval budget | Set one in the project's settings, or `orcanaut project settings set evalBudget 5` |
 | `budget_exceeded` | Its budget does not fit into what is left of the month | Lower the eval budget or use `--limit`, ask an admin to raise the budget up to the plan's included credits, or wait for the renewal date in the message. Developer cannot buy extra credits: new evals and packs are refused until the credits renew, or until the organization moves to Team |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by

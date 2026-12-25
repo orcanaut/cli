@@ -30,9 +30,8 @@ Every error has the same shape:
 | 400 | `expired_token` | Device sign-in: the code expired or was used; start again |
 | 400 | `access_denied` | Device sign-in: the user declined on GitHub |
 | 401 | `unauthenticated` | No token or session, or it expired or was revoked |
-| 402 | `budget_required` | The project has no eval budget; see [Plans and limits](/plans/#when-a-budget-runs-out) |
 | 402 | `budget_exceeded` | The eval or pack does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals and packs are refused until `renewsOn` or until the organization moves to Team |
-| 403 | `forbidden` | Not allowed: not an admin, a token without the permission, or a token limited to another project |
+| 403 | `forbidden` | Not allowed: not an admin (a project's settings, a skill's limit looser than the project's, moving a skill that has evals), a token without the permission, or a token limited to another project |
 | 403 | `free_org_limit` | This GitHub account already founded a Developer organization |
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
 | 403 | `plan_not_available` | Another plan was asked for (`PATCH /v1/orgs/{org}` with `plan`); paid plans are coming soon. `details` has `plan`, `requested` and `docsUrl` |
@@ -58,6 +57,7 @@ Every error has the same shape:
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |
+| 422 | `limit_not_stricter` | An eval's `gate` asks for a limit looser than what applies, or for one that does not apply; `details` names the limit. See [Limits of one skill](/concepts/gate/#limits-of-one-skill) |
 | 426 | `client_too_old` | The CLI is too old; `details` has the minimum version |
 | 428 | `precondition_required` | Saving settings needs `If-Match` with the version you read |
 | 429 | `rate_limited` | Too many requests; wait `Retry-After` seconds |

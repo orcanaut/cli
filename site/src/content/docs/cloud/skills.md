@@ -8,11 +8,15 @@ Filter by project (or **Not assigned**) and by **Skill Registry**.
 
 ## A skill's page
 
-The head has the project the skill is evaluated on (**change** assigns another; without one it runs on the default
+**Settings** in the head opens the skill's own eval budget, limits and required rules, each with a line saying where the
+value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
+
+The head also has the project the skill is evaluated on (**change** assigns another; without one it runs on the default
 project) and **Publish to Skill Registry**, see [below](#skill-registry). Then three tabs:
 
 - **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
+  **More options** has a budget and stricter limits for this eval.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
   each task's solve rate without the skill. **Add tasks** shows the commands for your own coding agent, which
   writes tasks without credits. On Team and Enterprise, **Generate pack** or **Regenerate** lets Orcanaut write them

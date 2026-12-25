@@ -61,9 +61,6 @@ without it; the next save must remove it (the web's editor lists it).
 | `gate.taskWorks.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20). |
 | `gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
-| `gate.requiredRules` | array of object |  | Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements. |
-| `gate.requiredRules[].skill` | string (pattern `^[a-z0-9]+(-[a-z0-9]+)*$`) |  | Project target name (skill or plugin). |
-| `gate.requiredRules[].ruleId` | string (pattern `\S`) |  | Exact rule ID in this target’s report. It must identify one current rule. |
 | `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
@@ -87,9 +84,6 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.gate.taskWorks.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `thresholds.gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
-| `thresholds.gate.requiredRules` | array of object |  | Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements. |
-| `thresholds.gate.requiredRules[].skill` | string (pattern `^[a-z0-9]+(-[a-z0-9]+)*$`) |  | Project target name (skill or plugin). |
-| `thresholds.gate.requiredRules[].ruleId` | string (pattern `\S`) |  | Exact rule ID in this target’s report. It must identify one current rule. |
 | `thresholds.gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `thresholds.gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `thresholds.gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |

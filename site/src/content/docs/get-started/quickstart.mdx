@@ -27,12 +27,12 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
    [Projects](/concepts/projects/). The Developer plan has one project, the `default` one, so on Developer
    use step 3.
 
-5. **Set the two things every eval needs.** Open the project's **Settings**:
-   - **Eval budget** in US dollars: the most one eval may spend, for example `5`. It cannot be more than the
-     credits your plan includes per month (see [Plans and limits](/plans/)).
+5. **Set the test command.** Open the project's **Settings**:
    - **Test command**: the command that runs your repository's tests, for example `npx vitest run` or `node --test`.
      Name the test runner itself: behind a script such as `npm test` Orcanaut cannot add the test report it needs
      to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
+   - **Eval budget** is optional: the most one eval may spend. Empty means your plan's default
+     (see [Plans and limits](/plans/)).
 
    Then open the project page: **Ready for evals** lists what is still missing, with **Check repository** beside it.
 

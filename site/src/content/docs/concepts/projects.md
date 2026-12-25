@@ -15,7 +15,7 @@ An admin can make another project the default in **Settings → General**.
 
 ## Creating a project
 
-Projects are created in Orcanaut Cloud: **Projects → Add project**, then pick a repository the
+Admins create projects in Orcanaut Cloud: **Projects → Add project**, then pick a repository the
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
@@ -26,7 +26,7 @@ connect your repository to it instead of adding a project.
 
 | Setting | What it is |
 |---|---|
-| Eval budget (`evalBudget`, USD) | The most one eval may spend, in US dollars. Without it no eval or pack starts |
+| Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies: $9 on Developer, $30 on Team and Enterprise. A [skill can have its own](/concepts/gate/#limits-of-one-skill) |
 | `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Task packs need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
 | `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the hidden tests') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
@@ -36,7 +36,7 @@ settings are valid and `tests.command` is set, and lists what is missing.
 
 ## Settings
 
-The project's settings are a JSON document, saved as a new **version** on every change; each eval
+Admins change a project's settings; members see them. The settings are a JSON document, saved as a new **version** on every change; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
 [project settings schema v1](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
 `settings_invalid`, with the key you probably meant). No key carries a unit in its name: budgets are in US dollars,
@@ -51,7 +51,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `packs.target` | Tasks in a generated pack (default 10) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
-| `gate` | Set drops in Success, Rules followed and Task works in points, increases in time and cost per run in percent, and required rules by target and ID. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | Set drops in Success, Rules followed and Task works in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size

@@ -781,7 +781,7 @@ paths:
     post:
       tags:
         - projects
-      summary: Add project in Orcanaut Cloud (no CLI command) — create and start a check
+      summary: Add project in Orcanaut Cloud (admins; no CLI command) — create and start a check
       description: |
         The repo must be in one of the org's installations (else `422 repo_not_in_installation`
         with the installations' settings links in `details.settingsUrls`); no active connection at all is
@@ -810,7 +810,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Project"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): the plan's projects are reached (`limit: projects`; Developer 1, and the `default` project counts); link an existing project to the repository instead"
+          description: "`plan_limit` (see `PlanLimits`): the plan's projects are reached (`limit: projects`; Developer 1, and the `default` project counts); link an existing project to the repository instead. Also `forbidden`: not an admin"
           content:
             application/json:
               schema:
@@ -839,7 +839,7 @@ paths:
     patch:
       tags:
         - projects
-      summary: Rename the project or set its eval budget
+      summary: Rename the project or set its eval budget (admins)
       description: An empty object returns the current project unchanged.
       requestBody:
         required: true
@@ -864,6 +864,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Project"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -877,7 +879,7 @@ paths:
     put:
       tags:
         - projects
-      summary: project link [owner/repo] --project <name> — connect or swap the repo; eval history stays
+      summary: project link [owner/repo] --project <name> — connect or swap the repo (admins); eval history stays
       description: Same repo checks as `POST …/projects`; a repo another project uses is `409 conflict`. Sets `repoStatus` to `ok` and queues a check.
       requestBody:
         required: true
@@ -898,6 +900,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Project"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -975,7 +979,7 @@ paths:
     put:
       tags:
         - projects
-      summary: Save settings as a new version
+      summary: Save settings as a new version (admins)
       description: |
         `If-Match: <version>` (quoted or not, `W/` ignored) guards against overwriting a newer
         version: missing is `428 precondition_required`, stale is `412 precondition_failed` with
@@ -1212,6 +1216,8 @@ paths:
         A skill belongs to at most one project. Assigning an assigned skill moves it: evals already
         run stay with the project they ran on (an eval keeps its project); new evals run on the new
         project. A running eval is not affected. Idempotent: assigning the same project again returns 200.
+        Once the skill has an eval, or a limit an admin loosened, only admins move it (`403 forbidden`); the same holds for
+        `X-Assign-Project` of a push. An upload to the project the skill is in is not a move.
       requestBody:
         required: true
         content:
@@ -1230,6 +1236,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Skill"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
     delete:
@@ -1243,6 +1251,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Skill"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/evals:
@@ -4759,25 +4769,6 @@ components:
               additionalProperties: false
               title: Time per run
               description: Allowed increase against the previous version.
-            requiredRules:
-              type: array
-              items:
-                type: object
-                properties:
-                  skill:
-                    type: string
-                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-                    description: Project target name (skill or plugin).
-                  ruleId:
-                    type: string
-                    pattern: \S
-                    description: Exact rule ID in this target’s report. It must identify one current rule.
-                required:
-                  - skill
-                  - ruleId
-                additionalProperties: false
-              title: Required rules
-              description: Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements.
             maxInfraErrorRate:
               type: number
               minimum: 0
@@ -4930,25 +4921,6 @@ components:
                   additionalProperties: false
                   title: Time per run
                   description: Allowed increase against the previous version.
-                requiredRules:
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      skill:
-                        type: string
-                        pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-                        description: Project target name (skill or plugin).
-                      ruleId:
-                        type: string
-                        pattern: \S
-                        description: Exact rule ID in this target’s report. It must identify one current rule.
-                    required:
-                      - skill
-                      - ruleId
-                    additionalProperties: false
-                  title: Required rules
-                  description: Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements.
                 maxInfraErrorRate:
                   type: number
                   minimum: 0
@@ -5612,7 +5584,7 @@ components:
               type: array
               items:
                 type: string
-              description: Report rule IDs the new version must follow in every checked run; replaces the project's list for this skill, `[]` clears it
+              description: Report rule IDs the new version must follow in every checked run; missing or ambiguous evidence is inconclusive
     SkillSettingsVersion:
       type: object
       required:
@@ -5750,22 +5722,6 @@ components:
               exclusiveMinimum: 0
               description: Largest increase in time per run, in percent
           additionalProperties: false
-        requiredRules:
-          type: array
-          description: Rules required in the new version, scoped by project target name. Missing or ambiguous evidence is inconclusive.
-          items:
-            type: object
-            required:
-              - skill
-              - ruleId
-            properties:
-              skill:
-                type: string
-                pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-              ruleId:
-                type: string
-                pattern: \S
-            additionalProperties: false
         floor:
           type: object
           required:
@@ -5840,7 +5796,7 @@ components:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`rulesFollowed.maxDrop`, `taskWorks.maxDrop`, `timePerRun.maxIncrease`, `requiredRules`, `maxInfraErrorRate`, `floor.successRate`, `success.maxDrop`, `passHatK.maxDrop`, `tokens`,
+        (`rulesFollowed.maxDrop`, `taskWorks.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`, `floor.successRate`, `success.maxDrop`, `passHatK.maxDrop`, `tokens`,
         `costPerRun.maxIncrease`, `minSkillUsageTasks`, `security`) and `analysis` (`minTasks`, `maxInfraErrorRate`, `maxArmImbalance`).
         Every rate in percent (since 18 Dec 2026): `success.maxDrop: 5` is 5 points, `maxIncrease: 20` is +20%.
         Org thresholds are defaults; the project overrides them one threshold at a time.

@@ -944,7 +944,81 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
   assert.match(bad.err, /claude-code or codex/);
 }));
 
-test("eval: skill_not_assigned and budget_required are exit 3 with the API's message", () => withApi(async (api) => {
+test("skill settings get/set/unset: what applies and where it was set; only the skill's own document is saved; a member's looser limit is exit 3", () => withApi(async (api) => {
+  const path = "/v1/orgs/acme/skills/db-migrations/settings";
+  let version = 1;
+  let settings: Record<string, unknown> = { evalBudget: 12, gate: { taskWorks: { maxDrop: 10 } } };
+  const effective = { evalBudget: { value: 12, from: "skill" }, gate: { taskWorks: { value: { maxDrop: 10 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "skill", loosenedBy: "ana" }, requiredRules: { value: ["R1", "R4"], from: "skill" } } };
+  const view = () => ({ version, settings, inherited: { evalBudget: { value: 30, from: "plan" }, gate: {} }, effective });
+  api.on(`GET ${path}`, () => ({ json: view(), headers: { etag: `"${version}"` } }))
+    .on(`PUT ${path}`, (r) => {
+      assert.equal(r.headers["if-match"], `"${version}"`);
+      settings = r.json as Record<string, unknown>;
+      version++;
+      return { status: 201, json: view() };
+    });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const cmd = (...a: string[]) => runCli(["skill", "settings", ...a], opts);
+  const all = await cmd("get", "db-migrations");
+  assert.equal(all.code, 0, all.err);
+  assert.match(all.out, /evalBudget\s+\$12\.00\s+skill/);
+  assert.match(all.out, /gate\.taskWorks\.maxDrop\s+10 points\s+project/);
+  assert.match(all.out, /gate\.costPerRun\.maxIncrease\s+50%\s+skill, loosened by ana/);
+  assert.match(all.out, /gate\.requiredRules\s+R1, R4\s+skill/);
+  assert.equal((await cmd("get", "db-migrations", "gate.costPerRun.maxIncrease")).out, "50%");
+  assert.equal((await cmd("get", "db-migrations", "gate.floor.successRate")).code, 3);
+  assert.deepEqual(JSON.parse((await cmd("get", "db-migrations", "--json")).out), view());
+
+  assert.match((await cmd("set", "db-migrations", "gate.requiredRules", "R1, R4")).out, /Set gate\.requiredRules = R1, R4 in the settings of db-migrations \(version 2\)/);
+  assert.deepEqual(settings, { evalBudget: 12, gate: { taskWorks: { maxDrop: 10 }, requiredRules: ["R1", "R4"] } });
+  await cmd("unset", "db-migrations", "gate.taskWorks.maxDrop");
+  assert.deepEqual(settings, { evalBudget: 12, gate: { requiredRules: ["R1", "R4"] } });
+  await cmd("unset", "db-migrations", "gate.requiredRules");
+  assert.deepEqual(settings, { evalBudget: 12 });
+  const saves = version;
+  assert.match((await cmd("unset", "db-migrations", "gate.success.maxDrop")).out, /nothing changed/);
+  assert.equal((await cmd("set", "db-migrations", "packs.target", "5")).code, 3);
+  assert.equal((await cmd("set", "db-migrations", "evalBudget", "0")).code, 3);
+  assert.equal(version, saves);
+
+  api.on(`PUT ${path}`, apiError(403, "forbidden", "Only an admin can set Task works looser than the project's 10 points."));
+  const looser = await cmd("set", "db-migrations", "gate.taskWorks.maxDrop", "20");
+  assert.equal(looser.code, 3);
+  assert.match(looser.err, /Only an admin/);
+}));
+
+test("eval --budget and --gate: the start carries them; a wrong limit starts nothing", () => withApi(async (api) => {
+  const bodies: unknown[] = [];
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Task works is 10 points here; this eval can only be stricter."); });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const r = await runCli(["eval", "--gate", "taskWorks=12", "--gate", "floor=80.5", "--budget", "7", "db-migrations"], opts);
+  assert.equal(r.code, 3);
+  assert.match(r.err, /can only be stricter/);
+  assert.deepEqual(bodies, [{ budget: 7, gate: { taskWorks: { maxDrop: 12 }, floor: { successRate: 80.5 } } }]);
+  for (const bad of ["taskWorks", "taskWorks=x", "nope=5", "toString=5"]) {
+    const w = await runCli(["eval", "db-migrations", "--gate", bad], opts);
+    assert.equal(w.code, 3, bad);
+    assert.match(w.err, /taskWorks=10/);
+  }
+  assert.equal((await runCli(["eval", "db-migrations", "--budget", "0"], opts)).code, 3);
+  assert.equal((await runCli(["eval", "resume", "e1", "--gate", "taskWorks=5"], opts)).code, 3);
+  assert.equal(bodies.length, 1);
+}));
+
+test("push: when only an admin may move the skill, the push succeeds and says so", () => withApi(async (api) => {
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1) } })
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } })
+    .on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
+    .on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
+    .on("PUT /v1/orgs/acme/skills/db-migrations/project", apiError(403, "forbidden", "Only an admin moves a skill that has evals."));
+  const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url), deps: { interactive: true, gitRepo: () => "acme-gh/shop", ask: async () => "" } });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /db-migrations stays in default: Only an admin/);
+  assert.match(r.out, /Project: default/);
+}));
+
+test("eval: skill_not_assigned is exit 3 with the API's message", () => withApi(async (api) => {
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", apiError(409, "skill_not_assigned", "Skill db-migrations is not assigned to a project. Assign it with `orcanaut skill assign db-migrations --project <project>` or on the skill page."));
   const r = await runCli(["eval", "db-migrations"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
@@ -1190,7 +1264,6 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
   const bad = await runCli(["eval", "resume", "ev1", "--budget", "-1"], { api, configDir: dir });
   assert.equal(bad.code, 3);
   assert.equal(api.find("POST /v1/orgs/acme/evals/ev1/resume").length, 0);
-  assert.equal((await runCli(["eval", "db-migrations", "--budget", "3"], { api, configDir: dir })).code, 3);
 
   const quick = await runCli(["eval", "resume", "ev1", "--budget", "3"], { api, configDir: dir });
   assert.equal(quick.code, 0, quick.err);
