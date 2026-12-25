@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.19.1
+
+### Patch Changes
+
+- b3619b2: Report the version the Skill Registry offers after a push, including unchanged uploads, and explain when publication is waiting or off.
+
 ## 0.19.0
 
 ### Minor Changes
