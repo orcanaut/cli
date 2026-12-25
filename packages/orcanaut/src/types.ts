@@ -81,7 +81,22 @@ export interface SkillContents {
   mcpServers: string[];
   other: string[];
 }
-export interface PushResult { registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+export type PartChange = "added" | "changed" | "removed";
+/** What a plugin's push found besides its parts: files its skills share, and what differs from the version it is compared with. */
+export interface PluginInfo {
+  /** the version the changes are against (null: the first one) */
+  from: number | null;
+  sharedFiles: { path: string; skills: string[] }[];
+  changes: {
+    skills: { name: string; change: PartChange | null; sharedFiles: string[] }[];
+    removedSkills: string[];
+    sharedFiles: { path: string; skills: string[]; change: PartChange }[];
+    pluginFiles: { path: string; part: string; change: PartChange }[];
+  } | null;
+  /** its skills no task tests */
+  noTasks: string[];
+}
+export interface PushResult { /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
 export interface PreviewResult {
@@ -110,7 +125,7 @@ export interface Preview { lint?: SkillLint | null;
   lastUsedAt: string;
   deletesAfter: string;
 }
-export interface PreviewPushResult { lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
+export interface PreviewPushResult { plugin?: PluginInfo | null; lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
 /** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
 export interface SecretFinding { path: string; line: number | null; kind: string }
 
@@ -155,6 +170,8 @@ export interface EvalSummary {
   runs?: number;
   /** The report's conclusion for lists: Better, Worse, Not worse, Cannot tell (null: nothing to say); absent or null in older evals. */
   conclusion?: { kind: string; word: string | null; tone: string; headline: string } | null;
+  /** A plugin's eval: its skills together, and the result of each (absent from an older API). */
+  skills?: { headline: string; results: { skill: string; kind: string; word: string }[] } | null;
   /** New serious findings of the security check, and those of them no admin accepted; absent in evals from before the check. */
   security?: { newSerious: number; open: number };
   [k: string]: unknown;
@@ -218,6 +235,8 @@ export interface Eval {
 }
 
 /** What an eval would cost, before it starts (the API's EvalEstimate). */
+/** shared: only a shared file the skill uses changed; whole: the whole plugin, which decides the result. */
+export interface EstimateStep { id: string; skill?: string; tasks: number; runs: number; usd: number; why: "first" | "new" | "changed" | "shared" | "whole"; sharedFiles?: string[]; changedFiles?: string[] }
 export interface EvalEstimate {
   usd: number;
   perRunUsd: number;
@@ -230,6 +249,12 @@ export interface EvalEstimate {
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
   reusedRuns?: number;
   packUsd: number;
+  /** the AI review's part of usd (absent from an older API) */
+  reviewUsd?: number;
+  /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
+  steps?: EstimateStep[];
+  /** a plugin's skills no task tests; absent when every skill has tasks */
+  notTested?: string[];
   budgetUsd: number;
   monthLeftUsd: number | null;
   fitsTasks: number | null;

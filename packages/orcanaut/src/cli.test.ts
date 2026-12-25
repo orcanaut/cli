@@ -619,6 +619,32 @@ test("push: a new skill in the default project is offered the git remote's proje
   assert.match(again.out, /Project: billing/);
 }));
 
+test("push --kind plugin: shared files, what changed, skills without tasks and the next step", () => withApi(async (api) => {
+  const dir = join(tempDir(), "kit");
+  mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+  mkdirSync(join(dir, "skills/fix"), { recursive: true });
+  writeFileSync(join(dir, ".claude-plugin/plugin.json"), JSON.stringify({ name: "kit" }));
+  writeFileSync(join(dir, "skills/fix/SKILL.md"), "---\nname: fix\ndescription: Fixes checkout payments\n---\n");
+  const contents = { kind: "plugin", manifest: ".claude-plugin/plugin.json", skills: [{ name: "fix", path: "skills/fix/SKILL.md" }], agents: [], commands: [], hooks: [], mcpServers: [], other: [] };
+  const plugin = { from: 1, sharedFiles: [{ path: "shared/style.md", skills: ["api", "fix"] }], noTasks: ["notes"], changes: {
+    skills: [{ name: "fix", change: "changed", sharedFiles: ["shared/style.md"] }, { name: "api", change: null, sharedFiles: ["shared/style.md"] }],
+    removedSkills: ["old"], sharedFiles: [{ path: "shared/style.md", skills: ["api", "fix"], change: "changed" }], pluginFiles: [{ path: "hooks/hooks.json", part: "hooks", change: "added" }] } };
+  let noTasks = ["notes"];
+  api.on("POST /v1/orgs/acme/skills/kit/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/kit/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(2, 1), skill: "kit" }, contents, plugin: { ...plugin, noTasks } } }))
+    .on("POST /v1/orgs/acme/skills/kit/previews", () => ({ status: 201, json: { status: "created", contents, plugin, preview: { skill: "kit", label: "preview-pr7-abc", sha256: "x", pullRequest: 7, commit: null, createdAt: "", lastUsedAt: "", deletesAfter: "2027-01-30T00:00:00Z" } } }))
+    .on("GET /v1/orgs/acme/skills/kit", { json: { name: "kit", kind: "plugin", project: "shop", latestVersion: VERSION(2, 1) } });
+  const run = (...more: string[]) => runCli(["push", dir, "--kind", "plugin", ...more], { api, configDir: signedIn().with(api.url) });
+  const changes = ["  fix               changed", "  old               removed", "  shared/style.md   changed, used by api and fix", "  hooks/hooks.json  added", "No tasks: notes"].join("\n");
+  const r = await run();
+  assert.equal(r.code, 0, r.err);
+  assert.ok(r.out.includes(`Shared files (1): shared/style.md\nChanged in v2 since v1:\n${changes}\nNext: its task sets`), r.out);
+  noTasks = [];
+  assert.match((await run()).out, /Next: orcanaut eval kit --dry-run/);
+  const preview = await run("--preview");
+  assert.ok(preview.out.includes(`Changed in preview-pr7-abc since v1:\n${changes}`), preview.out);
+}));
+
 test("push --kind plugin: kind in the precheck and X-Kind, the parts the API found, no eval yet", () => withApi(async (api) => {
   const dir = join(tempDir(), "acme-tools");
   const files: Record<string, string> = {

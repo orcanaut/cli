@@ -78,6 +78,33 @@ rules: a skill whose only change is its description lets the agent choose there 
 lets the agent choose, because it measures whether the agent picks the right skill. Runs are reused only
 from evals started the same way; older evals count as natural.
 
+## Plugins
+
+A plugin's eval runs in steps:
+
+1. **Each changed skill alone**, on its own tasks. A skill counts as changed when its own files changed, or a shared
+   file it uses.
+2. **The whole plugin**, on the tasks of every skill and on the tasks across skills. The agent chooses which skills
+   to use.
+
+A file is shared when it is outside the skills' folders and a skill mentions its path. Changes nobody mentions,
+such as hooks and MCP servers, are tested by the whole plugin only. The first eval of a plugin runs every skill alone.
+
+The report gives every skill one result:
+
+| Result | Meaning |
+|---|---|
+| Got worse | The skill did worse alone, and the whole plugin does not prove that its tasks still hold |
+| Worse in the plugin | The skill's tasks got worse in the whole plugin, but not when the skill ran alone. Look at what it shares with the others |
+| Worse alone only | The skill did worse alone, but its tasks hold in the whole plugin |
+| Works | The skill's tasks hold in the whole plugin |
+| Not used | The agent did not use the skill in any run of the whole plugin |
+| Not proven | The runs show neither a drop nor that the skill holds. More tasks help |
+| Not tested | The skill has no tasks |
+
+These results explain the verdict, they do not decide it. PASS or FAIL comes from the whole plugin. A skill that does not
+pass alone holds a PASS at INCONCLUSIVE, unless the whole plugin proves its tasks still hold.
+
 ## Reused runs
 
 The previous version's runs on tasks that did not change can come from an earlier eval instead of running again:

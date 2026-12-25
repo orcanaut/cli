@@ -6225,6 +6225,125 @@ components:
                 - "null"
               format: date-time
         - type: "null"
+    PluginPushed:
+      description: |
+        A plugin's push: the shared files its skills use, what it changes and which skills have no tasks. A shared file is
+        outside every skill's folder, and a skill uses it when a text file in its folder names its path, or names a shared
+        file that does. Absent for a skill; null when the version before could not be read.
+      oneOf:
+        - type: object
+          required:
+            - from
+            - sharedFiles
+            - changes
+            - noTasks
+          properties:
+            from:
+              type:
+                - integer
+                - "null"
+              description: "The version it is compared with: the one before it, for a preview the latest; null: none"
+            sharedFiles:
+              type: array
+              items:
+                type: object
+                required:
+                  - path
+                  - skills
+                properties:
+                  path:
+                    type: string
+                  skills:
+                    type: array
+                    items:
+                      type: string
+            changes:
+              oneOf:
+                - type: object
+                  required:
+                    - skills
+                    - removedSkills
+                    - sharedFiles
+                    - pluginFiles
+                  properties:
+                    skills:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - change
+                          - sharedFiles
+                        properties:
+                          name:
+                            type: string
+                          change:
+                            enum:
+                              - added
+                              - changed
+                              - null
+                            description: "Of its own files; null: none"
+                          sharedFiles:
+                            type: array
+                            items:
+                              type: string
+                            description: The changed shared files it uses
+                    removedSkills:
+                      type: array
+                      items:
+                        type: string
+                    sharedFiles:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - path
+                          - skills
+                          - change
+                        properties:
+                          path:
+                            type: string
+                          skills:
+                            type: array
+                            items:
+                              type: string
+                          change:
+                            enum:
+                              - added
+                              - changed
+                              - removed
+                    pluginFiles:
+                      type: array
+                      description: Changed files no skill names. Only the whole plugin's step tests them
+                      items:
+                        type: object
+                        required:
+                          - path
+                          - part
+                          - change
+                        properties:
+                          path:
+                            type: string
+                          part:
+                            enum:
+                              - hooks
+                              - mcpServers
+                              - commands
+                              - agents
+                              - manifest
+                              - other
+                          change:
+                            enum:
+                              - added
+                              - changed
+                              - removed
+                - type: "null"
+            noTasks:
+              type: array
+              items:
+                type: string
+              description: Skills without tasks
+        - type: "null"
     PreviewPushResult:
       type: object
       required:
@@ -6245,6 +6364,8 @@ components:
           $ref: "#/components/schemas/SkillContents"
         secrets:
           $ref: "#/components/schemas/SecretFindings"
+        plugin:
+          $ref: "#/components/schemas/PluginPushed"
     PreviewResultOrNull:
       description: |
         The latest finished eval of a preview with this version's content, and whether its result holds for the version:
@@ -6630,6 +6751,8 @@ components:
           $ref: "#/components/schemas/SkillContents"
         secrets:
           $ref: "#/components/schemas/SecretFindings"
+        plugin:
+          $ref: "#/components/schemas/PluginPushed"
         previewResult:
           $ref: "#/components/schemas/PreviewResultOrNull"
         registryStatus:
@@ -6754,6 +6877,54 @@ components:
           items:
             type: string
           description: Why the estimate likely does not fit (above the eval's budget or the month's rest; or a version's share of the budget, per step in a plugin's eval, too small for its runs at the budget gate, naming the smallest budget that is enough), and the pack's tasks when its budget pays for fewer than the target
+        steps:
+          type: array
+          description: "A plugin's start or dry run: what each step runs, why and for how much. Absent for a skill and on a resume"
+          items:
+            type: object
+            required:
+              - id
+              - tasks
+              - runs
+              - usd
+              - why
+            properties:
+              id:
+                type: string
+                description: "`skill-<name>` or `whole`"
+              skill:
+                type: string
+              tasks:
+                type: integer
+              runs:
+                type: integer
+                description: Runs of both versions
+              usd:
+                type: number
+                description: Its part of `usd`
+              why:
+                enum:
+                  - first
+                  - new
+                  - changed
+                  - shared
+                  - whole
+                description: "`first`: no previous version. `new`, `changed`: the skill or its own files. `shared`: only a shared file it uses. `whole`: always runs and decides the result"
+              sharedFiles:
+                type: array
+                items:
+                  type: string
+                description: The changed shared files the skill uses
+              changedFiles:
+                type: array
+                items:
+                  type: string
+                description: "On the whole plugin: changed hooks, MCP servers, commands, agents and manifest, which only this step tests"
+        notTested:
+          type: array
+          items:
+            type: string
+          description: A plugin's skills without tasks; absent when every skill has some
     EvalProgress:
       type: object
       properties:
@@ -7065,6 +7236,12 @@ components:
                         type: string
                       changed:
                         type: boolean
+                        description: Its own files or a shared file it uses
+                      sharedFiles:
+                        type: array
+                        items:
+                          type: string
+                        description: Only these shared files changed, not its own
                 tasksPerSkill:
                   type:
                     - integer
@@ -7422,6 +7599,38 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Estimate"
             - type: "null"
+        skills:
+          type: object
+          description: "A plugin eval: what it found about each skill, and the skills together in a sentence. Not a verdict. Absent on results from before 26 Dec 2026"
+          required:
+            - headline
+            - results
+          properties:
+            headline:
+              type: string
+            results:
+              type: array
+              items:
+                type: object
+                required:
+                  - skill
+                  - kind
+                  - word
+                properties:
+                  skill:
+                    type: string
+                  kind:
+                    enum:
+                      - got-worse
+                      - worse-alone-only
+                      - worse-in-plugin
+                      - not-used
+                      - works
+                      - not-proven
+                      - not-tested
+                  word:
+                    type: string
+                    description: As shown
         rulesFollowed:
           $ref: "#/components/schemas/RulesFollowed"
         taskWorksChange:
@@ -7778,6 +7987,60 @@ components:
           const: orcanaut.report/v1
         security:
           $ref: "#/components/schemas/SecuritySection"
+        plugin:
+          type: object
+          description: A plugin eval's steps and skills. Only what each skill's result needs is described here
+          additionalProperties: true
+          properties:
+            conclusion:
+              type: object
+              description: The skills together. Not a verdict. Absent in a paused or invalid eval, or with one version only
+              required:
+                - headline
+                - detail
+                - tone
+              properties:
+                headline:
+                  type: string
+                detail:
+                  type: string
+                  description: Which skills, and where each got worse; empty when the headline says it all
+                tone:
+                  enum:
+                    - bad
+                    - none
+            skills:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                properties:
+                  skill:
+                    type: string
+                  result:
+                    type: object
+                    description: "got-worse: worse alone, and the whole plugin is not proven not worse on its tasks. worse-alone-only: worse alone, but the plugin holds. worse-in-plugin: proven worse in the whole plugin only. not-used: no run of the whole plugin used it"
+                    required:
+                      - kind
+                      - word
+                      - tone
+                    properties:
+                      kind:
+                        enum:
+                          - got-worse
+                          - worse-alone-only
+                          - worse-in-plugin
+                          - not-used
+                          - works
+                          - not-proven
+                          - not-tested
+                      word:
+                        type: string
+                        description: As shown
+                      tone:
+                        enum:
+                          - bad
+                          - none
         reused:
           type: object
           description: The previous version's runs this eval did not run but took from earlier evals (same tasks, model, agent version, template and sandbox). Absent when every run is the eval's own
