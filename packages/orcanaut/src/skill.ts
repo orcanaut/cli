@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, lstatSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { LintError, lintSkills } from "./skill-lint.js";
+import type { SkillLint } from "./types.js";
 import { EXIT, ExitError } from "./errors.js";
 import { defaultRules, IGNORE_FILES, isIgnored, parseIgnore } from "./ignore.js";
 
@@ -49,34 +51,6 @@ export function uploadReader(bytes = MAX_UNPACKED, count = MAX_FILES) {
 export interface SkillFile {
   path: string;
   data: Buffer;
-}
-
-interface Frontmatter {
-  name?: string;
-  description?: string;
-}
-
-/** The `name` and `description` of a SKILL.md's YAML frontmatter (plain, quoted or block scalars). */
-export function parseFrontmatter(text: string): Frontmatter | null {
-  const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
-  if (!m) return null;
-  const lines = m[1]!.split(/\r?\n/);
-  const out: Frontmatter = {};
-  for (let i = 0; i < lines.length; i++) {
-    const kv = /^(name|description):\s*(.*)$/.exec(lines[i]!);
-    if (!kv) continue;
-    const key = kv[1] as keyof Frontmatter;
-    let value = kv[2]!.trim();
-    if (/^[|>][+-]?$/.test(value)) {
-      const block: string[] = [];
-      while (i + 1 < lines.length && (/^\s+/.test(lines[i + 1]!) || lines[i + 1] === "")) block.push(lines[++i]!.trim());
-      value = block.join(value.startsWith(">") ? " " : "\n").trim();
-    } else if (/^(["']).*\1$/.test(value)) {
-      value = value.slice(1, -1);
-    }
-    out[key] = value;
-  }
-  return out;
 }
 
 /**
@@ -215,6 +189,7 @@ interface SkillFolder {
   files: SkillFile[];
   sha256: string;
   warnings: string[];
+  lint: SkillLint;
   /** Paths left out by the ignore rules (folders end with `/`). */
   ignored: string[];
 }
@@ -233,25 +208,16 @@ function isFile(p: string): boolean {
   }
 }
 
-/** Checks a SKILL.md's frontmatter as a skill push does; `where` names it in messages. */
-function checkSkillMd(text: string, where: string): Frontmatter {
-  const fm = parseFrontmatter(text);
-  if (!fm) throw new ExitError(EXIT.config, `${where} must start with YAML frontmatter (--- name: …, description: … ---)`);
-  if (!fm.description) throw new ExitError(EXIT.config, `${where} frontmatter has no description`);
-  if (fm.description.length > 1024) throw new ExitError(EXIT.config, `${where} description is ${fm.description.length} characters; at most 1024`);
-  return fm;
-}
-
 function checkName(name: string, what: string) {
   if (!NAME_RE.test(name) || name.length > NAME_MAX) {
-    throw new ExitError(EXIT.config, `${what} name "${name}" is not allowed: lowercase letters, digits and single dashes, at most ${NAME_MAX} characters`);
+    throw new ExitError(EXIT.config, `${what} name is not allowed. Use --name with lowercase letters, digits and single dashes, at most ${NAME_MAX} characters for Orcanaut.`);
   }
 }
 
 /**
  * Reads and checks a plugin folder (`push --kind plugin`): a manifest that is a JSON object, and at least one
  * skill (`skills/<name>/SKILL.md`, folders the manifest's `skills` adds, or a root SKILL.md when there is neither),
- * each with a description. The name is `--name` or the manifest's `name`.
+ * each with a name and description. The name is `--name` or the manifest's `name`.
  */
 export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
   let st;
@@ -285,14 +251,15 @@ export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
   }
   if (!skills.size && !extra.length && ![...byPath.keys()].some((p) => p.startsWith("skills/")) && byPath.has("SKILL.md")) skills.add("SKILL.md");
   if (!skills.size) throw new ExitError(EXIT.config, `The plugin has no skills (skills/<name>/SKILL.md); Orcanaut tests a plugin's skills`);
-  for (const p of skills) checkSkillMd(byPath.get(p)!.toString("utf8"), p);
+  const { lint } = lintSkills(byPath, [...skills], basename(dir));
+  if (lint.issues.some(i => i.severity === "error")) throw new LintError(lint);
   const fromManifest = typeof m.name === "string" ? m.name : undefined;
   const name = nameOverride ?? fromManifest;
   if (!name) throw new ExitError(EXIT.config, `${manifestPath} has no name; add one or pass --name`);
   checkName(name, "Plugin");
   const warnings: string[] = [];
-  if (nameOverride && fromManifest && fromManifest !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in ${manifestPath} (${fromManifest})`);
-  return { name, files, sha256: hashFiles(files), warnings, ignored };
+  if (nameOverride && fromManifest && fromManifest !== nameOverride) warnings.push(`--name differs from the name in ${manifestPath}`);
+  return { name, files, lint, sha256: hashFiles(files), warnings, ignored };
 }
 
 /** Reads and checks a skill folder (Agent Skills format: SKILL.md with `name` and `description`). */
@@ -306,19 +273,14 @@ export function readSkill(dir: string, nameOverride?: string): SkillFolder {
   if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push takes the skill's folder (with SKILL.md at the top)`);
   if (!isFile(join(dir, "SKILL.md"))) {
     const manifest = MANIFEST_PATHS.find((p) => isFile(join(dir, p)));
-    if (manifest) throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top, but a plugin manifest (${manifest}); to push a plugin, use --kind plugin`);
-    throw new ExitError(EXIT.config, `${dir} has no SKILL.md at the top; a skill folder needs one (Agent Skills format)`);
+    const hint = manifest ? ` This folder has a plugin manifest (${manifest}). To push a plugin, use --kind plugin.` : "";
+    throw new LintError(lintSkills(new Map(), ["SKILL.md"]).lint, hint);
   }
   const { files, ignored } = collectFiles(dir);
-  const md = files.find(f => f.path === "SKILL.md");
-  if (!md) throw new ExitError(EXIT.config, "SKILL.md disappeared during upload preparation");
-  const fm = checkSkillMd(md.data.toString("utf8"), "SKILL.md");
-  const warnings: string[] = [];
-  const name = nameOverride ?? fm.name;
-  if (!name) throw new ExitError(EXIT.config, "SKILL.md frontmatter has no name; add one or pass --name");
+  const { name: declared, lint } = lintSkills(new Map(files.map(f => [f.path, f.data])), ["SKILL.md"], basename(dir));
+  if (lint.issues.some(i => i.severity === "error")) throw new LintError(lint);
+  const name = nameOverride ?? declared!;
   checkName(name, "Skill");
-  if (nameOverride && fm.name && fm.name !== nameOverride) warnings.push(`--name ${nameOverride} differs from the name in SKILL.md (${fm.name})`);
-  const folder = basename(dir.replace(/[\\/]+$/, "")) || dir;
-  if (!nameOverride && fm.name && folder !== fm.name) warnings.push(`The folder name (${folder}) differs from the skill name (${fm.name}); the Agent Skills format expects them to match`);
-  return { name, files, sha256: hashFiles(files), warnings, ignored };
+  const warnings = nameOverride && declared !== nameOverride ? ["--name differs from the name in SKILL.md"] : [];
+  return { name, files, lint, sha256: hashFiles(files), warnings, ignored };
 }

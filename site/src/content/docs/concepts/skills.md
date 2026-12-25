@@ -17,7 +17,7 @@ skills/db-migrations/
 
 ## Versions
 
-`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. Orcanaut hashes its content:
+`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. The CLI first [checks the skill locally](/reference/cli/#skill-lint), even for a preview. Orcanaut hashes its content:
 
 - **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
 - **The same content** is the same version; nothing is uploaded and the CLI says `unchanged`.

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "missing",
+    "kind": "skill",
+    "files": {
+      "readme.md": "demo"
+    },
+    "checked": 1,
+    "errors": [
+      "missing_skill_md"
+    ],
+    "warnings": []
+  },
+  {
+    "id": "duplicate",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: OK\nname: demo\n---\n"
+    },
+    "checked": 1,
+    "errors": [
+      "invalid_frontmatter"
+    ],
+    "warnings": []
+  },
+  {
+    "id": "types",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: Bad--name\ndescription: false\nmetadata: {x: 2}\ncompatibility: []\n---\n"
+    },
+    "checked": 1,
+    "errors": [
+      "invalid_name",
+      "invalid_description",
+      "invalid_metadata",
+      "invalid_compatibility"
+    ],
+    "warnings": []
+  },
+  {
+    "id": "boundary",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "﻿---\nname: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndescription: >-\n  Build a table\n  from CSV.\nclient: true\n---\n[index](#x) [web](https://example.com)\n`[sample](missing.md)`"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": []
+  },
+  {
+    "id": "warnings",
+    "kind": "skill",
+    "files": {
+      "SKILL.md": "---\nname: demo\ndescription: A skill.\n---\n[read](notes.md#x)\n```bash\npython scripts/run.py\n```\n"
+    },
+    "checked": 1,
+    "errors": [],
+    "warnings": [
+      "generic_description",
+      "missing_link",
+      "missing_script"
+    ]
+  },
+  {
+    "id": "custom",
+    "kind": "plugin",
+    "files": {
+      "plugin.json": "{\"name\":\"demo\",\"skills\":[\"./extra\"]}",
+      "skills/demo/SKILL.md": "---\nname: demo\ndescription: Convert lists to tables.\n---\n[guide](ref.md#start)",
+      "skills/demo/ref.md": "# Start",
+      "extra/second/SKILL.md": "---\nname: other\ndescription: \" \"\n---\n"
+    },
+    "checked": 2,
+    "errors": [
+      "invalid_description"
+    ],
+    "warnings": [
+      "folder_mismatch"
+    ]
+  }
+]

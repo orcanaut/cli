@@ -39,7 +39,16 @@ export interface ProjectSettings { version: number; createdAt?: string; createdB
  * not change), or missing; topUp: new or revised extracted rules, or missing with an earlier list. Older APIs do not send it.
  */
 export interface VersionRulesStatus { extracted?: true; status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
-export interface SkillVersion { skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
+export interface LintIssue {
+  severity: "error" | "warning";
+  code: string;
+  path: string;
+  line?: number;
+  message: string;
+}
+export interface SkillLint { checked: number; issues: LintIssue[] }
+
+export interface SkillVersion { lint?: SkillLint | null; skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
 /** A rule of a version, with how it relates to the base version's rules. */
 export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; change: "same" | "changed" | "new"; from?: string }
 /** GET …/versions/:version/rules */
@@ -64,7 +73,7 @@ export interface SkillContents {
   mcpServers: string[];
   other: string[];
 }
-export interface PushResult { status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+export interface PushResult { lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
 export interface PreviewResult {
@@ -83,7 +92,7 @@ export interface PreviewResult {
 }
 
 /** A preview: content pushed from a pull request that never takes a version number. */
-export interface Preview {
+export interface Preview { lint?: SkillLint | null;
   skill: string;
   label: string;
   sha256: string;
@@ -93,7 +102,7 @@ export interface Preview {
   lastUsedAt: string;
   deletesAfter: string;
 }
-export interface PreviewPushResult { status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
+export interface PreviewPushResult { lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
 /** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
 export interface SecretFinding { path: string; line: number | null; kind: string }
 

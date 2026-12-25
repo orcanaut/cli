@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPackFolder } from "./pack-check.js";
-import { uploadReader, collectFiles, hashFiles, parseFrontmatter, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
+import { uploadReader, collectFiles, hashFiles, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
 
@@ -20,9 +20,9 @@ function skillDir(files: Record<string, string>, name = "db-migrations") {
 }
 
 test("frontmatter: plain, quoted and folded values", () => {
-  assert.deepEqual(parseFrontmatter(SKILL), { name: "db-migrations", description: "Writes safe database migrations" });
-  assert.deepEqual(parseFrontmatter("---\nname: 'x'\ndescription: >\n  one\n  two\n---\n"), { name: "x", description: "one two" });
-  assert.equal(parseFrontmatter("# no frontmatter"), null);
+  const skill = readSkill(skillDir({ "SKILL.md": "---\nname: 'x'\ndescription: >\n  one\n  two\n---\n" }, "x"));
+  assert.equal(skill.name, "x");
+  assert.deepEqual(skill.lint, { checked: 1, issues: [] });
 });
 
 const filesOf = (o: Record<string, string>) => Object.entries(o).map(([path, x]) => ({ path, data: Buffer.from(x) }));
@@ -63,11 +63,11 @@ test("readSkill checks SKILL.md, the name and links", () => {
   assert.match(ok.sha256, /^[0-9a-f]{64}$/);
   assert.deepEqual(ok.warnings, []);
 
-  assert.throws(() => readSkill(skillDir({ "README.md": "x" })), /no SKILL\.md/);
-  assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: Bad_Name\ndescription: d\n---\n" })), /not allowed/);
-  assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: x\n---\n" })), /no description/);
+  assert.throws(() => readSkill(skillDir({ "README.md": "x" })), /missing_skill_md/);
+  assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: Bad_Name\ndescription: d\n---\n" })), /invalid_name/);
+  assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: x\n---\n" })), /invalid_description/);
   assert.equal(readSkill(skillDir({ "SKILL.md": SKILL }), "other-name").name, "other-name");
-  assert.match(readSkill(skillDir({ "SKILL.md": SKILL }, "folder")).warnings[0]!, /folder name/);
+  assert.match(readSkill(skillDir({ "SKILL.md": SKILL }, "folder")).lint.issues[0].code, /folder_mismatch/);
 
   const dir = skillDir({ "SKILL.md": SKILL });
   symlinkSync("SKILL.md", join(dir, "link.md"));
@@ -127,13 +127,13 @@ test("readPlugin refuses what is not a plugin, with a message that says what to 
   assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); to push a single skill, use --kind skill/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "[1]", "skills/a/SKILL.md": md("a") })), /not a JSON object/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "agents/a.md": "x" })), /no skills/);
-  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "skills/a/SKILL.md": "---\nname: a\n---\n" })), /skills\/a\/SKILL\.md frontmatter has no description/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "skills/a/SKILL.md": "---\nname: a\n---\n" })), /skills\/a\/SKILL\.md:1 .*invalid_description/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{}", "skills/a/SKILL.md": md("a") })), /has no name; add one or pass --name/);
-  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"Bad_Name\"}", "skills/a/SKILL.md": md("a") })), /Plugin name "Bad_Name" is not allowed/);
+  assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"Bad_Name\"}", "skills/a/SKILL.md": md("a") })), /Plugin name is not allowed/);
 });
 
 test("readSkill on a plugin folder points to --kind plugin", () => {
-  assert.throws(() => readSkill(skillDir(PLUGIN)), /no SKILL\.md at the top, but a plugin manifest \(\.claude-plugin\/plugin\.json\); to push a plugin, use --kind plugin/);
+  assert.throws(() => readSkill(skillDir(PLUGIN)), /plugin manifest .*use --kind plugin/);
 });
 
 test("leftOutHeader: at most 50 names and 4 KB; nothing left out, no header", () => {
