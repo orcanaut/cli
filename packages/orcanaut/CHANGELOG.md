@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.18.1
+
+### Patch Changes
+
+- 904e49b: Use the uploaded version's rule IDs and text in pack instructions, keep existing manifests untouched, and label fallback text from tasks in reports.
+
 ## 0.18.0
 
 ### Minor Changes
