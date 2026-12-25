@@ -93,3 +93,19 @@ test("syntax failures reveal no YAML snippets", () => {
   assert.throws(() => readSkill(dir), (e: unknown) =>
     e instanceof LintError && e.lint.issues[0].code === "invalid_frontmatter" && !e.message.includes("PRIVATE_MARKER"));
 });
+
+test("frontmatter limit is 1 MiB in UTF-8 before parsing and excludes the body", () => {
+  const prefix = "name: demo\ndescription: Check migrations\n# é";
+  const source = prefix + "x".repeat(1024 * 1024 - Buffer.byteLength(prefix) - 1);
+  const dir = (extra: string) => folder({ "SKILL.md": `---\n${source}${extra}\n---\nSome extra body text` });
+  assert.deepEqual(readSkill(dir("")).lint.issues, []);
+  assert.throws(() => readSkill(dir("x")), /invalid_frontmatter.*1 MiB/);
+});
+
+test("script commands in sentences distinguish existing and missing targets", () => {
+  const skill = readSkill(folder({
+    "SKILL.md": md("Run python3 scripts/ok.py.\nRun scripts/missing.sh"),
+    "scripts/ok.py": "",
+  }));
+  assert.deepEqual(skill.lint.issues.map(i => [i.code, i.line]), [["missing_script", 6]]);
+});

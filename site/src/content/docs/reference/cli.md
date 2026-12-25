@@ -224,7 +224,7 @@ or agents, uses no sandbox and costs no credits. It is separate from secret scan
 MCP checks, Rules followed and the eval gate.
 
 **Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
-two `---` lines. Remove duplicate keys and check these fields.
+two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
 
 - `name` must be a string of 1–64 lowercase letters (a–z) or digits, with single hyphens
   allowed between groups. For a 64-character name, pass a shorter Orcanaut name with

@@ -19,6 +19,10 @@ const generic = /^(?:a skill|this is a skill|test|test skill|example skill|does 
 const namePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function header(source: string, folder: string | undefined, error: Report, warn: Report) {
+  if (Buffer.byteLength(source) > 1024 * 1024) {
+    error("invalid_frontmatter", "Reduce the YAML frontmatter to at most 1 MiB.", 1);
+    return undefined;
+  }
   const counter = new LineCounter();
   const invalid = (line = 1) => {
     error("invalid_frontmatter", "Use a YAML mapping between --- lines and remove duplicate keys.", line);
@@ -130,12 +134,12 @@ export function lintSkills(files: Map<string, Buffer>, paths: string[], rootFold
     }
     const source = file.toString("utf8").replace(/^\uFEFF/, "");
     const opening = /^---[ \t]*\r?\n/.exec(source);
-    const closing = /\n---[ \t]*(?:\r?\n|$)/.exec(source);
+    const closing = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
     if (!opening || !closing) {
       error("invalid_frontmatter", "Start SKILL.md with YAML frontmatter between two --- lines.", 1);
     } else {
       const folder = path === "SKILL.md" ? rootFolder : posix.basename(posix.dirname(path));
-      const parsed = header(source.slice(opening[0].length, closing.index + 1), folder, error, warn);
+      const parsed = header(source.slice(opening[0].length, closing.index) + "\n", folder, error, warn);
       if (path === "SKILL.md") name = parsed;
     }
     references(source, opening && closing ? closing.index + closing[0].length : source.length, path, uploaded, warn);

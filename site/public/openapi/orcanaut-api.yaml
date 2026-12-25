@@ -1657,6 +1657,8 @@ paths:
                       - secrets
                       - registry
                     properties:
+                      lint:
+                        $ref: "#/components/schemas/SkillLint"
                       registry:
                         $ref: "#/components/schemas/AgentsGet"
                       status:
@@ -1674,6 +1676,8 @@ paths:
                     required:
                       - status
                     properties:
+                      lint:
+                        type: "null"
                       status:
                         const: upload
         "409":
@@ -3619,6 +3623,9 @@ components:
             details:
               type: object
               additionalProperties: true
+              properties:
+                lint:
+                  $ref: "#/components/schemas/SkillLint"
     Page:
       type: object
       required:
@@ -5489,6 +5496,49 @@ components:
           type: integer
         unknown:
           type: integer
+    SkillLint:
+      description: |
+        Static checks of uploaded SKILL.md files. Errors reject the entire upload with 422 validation_failed
+        and error.details.lint. Warnings allow the push. Missing or null means no stored result.
+        Errors include missing_skill_md, invalid_frontmatter, invalid_name, invalid_description,
+        invalid_metadata and invalid_compatibility. Warnings include folder_mismatch, too_many_lines,
+        generic_description, missing_link and missing_script.
+      type:
+        - object
+        - "null"
+      required:
+        - checked
+        - issues
+      properties:
+        checked:
+          type: integer
+          minimum: 0
+          description: Number of skills checked
+        issues:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required:
+              - severity
+              - code
+              - path
+              - message
+            properties:
+              severity:
+                enum:
+                  - error
+                  - warning
+              code:
+                type: string
+              path:
+                type: string
+                description: Path of SKILL.md relative to the upload
+              line:
+                type: integer
+                minimum: 1
+              message:
+                type: string
     SkillVersion:
       type: object
       description: Immutable and without state; the verdict belongs to an eval.
@@ -5498,6 +5548,8 @@ components:
         - sha256
         - createdAt
       properties:
+        lint:
+          $ref: "#/components/schemas/SkillLint"
         skill:
           type: string
         version:
@@ -5685,6 +5737,8 @@ components:
         - deletesAfter
         - latestEval
       properties:
+        lint:
+          $ref: "#/components/schemas/SkillLint"
         skill:
           type: string
         label:
@@ -5801,6 +5855,8 @@ components:
         - contents
         - secrets
       properties:
+        lint:
+          $ref: "#/components/schemas/SkillLint"
         status:
           enum:
             - created
@@ -6184,6 +6240,8 @@ components:
         - contents
         - secrets
       properties:
+        lint:
+          $ref: "#/components/schemas/SkillLint"
         status:
           enum:
             - created
