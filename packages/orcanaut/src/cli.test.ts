@@ -707,14 +707,25 @@ test("push: a skill in the Skill Registry says which version connected agents ge
     .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 3 } } })
     .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const run = (...more: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...more], { api, configDir: signedIn().with(api.url) });
-  assert.match((await run()).out, /In the Skill Registry: connected agents now get v3\.\n/);
+  assert.match((await run()).out, /In the Skill Registry: connected agents get v3\.\n/);
   assert.deepEqual(JSON.parse((await run("--json")).out).registry, { version: 3 });
+  const held = { enabled: true, policy: "latest_passing", publishedVersion: 2, latestVersion: 3, status: "held_back", reason: "Agents get v2, the latest version with a passing eval in this project." };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 2 }, registryStatus: held } });
+  const pushed = (await run()).out;
+  assert.ok(pushed.includes(held.reason));
+  assert.doesNotMatch(pushed, /get v3|push them with a change/);
+  for (const [status, reason] of [["waiting", "Waiting for a passing eval."], ["disabled", "The Skill Registry is off."]]) {
+    const registryStatus = { ...held, status, reason, enabled: status !== "disabled", publishedVersion: null };
+    api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(3, 2), registry: null, registryStatus } });
+    assert.ok((await run()).out.includes(`Skill Registry: ${reason}`));
+    assert.deepEqual(JSON.parse((await run("--json")).out).registryStatus, registryStatus);
+  }
   const unchanged = (n: number, registry: unknown) => api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(n, null), contents: null, secrets: [], registry } });
   unchanged(3, { version: 3 });
-  assert.match((await run()).out, /connected agents get v3, the latest version\.\n/);
-  // the files of an older version: people keep the latest
+  assert.match((await run()).out, /connected agents get v3\.\n/);
+  // An older response only tells us which version is served.
   unchanged(1, { version: 3 });
-  assert.match((await run()).out, /connected agents still get v3, the latest version\. To give them these files again, push them with a change\./);
+  assert.match((await run()).out, /connected agents get v3\./);
   unchanged(3, null);
   assert.doesNotMatch((await run()).out, /Skill Registry/);
 }));
