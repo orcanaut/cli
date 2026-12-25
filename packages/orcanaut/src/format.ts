@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, verdicts and the text form of a report.
-import type { Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
+import type { EstimateStep, Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
 
 /**
  * Text that is safe to write to a terminal: escape sequences (CSI, OSC such as the clipboard write
@@ -147,8 +147,9 @@ export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   const old = (e.packWarnings ?? []).map((w) => `Warning: ${w}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [`Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
+  if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
   out.push(...old);
   if (x.gateWarning) out.push(`Warning: ${x.gateWarning}`);
@@ -184,11 +185,30 @@ function reportSkillStartText(r: Json): string[] {
 const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.startsWith("skill-") ? `${id.slice(6)} alone` : id);
 
 /** A plugin's eval: its steps with their tasks, and the tasks per skill it runs. */
-function pluginStepsLines(e: Pick<Eval, "plugin">): string[] {
-  const p = e.plugin;
+function pluginStepsLines(e: Pick<Eval, "plugin" | "estimate">): string[] {
+  const p = e.plugin, priced = e.estimate?.steps;
+  if (priced?.length) return p && p.tasksPerSkill !== null && p.tasksPerSkill !== undefined ? [`At most ${plural(p.tasksPerSkill, "task")} per skill (the first ids alphabetically)`] : [];
   if (!p?.steps?.length) return [];
   const cap = p.tasksPerSkill === null ? "every task of each skill" : `at most ${p.tasksPerSkill} ${p.tasksPerSkill === 1 ? "task" : "tasks"} per skill (the first ids alphabetically)`;
   return [`Steps: ${p.steps.map((s) => `${stepName(s.id)} (${s.tasks} ${s.tasks === 1 ? "task" : "tasks"})`).join(", then ")}; ${cap}`];
+}
+
+/** Why a step of a plugin's eval runs, in the web's words. */
+function stepWhy(s: EstimateStep): string {
+  const files = (xs: string[] | undefined) => (xs ?? []).map((x) => hostile(x)).join(", ");
+  if (s.why === "whole") return `decides the result${s.changedFiles?.length ? `; tests ${files(s.changedFiles)}, which changed` : ""}`;
+  if (s.why === "shared") return s.sharedFiles?.length ? `uses ${files(s.sharedFiles)}, which changed` : "a shared file changed";
+  return s.why === "first" ? "no previous version" : s.why;
+}
+
+/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with the AI review they add up to the estimate. */
+function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
+  if (!x.steps?.length) return [];
+  const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
+  if (x.reviewUsd) rows.push(["AI review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
+  if (x.packUsd > 0) rows.push(["task pack", "", usd(x.packUsd), "made first"]);
+  const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
+  return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
 }
 
 /** A verdict word as it is shown: `pass` is PASS, `no_gate` is NO GATE. */
@@ -217,21 +237,56 @@ function warnings(value: unknown): string[] {
   return out;
 }
 
-/** The lines `eval --wait` prints for a finished eval. */
-export function evalResult(e: Eval): string[] {
+/**
+ * What a plugin's eval says about each skill, as the web's eval page: the result, its own step's verdict and success
+ * rate, and the success rate in the whole plugin. What got worse comes first, then what changed. Empty for a report
+ * whose skills have no result (a skill's eval, an older API, or nothing to trust).
+ */
+function skillResultLines(report: unknown, evalId: string): string[] {
+  const p = obj(obj(report)?.plugin);
+  const skills = (Array.isArray(p?.skills) ? p.skills : []).map((x) => obj(x) ?? {});
+  if (!skills.some((s) => typeof obj(s.result)?.word === "string")) return [];
+  const weight = (s: Json) => (obj(s.result)?.tone === "bad" ? 2 : 0) + Number(!!s.changed);
+  skills.sort((a, b) => weight(b) - weight(a));
+  const rate = (s: Scores | undefined, delta: unknown) => {
+    const m = s?.success;
+    if (m && typeof m.new === "number") return typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new);
+    const d = obj(delta)?.value;
+    return typeof d === "number" ? signedPts(d) : "-";
+  };
+  const rows = skills.map((s) => {
+    const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used);
+    const tasks = scoresOf(s.wholeScores)?.tasks ?? whole?.tasks;
+    return [hostile(s.skill), hostile(obj(s.result)?.word) || "-",
+      alone ? `${verdictText(String(alone.verdict))}  ${rate(scoresOf(s.ownScores), alone.successDelta)}` : "-",
+      tasks === 0 ? "no tasks" : rate(scoresOf(s.wholeScores), whole?.successDelta),
+      used && Number(used.ownTotal) > 0 ? `${String(used.ownTasks)} of ${plural(Number(used.ownTotal), "task")}` : "-"];
+  });
+  return ["Success rate of each skill:", ...table(["SKILL", "RESULT", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`),
+    `One skill: orcanaut report --eval ${evalId} --skill ${rows[0]![0]}`];
+}
+
+/** The lines `eval --wait` prints for a finished eval; a plugin's with its report have a table of its skills. */
+export function evalResult(e: Eval, report?: unknown): string[] {
   const out: string[] = [];
   if (e.status === "cancelled") e = { ...e, summary: null };
   out.push(...warnings(e.summary?.reliability));
   const sec = obj(obj(e.summary)?.security);
   if (typeof sec?.open === "number" && sec.open > 0) out.push(`Security: ${plural(sec.open, "new serious finding")}${e.webUrl ? `: ${e.webUrl}/security` : ""}`);
   else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
-  const headline = obj(obj(e.summary)?.conclusion)?.headline;
+  // a plugin's result is about its skills; the whole plugin's own conclusion is in the report
+  const perSkill = obj(obj(e.summary)?.skills)?.headline;
+  const headline = typeof perSkill === "string" ? hostile(perSkill, 500) : obj(obj(e.summary)?.conclusion)?.headline;
   if (typeof headline === "string") out.push(`Result: ${headline}`);
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
     const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
-    if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
+    const skills = skillResultLines(report, e.id);
+    if (skills.length) out.push(...skills);
+    else if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
+    const words = e.summary?.skills?.results;
+    if (!skills.length && Array.isArray(words) && words.length) out.push(`Skills: ${words.map((x) => `${hostile(x.skill)} ${hostile(x.word)}`).join(", ")}`);
     out.push(...skillStartLines(e));
     if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
@@ -513,9 +568,14 @@ function testSuccessText(r: Json, shown: (label: string) => string): string[] {
   return out;
 }
 
-export function reportText(report: unknown, at: { version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
+export function reportText(report: unknown, at: { evalId?: string; version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
-  const out: string[] = [...warnings(r.reliability), ...securityText(r, at), ...conclusionText(r)];
+  // a plugin's report starts with its skills; the whole plugin's own conclusion follows
+  const skills = obj(obj(r.plugin)?.conclusion), table = skills ? skillResultLines(r, at.evalId ?? "<id>") : [];
+  const lead = typeof skills?.headline === "string" ? [`Result: ${hostile(skills.headline, 500)}`, ...(skills.detail ? [`  ${hostile(skills.detail, 1000)}`] : []), ...table] : [];
+  const conclusion = conclusionText(r);
+  if (lead.length && conclusion.length) conclusion[0] = conclusion[0]!.replace(/^Result: /, "Whole plugin: ");
+  const out: string[] = [...warnings(r.reliability), ...securityText(r, at), ...lead, ...conclusion];
   const versions = obj(r.versions);
   const shown = shownOf(r, at.names);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
@@ -665,6 +725,10 @@ const usedText = (u: Record<string, unknown> | undefined) => (u ? `used on ${Str
 function pluginSkillsText(p: Record<string, unknown>): string[] {
   const skills = (Array.isArray(p.skills) ? p.skills : []).map((x) => obj(x) ?? {}).sort((a, b) => Number(!!b.changed) - Number(!!a.changed));
   if (!skills.length) return [];
+  // with a result per skill the table on top has their rates; the numbers of one skill are on its own page
+  const across = scoresOf(p.across);
+  const acrossLines = across ? ["  across skills", `    in the whole plugin: ${wholeResult(across, across.success.change ?? undefined)} · ${across.tasks} tasks · ${scoreLines(across, false).join(" · ")}`] : [];
+  if (p.conclusion) return acrossLines;
   // An eval from before per-skill scores: the one-line form it always had, in its own order.
   if (!skills.some((sk) => sk.ownScores || sk.wholeScores))
     return (p.skills as unknown[]).map((x) => obj(x) ?? {}).map((sk) => {
@@ -679,8 +743,7 @@ function pluginSkillsText(p: Record<string, unknown>): string[] {
     if (alone && own) out.push(`    own step: ${verdictText(String(alone.verdict))} · ${own.tasks} tasks · ${scoreLines(own, false).join(" · ")}`);
     if (whole) out.push(`    in the whole plugin: ${wholeResult(whole, whole.success.change ?? undefined)} · ${whole.tasks} task${whole.tasks === 1 ? "" : "s"} · ${scoreLines(whole, false).join(" · ")}${used ? ` · ${usedText(used)}` : ""}`);
   }
-  const across = scoresOf(p.across);
-  if (across) out.push("  across skills", `    in the whole plugin: ${wholeResult(across, across.success.change ?? undefined)} · ${across.tasks} tasks · ${scoreLines(across, false).join(" · ")}`);
+  out.push(...acrossLines);
   return out;
 }
 

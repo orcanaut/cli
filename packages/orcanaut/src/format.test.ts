@@ -458,3 +458,46 @@ test("plugin task rows keep sorted IDs, first matching counts and a dash for a m
     "    z: v1 1/2, preview -",
   ]);
 });
+
+test("a plugin's estimate: each step with its price and why, the AI review and the skills without tasks; an older API keeps the steps line", () => {
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
+    plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
+    estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, packUsd: 0, reviewUsd: 0.4, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
+      { id: "skill-fix", skill: "fix", tasks: 4, runs: 24, usd: 2.88, why: "changed" },
+      { id: "skill-api", skill: "api", tasks: 4, runs: 24, usd: 2.16, why: "shared", sharedFiles: ["shared/style.md"] },
+      { id: "whole", tasks: 12, runs: 72, usd: 7.56, why: "whole", changedFiles: ["hooks/hooks.json"] }] } } as unknown as Eval;
+  const text = estimateLines(e);
+  assert.deepEqual(text.slice(0, 4), [
+    "  fix alone      4 tasks  $2.88  changed",
+    "  api alone      4 tasks  $2.16  uses shared/style.md, which changed",
+    "  whole plugin  12 tasks  $7.56  decides the result; tests hooks/hooks.json, which changed",
+    "  AI review               $0.40  compares the work of the two versions"]);
+  assert.match(text[4]!, /^Estimate: \$13\.00 for 90 runs/);
+  assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
+  assert.ok(!text.some((l) => l.startsWith("Steps:")));
+});
+
+test("a plugin's result per skill: worse first, the table and the skills' conclusion lead the report; the whole plugin's conclusion follows", () => {
+  const m = (previous: number, next: number) => ({ tasks: 4, runs: { previous: 12, new: 12 }, success: { previous, new: next, change: null }, timePerRun: { previous: null, new: null, change: null } });
+  const report = { conclusion: { headline: "v2 is worse" }, plugin: { name: "kit", steps: [], conclusion: { headline: "1 of 3 skills got worse.", detail: "api is worse in the whole plugin.", tone: "bad" }, skills: [
+    { skill: "notes", changed: false, result: { word: "Not tested", tone: "none" }, inWhole: { tasks: 0, successDelta: null } },
+    { skill: "fix", changed: true, result: { word: "Works", tone: "good" }, alone: { verdict: "no_gate" }, ownScores: m(0.5, 0.75), wholeScores: m(0.5, 0.8), inWhole: { tasks: 4 }, used: { ownTasks: 4, ownTotal: 4, otherTasks: 0 } },
+    { skill: "api", changed: false, result: { word: "Worse in the plugin", tone: "bad" }, wholeScores: m(0.83, 0.39), inWhole: { tasks: 4 }, used: { ownTasks: 2, ownTotal: 4, otherTasks: 0 } }] } };
+  const text = reportText(report, { evalId: "e1" });
+  assert.deepEqual(text.slice(0, 9), [
+    "Result: 1 of 3 skills got worse.", "  api is worse in the whole plugin.", "Success rate of each skill:",
+    "  SKILL  RESULT               ALONE               IN THE PLUGIN  USED ON",
+    "  api    Worse in the plugin  -                   83% → 39%      2 of 4 tasks",
+    "  fix    Works                NO GATE  50% → 75%  50% → 80%      4 of 4 tasks",
+    "  notes  Not tested           -                   no tasks       -",
+    "One skill: orcanaut report --eval e1 --skill api", "Whole plugin: v2 is worse"]);
+  assert.ok(!text.some((l) => l.includes("Skills (previous → new")), "the skills are not listed twice");
+
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", estimateUsd: null,
+    verdict: { verdict: "fail", reasons: [] }, summary: { conclusion: { headline: "v2 is worse" }, steps: [{ id: "whole", verdict: "fail" }], skills: { headline: "1 of 3 skills got worse.", results: [{ skill: "api", kind: "worse-in-plugin", word: "Worse in the plugin" }] } } } as unknown as Eval;
+  const withTable = evalResult(e, report);
+  assert.equal(withTable[0], "Result: 1 of 3 skills got worse.");
+  assert.ok(withTable.includes("One skill: orcanaut report --eval e1 --skill api") && !withTable.some((l) => l.startsWith("Steps:")));
+  const without = evalResult(e);
+  assert.ok(without.includes("Skills: api Worse in the plugin") && without.includes("Steps: the whole plugin FAIL"), "status, or a report that could not be read");
+});

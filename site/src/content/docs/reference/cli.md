@@ -184,7 +184,8 @@ is a skill or a plugin (without it, push stops before any request). A skill (`--
 `.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
 `name` and `description`. The plugin name comes from the manifest. Orcanaut checks the folder against the kind again
 before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
-Orcanaut found (skills, agents, commands, hooks, MCP servers, other parts). A name keeps its kind: a
+Orcanaut found: its skills, agents, commands, hooks, MCP servers, other parts and the files its skills share, what changed since
+the version it is compared with, and the skills no task tests yet. A name keeps its kind: a
 skill cannot get a plugin version. Content that is already a
 version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 20,000 files, 50 MiB
 unpacked and 10 MiB compressed. The same upload limits apply to task packs.
@@ -579,15 +580,36 @@ Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of th
 plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
 tasks come from the plugin's pack, one part per skill (pushed, or generated with `pack generate`). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
-`--limit` lowers that number per skill. The estimate lists the steps, and an eval whose estimate
+`--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
+start, `--dry-run` lists every step with its tasks, its part of the price and why it runs, and the
+skills without tasks. An eval whose estimate
 does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
 how many tasks per skill would fit. The whole plugin decides the verdict; a skill that fails alone
 holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks, and
-the reasons name the skill. With `--wait` the result lists each step's verdict.
+the reasons name the skill.
 
 ```text
-Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)
-Steps: beta alone FAIL, the whole plugin PASS
+  checkout-fix alone   8 tasks  $2.88  changed
+  api-review alone     6 tasks  $2.16  uses shared/style.md, which changed
+  whole plugin        21 tasks  $7.56  decides the result
+Estimate: $12.60 for 210 runs (35 tasks x 3 runs x 2 versions) at about $0.06 a run (from earlier runs of this skill on this project); budget $20.00
+Not tested: release-notes (no tasks)
+```
+
+With `--wait` the result says what happened to each skill, the worse ones first: its result, its
+success rate alone and in the whole plugin (previous → new), and on how many of its tasks the agent used it.
+See [Plugins](/concepts/evals/#plugins) for what each result means.
+
+```text
+Result: 2 of 4 skills got worse.
+Verdict: FAIL (review-kit v6 → v7 on shop)
+Success rate of each skill:
+  SKILL          RESULT               ALONE            IN THE PLUGIN  USED ON
+  checkout-fix   Got worse            FAIL  88% → 46%  88% → 50%      8 of 8 tasks
+  api-review     Worse in the plugin  PASS  83% → 89%  83% → 39%      2 of 6 tasks
+  help-text      Works                -                80% → 80%      5 of 5 tasks
+  release-notes  Not tested           -                no tasks       -
+One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
 If the LLM budget runs out while the agents run, the eval **pauses**: the valid runs are kept,
@@ -697,25 +719,21 @@ Security: 1 serious finding is new in v3
 These texts come from the skill's files, so they are printed as one plain line each, without control characters. With
 `--json` they are data from the skill too: do not run them or put them into a shell command.
 
-A plugin's report adds each step's verdict and its skills, the changed ones first. A changed
-skill has two lines, never added together: its own step (the agent told to use it, on its own
-tasks) and the whole plugin on its tasks (the agent chose), each with success rate, rules
-followed, time and cost per run (previous → new, the change) and the result. The whole-plugin
-line also says on how many of its own tasks the skill was used. Below 2 tasks the result reads
-`not enough tasks`; below 5 tasks cost, time, steps and tokens never read proven, higher or lower.
-The rules are grouped by skill. Per version it then shows what the plugin did in the runs: in how
-many it loaded, its MCP servers (started, or not run with the reason), its hooks that ran
-(SessionStart, UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude
-Code version.
+A plugin's report starts with the result of each skill, the same table as `eval --wait`. The result
+of the whole plugin follows, then each step's verdict and the tasks across skills. The rules are
+grouped by skill. Per version it then shows what the plugin did in the runs: in how many it loaded,
+its MCP servers (started, or not run with the reason), its hooks that ran (SessionStart,
+UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude Code version.
 
 ```text
-  Skills (previous → new, the change; each skill's own page: orcanaut report --eval <id> --skill <name>)
-  kit:beta (changed)
-    own step: INCONCLUSIVE · 4 tasks · success rate 75% → 50% (−25 points) · time per run 1m 00s → 1m 06s (+10%)
-    in the whole plugin: no change seen · 4 tasks · success rate 60% → 60% (0 points) · used on 3 of 4 own tasks
-  In the runs:
-    kit.v2: loaded in 6 of 6 runs
-      MCP plugin:kit:sec: not run in 6 runs: its runtime uvx is not in the sandbox
+Result: 1 of 2 skills got worse.
+  beta is worse on its own.
+Success rate of each skill:
+  SKILL  RESULT     ALONE            IN THE PLUGIN  USED ON
+  beta   Got worse  FAIL  75% → 25%  60% → 20%      3 of 4 tasks
+  alpha  Works      -                80% → 80%      4 of 4 tasks
+One skill: orcanaut report --eval <id> --skill beta
+Whole plugin: v2 is worse
 ```
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then

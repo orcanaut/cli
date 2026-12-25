@@ -226,7 +226,10 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
   if (json) ctx.json(final);
   else {
     await provenance(ctx, org, final);
-    for (const line of evalResult(final)) ctx.out(line);
+    // a plugin's result per skill is in the report; without it the result is still complete
+    const report = final.status === "done" && final.summary?.skills
+      ? await ctx.api().request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(final.id)}/report`).catch(() => undefined) : undefined;
+    for (const line of evalResult(final, report)) ctx.out(line);
   }
   return evalExitCode(final);
 }
@@ -309,7 +312,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   await provenance(ctx, org, e);
   const box = sandboxOf(e, r);
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
-  for (const l of reportText(r, { version: candidateName(e.candidate), webUrl: e.webUrl, names: versionNames(e) })) ctx.out(l);
+  for (const l of reportText(r, { evalId: e.id, version: candidateName(e.candidate), webUrl: e.webUrl, names: versionNames(e) })) ctx.out(l);
   if (e.webUrl) ctx.out(`\nFull report: ${e.webUrl}`);
 }
 

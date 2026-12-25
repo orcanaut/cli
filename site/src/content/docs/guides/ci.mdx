@@ -78,6 +78,39 @@ Without the `push` job, push the version yourself after the merge (`orcanaut pus
 
 A plain `push` in a `pull_request` job warns: it would make a version from an unmerged change.
 
+## Plugins
+
+The workflow is the same for a plugin. Push it with `--kind plugin` and watch the plugin's whole folder,
+because a shared file or a hook can change how its skills work:
+
+```yaml
+on:
+  pull_request:
+    paths: ["plugins/review-kit/**"]
+```
+
+```sh
+label=$(npx @orcanaut/cli push ./plugins/review-kit --kind plugin --project shop --preview --json | jq -er '.preview.label')
+npx @orcanaut/cli eval review-kit --version "$label" --wait
+```
+
+One verdict covers the whole plugin and decides the exit code. The job's log also shows the result
+of each skill, so you see which one got worse:
+
+```text
+Result: 1 of 3 skills got worse.
+Verdict: FAIL (review-kit v6 → preview-pr12-3f9a1c2 on shop)
+Success rate of each skill:
+  SKILL         RESULT               ALONE            IN THE PLUGIN  USED ON
+  api-review    Worse in the plugin  PASS  83% → 89%  83% → 39%      2 of 6 tasks
+  checkout-fix  Works                PASS  88% → 92%  88% → 92%      8 of 8 tasks
+  help-text     Works                -                80% → 80%      5 of 5 tasks
+One skill: orcanaut report --eval <id> --skill api-review
+```
+
+A skill without tasks shows `Not tested`. [Add tasks](/concepts/task-packs/) for it before you rely on the check. To see
+the price first, run `orcanaut eval review-kit --version <label> --dry-run`.
+
 ## Exit codes
 
 | Code | Verdict or problem | The job |

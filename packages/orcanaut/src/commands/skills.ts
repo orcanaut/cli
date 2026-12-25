@@ -9,13 +9,13 @@ import { table } from "../format.js";
 import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
-import type { SkillLint, PreviewPushResult, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
 
 
 /** The parts the API found in a plugin, one per line. */
-function contentsLines(c: SkillContents): string[] {
+function contentsLines(c: SkillContents, shared: PluginInfo["sharedFiles"] = []): string[] {
   const names = (xs: string[]) => xs.join(", ");
   const lines = [`Plugin manifest: ${c.manifest ?? "-"}`, `Skills (${c.skills.length}): ${names(c.skills.map((k) => k.name ?? k.path))}`];
   if (c.agents.length) lines.push(`Agents (${c.agents.length}): ${names(c.agents)}`);
@@ -23,7 +23,22 @@ function contentsLines(c: SkillContents): string[] {
   if (c.hooks.length) lines.push(`Hooks: ${names(c.hooks)}`);
   if (c.mcpServers.length) lines.push(`MCP servers (${c.mcpServers.length}): ${names(c.mcpServers)}`);
   if (c.other.length) lines.push(`Other parts: ${names(c.other)}`);
+  if (shared.length) lines.push(`Shared files (${shared.length}): ${names(shared.map((f) => f.path))}`);
   return lines;
+}
+
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** What changed in a plugin against the version it is compared with, and its skills no task tests. */
+function changesLines(p: PluginInfo, label: string): string[] {
+  const c = p.changes, rows: [string, string][] = [];
+  for (const s of c?.skills ?? []) if (s.change) rows.push([s.name, s.change === "added" ? "new" : s.change]);
+  for (const name of c?.removedSkills ?? []) rows.push([name, "removed"]);
+  for (const f of c?.sharedFiles ?? []) rows.push([f.path, `${f.change}, used by ${listed(f.skills)}`]);
+  for (const f of c?.pluginFiles ?? []) rows.push([f.path, f.change]);
+  const width = Math.max(0, ...rows.map(([name]) => name.length));
+  return [...(rows.length ? [`Changed in ${label}${p.from ? ` since v${p.from}` : ""}:`, ...rows.map(([name, what]) => `  ${name.padEnd(width)}  ${what}`)] : []),
+    ...(p.noTasks.length ? [`No tasks: ${p.noTasks.join(", ")}`] : [])];
 }
 
 /** Likely secrets the API found: where and what kind; the value is never sent back. */
@@ -146,8 +161,11 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
-    if (result.contents) for (const l of contentsLines(result.contents)) ctx.out(l);
-    ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
+    if (result.contents) for (const l of contentsLines(result.contents, result.plugin?.sharedFiles)) ctx.out(l);
+    if (result.plugin) for (const l of changesLines(result.plugin, `v${v.version}`)) ctx.out(l);
+    // every skill has tasks: what an eval would run and cost is the next question
+    if (result.plugin && !result.plugin.noTasks.length) ctx.out(`Next: orcanaut eval ${s.name} --dry-run`);
+    else ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
   }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
@@ -190,6 +208,7 @@ async function pushPreview(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: Uplo
   const p = result.preview;
   const where = [p.pullRequest ? `pull request #${p.pullRequest}` : "", p.commit ? `commit ${p.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ");
   ctx.out(`${result.status === "created" ? "new preview" : "unchanged preview"}: ${kind === "plugin" ? "plugin " : ""}${s.name} ${p.label}${where ? ` (${where})` : ""}`);
+  if (result.plugin) for (const l of changesLines(result.plugin, p.label)) ctx.out(l);
   ctx.out(`Not a version: it is kept until ${p.deletesAfter.slice(0, 10)} (30 days after its last push or eval).`);
   ctx.out(`Next: orcanaut eval ${s.name} --version ${p.label} (compared with the latest version when the eval starts)`);
 }
