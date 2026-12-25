@@ -258,6 +258,12 @@ test("a rate beside its change: the means the change is the difference of, so ne
   // the text: overall from the paired means (+50 % − 83 % = −33 points shown as the change)
   const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
   assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
+  // R3 is checked by R1 on t1 only. Ignore unrelated R3 counts on t1 and R1 counts on t2.
+  const mapped = ruleTestsText({ ...r, ruleTests: { ...r.ruleTests, rows: [
+    { ...r.ruleTests.rows[1], testRuleId: "R1", difference: r.ruleTests.difference },
+  ] } });
+  assert.match(mapped[2]!, /followed: v1 33%, v2 100%/);
+  assert.match(mapped[4]!, /1 task · v1 33% .*v2 100%/);
   assert.equal(pairedSides(r, null, share), null);
 });
 

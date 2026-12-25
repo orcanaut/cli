@@ -313,12 +313,24 @@ export function pairedSides(r: Record<string, unknown>, est: unknown, of: (t: Ta
   const mean = (xs: number[]) => xs.reduce((x, y) => x + y, 0) / xs.length;
   return { cand: mean(pairs.map(([a]) => a)), prev: mean(pairs.map(([, b]) => b)) };
 }
-/** A task's share of its checks of some rule ids (a rule table row: its id and the id it changed from). */
-const rulesShare = (ids: Set<string>, tasks?: Set<string>) => (t: TaskCounts) => {
-  if (tasks && !tasks.has(t.taskId)) return null;
-  const x = Object.entries(t.rules ?? {}).filter(([id]) => ids.has(id)).reduce((a, [, v]) => ({ n: a.n + v.n, c: a.c + v.c }), { n: 0, c: 0 });
-  return x.n ? x.c / x.n : null;
-};
+/** Older reports without paired means need the test ids actually linked to each task. */
+function rulesShare(rows: Json[]) {
+  const byTask = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const ids = typeof row.testRuleId === "string" ? [row.testRuleId] : [String(row.id), ...(typeof row.from === "string" ? [row.from] : [])];
+    for (const task of Array.isArray(row.tasks) ? row.tasks : []) {
+      const keys = byTask.get(String(task)) ?? new Set<string>();
+      for (const id of ids) keys.add(id);
+      byTask.set(String(task), keys);
+    }
+  }
+  return (t: TaskCounts) => {
+    const keys = byTask.get(t.taskId);
+    if (!keys) return null;
+    const x = Object.entries(t.rules ?? {}).filter(([id]) => keys.has(id)).reduce((a, [, v]) => ({ n: a.n + v.n, c: a.c + v.c }), { n: 0, c: 0 });
+    return x.n ? x.c / x.n : null;
+  };
+}
 
 function reportLabels(r: Json): string[] {
   const versions = obj(r.versions);
@@ -337,7 +349,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const out = ["", title ?? "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
-  const all = pairedSides(r, diff, rulesShare(new Set(rows.filter((x) => x.change !== "removed").flatMap((x) => [String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]))));
+  const all = pairedSides(r, diff, rulesShare(rows.filter((x) => x.change !== "removed")));
   if (overall) out.push(`  followed: ${labels.map((l) => { const o = obj(overall?.[l]); return `${shown(l)} ${typeof o?.checks === "number" && o.checks > 0 ? `${Math.round(Number(side(all, l) ?? o.rate) * 100)}%` : "n/a"}`; }).join(", ")}${diff && typeof diff.value === "number" ? `; change ${points(diff)}` : ""}`);
   // a plugin's rules by skill (rule ids belong to their skill)
   const grouped = !!r.plugin && rows.some((x) => typeof x.skill === "string");
@@ -353,7 +365,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     out.push(`  ${String(x.id)}${!taskText && typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[change] ?? ""} ${text}`);
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
-    const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
+    const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
     out.push(`      ${[...parts, heldBack(x) ? `not proven${heldBack(x)}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });

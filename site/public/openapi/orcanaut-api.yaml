@@ -1964,7 +1964,7 @@ paths:
         - skills
       summary: A version's rules with their identity across versions (orcanaut pack instructions)
       description: |
-        The rule list stored from a pack's pack.yaml on `orcanaut pack push`, or inherited from the parent when the rule
+        Rules extracted at upload, supplied by a pack, or inherited from the parent when the rule
         files did not change: each rule same as the base version's rule with its id, changed from one (a new id), or new;
         and the base's rules this version no longer has. `rules` and `removed` are null when the version has no list.
       responses:
@@ -5544,9 +5544,9 @@ components:
     VersionRulesStatus:
       type: object
       description: |
-        Whether the version has a rule list, with each rule's identity across versions. `stored`: from a pack's
+        Whether the version has a rule list, with each rule's identity across versions. `stored`: extracted at upload or from a pack's
         pack.yaml (`orcanaut pack push`); `inherited`: the parent's list, because the version's rule files (every
-        SKILL.md and each file a SKILL.md names) are byte for byte the parent's; `missing`: no list (also every version
+        SKILL.md and each file a SKILL.md names) match the parent's bytes and the same plugin skills are active; `missing`: no list (also every version
         uploaded before 23 Dec 2026). Missing never means "no rules changed".
       required:
         - status
@@ -5563,9 +5563,12 @@ components:
             - integer
             - "null"
           description: "The version the list is mapped onto: the nearest earlier version with a list; null when none"
+        extracted:
+          const: true
+          description: Local extraction from uploaded instructions, also when inherited. A supplied rule list can replace it.
         topUp:
           type: boolean
-          description: "Missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut pack instructions)"
+          description: "New or revised extracted rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut pack instructions)"
     VersionRule:
       type: object
       required:
@@ -5574,7 +5577,7 @@ components:
       properties:
         id:
           type: string
-          description: ", …: unique in the skill (in a plugin, per skill); never given to another rule later"
+          description: Stable identifier within a skill. Each plugin skill has its own identifiers. A changed rule receives a new identifier and references its predecessor in from.
         skill:
           type: string
           description: "A plugin's rule: the skill of the plugin it is from"
@@ -7267,7 +7270,7 @@ components:
               description: "Explicit: of those, the runs that did not load it"
         ruleTests:
           type: object
-          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the hidden tests of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. Absent in reports from before it was written and without a rule list or rule links"
+          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the hidden tests of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. A task may supply fallback text when no link is known. Absent in older reports"
           required:
             - rows
             - overall
@@ -7318,7 +7321,7 @@ components:
               description: The change of the overall share (candidate minus baseline, shares), paired by task, with its 95% interval
             noLinks:
               type: string
-              description: "The tasks of the eval name no rules: why there is no table (rows is empty)"
+              description: "The tasks of the eval name no rules: why checks are unavailable"
             rows:
               type: array
               items:
@@ -7337,12 +7340,22 @@ components:
                     description: "A plugin: the skill of the plugin the rule is from"
                   text:
                     type: string
+                  textFrom:
+                    type: integer
+                    description: Earlier version supplying the text when the current rule is unknown
+                  textSource:
+                    const: task
+                    description: Fallback from a task, with no claim about change between versions
+                  testRuleId:
+                    type: string
+                    description: Original test identifier when different from the matched rule id
                   change:
                     enum:
                       - same
                       - changed
                       - new
                       - removed
+                      - unknown
                     description: "Against the previous version's list; removed: only in the previous version"
                   from:
                     type: string
