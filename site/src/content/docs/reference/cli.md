@@ -89,7 +89,7 @@ it; without any of them, project commands use the project of this folder's `git 
 ### `orcanaut project settings get [key]`
 
 The project's settings: its eval budget (`evalBudget`) and every key of its settings document as
-a dotted key with its value, numbers with their unit from the schema (`$5`, `8 GB`, `20 %`, `5 points`), with the settings version and the settings' JSON Schema on stderr. With a
+a dotted key with its value, numbers with their unit from the schema (`$5`, `8 GB`, `20%`, `5 points`), with the settings version and the settings' JSON Schema on stderr. With a
 key, only that value (text as is, anything else as JSON); exit 3 when it is not set.
 
 | Option | Meaning |

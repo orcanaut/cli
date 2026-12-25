@@ -73,7 +73,7 @@ the word from the table below is in the **Result** line of `orcanaut report`.
 | **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, stronger proof needed, a wide interval, or the skill was not used |
 
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
-The [gate](/concepts/gate/) can check Rules followed, Task works, Success (including rule tests),
+The [gate](/concepts/gate/) can check Rules followed, Task works, success rate (including rule tests),
 time, cost and individual required rules. An eval can be better and still not pass your gate.
 
 An older report gets its result when it is opened. When its test results are no longer
@@ -130,5 +130,5 @@ that interval leaves out 0 ([stricter](#when-a-change-is-proven) for numbers rea
 
 ## History
 
-The **Evals** page lists every eval with its gate badge (column **GATE**: SUCCESS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Home** shows evals, verdicts and spend
+The **Evals** page lists every eval with its gate badge (column **GATE**: PASS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Home** shows evals, verdicts and spend
 over time. How long reports are kept depends on the [plan](/plans/).

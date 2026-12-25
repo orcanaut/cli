@@ -34,6 +34,9 @@ for (const file of files) {
   for (const r of HYPE) if (r.test(text)) problems.push(`${where}: hype word ${r}`);
   for (const m of text.matchAll(/measure before you merge(.?)/gi)) if (m[1] !== '.') problems.push(`${where}: the slogan needs its full stop`);
   for (const m of text.matchAll(/\bOrcanaut (cloud|Cli|cli)\b/g)) problems.push(`${where}: "${m[0]}" → Orcanaut Cloud / Orcanaut CLI`);
+  // owner, 25 December 2026: a gate's result is Pass, as in the CLI and the app; percent has no space (code included)
+  if (/\*\*Success\*\*|\bSUCCESS\b/.test(text)) problems.push(`${where}: a gate's result is Pass, not Success`);
+  if (!file.endsWith('changelog.md') && /\d[ \u00a0\u202f]%/.test(readFileSync(file, 'utf8'))) problems.push(`${where}: "20 %" → "20%"`);
 }
 // SSO and your own model API key are Enterprise only, set up on request (owner, 19 December 2026):
 // on the plans page every row that names them says No for Developer and Team (Individual removed 20 December 2026).

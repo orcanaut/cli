@@ -32,7 +32,7 @@ JSON Schema aware editors), and check a file before saving it with
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
 (`packs.budget: 3` is $3), sandbox memory in GB (`environment.resources.memory: 8`), and every gate and analysis
 rate in percent: `gate.success.maxDrop: 5` lets the success rate drop by at most 5 percentage points,
-`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20 %. No setting is a share (0 to 1): the
+`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
 calibration band (`packs.calibration.min: 20`) and the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`,
 adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
 
@@ -54,7 +54,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `agent.model` | string |  | The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model. |
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
-| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 20}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20 %); over thresholds.gate and the organization's. |
+| `gate` | object |  | The gate's rules in percent, e.g. {"success": {"maxDrop": 20}, "costPerRun": {"maxIncrease": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's. |
 | `gate.rulesFollowed` | object |  | Current rules checked by tests, separate from the AI review. |
 | `gate.rulesFollowed.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in current rules followed, in points (0 to 100, e.g. 20). |
 | `gate.taskWorks` | object |  | Task tests alone, excluding rule tests. |
@@ -68,7 +68,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `gate.success` | object |  | How far the success rate may drop against the previous version. |
-| `gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
+| `gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
 | `gate.passHatK` | object |  | How far the share of tasks solved in every run may drop. |
 | `gate.passHatK.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 10. |
 | `gate.tokens` | object |  | Allowed increase in tokens per verified task. |
@@ -94,7 +94,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.gate.floor` | object |  | The least success rate the new version must reach, whatever the old one did. |
 | `thresholds.gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `thresholds.gate.success` | object |  | How far the success rate may drop against the previous version. |
-| `thresholds.gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80 % to 75 %. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
+| `thresholds.gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
 | `thresholds.gate.passHatK` | object |  | How far the share of tasks solved in every run may drop. |
 | `thresholds.gate.passHatK.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 10. |
 | `thresholds.gate.tokens` | object |  | Allowed increase in tokens per verified task. |
@@ -151,7 +151,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `review.pairwise` | boolean |  | The blind comparison of the two versions' changes (default true). |
 | `review.conformance` | boolean |  | Also checks the changes against the skill's rules (default false). |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
-| `review.budget` | number (≥ 0) | USD | The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20 % of the eval's budget; 0 turns it off. |
+| `review.budget` | number (≥ 0) | USD | The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20% of the eval's budget; 0 turns it off. |
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `review.gate` | object |  | Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check. |

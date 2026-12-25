@@ -5,7 +5,7 @@ description: Set limits on test results, time and cost, require specific rules, 
 
 The gate decides whether CI should accept a change. `orcanaut eval --wait` prints the
 verdict and the reasons that led to it. `orcanaut report` shows those reasons again.
-The CLI and API say **PASS** where the web app says **SUCCESS**.
+The web app, the CLI and the API use the same words: **PASS**, **FAIL** and **INCONCLUSIVE**.
 When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
 ## Limits on changes
@@ -16,7 +16,7 @@ without the skill, so a first version can still be checked for a drop.
 
 | Measure | Setting | What it checks |
 |---|---|---|
-| Success | `gate.success.maxDrop` | Runs passing every hidden test, including rule tests |
+| Success rate | `gate.success.maxDrop` | Runs passing every hidden test, including rule tests |
 | Rules followed | `gate.rulesFollowed.maxDrop` | Checks of current rules that passed their tests |
 | Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, excluding rule tests |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
@@ -31,7 +31,7 @@ to account for uncertainty.
 - A drop fails when it exceeds the limit and the stricter interval lies entirely below zero.
   The check passes when the lower end of the ordinary interval rules out a larger drop.
   Rules followed and Task works need at least two tasks measured on both sides.
-  Without separate task test results, Success cannot stand in for Task works.
+  Without separate task test results, the success rate cannot stand in for Task works.
 - Time and cost need at least five tasks measured on both sides. The check fails if
   the whole interval is above the limit and passes if its upper end is at or below it.
 - Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
@@ -51,14 +51,14 @@ runs fail you need more:
 
 Start with `20`: a new pack aims for 20 tasks. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
 
-With fewer tasks the gate can hardly be **Success**. Orcanaut says so under the project's settings, in the estimate and at the
+With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a
 warning: the eval starts and the gate decides as before. Add tasks (`packs.target`) or allow a larger drop.
 
 ## Rules followed
 
 A task can pass its own tests and break a rule. That run counts toward **Task works**,
-fails **Success**, and lowers **Rules followed** if the broken rule is current.
+counts against the **success rate**, and lowers **Rules followed** if the broken rule is current.
 The optional AI rules check has its own setting, `review.gate.minConformance`.
 Plugins skip that AI check. If it is the only rule, a plugin eval has **NO GATE**.
 
@@ -115,7 +115,7 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 Open the project's **Settings** and find **Gate**. Set limits for Rules followed,
 Task works and cost, choose how to handle security findings and add required rules.
-Expand **Advanced limits** for time, success, reliability and tokens. Clear a limit
+Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
 to inherit the value shown below it.
 
 You can also edit the settings as JSON or use
@@ -158,7 +158,7 @@ infrastructure failures keep their usual exit codes.
 
 | Exit code | Means |
 |---|---|
-| `0` | Success, or **NO GATE** for a trial or when no rules apply |
+| `0` | Pass, or **NO GATE** for a trial or when no rules apply |
 | `1` | Fail |
 | `2` | Inconclusive, or the eval paused (with or without gate rules) |
 

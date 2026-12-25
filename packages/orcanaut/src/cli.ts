@@ -79,7 +79,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project"), projectLink, { json: true });
   run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
-  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20 %)")
+  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20%)")
     .option("--project <name>", "project"), settingsGet, { json: true });
   run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.success.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });

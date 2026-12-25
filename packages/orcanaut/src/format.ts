@@ -601,7 +601,7 @@ const change = (e: unknown) => {
 const MIN_EFFECT_TASKS = 5;
 /** Fewer tasks than this read "not enough tasks" (MIN_RULE_TASKS in the engine's rule table). */
 const MIN_RULE_TASKS = 2;
-/** The smallest change a reading names a direction for when the interval includes 0 (10 points or 10 %; the web's READING_MIN_CHANGE). */
+/** The smallest change a reading names a direction for when the interval includes 0 (10 points or 10%; the web's READING_MIN_CHANGE). */
 const READING_MIN_CHANGE = 10;
 
 /** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
@@ -613,7 +613,7 @@ const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0
 
 /**
  * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0 (cost, time and steps, read
- * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10 %,
+ * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10%,
  * (held, the engine's: the 95% interval is not enough for this number, so not proven, with the reason),
  * "not proven" below that, "no change seen" at 0; cost and time below 5 tasks "not enough tasks"; never better or worse.
  */

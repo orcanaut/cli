@@ -3,7 +3,7 @@ title: Evals page
 description: Every eval, its live progress, result and report.
 ---
 
-**Evals** lists every eval of the organization, newest first, with versions, project, its result (**Success**, **Fail**,
+**Evals** lists every eval of the organization, newest first, with versions, project, its result (**Pass**, **Fail**,
 **Inconclusive**, **No gate** or **Error**) or, while it is not finished, its status, and **Task works** of both versions. Filter by gate, project and skill; **Previous** and **Next** turn the pages.
 
 ## An eval's page
@@ -25,7 +25,7 @@ One page, top to bottom:
   out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
 - **Result**: rules followed and task works, the previous version first, with the change in points and its interval (see
   [The result](/concepts/reports/#the-result)). Color only marks a proven change. Under them the
-  [gate](/concepts/gate/) with **Success**, **Fail** or **Inconclusive** and the rule that decided, or **No gate** when
+  [gate](/concepts/gate/) with **Pass**, **Fail** or **Inconclusive** and the rule that decided, or **No gate** when
   the project has no gate rules, with a link to set them. The last row is what the
   [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
   result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,
