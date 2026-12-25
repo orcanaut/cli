@@ -160,7 +160,13 @@ export interface EvalSummary {
   [k: string]: unknown;
 }
 export interface SkillStart { mode: "explicit" | "natural"; reason?: string }
+export interface Reverification {
+  sourceEvalId: string; previousPackNumber: number; packId: string; packNumber: number;
+  changedTasks: string[]; tasks: number; runs: number; maxCostUsd: number;
+}
 export interface Eval {
+  reverify?: Reverification;
+  reverifiedBy?: string[];
   id: string;
   project: string;
   skill: string;

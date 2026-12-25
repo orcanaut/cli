@@ -96,6 +96,19 @@ or `CLAUDE.md` at the top, which the agent reads.
 One way to make a task: check out the starting commit, write the change and its tests, then keep the tests in
 `tests/`, run `git diff -- <production files> > solution.patch`, and reset your checkout.
 
+## Optional validation files
+
+Use `orcanaut pack spec` for the file layout. In a task folder, supply both `alternatives/<id>.patch`
+(one to three other correct solutions) and `behavior-broken.patch` (a functional error that preserves the rules).
+Each patch starts from the task's base commit. An optional independent `review.json` contains
+`status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
+Leave it out if no review took place.
+
+Review code before local execution. For packs with these files, [pack push](/reference/cli/#orcanaut-pack-push-dir)
+requires `--confirm-validation` to approve additional sandbox time. See each task's result with
+`orcanaut pack show --skill <skill>` or open **Validation** on the skill's **Task pack** page.
+Basic or missing evidence means the extended checks are unverified. A failed alternative alone cannot tell you whether the test is too strict.
+
 ## Validate on your machine
 
 ```sh

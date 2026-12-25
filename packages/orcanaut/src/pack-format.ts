@@ -3,6 +3,7 @@
 // (`pack validate`, `pack push`) and to print it (`pack spec`) without the API; the API checks every push again.
 // pack-format.test.ts pins it to the published schema file of the docs site.
 
+import { evidence, type Validation } from "./validation.js";
 import { parse, stringify } from "yaml";
 
 export const PACK_FORMAT_VERSION = 1;
@@ -148,6 +149,9 @@ export const PACK_LAYOUT = `<pack>/
     instruction.md     what the agent is asked to do (it never sees the rest of the folder)
     tests/…            the hidden tests at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
     solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
+    alternatives/<id>.patch   optionally supply 1 to 3 distinct solutions (letter then alphanumerics, up to 40 characters)
+    behavior-broken.patch     required with alternatives, breaks functionality while preserving every rule
+    review.json               optional independent review with alternatives (status passed|uncertain|contradiction, evidence, uncertainty, fix of 1–500 characters each)
     tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
     rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
 
@@ -256,6 +260,7 @@ export interface PackFileCheck {
   /** the task ids, sorted */
   tasks: string[];
   /** per task: its task.yaml, parsed */
+  validation?: Record<string, Validation>;
   specs: Record<string, Record<string, unknown>>;
 }
 
@@ -269,6 +274,7 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
   const errors = o.manifest ? [] : yamlLimits(files);
   if (errors.length) return { errors, tasks: [], specs: {} };
+  const validation: Record<string, Validation> = {};
   const specs: Record<string, Record<string, unknown>> = {};
   const yamlOf = (path: string): unknown => {
     try { return parse(text(files.get(path)) ?? ""); } catch (e) { errors.push(`${path}: not valid YAML (${(e as Error).message.split("\n")[0]})`); return undefined; }
@@ -320,12 +326,13 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
         if (changed.has(repoPath)) errors.push(`${id}/${file}: changes ${repoPath}, a hidden test file (${what} changes production code only)`);
       }
     };
+    validation[id] = evidence(id, files, errors, touchesTests);
     if (patch) touchesTests(TASK_FILES.solution, patch, "the solution");
     errors.push(...ruleProblems(id, specs[id]?.rules, files, patch, touchesTests));
   }
   if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml, instruction.md, tests/ and solution.patch)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
-  return { errors, ...(manifest ? { manifest } : {}), tasks, specs };
+  return { errors, ...(manifest ? { manifest } : {}), tasks, specs, validation };
 }
 
 // ------------------------------------------------------------------ a plugin's pack: one part per skill, and boundary

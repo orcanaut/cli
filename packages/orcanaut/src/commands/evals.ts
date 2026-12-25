@@ -6,7 +6,7 @@ import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, usd, verdictWord, versionLabel, versionNames } from "../format.js";
-import { TERMINAL, type Eval, type Verdict } from "../types.js";
+import { TERMINAL, type Eval, type Reverification, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
  * paused (with or without gate rules: it did not finish measuring); 4 for error or cancel. */
@@ -30,7 +30,7 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+interface EvalOptions { pack?: string; confirm?: string; maxCost?: string; skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -41,6 +41,8 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     }
   }
   if (!skill.trim() || (id !== undefined && !id.trim())) throw new ExitError(EXIT.config, "The skill or eval ID must not be empty");
+  if (skill === "re-verify") return reverify(ctx, id, o);
+  if (o.pack || o.confirm || o.maxCost) throw new ExitError(EXIT.config, "--pack, --confirm and --max-cost require eval re-verify <eval-id>");
   if (skill === "cancel" && id) {
     if (Object.keys(o).some((key) => !["org", "json", "timeout"].includes(key)) || o.timeout !== "180") {
       throw new ExitError(EXIT.config, "eval cancel takes only an eval ID, --org and --json");
@@ -55,6 +57,40 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
   if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue one that paused or that an infrastructure error ended with orcanaut eval resume <id>`);
   if (o.budget) throw new ExitError(EXIT.config, "--budget is for orcanaut eval resume <id>; a new eval runs within its project's eval budget");
   return startEval(ctx, skill, o);
+}
+
+/** Only a quote from a separate preview can authorize a charge. Never fall back to an agent run. */
+async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promise<number | void> {
+  if (!id || !o.pack || /^\.{1,2}$/.test(id)) throw new ExitError(EXIT.config, "Use orcanaut eval re-verify <eval-id> --pack <id> (see pack list --skill <name>)");
+  if (o.budget || Object.keys(START_ONLY).some(k => k in o)) throw new ExitError(EXIT.config, "Reverification keeps the archived runs and their settings");
+  const maxCostUsd = Number(o.maxCost);
+  if (o.confirm || o.maxCost) {
+    if (o.dryRun || !o.confirm || !/^[a-f0-9]{64}$/.test(o.confirm) || !o.maxCost || !/^\d+(?:\.\d+)?$/.test(o.maxCost) || !Number.isFinite(maxCostUsd)) {
+      throw new ExitError(EXIT.config, "Starting requires --confirm <quote> and --max-cost <usd> from the preview, without --dry-run");
+    }
+  } else if (o.wait) throw new ExitError(EXIT.config, "--wait requires a confirmed start");
+  const timeoutMs = minutes(o.timeout, 180) * 60_000;
+  const org = await ctx.org();
+  const path = `/v1/orgs/${seg(org)}/evals/${seg(id)}/reverify`;
+  if (!o.confirm) {
+    const preview = await ctx.api().request<{ reverify: Reverification; quote: string; estimateUsd: number }>("POST", path,
+      { body: { packId: o.pack, dryRun: true } });
+    if (o.json) return ctx.json(preview);
+    const r = preview.reverify;
+    ctx.out(`Compatible packs ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs on ${r.tasks} tasks. No agents will run.`);
+    ctx.out(`Changed tasks: ${r.changedTasks.join(", ") || "none"}`);
+    ctx.out(`Sandbox estimate $${preview.estimateUsd}, maximum $${r.maxCostUsd}. Nothing started.`);
+    ctx.out(`To approve, repeat with --confirm ${preview.quote} --max-cost ${r.maxCostUsd} [--wait]`);
+    return;
+  }
+  const e = await ctx.api().request<Eval>("POST", path, {
+    body: { packId: o.pack, confirm: true, quote: o.confirm, maxCostUsd },
+    retry: true, headers: { "idempotency-key": randomUUID() },
+  });
+  const links = `Reverification ${e.id} (${e.status}) of ${id}. No new agents.\norcanaut status --eval ${e.id}\norcanaut report --eval ${e.id}${e.webUrl ? "\n" + e.webUrl : ""}`;
+  if (!o.wait) return o.json ? ctx.json(e) : ctx.out(links);
+  ctx.info(links);
+  return waitEval(ctx, org, e, timeoutMs, o.json);
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
@@ -169,13 +205,35 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
     path: `/v1/orgs/${seg(org)}/evals/${seg(e.id)}`,
     terminal: TERMINAL,
     timeoutMs,
-    onTimeout: `the eval goes on in the cloud: orcanaut status ${e.skill}`,
+    onTimeout: e.reverify ? `check orcanaut status --eval ${e.id}` : `the eval goes on in the cloud: orcanaut status ${e.skill}`,
     statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
     names: versionNames(e),
   });
   if (json) ctx.json(final);
-  else for (const line of evalResult(final)) ctx.out(line);
+  else {
+    await provenance(ctx, org, final);
+    for (const line of evalResult(final)) ctx.out(line);
+  }
   return evalExitCode(final);
+}
+
+/** A missing source must never hide the new result or change its exit code. */
+async function provenance(ctx: Ctx, org: string, e: Eval) {
+  if (Array.isArray(e.reverifiedBy)) for (const id of e.reverifiedBy) ctx.out(`Reverified by: orcanaut status --eval ${id}`);
+  const r = e.reverify;
+  if (!r) return;
+  ctx.out(`Reverification of ${r.sourceEvalId}, pack ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs, no new agents.`);
+  const path = "/v1/orgs/" + seg(org) + "/evals/";
+  const [source, usage] = await Promise.all([
+    ctx.api().request<Eval>("GET", path + seg(r.sourceEvalId)).catch(() => null),
+    ctx.api().request<{ totalUsd: number }>("GET", path + seg(e.id) + "/usage").catch(() => null),
+  ]);
+  const changed = Array.isArray(r.changedTasks) ? r.changedTasks.join(", ") || "none" : "unknown";
+  ctx.out("Changed tasks: " + changed + ". Maximum $" + r.maxCostUsd + (usage?.totalUsd != null ? ", spent $" + usage.totalUsd : ", spend unavailable") + ".");
+  ctx.out("Original: orcanaut report --eval " + r.sourceEvalId);
+  if (source) for (const line of evalResult(source)) ctx.out(`  ${line}`);
+  else ctx.out("  Original result unavailable.");
+  ctx.out(`Reverified: orcanaut report --eval ${e.id}`);
 }
 
 export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: string; limit?: string; json?: boolean }) {
@@ -185,7 +243,8 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     const e = await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(o.eval)}`);
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
-    if (e.harness || e.model) ctx.out(`Agent: ${agentLabel(e)}`);
+    await provenance(ctx, org, e);
+    if (!e.reverify && (e.harness || e.model)) ctx.out(`Agent: ${agentLabel(e)}`);
     const box = sandboxOf(e);
     if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
     // a finished eval's progress is its last message ("Storing the report"): not shown
@@ -206,8 +265,8 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     page.items.map((e) => {
       const live = !TERMINAL.includes(e.status) && !(e.resumes && e.status === "queued");
       const result = e.status === "done" || e.status === "paused" ? e.summary?.conclusion?.word : null;
-      return [e.id, e.skill, versionLabel(e), e.project, e.status, live ? currentPhase(e.phases) || progressText(e.progress) : "",
-        result ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
+      return [e.reverify ? `${e.id} (reverified)` : e.id, e.skill, versionLabel(e), e.project, e.status, live ? currentPhase(e.phases) || progressText(e.progress) : "",
+        e.summary?.reliability ? `WARNING ${result ?? "-"}` : result ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
     })));
 }
 
@@ -233,6 +292,7 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   if (o.json) return ctx.json(r);
   e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
+  await provenance(ctx, org, e);
   const box = sandboxOf(e, r);
   if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
   for (const l of reportText(r, { version: candidateName(e.candidate), webUrl: e.webUrl, names: versionNames(e) })) ctx.out(l);
@@ -247,7 +307,8 @@ function reportSkill(ctx: Ctx, r: unknown, name: string, id: string, json: boole
   if (!sk) throw new ExitError(EXIT.config, `No skill ${name} in this plugin's eval; its skills: ${(p.skills ?? []).map((x) => x.skill).join(", ") || "none"}`);
   if (json) {
     const rows = ((r as { ruleTests?: { rows?: { skill?: string }[] } }).ruleTests?.rows ?? []).filter((x) => x.skill === sk.skill);
-    return ctx.json({ ...sk, wholeRules: rows });
+    const reliability = (r as { reliability?: unknown }).reliability;
+    return ctx.json({ ...sk, wholeRules: rows, ...(reliability ? { reliability } : {}) });
   }
   for (const l of pluginSkillText(r, name, names) ?? []) ctx.out(l);
 }

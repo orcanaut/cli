@@ -195,10 +195,33 @@ function pluginStepsLines(e: Pick<Eval, "plugin">): string[] {
 const verdictText = (word: string) => word.replaceAll("_", " ").toUpperCase();
 export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v.verdict) : "-");
 
+/** Advisory only. Older reports have no reliability field. */
+function warnings(value: unknown): string[] {
+  const w = obj(value);
+  if (!w || typeof w.headline !== "string") return [];
+  const out = [`WARNING: ${w.headline} (gate unchanged)`];
+  const count = (v: unknown) => {
+    const n = obj(v);
+    return typeof n?.passed === "number" && typeof n.total === "number" ? `${n.passed}/${n.total}` : "unknown";
+  };
+  const labels = new Map([["taskWorks", "Task works"], ["rules", "Rules followed"], ["combined", "Combined"], ["infrastructure", "Infrastructure"]]);
+  for (const raw of Array.isArray(w.signals) ? w.signals : []) {
+    const s = obj(raw);
+    if (!s || typeof s.reason !== "string") continue;
+    const metric = String(s.metric ?? "Check");
+    out.push(`  ${s.stepId ? s.stepId + " · " : ""}${labels.get(metric) ?? metric} (previous → new): ${count(s.previous)} → ${count(s.new)}. ${s.reason}`);
+    if (Array.isArray(s.tasks) && s.tasks.length) out.push(`    Tasks: ${s.tasks.join(", ")}`);
+    if (typeof s.limitation === "string") out.push(`    Limit: ${s.limitation}`);
+    if (typeof s.recommendation === "string") out.push(`    Next: ${s.recommendation}`);
+  }
+  return out;
+}
+
 /** The lines `eval --wait` prints for a finished eval. */
 export function evalResult(e: Eval): string[] {
   const out: string[] = [];
   if (e.status === "cancelled") e = { ...e, summary: null };
+  out.push(...warnings(e.summary?.reliability));
   const sec = obj(obj(e.summary)?.security);
   if (typeof sec?.open === "number" && sec.open > 0) out.push(`Security: ${plural(sec.open, "new serious finding")}${e.webUrl ? `: ${e.webUrl}/security` : ""}`);
   else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
@@ -492,7 +515,7 @@ function testSuccessText(r: Json, shown: (label: string) => string): string[] {
 
 export function reportText(report: unknown, at: { version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
-  const out: string[] = [...securityText(r, at), ...conclusionText(r)];
+  const out: string[] = [...warnings(r.reliability), ...securityText(r, at), ...conclusionText(r)];
   const versions = obj(r.versions);
   const shown = shownOf(r, at.names);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
@@ -521,7 +544,8 @@ export function reportText(report: unknown, at: { version?: string; webUrl?: str
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
-  out.push(...aiReviewText(r, at.names));
+  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI review was performed.");
+  else out.push(...aiReviewText(r, at.names));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
@@ -685,7 +709,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (!p || !sk) return null;
   const skill = String(sk.skill);
   const alone = obj(sk.alone), used = obj(sk.used), own = scoresOf(sk.ownScores), whole = scoresOf(sk.wholeScores);
-  const out = [`Skill ${skill} of plugin ${String(p.name)} (${sk.changed ? "changed" : "unchanged: no own step"})`];
+  const out = [...warnings(r.reliability), `Skill ${skill} of plugin ${String(p.name)} (${sk.changed ? "changed" : "unchanged: no own step"})`];
   if (!own && !whole) {
     out.push("This eval is from before per-skill scores (23 Dec 2026): only its success changes.",
       `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`);
