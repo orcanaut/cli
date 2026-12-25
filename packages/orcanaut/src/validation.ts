@@ -1,4 +1,5 @@
 // Optional task evidence. Local files are data only. Project commands come from the normal validation workflow.
+import { hostile } from "./format.js";
 import type { ReportCase } from "./test-report.js";
 
 type Alternative = { id: string; status: "not_run" | "passed" | "failed" | "infra_error" | "invalid_patch" | "duplicate" };
@@ -19,8 +20,8 @@ export function describeValidation(t: Validation): string {
     t.id + " · " + t.status + (t.reason ? " · " + t.reason : ""),
     "behavior " + t.behavior, "negative " + t.negative, "alternatives " + (alternatives || "not supplied"),
     "review " + (review?.status ?? "not_run") + " (" + (review?.source ?? "none") + ")",
-    ...(["evidence", "uncertainty", "fix"] as const).map(k => review?.[k] ? k + ": " + review[k] : ""),
-  ].filter(Boolean).join(" · ");
+    ...(["evidence", "uncertainty", "fix"] as const).map(k => review?.[k] ? k + ": " + hostile(review[k], 500) : ""),
+  ].filter(Boolean).map(line => hostile(line, 1000)).join(" · ");
 }
 
 export function evidence(id: string, files: Map<string, Buffer | string>, errors: string[],

@@ -21,7 +21,7 @@ export function terminalSafe(text: string): string {
  * characters: always cleaned, also when the output is not a terminal, because a CI log is read by people and by GitHub
  * Actions, which runs `##[…]` and `::…::` commands it finds in a log. The line's own first word keeps `::` off its start.
  */
-function hostile(x: unknown, max = 200): string {
+export function hostile(x: unknown, max = 200): string {
   if (typeof x !== "string") return "";
   const t = terminalSafe(x.slice(0, 4000)).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cs}\p{Cn}\u115f\u1160\u3164\uffa0]/gu, "").replace(/##(?=\[)/g, "# #").trim();
   const c = [...t];
@@ -199,7 +199,7 @@ export const verdictWord = (v: Verdict | null | undefined) => (v ? verdictText(v
 function warnings(value: unknown): string[] {
   const w = obj(value);
   if (!w || typeof w.headline !== "string") return [];
-  const out = [`WARNING: ${w.headline} (gate unchanged)`];
+  const out = [`WARNING: ${hostile(w.headline, 500)} (gate unchanged)`];
   const count = (v: unknown) => {
     const n = obj(v);
     return typeof n?.passed === "number" && typeof n.total === "number" ? `${n.passed}/${n.total}` : "unknown";
@@ -209,10 +209,10 @@ function warnings(value: unknown): string[] {
     const s = obj(raw);
     if (!s || typeof s.reason !== "string") continue;
     const metric = String(s.metric ?? "Check");
-    out.push(`  ${s.stepId ? s.stepId + " · " : ""}${labels.get(metric) ?? metric} (previous → new): ${count(s.previous)} → ${count(s.new)}. ${s.reason}`);
-    if (Array.isArray(s.tasks) && s.tasks.length) out.push(`    Tasks: ${s.tasks.join(", ")}`);
-    if (typeof s.limitation === "string") out.push(`    Limit: ${s.limitation}`);
-    if (typeof s.recommendation === "string") out.push(`    Next: ${s.recommendation}`);
+    out.push(`  ${s.stepId ? hostile(s.stepId) + " · " : ""}${labels.get(metric) ?? hostile(metric)} (previous → new): ${count(s.previous)} → ${count(s.new)}. ${hostile(s.reason, 500)}`);
+    if (Array.isArray(s.tasks) && s.tasks.length) out.push(`    Tasks: ${s.tasks.map((t: unknown) => hostile(t)).join(", ")}`);
+    if (typeof s.limitation === "string") out.push(`    Limit: ${hostile(s.limitation, 500)}`);
+    if (typeof s.recommendation === "string") out.push(`    Next: ${hostile(s.recommendation, 500)}`);
   }
   return out;
 }

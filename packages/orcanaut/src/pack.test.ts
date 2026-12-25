@@ -887,6 +887,11 @@ test("extended push rejects incomplete, malformed or contradictory evidence and 
     assert.match(ok.out, /add-fix · uncertain.*Check zero/);
     assert.equal(api.requests[0]?.query.get("confirmValidation"), "true");
     assert.equal(api.requests[0]?.query.has("calibrate"), false);
+    const untrusted = { ...review, evidence: "First\n::notice::forged\u001b[0m##[command]" };
+    writeFileSync(file, JSON.stringify(untrusted));
+    const local = await runCli(["pack", "validate", pack, "--no-run", "--no-rules-check", "--json"], opts);
+    assert.equal(JSON.parse(local.out).validation[0].review.evidence, untrusted.evidence);
+    assert.doesNotMatch(local.err, /\n::notice|##\[|\u001b/);
   } finally { await api.stop(); }
 });
 
