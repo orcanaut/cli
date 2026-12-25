@@ -3,7 +3,7 @@ title: Billing
 description: This month's spend, the plan, the budget and project budgets. Cloud only.
 ---
 
-**Settings → Billing** shows:
+**Organization settings → Billing** shows:
 
 - **This month**: what the organization spent, and what running evals and packs hold, against the
   monthly budget that applies, and when the credits renew. On Developer, what your Developer organizations spent

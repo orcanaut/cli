@@ -3,7 +3,7 @@ title: API tokens
 description: Tokens for CI and scripts, with a scope and permissions. Cloud only.
 ---
 
-API tokens let CI and scripts use Orcanaut without a person signing in. **Settings → API tokens**
+API tokens let CI and scripts use Orcanaut without a person signing in. **Organization settings → API tokens**
 lists them with their label, scope, permissions, who created them, when, and their last use.
 
 Every [plan](/plans/) has API tokens, Developer too, with no limit on how many. What a token starts

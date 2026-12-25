@@ -24,14 +24,14 @@ test("sends the token, Orcanaut-Client and User-Agent with the version; parses J
 
 test("error shape → ApiError with code, message, details and exit code", async () => {
   const f = await new FakeApi()
-    .on("GET /a", apiError(409, "skill_not_assigned", "Skill x is not assigned"))
+    .on("GET /a", apiError(409, "project_required", "Every skill is in a project"))
     .on("GET /b", apiError(500, "internal", "boom"))
     .on("GET /c", apiError(426, "client_too_old", "orcanaut 1.2.3 is too old; update to 2.0.0 or newer", { minimum: "2.0.0" }))
     .on("GET /d", { status: 418, json: "teapot" })
     .start();
   try {
     await assert.rejects(api(f).request("GET", "/a"), (e: unknown) =>
-      e instanceof ApiError && e.apiCode === "skill_not_assigned" && e.code === 3 && e.message === "Skill x is not assigned");
+      e instanceof ApiError && e.apiCode === "project_required" && e.code === 3 && e.message === "Every skill is in a project");
     await assert.rejects(api(f).request("GET", "/b"), (e: unknown) => e instanceof ApiError && e.code === 4);
     await assert.rejects(api(f).request("GET", "/c"), (e: unknown) =>
       e instanceof ApiError && e.code === 3 && /too old.*2\.0\.0 or newer.*npm install -g @orcanaut\/cli@latest/.test(e.message));

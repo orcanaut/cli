@@ -1,4 +1,4 @@
-// push, skill assign | unassign | list | show | diff.
+// push, skill assign | list | show | diff.
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { seg } from "../api.js";
@@ -133,18 +133,18 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   let skill = await api.request<Skill>("GET", base);
   if (!o.project && !o.json && ctx.deps.interactive) {
     // Without --project the API puts a new skill in the organization's default project. Offer (never
-    // require) the project of the current repo instead, while the skill has no project or the default one.
+    // require) the project of the current repo instead, while the skill is in the default one.
     const repo = ctx.gitRepo();
     const project = repo ? await ctx.projectOfRepo(org, repo) : null;
     const movable = project && project !== skill.project
-      && (!skill.project || skill.project === (await api.request<{ defaultProject?: string | null }>("GET", `/v1/orgs/${seg(org)}`)).defaultProject);
-    if (movable && (await ctx.confirm(`Assign ${s.name} to project ${project} (from git remote)?`))) {
+      && skill.project === (await api.request<{ defaultProject: string }>("GET", `/v1/orgs/${seg(org)}`)).defaultProject;
+    if (movable && (await ctx.confirm(`Move ${s.name} from ${skill.project} to project ${project} (from git remote)?`))) {
       try {
         skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project } });
       } catch (e) {
         // the push itself is done; only an admin moves a skill that has evals
         if (!(e instanceof ApiError) || e.status !== 403) throw e;
-        ctx.info(`warning: ${s.name} stays in ${skill.project ?? "the default project"}: ${e.message}`);
+        ctx.info(`warning: ${s.name} stays in ${skill.project}: ${e.message}`);
       }
     }
   }
@@ -173,8 +173,9 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     if (result.plugin && !result.plugin.noTasks.length) ctx.out(`Next: orcanaut eval ${s.name} --dry-run`);
     else ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
   }
-  if (skill.project) ctx.out(`Project: ${skill.project}`);
-  else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
+  ctx.out(`Project: ${skill.project}`);
+  // a new skill nobody named a project for: say how to move it while that is still free
+  if (!o.project && v.version === 1 && result.status !== "unchanged") ctx.out(`Another project: orcanaut skill assign ${s.name} --project <project>`);
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -215,6 +216,7 @@ async function pushPreview(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: Uplo
   const where = [p.pullRequest ? `pull request #${p.pullRequest}` : "", p.commit ? `commit ${p.commit.slice(0, 7)}` : ""].filter(Boolean).join(", ");
   ctx.out(`${result.status === "created" ? "new preview" : "unchanged preview"}: ${kind === "plugin" ? "plugin " : ""}${s.name} ${p.label}${where ? ` (${where})` : ""}`);
   if (result.plugin) for (const l of changesLines(result.plugin, p.label)) ctx.out(l);
+  if (result.project) ctx.out(`Project: ${result.project}`);
   ctx.out(`Not a version: it is kept until ${p.deletesAfter.slice(0, 10)} (30 days after its last push or eval).`);
   ctx.out(`Next: orcanaut eval ${s.name} --version ${p.label} (compared with the latest version when the eval starts)`);
 }
@@ -236,18 +238,11 @@ export async function skillAssign(ctx: Ctx, name: string, o: { project: string; 
   const before = await api.request<Skill>("GET", base);
   const skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project: o.project } });
   if (o.json) return ctx.json(skill);
-  if (before.project && before.project !== skill.project) {
+  if (before.project !== skill.project) {
     ctx.out(`Moved ${name} from ${before.project} to ${skill.project}. Earlier evals stay with ${before.project}.`);
   } else {
-    ctx.out(`${name} is assigned to ${skill.project}.`);
+    ctx.out(`${name} is in ${skill.project} already.`);
   }
-}
-
-export async function skillUnassign(ctx: Ctx, name: string, o: { json?: boolean }) {
-  const org = await ctx.org();
-  const skill = await ctx.api().request<Skill>("DELETE", `/v1/orgs/${seg(org)}/skills/${seg(name)}/project`);
-  if (o.json) return ctx.json(skill);
-  ctx.out(`${name} is not assigned to a project any more.`);
 }
 
 export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean }) {
@@ -255,7 +250,7 @@ export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean 
   const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder> --kind skill");
-  ctx.out(table(["NAME", "LATEST", "SKILL REGISTRY", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.published ? "published" : "-", s.project ?? "-"])));
+  ctx.out(table(["NAME", "LATEST", "SKILL REGISTRY", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.published ? "published" : "-", s.project])));
 }
 
 interface ShowOptions { version?: string; file?: string; files?: boolean; json?: boolean }

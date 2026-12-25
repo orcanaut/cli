@@ -70,7 +70,7 @@ interface RegistryStatus {
   status: "unpublished" | "disabled" | "unavailable" | "waiting" | "unsupported" | "active" | "held_back";
   reason: string;
 }
-export interface Skill { registryStatus?: RegistryStatus; name: string; kind: string; project: string | null; latestVersion: SkillVersion | null; /** who published it to the Skill Registry and when; null: not published */ published?: { by: string; at: string } | null }
+export interface Skill { registryStatus?: RegistryStatus; name: string; kind: string; project: string; latestVersion: SkillVersion | null; /** who published it to the Skill Registry and when; null: not published */ published?: { by: string; at: string } | null }
 export interface SkillFiles { skill: string; version: number; sha256: string; files: { path: string; size: number; binary: boolean }[] }
 /** `content` is null for a binary file or one over 512 KB (`omitted` says which). */
 export interface SkillFile { skill: string; version: number; path: string; size: number; binary: boolean; omitted: "binary" | "too_large" | null; content: string | null }
@@ -131,7 +131,7 @@ export interface Preview { lint?: SkillLint | null;
   lastUsedAt: string;
   deletesAfter: string;
 }
-export interface PreviewPushResult { plugin?: PluginInfo | null; lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
+export interface PreviewPushResult { /** the project the skill is in; absent: an older API */ project?: string; plugin?: PluginInfo | null; lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
 /** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
 export interface SecretFinding { path: string; line: number | null; kind: string }
 

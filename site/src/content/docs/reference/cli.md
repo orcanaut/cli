@@ -66,7 +66,7 @@ is well, 3 when something is missing, 4 when the check could not run.
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (default: `ORCANAUT_PROJECT`, else `project use`, else the project of this folder's `git remote origin`) |
-| `--wait` | Wait for the result and print it; without it the check's result is in `project list` and on the project's page |
+| `--wait` | Wait for the result and print it; without it the check's result is in `project list` and in the project's settings |
 | `--timeout <minutes>` | How long `--wait` waits (default 15) |
 
 ### `orcanaut project link [owner/repo]`
@@ -194,7 +194,7 @@ and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` 
 `.env.example`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys), and everything the folder's
 `.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
 `!pattern` brings a file back). `SKILL.md` at the top, and a plugin's manifest, are always uploaded. Without `--project` a new skill goes to the organization's default
-project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push never
+project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push says which project the skill is in. Push never
 starts an eval.
 
 Orcanaut extracts rules from uploaded skills on push. When the rule files are unchanged, the version can
@@ -215,7 +215,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 |---|---|
 | `--kind <kind>` | Required: `skill` or `plugin` |
 | `--name <name>` | Orcanaut name, up to 63 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
-| `--project <name>` | Assign the skill to this project in the same request |
+| `--project <name>` | Put the skill in this project in the same request |
 | `--preview` | Push a preview, not a version (see below) |
 
 #### Skill lint
@@ -272,20 +272,16 @@ Skills with their latest version, whether they are in the [Skill Registry](/clou
 
 | Option | Meaning |
 |---|---|
-| `--project <name>` | Only this project's skills (`none`: skills without a project) |
+| `--project <name>` | Only this project's skills |
 
 ### `orcanaut skill assign <skill>`
 
-Assign a skill to a project, or move it; its evals run there. Earlier evals stay with the old
-project.
+Move a skill or plugin to another project; its evals run there. Every skill is in a project, so it can be moved, not taken
+out. Earlier evals stay with the old project. Once it has evals, or a limit looser than its project's, only an admin moves it.
 
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (required) |
-
-### `orcanaut skill unassign <skill>`
-
-Remove a skill's project. A skill without a project runs its evals on the default project.
 
 ### `orcanaut skill settings get <skill> [key]`
 

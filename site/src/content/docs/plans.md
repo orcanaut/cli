@@ -127,7 +127,7 @@ On a paid plan the message says "Your Team plan runs up to 10 evals at a time, a
 queued or running." `GET /v1/orgs/{org}` returns `activeEvals`, the evals queued or running now.
 
 The CLI prints the message and exits with code 3. Orcanaut Cloud greys out an action the plan does not
-allow and says why; **Settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns
+allow and says why; **Organization settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns
 the same limits as `plan.limits`.
 
 ## Budgets

@@ -12,13 +12,15 @@ projects, start and follow evals, read reports and administer your organization.
 |---|---|
 | Organization switcher | Switch organizations, or create one with **New organization…** |
 | Home | The **Get started** steps until they are done, then the newest evals, and results and spend of the last 7, 30 or 90 days |
-| [Projects](/cloud/projects/) | Repositories, their settings and checks |
 | [Evals](/cloud/evals/) | Every eval, live progress, results and reports |
 | Instructions | [Skills](/cloud/skills/) and Plugins: versions, task packs; start evals |
-| Settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [Skill Registry](/cloud/skills/#skill-registry), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
+| Organization settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [Skill Registry](/cloud/skills/#skill-registry), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
 | Docs | These docs |
 
 At the bottom: your GitHub login and **Sign out**.
+
+Projects are not in the menu: the [project switcher](/cloud/projects/) in the top bar chooses which projects Home, Skills,
+Plugins and Evals show, and opens the settings of each.
 
 ## Cloud only
 

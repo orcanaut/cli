@@ -94,7 +94,7 @@ every 3 seconds instead.
 | `project settings validate` | `GET /v1/schemas/project-settings` (without sign-in; the bundled schema with `--offline`) |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
 | `push --preview` | `POST …/skills/:skill/previews` |
-| `skill list`, `assign`, `unassign` | `GET /v1/orgs/:org/skills`, `PUT`, `DELETE …/skills/:skill/project` |
+| `skill list`, `assign` | `GET /v1/orgs/:org/skills`, `PUT …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
 | `pack list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
 | `pack instructions` | `GET /v1/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
