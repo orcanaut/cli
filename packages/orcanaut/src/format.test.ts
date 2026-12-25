@@ -493,6 +493,24 @@ test("a plugin's result per skill: worse first, the table and the skills' conclu
     "One skill: orcanaut report --eval e1 --skill api", "Whole plugin: v2 is worse"]);
   assert.ok(!text.some((l) => l.includes("Skills (previous → new")), "the skills are not listed twice");
 
+  // with measured rules they lead, as on the web; what a result or a gate was read from is named, and so is the success rate
+  const by = structuredClone(report) as { plugin: { skills: Record<string, any>[] } } & Record<string, unknown>;
+  const [notes, fix, api] = by.plugin.skills;
+  Object.assign(fix!, { result: { word: "Got worse", tone: "bad", by: "cost per run" }, alone: { verdict: "fail", by: "cost per run" } });
+  fix!.ownScores.rules = { previous: 0.9, new: 0.67, change: null };
+  fix!.wholeScores.rules = { previous: 0.94, new: 0.88, change: null };
+  api!.result.by = "success rate";
+  assert.equal(notes!.skill, "notes");
+  assert.deepEqual(reportText(by, { evalId: "e1" }).slice(2, 10), [
+    "Rules followed of each skill, with the success rate under it:",
+    "  SKILL  RESULT               ALONE                   IN THE PLUGIN           USED ON",
+    "  fix    Got worse            FAIL  90% → 67%         94% → 88%               4 of 4 tasks",
+    "         by cost per run      success rate 50% → 75%  success rate 50% → 80%",
+    "  api    Worse in the plugin  -                       no rules measured       2 of 4 tasks",
+    "         by success rate                              success rate 83% → 39%",
+    "  notes  Not tested           -                       no tasks                -",
+    "One skill: orcanaut report --eval e1 --skill fix"]);
+
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", estimateUsd: null,
     verdict: { verdict: "fail", reasons: [] }, summary: { conclusion: { headline: "v2 is worse" }, steps: [{ id: "whole", verdict: "fail" }], skills: { headline: "1 of 3 skills got worse.", results: [{ skill: "api", kind: "worse-in-plugin", word: "Worse in the plugin" }] } } } as unknown as Eval;
   const withTable = evalResult(e, report);

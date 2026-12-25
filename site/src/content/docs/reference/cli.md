@@ -596,19 +596,24 @@ Estimate: $12.60 for 210 runs (35 tasks x 3 runs x 2 versions) at about $0.06 a 
 Not tested: release-notes (no tasks)
 ```
 
-With `--wait` the result says what happened to each skill, the worse ones first: its result, its
-success rate alone and in the whole plugin (previous → new), and on how many of its tasks the agent used it.
+With `--wait` the result says what happened to each skill, the worse ones first: its result, the
+rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the agent used it. The
+success rate, the runs where every hidden test passed, is under them. `by` names what the result was read from; beside
+the verdict of a step it names another measure that decided the step's gate. Without measured rules the table has the success rate only.
 See [Plugins](/concepts/evals/#plugins) for what each result means.
 
 ```text
 Result: 2 of 4 skills got worse.
 Verdict: FAIL (review-kit v6 → v7 on shop)
-Success rate of each skill:
-  SKILL          RESULT               ALONE            IN THE PLUGIN  USED ON
-  checkout-fix   Got worse            FAIL  88% → 46%  88% → 50%      8 of 8 tasks
-  api-review     Worse in the plugin  PASS  83% → 89%  83% → 39%      2 of 6 tasks
-  help-text      Works                -                80% → 80%      5 of 5 tasks
-  release-notes  Not tested           -                no tasks       -
+Rules followed of each skill, with the success rate under it:
+  SKILL          RESULT               ALONE                    IN THE PLUGIN           USED ON
+  checkout-fix   Got worse            FAIL  88% → 46%          88% → 50%               8 of 8 tasks
+                 by success rate      success rate 100% → 38%  success rate 92% → 38%
+  api-review     Worse in the plugin  PASS  83% → 89%          83% → 39%               2 of 6 tasks
+                 by success rate      success rate 78% → 83%   success rate 78% → 33%
+  help-text      Works                -                        80% → 80%               5 of 5 tasks
+                 by success rate                               success rate 80% → 80%
+  release-notes  Not tested           -                        no tasks                -
 One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
@@ -728,10 +733,12 @@ UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Cla
 ```text
 Result: 1 of 2 skills got worse.
   beta is worse on its own.
-Success rate of each skill:
-  SKILL  RESULT     ALONE            IN THE PLUGIN  USED ON
-  beta   Got worse  FAIL  75% → 25%  60% → 20%      3 of 4 tasks
-  alpha  Works      -                80% → 80%      4 of 4 tasks
+Rules followed of each skill, with the success rate under it:
+  SKILL  RESULT           ALONE                   IN THE PLUGIN           USED ON
+  beta   Got worse        FAIL  75% → 25%         60% → 20%               3 of 4 tasks
+         by success rate  success rate 67% → 25%  success rate 58% → 17%
+  alpha  Works            -                       80% → 80%               4 of 4 tasks
+         by success rate                          success rate 75% → 75%
 One skill: orcanaut report --eval <id> --skill beta
 Whole plugin: v2 is worse
 ```

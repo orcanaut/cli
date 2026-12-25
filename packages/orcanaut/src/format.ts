@@ -238,8 +238,9 @@ function warnings(value: unknown): string[] {
 }
 
 /**
- * What a plugin's eval says about each skill, as the web's eval page: the result, its own step's verdict and success
- * rate, and the success rate in the whole plugin. What got worse comes first, then what changed. Empty for a report
+ * What a plugin's eval says about each skill, as the web's eval page: the result and the measure it was read from, its own
+ * step's verdict, and the numbers alone and in the whole plugin: rules followed first and the success rate under it, or
+ * the success rate only when no rules were measured. What got worse comes first, then what changed. Empty for a report
  * whose skills have no result (a skill's eval, an older API, or nothing to trust).
  */
 function skillResultLines(report: unknown, evalId: string): string[] {
@@ -248,22 +249,27 @@ function skillResultLines(report: unknown, evalId: string): string[] {
   if (!skills.some((s) => typeof obj(s.result)?.word === "string")) return [];
   const weight = (s: Json) => (obj(s.result)?.tone === "bad" ? 2 : 0) + Number(!!s.changed);
   skills.sort((a, b) => weight(b) - weight(a));
-  const rate = (s: Scores | undefined, delta: unknown) => {
-    const m = s?.success;
-    if (m && typeof m.new === "number") return typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new);
-    const d = obj(delta)?.value;
-    return typeof d === "number" ? signedPts(d) : "-";
-  };
-  const rows = skills.map((s) => {
-    const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used);
-    const tasks = scoresOf(s.wholeScores)?.tasks ?? whole?.tasks;
-    return [hostile(s.skill), hostile(obj(s.result)?.word) || "-",
-      alone ? `${verdictText(String(alone.verdict))}  ${rate(scoresOf(s.ownScores), alone.successDelta)}` : "-",
-      tasks === 0 ? "no tasks" : rate(scoresOf(s.wholeScores), whole?.successDelta),
-      used && Number(used.ownTotal) > 0 ? `${String(used.ownTasks)} of ${plural(Number(used.ownTotal), "task")}` : "-"];
+  const pair = (m: Metric | undefined) => (m && typeof m.new === "number" ? (typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new)) : "");
+  const success = (s: Scores | undefined, delta: unknown) => { const d = obj(delta)?.value; return pair(s?.success) || (typeof d === "number" ? signedPts(d) : "-"); };
+  const byRules = skills.some((s) => pair(scoresOf(s.ownScores)?.rules) || pair(scoresOf(s.wholeScores)?.rules));
+  const by = (x: unknown) => (typeof x === "string" && x ? `by ${hostile(x)}` : "");
+  const rows = skills.flatMap((s) => {
+    const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used), own = scoresOf(s.ownScores), all = scoresOf(s.wholeScores);
+    const none = (all?.tasks ?? whole?.tasks) === 0;
+    const verdict = alone ? verdictText(String(alone.verdict)) : "", said = by(obj(s.result)?.by), gate = by(alone?.by);
+    const base = [hostile(s.skill), hostile(obj(s.result)?.word) || "-"], usedOn = used && Number(used.ownTotal) > 0 ? `${String(used.ownTasks)} of ${plural(Number(used.ownTotal), "task")}` : "-";
+    const aloneSuccess = alone ? success(own, alone.successDelta) : "", wholeSuccess = none ? "no tasks" : success(all, whole?.successDelta);
+    // the gate's measure stands beside the verdict only when it is not the one the result already names
+    const step = `${verdict}${gate && gate !== said ? ` ${gate}` : ""}`;
+    if (!byRules) return [[...base, alone ? `${step}  ${aloneSuccess}` : "-", wholeSuccess, usedOn], ...(said && said !== "by success rate" ? [["", said, "", "", ""]] : [])];
+    const rules = (x: Scores | undefined) => pair(x?.rules) || "no rules measured";
+    const line = (x: string) => (x && x !== "-" ? `success rate ${x}` : "");
+    const second = ["", said, alone ? line(aloneSuccess) : "", none ? "" : line(wholeSuccess), ""];
+    return [[...base, alone ? `${step}  ${rules(own)}` : "-", none ? "no tasks" : rules(all), usedOn], ...(second.some(Boolean) ? [second] : [])];
   });
-  return ["Success rate of each skill:", ...table(["SKILL", "RESULT", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`),
-    `One skill: orcanaut report --eval ${evalId} --skill ${rows[0]![0]}`];
+  return [byRules ? "Rules followed of each skill, with the success rate under it:" : "Success rate of each skill:",
+    ...table(["SKILL", "RESULT", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
+    `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
 }
 
 /** The lines `eval --wait` prints for a finished eval; a plugin's with its report have a table of its skills. */
