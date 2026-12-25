@@ -546,6 +546,8 @@ An incompatible pack or missing archive stops the request. No agents run.
 - `--confirm <quote>` and `--max-cost <usd>` together authorize sandbox charges. Use the values from the preview after reviewing the price. If the quote changes, preview again.
 - `--wait` follows the new eval and returns its gate exit code. Use `orcanaut status --eval <new-id>` and `orcanaut report --eval <new-id>` for the separate result. The original report, gate and baseline stay unchanged. You can cancel a re-verification. Resume is unavailable.
 
+For a further correction, start from the original eval. If the same correction already exists, the CLI exits 3 and points to its eval ID (`error.details.evalId` with `--json`).
+
 On the web, open **Re-verify** on the original eval and select **Check compatibility** before approving the cost.
 
 Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including its own unfinished pack.

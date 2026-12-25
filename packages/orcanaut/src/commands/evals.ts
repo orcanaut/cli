@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { seg } from "../api.js";
 import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
-import { EXIT, ExitError } from "../errors.js";
+import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, usd, verdictWord, versionLabel, versionNames } from "../format.js";
 import { TERMINAL, type Eval, type Reverification, type Verdict } from "../types.js";
@@ -41,7 +41,21 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     }
   }
   if (!skill.trim() || (id !== undefined && !id.trim())) throw new ExitError(EXIT.config, "The skill or eval ID must not be empty");
-  if (skill === "re-verify") return reverify(ctx, id, o);
+  if (skill === "re-verify") {
+    try {
+      return await reverify(ctx, id, o);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      const existing = error.status === 409 && error.apiCode === "conflict" ? error.details?.evalId : undefined;
+      const evalId = typeof existing === "string" && /^[A-Za-z0-9_-]+$/.test(existing) ? existing : undefined;
+      if (o.json) {
+        ctx.json({ error: { code: error.apiCode, message: error.message, ...(evalId ? { details: { evalId } } : {}) } });
+        return error.code;
+      }
+      if (evalId) throw new ExitError(error.code, `${error.message}\nExisting result: orcanaut status --eval ${evalId}`);
+      throw error;
+    }
+  }
   if (o.pack || o.confirm || o.maxCost) throw new ExitError(EXIT.config, "--pack, --confirm and --max-cost require eval re-verify <eval-id>");
   if (skill === "cancel" && id) {
     if (Object.keys(o).some((key) => !["org", "json", "timeout"].includes(key)) || o.timeout !== "180") {

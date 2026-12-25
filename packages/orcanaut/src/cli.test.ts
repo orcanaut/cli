@@ -1885,6 +1885,13 @@ test("re-verify previews by default and fails closed before any ambiguous start"
   assert.equal(missing.code, 3);
   assert.match(missing.err, /archive is unavailable/);
   assert.equal(api.requests.length, 3);
+  api.on(previewPath, apiError(409, "conflict", "Already queued.", { evalId: "previous" }));
+  const conflict = await runCli([...previewArgs, ...approve], opts);
+  assert.equal(conflict.code, 3);
+  assert.match(conflict.err, /Existing result: orcanaut status --eval previous/);
+  const duplicate = await runCli([...previewArgs, ...approve, "--json"], opts);
+  assert.equal(duplicate.code, 3);
+  assert.equal(JSON.parse(duplicate.out).error.details.evalId, "previous");
 }));
 
 test("confirmed replay links original before result, preserves gate and warning with no agent start", () => withApi(async api => {
