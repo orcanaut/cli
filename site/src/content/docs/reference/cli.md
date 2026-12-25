@@ -456,6 +456,14 @@ Print the task pack format (version 1): the folder layout and the JSON Schema of
 
 ### `orcanaut pack validate <dir>`
 
+Use only trusted repositories and packs. A temporary worktree runs code on your machine.
+To inspect an unfamiliar pack without running its tests or contacting the API, use `--no-run --no-rules-check`.
+
+[Optional validation files](/guides/author-a-task-pack/#optional-validation-files) enable extra checks.
+These tasks use the full test command without `testArgs`. Local results include `tasks[].validation`.
+`behavior: unknown` means the cloud check is pending. A missing or uncertain review stays visible even when local tests pass.
+Basic tasks retain their existing checks.
+
 Check a pack on your machine, with no Docker. First the format (every problem named by file, exit
 3). Then every task's instruction is matched against the text of the uploaded skill (its names,
 distinctive tokens, formats and rule phrases; a token or format your repository already has at the
@@ -519,6 +527,7 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
+| `--confirm-validation` | Required for packs with optional validation files. Approve additional sandbox time. Verification reserves $1 per changed part, or uses the pack budget up to $30 per part with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure its solve rate (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
@@ -527,6 +536,19 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 ## Evals and reports
 
 ### `orcanaut eval <skill> [id]`
+
+**Re-verify archived runs.** Use `orcanaut eval re-verify <eval-id> --pack <id>` to check compatibility and preview the cost.
+Find the ID of a newer verified pack with `orcanaut pack list --skill <skill>`.
+Only completed skill version evals with a complete archive are eligible. Plugin and preview evals are unsupported.
+An incompatible pack or missing archive stops the request. No agents run.
+
+- `--pack <id>` selects the corrected pack. The default preview returns `quote` and `reverify.maxCostUsd` with `--json`.
+- `--confirm <quote>` and `--max-cost <usd>` together authorize sandbox charges. Use the values from the preview after reviewing the price. If the quote changes, preview again.
+- `--wait` follows the new eval and returns its gate exit code. Use `orcanaut status --eval <new-id>` and `orcanaut report --eval <new-id>` for the separate result. The original report, gate and baseline stay unchanged. You can cancel a re-verification. Resume is unavailable.
+
+For a further correction, start from the original eval. If the same correction already exists, the CLI exits 3 and points to its eval ID (`error.details.evalId` with `--json`).
+
+On the web, open **Re-verify** on the original eval and select **Check compatibility** before approving the cost.
 
 Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including its own unfinished pack.
 History and charges remain. A shared pack owned by another eval stays untouched. Only `--org` and `--json` apply.
@@ -643,6 +665,10 @@ none).
 | `--limit <n>` | How many evals (1 to 200, default 10) |
 
 ### `orcanaut report [skill] [version]`
+
+A comparison warning calls for checking the evidence before relying on a result. It leaves the gate and exit code unchanged.
+Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing warning, including on earlier reports, does not establish reliability.
+**Rules followed** and **Task works** remain separate.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [result](/concepts/reports/#the-result) with rules followed and Task works, what was compared, the

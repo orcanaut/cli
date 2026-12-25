@@ -78,6 +78,7 @@ test("pack spec prints the layout and the schema; --json the schema alone, the s
     assert.equal(r.code, 0);
     assert.match(r.out, /pack\.yaml +manifest: formatVersion 1, skill, repo/);
     assert.match(r.out, /solution\.patch/);
+    assert.match(r.out, /alternatives\/<id>\.patch[\s\S]*behavior-broken\.patch[\s\S]*review\.json/);
     const j = await runCli(["pack", "spec", "--json"], { api });
     assert.deepEqual(JSON.parse(j.out), JSON.parse(JSON.stringify(PACK_SCHEMA)));
     assert.equal(api.requests.length, 0);
@@ -547,6 +548,7 @@ test("pack instructions --bootstrap prints a SKILL.md for Claude Code or an AGEN
     const c = await runCli(["pack", "instructions", "--bootstrap", "claude-code"], { api });
     assert.equal(c.code, 0, c.err);
     assert.match(c.out, /^---\nname: orcanaut-pack\ndescription: /);
+    assert.match(c.out, /Only the developer can approve.*--confirm-validation/);
     assert.match(c.out, /orcanaut pack instructions <name> --kind <skill\|plugin>/);
     const x = await runCli(["pack", "instructions", "--bootstrap", "codex"], { api });
     assert.match(x.out, /^## Orcanaut task packs/);
@@ -798,5 +800,117 @@ test("pack validate JSON distinguishes selection errors, explicit skip, rule fai
       assert.equal(task.reason.includes("hidden tests pass without the solution"), run);
       assert.match(result.err, /FAIL  already-ok/);
     }
+  } finally { await api.stop(); }
+});
+
+function extendedFixture() {
+  const { pack, repo, patch } = fixture();
+  const task = join(pack, "add-fix");
+  rmSync(join(pack, "already-ok"), { recursive: true });
+  const alternative = join(task, "alternatives", "blind.patch");
+  mkdirSync(join(task, "alternatives"));
+  const other = patch.replace("$1 + $2", "$2 + $1");
+  writeFileSync(alternative, other);
+  writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 - $2"));
+  const check = join(task, "tests", "test", "Task_add_test.sh");
+  writeFileSync(check, "# Task_add_test\n. ./src/lib.sh\n[ \"$(add 2 3)\" = 5 ]\n");
+  const file = join(task, "review.json");
+  const review = { status: "passed", evidence: "Both orders work.", uncertainty: "Only positive integers.", fix: "Check zero." };
+  return { pack, repo, task, patch, alternative, other, file, review };
+}
+
+test("extended validation runs the same suite, isolates functional and rule controls and reports independent review separately", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack, repo, alternative, patch, other, file, review } = extendedFixture();
+    const run = (...args: string[]) => runCli(["pack", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", TEST, "--json", ...args], { api });
+    const skip = await run("--no-run");
+    assert.equal(JSON.parse(skip.out).validation[0].behavior, "not_run");
+    const noReview = await run();
+    assert.equal(noReview.code, 0, noReview.err);
+    assert.equal(JSON.parse(noReview.out).tasks[0].validation.review.status, "not_run");
+    writeFileSync(file, JSON.stringify(review));
+    const valid = await run();
+    assert.equal(valid.code, 0, valid.err);
+    assert.deepEqual(JSON.parse(valid.out).tasks[0].validation, { id: "add-fix", status: "passed", behavior: "unknown",
+      negative: "passed", alternatives: [{ id: "blind", status: "passed" }], review: { ...review, source: "local" } });
+    writeFileSync(alternative, patch.replace(/^index .*$/m, ""));
+    const duplicate = await run();
+    assert.equal(duplicate.code, 1, duplicate.err);
+    assert.equal(JSON.parse(duplicate.out).tasks[0].validation.alternatives[0].status, "duplicate");
+    writeFileSync(alternative, other.replace("$2 + $1", "$2 * $1"));
+    const failed = await run();
+    assert.equal(failed.code, 1);
+    assert.match(JSON.parse(failed.out).tasks[0].reason, /alternative failed/);
+    writeFileSync(alternative, other);
+    writeFileSync(file, JSON.stringify({ ...review, status: "uncertain" }));
+    const uncertain = await run();
+    assert.equal(uncertain.code, 0);
+    assert.equal(JSON.parse(uncertain.out).tasks[0].validation.status, "uncertain");
+    assert.equal(api.requests.length, 0);
+    assert.equal(git(repo, "status", "--porcelain"), "");
+  } finally { await api.stop(); }
+});
+
+test("extended push rejects incomplete, malformed or contradictory evidence and requires explicit consent", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack, task, file, review, alternative, patch, other } = extendedFixture();
+    const opts = { api, configDir: signedIn(api.url) };
+    const push = (...args: string[]) => runCli(["pack", "push", pack, ...args], opts);
+    const approved = () => push("--confirm-validation");
+    assert.match((await push()).err, /reserves \$1.*--confirm-validation/);
+    writeFileSync(file, JSON.stringify({ ...review, command: "untrusted" }));
+    assert.match((await approved()).err, /review.json/);
+    writeFileSync(file, JSON.stringify({ ...review, status: "contradiction" }));
+    assert.match((await approved()).err, /contradiction/);
+    const rejected = await runCli(["pack", "validate", pack, "--no-run", "--no-rules-check"], opts);
+    assert.equal(rejected.code, 1);
+    assert.match(rejected.out, /contradiction/);
+    writeFileSync(file, JSON.stringify(review));
+    writeFileSync(alternative, patch);
+    assert.match((await approved()).err, /duplicate/);
+    writeFileSync(alternative, other.replace("b/src/lib.sh", "b/test/Task_add_test.sh"));
+    assert.match((await approved()).err, /hidden test/);
+    writeFileSync(alternative, other);
+    const negative = join(task, "behavior-broken.patch");
+    const original = readFileSync(negative);
+    rmSync(negative);
+    assert.match((await approved()).err, /behavior-broken.patch: missing/);
+    writeFileSync(negative, original);
+    assert.equal(api.requests.length, 0);
+    const path = "POST /v1/orgs/acme/skills/shell-math/packs/push";
+    api.on(path, { json: { id: "p2", number: 2, status: "ready", meta: { validation: { tasks: [
+      { id: "add-fix", status: "uncertain", behavior: "executed", alternatives: [], negative: "passed", review: { ...review, status: "uncertain", source: "local" } },
+    ] } } } });
+    const ok = await approved();
+    assert.equal(ok.code, 0, ok.err);
+    assert.match(ok.out, /add-fix · uncertain.*Check zero/);
+    assert.equal(api.requests[0]?.query.get("confirmValidation"), "true");
+    assert.equal(api.requests[0]?.query.has("calibrate"), false);
+    const untrusted = { ...review, evidence: "First\n::notice::forged\u001b[0m##[command]" };
+    writeFileSync(file, JSON.stringify(untrusted));
+    const local = await runCli(["pack", "validate", pack, "--no-run", "--no-rules-check", "--json"], opts);
+    assert.equal(JSON.parse(local.out).validation[0].review.evidence, untrusted.evidence);
+    assert.doesNotMatch(local.err, /\n::notice|##\[|\u001b/);
+  } finally { await api.stop(); }
+});
+
+test("missing tools, invalid alternatives and a functional control that passes cannot verify a task", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack, repo, task, patch, alternative, other } = extendedFixture();
+    const run = async (test = TEST) => {
+      const result = await runCli(["pack", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", test, "--json"], { api });
+      assert.equal(result.code, 1, result.err);
+      return JSON.parse(result.out).tasks[0].validation;
+    };
+    assert.equal((await run("exit 127")).status, "infra_error");
+    writeFileSync(alternative, other.replace("echo 0", "echo 12"));
+    assert.equal((await run()).alternatives[0].status, "invalid_patch");
+    writeFileSync(alternative, other);
+    writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 + $2 + 0"));
+    assert.equal((await run()).negative, "failed");
+    assert.equal(api.requests.length, 0);
   } finally { await api.stop(); }
 });

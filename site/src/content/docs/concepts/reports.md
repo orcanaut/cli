@@ -6,6 +6,10 @@ description: What an eval's report shows, in Orcanaut Cloud, the terminal and as
 Every finished eval has a report. It answers three questions: what was compared, what the verdict
 is and why, and where the difference comes from.
 
+A warning means the comparison may be unreliable. Open **Evidence** to see affected tasks and limitations.
+The gate stays unchanged. After a test correction, [Re-verify](/reference/cli/#orcanaut-eval-skill-id)
+can check eligible archived runs for a separate result. Review and approve the sandbox cost before starting.
+
 ## In Orcanaut Cloud
 
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and

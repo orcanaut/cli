@@ -1,6 +1,6 @@
 ---
 title: Write a pack with your agent
-description: Let your own coding agent write a skill's or plugin's task pack on your machine, check it and push it, at no credits.
+description: Let your own coding agent write a skill's or plugin's task pack on your machine, check it and push it for verification.
 ---
 
 Your own coding agent (Claude Code, Codex or another) can write the [task pack](/concepts/task-packs/) of a skill or
@@ -14,6 +14,10 @@ orcanaut pack instructions ef-migrations --kind skill        # 2. the document y
 orcanaut pack validate .orcanaut/packs/skill/ef-migrations --json
 orcanaut pack push .orcanaut/packs/skill/ef-migrations
 ```
+
+On Developer too, `pack instructions` supports [optional validation files](/guides/author-a-task-pack/#optional-validation-files)
+with your own solver and reviewer. Local authoring uses your subscription. Uploading these files requires
+[`--confirm-validation`](/reference/cli/#orcanaut-pack-push-dir) to approve sandbox charges. Only run code you trust.
 
 ## Before you start
 

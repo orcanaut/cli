@@ -133,7 +133,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--replace", "delete a pack folder with other content and take the pack instead"), packPull, { json: true });
   run(pack.command("spec").description("print the pack format: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check a pack on this machine: the format, then every task in a temporary worktree of your checkout (fails without the solution, passes with it)")
+  run(pack.command("validate <dir>").description("check a trusted pack on this machine: the format, then every task including any alternatives and negative controls in a temporary worktree of your checkout (fails without the solution, passes with it)")
     .option("--skill <skill>", "the skill the pack is for (checked against pack.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
@@ -150,10 +150,14 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("push <dir>").description("upload a pack written on this machine for a skill or plugin; once every task is verified, it replaces the current pack for new evals")
     .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
+    .option("--confirm-validation", "approve additional sandbox time for alternative checks ($1 reserved per changed part, or pack budget up to $30 with --calibrate)")
     .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the pack is verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and its unfinished pack, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
+    .option("--pack <id>", "eval re-verify <eval-id>: preview a newer verified pack on archived runs without starting agents")
+    .option("--confirm <quote>", "eval re-verify: approve the preview quote and bill sandbox time (requires --max-cost)")
+    .option("--max-cost <usd>", "eval re-verify: maximum approved cost from the preview")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")

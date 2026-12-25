@@ -5,9 +5,10 @@
 // in place of the solution, one of the rule's tests must fail and every other hidden test pass. The same rules Orcanaut
 // Cloud applies again in its sandbox after a push.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sameCases, type Validation } from "./validation.js";
 import { EXIT, ExitError } from "./errors.js";
 import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, uploadReader, tarGz, type SkillFile } from "./skill.js";
@@ -71,11 +72,12 @@ export function packTarball(files: SkillFile[]): Buffer {
 
 // ---- the local check
 
-const git = (cwd: string, args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
+  spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...env, GIT_TERMINAL_PROMPT: "0" } });
 const gitOk = (cwd: string, args: string[]) => git(cwd, args).status === 0;
 
 /** ruleBroken: check V4 passed for these rules, its test runs taking seconds (the rest of the task's time is V1 and V2) */
-export interface TaskOutcome { id: string; status: "passed" | "failed"; reason?: string; seconds: number; logs: string; ruleBroken?: { rules: string[]; seconds: number } }
+export interface TaskOutcome { id: string; validation?: Validation; status: "passed" | "failed"; reason?: string; seconds: number; logs: string; ruleBroken?: { rules: string[]; seconds: number } }
 export interface CheckOptions {
   /** the user's checkout of the project's repository */
   repo: string;
@@ -175,6 +177,33 @@ function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<
   });
 }
 
+/** Use Git's view of paths and changes without adding pack contents to the developer's object database. */
+function checkAnswer(wt: string, base: string, patch: string, tests: string, seen: Set<string>): string | null {
+  const temp = mkdtempSync(join(tmpdir(), "orcanaut-answer-"));
+  try {
+    const objects = join(temp, "objects");
+    mkdirSync(objects);
+    const original = git(wt, ["rev-parse", "--path-format=absolute", "--git-path", "objects"]);
+    if (original.status !== 0) return "cannot locate the Git object database";
+    const env = { GIT_INDEX_FILE: join(temp, "index"), GIT_OBJECT_DIRECTORY: objects, GIT_ALTERNATE_OBJECT_DIRECTORIES: original.stdout.trim() };
+    if (git(wt, ["read-tree", base], env).status !== 0 || git(wt, ["apply", "--cached", "--whitespace=nowarn", patch], env).status !== 0) {
+      return "does not apply at " + base.slice(0, 10);
+    }
+    const args = ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames"];
+    const changed = git(wt, [...args, "--name-only", "-z", base], env);
+    const diff = git(wt, [...args, "-w", "--ignore-blank-lines", base], env);
+    if (changed.status !== 0 || diff.status !== 0) return "cannot be compared with the starting commit";
+    for (const p of changed.stdout.split("\0").filter(Boolean)) {
+      if (existsSync(join(tests, p))) return "touches hidden tests";
+    }
+    if (/^(?:new file mode|new mode) (?:120000|160000)|^Binary files/m.test(diff.stdout)) return "contains a link, submodule or binary";
+    if (!diff.stdout.trim()) return "has no changes";
+    if (seen.has(diff.stdout)) return "duplicates another answer";
+    seen.add(diff.stdout);
+    return null;
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+
 /**
  * Checks every task in one temporary worktree (reused from task to task, so dependencies and build output stay):
  * install, the task's tests copied in, the test command (with testArgs) must fail; the solution applied, the whole
@@ -193,11 +222,20 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       const t0 = Date.now();
       const spec = check.specs[id] ?? {};
       const base = String(spec.baseCommit);
+      const validation = structuredClone(check.validation?.[id]);
+      const extended = validation && validation.status !== "basic" ? validation : undefined;
       const args = Array.isArray(spec.testArgs) ? spec.testArgs.map(String) : [];
       const logs = join(o.logDir, id);
       mkdirSync(logs, { recursive: true });
+      const infrastructure = (step: string, code: number) => [124, 126, 127].includes(code) ||
+        /(?:command not found|could not be found|cannot find module|ModuleNotFoundError|error NU\d+|NETSDK10\d+|missing dependency|no such file or directory)/i.test(readFileSync(join(logs, step + ".log"), "utf8"));
       const done = (status: TaskOutcome["status"], reason?: string, ruleBroken?: TaskOutcome["ruleBroken"]) => {
-        const r: TaskOutcome = { id, status, ...(reason ? { reason } : {}), seconds: (Date.now() - t0) / 1000, logs, ...(ruleBroken ? { ruleBroken } : {}) };
+        if (extended && status === "failed") {
+          if (extended.status !== "infra_error") extended.status = "failed";
+          if (extended.status === "infra_error" && extended.behavior === "not_run") extended.behavior = "infra_error";
+          extended.reason = reason;
+        }
+        const r: TaskOutcome = { id, status, validation, ...(reason ? { reason } : {}), seconds: (Date.now() - t0) / 1000, logs, ...(ruleBroken ? { ruleBroken } : {}) };
         results.push(r);
         const ok = `  fails without the solution, passes with it; each rule-broken answer fails its rule's tests (${ruleBroken?.rules.join(", ")}: ${ruleBroken?.seconds.toFixed(1)}s)`;
         o.say(`${status === "passed" ? "PASS" : "FAIL"}  ${id}  ${r.seconds.toFixed(1)}s${reason ? `  ${reason}` : ok}`);
@@ -206,8 +244,8 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       const co = added ? git(wt, ["checkout", "-f", "--detach", base]) : git(o.repo, ["worktree", "add", "--detach", "--force", wt, base]);
       if (co.status !== 0) { done("failed", `cannot check out ${base.slice(0, 10)}: ${co.stderr.trim().split("\n").pop()}`); continue; }
       added = true;
-      git(wt, ["clean", "-fdq"]);
-      const run = async (step: "install" | "without" | "with" | `broken-${string}`, cmd: string) => {
+      if (!gitOk(wt, ["clean", extended ? "-ffdxq" : "-fdq"])) { done("failed", "Cannot clean the validation worktree"); continue; }
+      const run = async (step: string, cmd: string) => {
         const junit = join(logs, "junit", step);
         rmSync(junit, { recursive: true, force: true });
         mkdirSync(junit, { recursive: true });
@@ -217,6 +255,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       };
       if (o.install) {
         const i = await run("install", o.install);
+        if (extended && !i.ok) extended.status = "infra_error";
         if (i.code === 127) { done("failed", `the install command cannot run here (see ${join(logs, "install.log")})`); continue; }
         if (!i.ok) { done("failed", `the install command fails at ${base.slice(0, 10)}, see ${join(logs, "install.log")}`); continue; }
       }
@@ -224,35 +263,117 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       // the reporter of a recognised runner (dotnet test → TRX, pytest, vitest, node --test → JUnit), before testArgs
       const plan = reportPlan(o.test, { dotnetMtp: /\bdotnet\b/.test(o.test) && repoUsesMtp(o.repo, base) });
       const test = plan.kind === "added" ? plan.command : o.test;
-      const hidden = args.length ? `${test} ${args.map(shellQuote).join(" ")}` : test;
+      const hidden = !extended && args.length ? `${test} ${args.map(shellQuote).join(" ")}` : test;
       const without = await run("without", hidden);
+      if (extended && !without.xml && infrastructure("without", without.code)) {
+        extended.status = "infra_error";
+        done("failed", "Cannot run tests on the starting commit. Check the runtime, dependencies and timeout in without.log");
+        continue;
+      }
       if (without.code === 124) { done("failed", `the tests without the solution timed out after ${o.timeoutSec}s, see ${join(logs, "without.log")}`); continue; }
       if (without.code === 127) { done("failed", `the test command cannot run here (see ${join(logs, "without.log")})`); continue; }
       if (without.ok) { done("failed", `the hidden tests pass without the solution: they must fail at the starting commit, see ${join(logs, "without.log")}`); continue; }
-      const apply = git(wt, ["apply", "--binary", "--whitespace=nowarn", resolve(packDir, id, "solution.patch")]);
-      if (apply.status !== 0) { done("failed", `the reference solution does not apply at ${base.slice(0, 10)}: ${apply.stderr.trim().split("\n")[0]}`); continue; }
+      const fingerprints = new Set<string>();
+      const prepare = async (file: string, step: string): Promise<string | null> => {
+        if (!gitOk(wt, ["checkout", "-f", "--detach", base]) || !gitOk(wt, ["clean", extended ? "-ffdxq" : "-fdq"])) return "Cannot reset the worktree";
+        if (extended && o.install && !(await run(step + "-install", o.install)).ok) {
+          extended.status = "infra_error";
+          return "The install command failed for " + file;
+        }
+        const patch = resolve(packDir, id, file);
+        if (extended) {
+          const invalid = checkAnswer(wt, base, patch, join(packDir, id, "tests"), fingerprints);
+          if (invalid) return file + " " + invalid;
+        }
+        const result = git(wt, ["apply", "--binary", "--whitespace=nowarn", patch]);
+        if (result.status !== 0) return file + " does not apply at " + base.slice(0, 10) + ": " + result.stderr.trim().split("\n")[0];
+        cpSync(join(packDir, id, "tests"), wt, { recursive: true });
+        return null;
+      };
+      if (extended) {
+        const problem = await prepare("solution.patch", "with");
+        if (problem) { done("failed", problem); continue; }
+      } else {
+        const apply = git(wt, ["apply", "--binary", "--whitespace=nowarn", resolve(packDir, id, "solution.patch")]);
+        if (apply.status !== 0) { done("failed", "the reference solution does not apply at " + base.slice(0, 10) + ": " + apply.stderr.trim().split("\n")[0]); continue; }
+      }
       const withSol = await run("with", test);
+      if (extended && !withSol.ok && infrastructure("with", withSol.code)) extended.status = "infra_error";
       if (withSol.code === 124) { done("failed", `the tests with the solution timed out after ${o.timeoutSec}s, see ${join(logs, "with.log")}`); continue; }
       if (!withSol.ok) { done("failed", `the test suite fails with the reference solution, see ${join(logs, "with.log")}`); continue; }
       // check V4: per rule, a clean copy of the commit with the hidden tests and the rule-broken answer in place of the solution
       const rules = taskRules(spec);
       if (!rules.length) { done("failed", "the task checks no rule: list the skill's rules it checks in task.yaml (rules), each with rule-broken/<id>.patch"); continue; }
+      const reference = reportCases(withSol.xml);
+      const marks = rules.flatMap(ruleTestMarks).map(m => m.toLowerCase());
+      const convention = (name: string) => marks.some(m => name.toLowerCase().includes(m));
+      if (extended && (!reference.some(c => c.ran && !convention(c.name)) || rules.some(rule =>
+        !reference.some(c => c.ran && ruleTestMarks(rule).some(m => c.name.toLowerCase().includes(m.toLowerCase())))))) {
+        extended.status = "infra_error";
+        done("failed", "Need a test report with a functional case and a case for every rule");
+        continue;
+      }
       const v0 = Date.now();
       let problem: string | null = null;
       for (const rule of rules) {
-        git(wt, ["checkout", "-f", "--detach", base]);
-        git(wt, ["clean", "-fdq"]);
-        cpSync(join(packDir, id, "tests"), wt, { recursive: true });
         const file = `${RULE_BROKEN_DIR}/${rule.id}.patch`;
-        const ap = git(wt, ["apply", "--binary", "--whitespace=nowarn", resolve(packDir, id, file)]);
-        if (ap.status !== 0) { problem = `rule ${rule.id}: ${file} does not apply at ${base.slice(0, 10)}: ${ap.stderr.trim().split("\n")[0]}`; break; }
+        problem = await prepare(file, "broken-" + rule.id);
+        if (problem) break;
         const step = `broken-${rule.id}` as const;
         const r = await run(step, hidden);
+        if (extended && ([124, 126, 127].includes(r.code) || !sameCases(reference, reportCases(r.xml)))) {
+          problem = file + ": missing or different test cases";
+          if (infrastructure(step, r.code)) extended.status = "infra_error";
+          break;
+        }
         problem = ruleBrokenProblem(rule, r.code, r.xml, join(logs, `${step}.log`), plan.kind === "none" ? `${plan.why}; to fix: ${plan.howTo}` : undefined);
         if (problem) break;
       }
       if (problem) { done("failed", problem); continue; }
-      done("passed", undefined, { rules: rules.map((r) => r.id), seconds: (Date.now() - v0) / 1000 });
+      const timing = { rules: rules.map((r) => r.id), seconds: (Date.now() - v0) / 1000 };
+      if (extended) {
+        for (const alt of [...extended.alternatives, null]) {
+          const file = alt ? "alternatives/" + alt.id + ".patch" : "behavior-broken.patch";
+          const step = alt ? "alternative-" + alt.id : "behavior-broken";
+          problem = await prepare(file, step);
+          if (problem) {
+            if (alt) alt.status = extended.status === "infra_error" ? "infra_error" : problem.includes("duplicates") ? "duplicate" : "invalid_patch";
+            else extended.negative = extended.status === "infra_error" ? "infra_error" : "failed";
+            break;
+          }
+          const r = await run(step, test);
+          const cases = reportCases(r.xml);
+          if ([124, 126, 127].includes(r.code) || !cases.some(c => c.ran)) {
+            const status = infrastructure(step, r.code) ? "infra_error" : "failed";
+            extended.status = status;
+            if (alt) alt.status = status;
+            else extended.negative = status;
+            problem = file + ": no usable test run. Check compilation, dependencies, timeout and reporter in " + join(logs, step + ".log");
+          } else if (!sameCases(reference, cases)) {
+            if (alt) alt.status = "failed";
+            else extended.negative = "failed";
+            problem = file + ": test cases differ from the reference";
+          } else if (alt) {
+            alt.status = r.ok ? "passed" : "failed";
+            if (!r.ok) problem = file + ": alternative failed. Check the implementation and test assumptions before concluding that the test is too strict.";
+          } else {
+            const failed = cases.filter(c => c.failed);
+            if (!failed.length || failed.some(c => convention(c.name))) {
+              extended.negative = "failed";
+              problem = "behavior-broken.patch must fail a functional test and pass every rule";
+            } else {
+              extended.negative = "passed";
+              extended.behavior = "unknown";
+              o.say(id + ": functional control detected. Cloud verification of test coverage is pending.");
+            }
+          }
+          if (problem) break;
+        }
+        if (!problem && extended.review.status === "contradiction") problem = "Independent review reports a contradiction. Resolve it and review again.";
+        if (problem) { done("failed", problem, timing); continue; }
+        extended.status = extended.review.status === "not_run" ? "not_run" : extended.review.status === "uncertain" ? "uncertain" : "passed";
+      }
+      done("passed", undefined, timing);
     }
   } finally {
     if (added) git(o.repo, ["worktree", "remove", "--force", wt]);

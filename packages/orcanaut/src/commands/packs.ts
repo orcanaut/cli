@@ -2,6 +2,7 @@
 // the skill's current pack; on paid plans the first eval makes one when there is none and `pack generate` makes a new one.
 // A pack can also be written on your own machine (the public format, `pack spec`), checked here (`pack validate`, in a
 // temporary worktree of your checkout) and pushed (`pack push`); Orcanaut verifies it in its sandbox before evals use it.
+import { describeValidation, type Validation } from "../validation.js";
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { ProjectCommands } from "../config.js";
@@ -25,6 +26,15 @@ const verified = (p: Pack) => {
   const s = p.verification?.status ?? (p.status === "ready" ? "verified" : p.status === "error" ? "failed" : p.status === "cancelled" ? "cancelled" : "unverified");
   return s === "failed" ? "verification failed" : s;
 };
+function showValidation(ctx: Ctx, p: Pack) {
+  const tasks = (p.meta?.validation as { tasks?: Validation[] } | undefined)?.tasks;
+  if (!Array.isArray(tasks) || !tasks.length) {
+    ctx.out("No extended validation recorded. Alternative solutions, functional controls and independent review are unverified.");
+    return;
+  }
+  for (const task of tasks) if (task?.id) ctx.out("  " + describeValidation(task));
+}
+
 /** Every task's outcome of a check, one line each. */
 const outcomes = (p: Pack) => (p.verification?.tasks ?? []).map((t) => `  ${t.status === "passed" ? "PASS" : t.status === "failed" ? "FAIL" : "----"}  ${t.id}${t.reason ? `  ${t.reason}` : ""}`);
 
@@ -60,9 +70,9 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out(`No packs of ${o.skill} yet. ${HOW_TO_ADD(o.skill)}`);
   const parts = items.some((p) => p.part);
-  ctx.out(table(["PACK", ...(parts ? ["PART"] : []), "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE"],
+  ctx.out(table(["PACK", ...(parts ? ["PART"] : []), "PROJECT", "ORIGIN", "STATUS", "VERIFIED", "TASKS", "COMMIT", "SHA-256", "MADE", "ID"],
     items.map((p) => [`${p.number}${p.current ? " (current)" : ""}`, ...(parts ? [p.part ?? "-"] : []), p.project, p.source === "pushed" ? "pushed (CLI)" : p.source, p.status, verified(p), p.taskCount == null ? "-" : String(p.taskCount),
-      short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt)])));
+      short(p.commit), short(p.sha256, 12), when(p.finishedAt ?? p.createdAt), p.id])));
   for (const p of items) if (p.status === "paused") ctx.out(pausedPack(p));
 }
 
@@ -88,6 +98,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
   else {
     ctx.out(`Pack ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
+    showValidation(ctx, cur);
     const rules = cur.meta?.rulesCheck;
     if (rules) ctx.out(rulesCheckLine(rules));
     const gen = cur.meta?.generatorCheck;
@@ -114,6 +125,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
   const failed = r.failed;
   if (failed) {
     ctx.out(`Pack ${failed.number}, ${origin(failed)} on commit ${short(failed.commit)}, ${when(failed.createdAt)}: verification failed${failed.source === "pushed" ? "; evals refuse it until a fixed pack is pushed" : ""}`);
+    showValidation(ctx, failed);
     const lines = outcomes(failed);
     if (lines.length) ctx.out(lines.join("\n"));
     else if (failed.error) ctx.out(failed.error);
@@ -336,12 +348,22 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings };
 
   if (o.run === false) {
+    const validation = chosen.flatMap(({ part, key, id }) => {
+      const t = part.check.validation?.[id];
+      return t && t.status !== "basic" ? [{ ...t, id: key }] : [];
+    });
+    for (const t of validation) say(describeValidation(t));
     const failed = chosen.flatMap(({ key }) => {
       const hits = rules.leaks[key];
       return hits ? [{ id: key, status: "failed", reason: leakReason(hits), seconds: 0, logs: "" }] : [];
     });
+    for (const t of validation) {
+      if (t.review.status === "contradiction" && !failed.some(f => f.id === t.id)) {
+        failed.push({ id: t.id, status: "failed", reason: "Resolve the independent review contradiction before pushing", seconds: 0, logs: "" });
+      }
+    }
     for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
-    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], tasks: failed, rulesCheck: rulesJson });
+    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], tasks: failed, ...(validation.length ? { validation } : {}), rulesCheck: rulesJson });
     return failed.length ? EXIT.fail : EXIT.ok;
   }
   const rp = repoProblems(repo, chosen.map((t) => t.commit));
@@ -355,6 +377,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
   const results = await runSelectedTasks(chosen, { repo, ...commands, timeoutSec, logDir, say });
   applyLeaks(results, rules.leaks, say);
+  for (const task of results) if (task.validation) say(describeValidation({ ...task.validation, id: task.id }));
   const bad = results.filter((r) => r.status !== "passed");
   const ruleBroken = ruleTimings(results);
   if (ruleBroken.tasks) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
@@ -363,7 +386,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   return bad.length ? EXIT.fail : EXIT.ok;
 }
 
-interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+interface PushOptions { confirmValidation?: boolean; skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 /** What POST packs/push answers for a plugin: one pack per changed part, and the parts left as they were. */
 interface PluginPush { kind: "plugin"; packs: Pack[]; unchanged: Pack[] }
@@ -374,6 +397,13 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut pack validate ${dir}`);
+  const extended = pack.parts.flatMap(p => Object.values(p.check.validation ?? {}).filter(t => t.status !== "basic"));
+  if (extended.some(t => t.review.status === "contradiction")) {
+    throw new ExitError(EXIT.config, "Resolve the independent review contradiction before pushing: " + extended.filter(t => t.review.status === "contradiction").map(t => t.id).join(", "));
+  }
+  if (extended.length && !o.confirmValidation) {
+    throw new ExitError(EXIT.config, `Alternative checks use additional sandbox time. Per changed part, ${o.calibrate ? "calibration also uses model tokens within the pack budget (up to $30)" : "Orcanaut reserves $1 for verification, with no model calls"}. Review the cost and repeat with --confirm-validation to approve. Nothing uploaded.`);
+  }
   const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();
   if (o.project) {
@@ -381,7 +411,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project ?? "(none: the organization's default)"}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
   }
   const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/packs/push`, {
-    raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, ...(o.calibrate ? { query: { calibrate: "true" } } : {}),
+    raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}), ...(o.confirmValidation ? { confirmValidation: "true" } : {}) },
   });
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
   const pushed = plugin ? plugin.packs : [answer as Pack];
@@ -389,7 +419,8 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   // a skill's pack without a change: its current pack comes back, and nothing is checked again
   if (!plugin && (answer as Pack).status === "ready") {
     if (o.json) return ctx.json(answer);
-    return ctx.out(`Nothing changed since pack ${(answer as Pack).number} of ${skill}: it stays, and evals go on using it.`);
+    ctx.out(`Nothing changed since pack ${(answer as Pack).number} of ${skill}: it stays, and evals go on using it.`);
+    return showValidation(ctx, answer as Pack);
   }
   if (!o.wait) {
     if (o.json) return ctx.json(answer);
@@ -420,6 +451,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
         if (lines.length) ctx.out(lines.join("\n"));
       }
     }
+    if (!o.json) showValidation(ctx, final);
     const c = final.status === "ready" ? EXIT.ok : final.status === "error" && final.verification?.tasks?.some((t) => t.status === "failed") ? EXIT.fail : EXIT.infra;
     if (c !== EXIT.ok && (code === EXIT.ok || c === EXIT.infra)) code = c;
   }
@@ -490,6 +522,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
       else if (final.status === "paused") ctx.out(pausedPack(final));
       else ctx.out(`Pack ${final.number}${final.part ? ` (${final.part})` : ""} ${final.status}${final.error ? `: ${final.error}` : ""}`);
     }
+    if (!o.json) showValidation(ctx, final);
     if (final.status !== "ready") code = EXIT.infra;
   }
   if (o.json) ctx.json(plugin ? { ...plugin, packs: finals } : finals[0]);

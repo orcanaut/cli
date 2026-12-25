@@ -2321,6 +2321,13 @@ paths:
         again. A skill's pack without a change is not pushed again either: `200` with its current pack (with
         `calibrate=true` it is). Calibration is refused for a plugin (`409 plugin_not_supported`).
       parameters:
+        - name: confirmValidation
+          in: query
+          schema:
+            enum:
+              - "true"
+              - "false"
+          description: Required true for packs with alternatives. Additional sandbox time uses the existing verification budget ($1 reserved per changed part without calibration). Without consent returns 422 validation_consent_required.
         - name: calibrate
           in: query
           schema:
@@ -3074,6 +3081,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /orgs/{org}/evals/{evalId}/reverify:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/evalId"
+    post:
+      tags:
+        - evals
+      summary: Re-verify archived skill runs with corrected tests
+      description: Requires evals:start. Preview first. Start requires the returned quote, the exact USD ceiling and Idempotency-Key. Plugins and previews are unsupported.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required:
+                    - packId
+                    - dryRun
+                  properties:
+                    packId:
+                      type: string
+                    dryRun:
+                      const: true
+                - type: object
+                  additionalProperties: false
+                  required:
+                    - packId
+                    - confirm
+                    - quote
+                    - maxCostUsd
+                  properties:
+                    packId:
+                      type: string
+                    confirm:
+                      const: true
+                    quote:
+                      type: string
+                    maxCostUsd:
+                      type: number
+      responses:
+        "200":
+          description: Checked archive and maximum price, no work queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - reverify
+                  - estimateUsd
+                  - quote
+                properties:
+                  reverify:
+                    $ref: "#/components/schemas/Reverify"
+                  estimateUsd:
+                    type: number
+                  quote:
+                    type: string
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Eval"
+        "402":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: archive_unavailable, incompatible_pack, reverify_unsupported, quote_changed, eval_not_finished or admission conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
   /orgs/{org}/evals/{evalId}/resume:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -6801,6 +6896,39 @@ components:
             - no_gate
             - error
           description: "verdict: the word once decided"
+    Reverify:
+      type: object
+      required:
+        - sourceEvalId
+        - previousPackId
+        - previousPackNumber
+        - packId
+        - packNumber
+        - changedTasks
+        - tasks
+        - runs
+        - maxCostUsd
+      properties:
+        sourceEvalId:
+          type: string
+        previousPackId:
+          type: string
+        previousPackNumber:
+          type: integer
+        packId:
+          type: string
+        packNumber:
+          type: integer
+        changedTasks:
+          type: array
+          items:
+            type: string
+        tasks:
+          type: integer
+        runs:
+          type: integer
+        maxCostUsd:
+          type: number
     Eval:
       type: object
       description: Version × baseline × project.
@@ -6812,6 +6940,12 @@ components:
         - baseline
         - status
       properties:
+        reverify:
+          $ref: "#/components/schemas/Reverify"
+        reverifiedBy:
+          type: array
+          items:
+            type: string
         id:
           type: string
         project:
@@ -7169,10 +7303,95 @@ components:
             baseline:
               type: number
           description: "A paired change: the two sides on the same tasks; candidate minus baseline is the value"
+    ReliabilitySummary:
+      type: object
+      required:
+        - status
+        - headline
+        - count
+      properties:
+        status:
+          const: unreliable
+        headline:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+    SignalCounts:
+      type:
+        - object
+        - "null"
+      required:
+        - passed
+        - total
+      properties:
+        passed:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 1
+    ReportSignal:
+      type: object
+      required:
+        - code
+        - metric
+        - previous
+        - new
+        - tasks
+        - reason
+        - limitation
+        - recommendation
+      properties:
+        code:
+          enum:
+            - zero
+            - sharedFailures
+            - functionalConflict
+            - reviewConflict
+            - infrastructure
+        metric:
+          enum:
+            - taskWorks
+            - combined
+            - rules
+            - infrastructure
+        stepId:
+          type: string
+          description: Plugin step ID
+        previous:
+          $ref: "#/components/schemas/SignalCounts"
+        new:
+          $ref: "#/components/schemas/SignalCounts"
+        tasks:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+        limitation:
+          type: string
+        recommendation:
+          type: string
+    ReportReliability:
+      description: Advisory warning only. Absence gives no assurance. Gate and publication unchanged.
+      allOf:
+        - $ref: "#/components/schemas/ReliabilitySummary"
+        - type: object
+          required:
+            - signals
+          properties:
+            signals:
+              type: array
+              minItems: 1
+              items:
+                $ref: "#/components/schemas/ReportSignal"
     ValidationSummary:
       type: object
       description: A report's summary, for lists and history charts. Rates are shares (0 to 1).
       properties:
+        reliability:
+          $ref: "#/components/schemas/ReliabilitySummary"
         id:
           type: string
         createdAt:
@@ -7551,6 +7770,10 @@ components:
         - tokens
         - environment
       properties:
+        reverify:
+          $ref: "#/components/schemas/Reverify"
+        reliability:
+          $ref: "#/components/schemas/ReportReliability"
         schema:
           const: orcanaut.report/v1
         security:
@@ -7964,6 +8187,105 @@ components:
         - repo
         - pushed
       description: "`generated` in Orcanaut Cloud (default), imported from a folder of the repo, or `pushed` from the CLI (written on the user's machine)"
+    PackValidation:
+      type: object
+      description: Optional validation evidence. Missing means basic checks only, with no evidence of an alternative. In format v1 add alternatives/<id>.patch (one to three) and behavior-broken.patch per task. Optional review.json supplies a local review. Push never calls a model for this check. Generation uses the existing pack budget.
+      required:
+        - version
+        - summary
+        - tasks
+      properties:
+        version:
+          const: 5
+        summary:
+          type: object
+          description: Task counts by validation status
+          additionalProperties:
+            type: integer
+            minimum: 0
+        tasks:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - status
+              - behavior
+              - negative
+              - alternatives
+              - review
+            properties:
+              id:
+                type: string
+              reason:
+                type: string
+              status:
+                enum:
+                  - passed
+                  - basic
+                  - failed
+                  - infra_error
+                  - uncertain
+                  - not_run
+              behavior:
+                enum:
+                  - executed
+                  - text_only
+                  - unknown
+                  - not_run
+                  - infra_error
+              negative:
+                enum:
+                  - passed
+                  - failed
+                  - infra_error
+                  - not_run
+              alternatives:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - status
+                  properties:
+                    id:
+                      type: string
+                    status:
+                      enum:
+                        - passed
+                        - failed
+                        - not_run
+                        - infra_error
+                        - duplicate
+                        - invalid_patch
+              review:
+                type: object
+                description: Untrusted advisory text. A rejected alternative alone does not establish a contradiction.
+                required:
+                  - source
+                  - status
+                properties:
+                  source:
+                    enum:
+                      - local
+                      - cloud
+                      - none
+                  status:
+                    enum:
+                      - passed
+                      - uncertain
+                      - contradiction
+                      - not_run
+                      - infra_error
+                  evidence:
+                    type: string
+                    maxLength: 500
+                  uncertainty:
+                    type: string
+                    maxLength: 500
+                  fix:
+                    type: string
+                    maxLength: 500
     PackVerification:
       type: object
       required:
@@ -8161,6 +8483,9 @@ components:
             - "null"
         meta:
           type: object
+          properties:
+            validation:
+              $ref: "#/components/schemas/PackValidation"
           additionalProperties: true
           description: "The generator's facts: model, skill version aimed at, difficulty mix, target, the imported folder (`dir`)"
         progress:

@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
 import type { Eval } from "./types.js";
 
+test("a reverified report never presents an earlier review as new evidence", () => {
+  const text = reportText({ reverify: { sourceEvalId: "source" }, versions: { baseline: {} },
+    aiReviewSkipped: { message: "Earlier review" } }).join("\n");
+  assert.match(text, /No new AI review/);
+  assert.doesNotMatch(text, /Earlier review/);
+});
+
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
   const time = { setupMs: 25_000, agentMs: 400_000, modelMs: 60_000, toolMs: 330_000, testsMs: 45_000 };
   const r = {
