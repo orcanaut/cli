@@ -52,10 +52,19 @@ published, a push with a likely secret, or one that agents could not load, is re
 
 ## A plugin's page
 
-**Plugins** has the uploads of kind plugin. A plugin's page has the tabs of a skill's page and **Skills**, the skills
-inside it. Its tasks are kept per skill, so its **Task pack** tab has a row for each: how many tasks it has, or none yet.
-**Generate pack** makes tasks for the skills without any and says the most it costs per skill and in all; the others keep
-theirs. A changed skill needs tasks of its own before an eval of the plugin starts.
+**Plugins** has the uploads of kind plugin. A plugin's page has these tabs:
+
+- **Skills**: the skills inside it, with what the last eval found in each, what the latest version changes and how many
+  tasks it has. Below them are the plugin's task pack and the tasks across skills, where no skill or a different one
+  should be used.
+- **Evals** and **Versions**, as on a skill's page.
+- **Contents**: shared files, hooks, MCP servers, commands and agents, and which skills use them.
+
+Click a skill to open its own page: its result in each of the plugin's evals, its rules and its tasks. A skill in a plugin
+has no versions or evals of its own; they are the plugin's.
+
+Tasks are kept per skill. **Generate pack** makes tasks for the skills without any and says the most it costs per skill
+and in all; the others keep theirs. A changed skill needs tasks of its own before an eval of the plugin starts.
 
 ## A version
 
