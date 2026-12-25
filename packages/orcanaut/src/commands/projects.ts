@@ -105,11 +105,13 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
+/** A project without its own budget. */
+const NO_BUDGET = "not set (the plan's default applies)";
 /** The eval budget's name before 18 Dec 2026 (no unit in a key's name since then). */
 const OLD_BUDGET_KEY = "evalBudgetUsd";
 
 /** A renamed key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the new key. */
-function refuseRenamed(key: string) {
+export function refuseRenamed(key: string) {
   if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD), e.g. orcanaut project settings set evalBudget 5`);
   const parts = key.split(".");
   const i = parts.findIndex((p) => RENAMED_SETTINGS_KEYS[p]);
@@ -121,21 +123,21 @@ function refuseRenamed(key: string) {
 }
 
 /** A settings value with its unit (from the schema's title): $5, 8 GB, 20%, 5 points. */
-const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
+export const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
 /** Fields the API adds to the settings document; not settings. */
 const META = ["version", "createdAt", "createdBy"] as const;
 
-type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
-type Doc = { [k: string]: Json };
+export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+export type Doc = { [k: string]: Json };
 
-function keyPath(key: string): string[] {
+export function keyPath(key: string): string[] {
   const parts = key.split(".");
   if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. packs.target, packs.<skill>.difficulty)`);
   return parts;
 }
 
 /** A value as typed: JSON when it parses (numbers, true/false, null, objects, arrays), else the text. */
-function parseValue(raw: string): Json {
+export function parseValue(raw: string): Json {
   try {
     return JSON.parse(raw) as Json;
   } catch {
@@ -145,13 +147,13 @@ function parseValue(raw: string): Json {
 
 const isObj = (v: Json | undefined): v is Doc => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function getAt(doc: Doc, path: string[]): Json | undefined {
+export function getAt(doc: Doc, path: string[]): Json | undefined {
   let cur: Json | undefined = doc;
   for (const k of path) cur = isObj(cur) ? cur[k] : undefined;
   return cur;
 }
 
-function setAt(doc: Doc, path: string[], value: Json | undefined) {
+export function setAt(doc: Doc, path: string[], value: Json | undefined) {
   let cur = doc;
   for (const k of path.slice(0, -1)) {
     if (!isObj(cur[k])) {
@@ -166,7 +168,7 @@ function setAt(doc: Doc, path: string[], value: Json | undefined) {
 }
 
 /** Dotted `key = value` lines of a settings document (arrays stay whole). */
-function flatten(doc: Doc, prefix = ""): [string, Json][] {
+export function flatten(doc: Doc, prefix = ""): [string, Json][] {
   return Object.entries(doc).flatMap(([k, v]) => (isObj(v) && Object.keys(v).length ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v] as [string, Json]]));
 }
 
@@ -186,7 +188,7 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
   if (key && BUDGET_KEYS.has(key)) {
     const p = await ctx.api().request<Project>("GET", base);
     if (o.json) return ctx.json(p.evalBudget);
-    return ctx.out(p.evalBudget == null ? "not set" : usd(p.evalBudget));
+    return ctx.out(p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget));
   }
   const [p, s] = await Promise.all([ctx.api().request<Project>("GET", base), readSettings(ctx, org, project)]);
   if (key) {
@@ -196,7 +198,7 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
   }
   if (o.json) return ctx.json({ project, evalBudget: p.evalBudget, version: s.version, settings: s.doc });
   ctx.info(`Settings of ${project}, version ${s.version} (schema: ${SETTINGS_SCHEMA_URL}; add "$schema" to a settings file for editor help)`);
-  const rows: string[][] = [["evalBudget", p.evalBudget == null ? "not set" : usd(p.evalBudget)], ...flatten(s.doc).map(([k, v]) => [k, showAt(k, v)])];
+  const rows: string[][] = [["evalBudget", p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget)], ...flatten(s.doc).map(([k, v]) => [k, showAt(k, v)])];
   ctx.out(table(["KEY", "VALUE"], rows));
 }
 
@@ -218,7 +220,7 @@ async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: 
   if (!path) {
     const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudget: value ?? null } });
     if (o.json) return ctx.json(p);
-    return ctx.out(`Eval budget of ${p.name}: ${usd(p.evalBudget)}${p.evalBudget == null ? " (not set; evals need one)" : ""}.`);
+    return ctx.out(`Eval budget of ${p.name}: ${p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget)}.`);
   }
   const s = await readSettings(ctx, org, project);
   if (value === undefined && getAt(s.doc, path) === undefined) {

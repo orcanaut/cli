@@ -111,31 +111,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "title": "Time per run",
           "description": "Allowed increase against the previous version."
         },
-        "requiredRules": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "skill": {
-                "type": "string",
-                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                "description": "Project target name (skill or plugin)."
-              },
-              "ruleId": {
-                "type": "string",
-                "pattern": "\\S",
-                "description": "Exact rule ID in this target’s report. It must identify one current rule."
-              }
-            },
-            "required": [
-              "skill",
-              "ruleId"
-            ],
-            "additionalProperties": false
-          },
-          "title": "Required rules",
-          "description": "Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements."
-        },
         "maxInfraErrorRate": {
           "type": "number",
           "minimum": 0,
@@ -329,31 +304,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "additionalProperties": false,
               "title": "Time per run",
               "description": "Allowed increase against the previous version."
-            },
-            "requiredRules": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "skill": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                    "description": "Project target name (skill or plugin)."
-                  },
-                  "ruleId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "description": "Exact rule ID in this target’s report. It must identify one current rule."
-                  }
-                },
-                "required": [
-                  "skill",
-                  "ruleId"
-                ],
-                "additionalProperties": false
-              },
-              "title": "Required rules",
-              "description": "Every checked run of the new version must follow these rules. Missing or ambiguous evidence is inconclusive. An empty list clears inherited requirements."
             },
             "maxInfraErrorRate": {
               "type": "number",

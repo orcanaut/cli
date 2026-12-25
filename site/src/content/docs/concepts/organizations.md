@@ -25,8 +25,8 @@ keeps working and no one else can take it.
 
 | Role | Can |
 |---|---|
-| **Admin** | Everything: members, API tokens, GitHub connections, the monthly budget, organization settings |
-| **Member** | Work with projects, skills, packs and evals; see members, tokens and billing without changing them |
+| **Admin** | Everything: members, API tokens, GitHub connections, the monthly budget, organization settings, projects and their settings |
+| **Member** | Work with skills, packs and evals, and set a skill's eval budget, stricter limits and required rules; see projects, members, tokens and billing without changing them |
 
 An organization always keeps at least one admin who has signed in. See [Members](/cloud/members/).
 

@@ -64,10 +64,11 @@ Plugins skip that AI check. If it is the only rule, a plugin eval has **NO GATE*
 
 ## Required rules
 
-Use `gate.requiredRules` when even one verified violation must fail the check.
-Set `skill` to the project target's name (a skill or plugin) and copy the exact `ruleId`
-from its report. An entry applies only to that target. For a plugin, use the whole
-plugin's report. If two rows share an ID, that ID is ambiguous. The check looks at the new
+Require a rule when even one verified violation must fail the check. Required rules belong to one
+skill or plugin: open its page, choose **Settings** and **Add rule**, or run
+`orcanaut skill settings set db-migrations gate.requiredRules R1,R4`. Every member can change them, and the
+history stays. Use the exact rule ID from the skill's report; for a plugin, from the whole plugin's report.
+If two rows share an ID, that ID is ambiguous. The check looks at the new
 version alone, so a violation can fail it even if the previous version did worse.
 
 - **FAIL** if a checked run breaks the required rule.
@@ -113,35 +114,48 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-Open the project's **Settings** and find **Gate**. Set limits for Rules followed,
-Task works and cost, choose how to handle security findings and add required rules.
+An admin opens the project's **Settings** and finds **Gate**. Set limits for Rules followed,
+Task works and cost, and choose how to handle security findings.
 Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
 to inherit the value shown below it.
 
 You can also edit the settings as JSON or use
-[`orcanaut project settings`](/reference/cli/). For example, to protect task results,
-limit slowdowns and require rule R1 for `db-migrations`, use the following settings.
-Replace the target and ID with your own.
+[`orcanaut project settings`](/reference/cli/). For example, to protect task results and
+limit slowdowns:
 
 ```json
 {
   "gate": {
     "rulesFollowed": { "maxDrop": 10 },
     "taskWorks": { "maxDrop": 5 },
-    "timePerRun": { "maxIncrease": 20 },
-    "requiredRules": [{ "skill": "db-migrations", "ruleId": "R1" }]
+    "timePerRun": { "maxIncrease": 20 }
   }
 }
 ```
 
 Check the file with `orcanaut project settings validate settings.json --offline`.
-Validation checks the shape of the entry. Only the eval can tell whether a rule was checked.
 
 Settings apply one rule at a time. The project's `gate` overrides its older `thresholds.gate`,
 which overrides the organization's settings. Omitted entries inherit their values.
-A supplied `requiredRules` list replaces the whole inherited list. Use `[]` to clear it.
 `gate.maxInfraErrorRate` alone only sets the limit for an invalid eval.
 An eval keeps the settings version it ran with.
+
+### Limits of one skill
+
+A skill or plugin can have its own eval budget and limits, under **Settings** on its page or with
+[`orcanaut skill settings`](/reference/cli/#orcanaut-skill-settings-set-skill-key-value). What it leaves out is the project's.
+
+- **Limits**: every member can make a limit stricter than the project's. Only an admin can make it looser; their name then
+  shows on the skill and in the result. When the project's limit becomes the stricter one, it applies.
+- **Eval budget**: every member can set it, also above the project's.
+- **One eval**: **Start eval → More options**, or `orcanaut eval --budget 12 --gate taskWorks=5`, sets a budget and stricter
+  limits for that eval. A looser limit is refused, for admins too.
+- A plugin's settings apply to its evals. The skills inside it have none of their own.
+
+The result says where each value was set, under **Gate rules for this eval**. A later change never touches an eval that
+already started. Once a skill has evals, only an admin moves it to another project.
+
+### In a report
 
 `orcanaut report --json` returns the recorded thresholds under `verdict.thresholds.values.gate`
 when present. A 10 point drop appears as a share (`maxDrop: 0.1`), and a 20% time limit

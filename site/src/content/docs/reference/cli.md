@@ -101,8 +101,8 @@ key, only that value (text as is, anything else as JSON); exit 3 when it is not 
 Set one key and save the settings as a new version (the history stays in the cloud). The value is
 read as JSON when it parses (`12`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
-again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead, which every eval
-needs. Keys carry no unit in their names; a key with one, such as `packs.budgetUsd`, is refused (exit 3) with the key to use.
+again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead: the
+most one eval may spend. Only admins change a project's settings (exit 3 for a member). Keys carry no unit in their names; a key with one, such as `packs.budgetUsd`, is refused (exit 3) with the key to use.
 
 The API checks every save against the [project settings schema v1](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
@@ -110,7 +110,7 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 
 | Key | Meaning |
 |---|---|
-| `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it) |
+| `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it, so the plan's default applies) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
@@ -118,7 +118,6 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.success.maxDrop`, `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop` | Maximum drop in points for all tests, current rule checks or task tests alone, respectively |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
-| `gate.requiredRules` | List of `{"skill":"db-migrations","ruleId":"R1"}` entries. Use `[]` to clear inherited requirements. See [The gate](/concepts/gate/#required-rules) |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
@@ -287,6 +286,33 @@ project.
 ### `orcanaut skill unassign <skill>`
 
 Remove a skill's project. A skill without a project runs its evals on the default project.
+
+### `orcanaut skill settings get <skill> [key]`
+
+What evals of a skill or plugin run with: the eval budget, every gate limit and the required rules, each with where it was
+set (the skill, the project, the organization or the plan's default) and, for a limit looser than the project's, the admin
+who loosened it. With a key, only that value; exit 3 when it is not set. `--json` has the skill's own `settings`, what is
+`inherited` and what is `effective`. See [Limits of one skill](/concepts/gate/#limits-of-one-skill).
+
+```text
+KEY                          VALUE      SET IN
+evalBudget                   $12.00     skill
+gate.taskWorks.maxDrop       10 points  skill
+gate.costPerRun.maxIncrease  50%        skill, loosened by ana
+gate.requiredRules           R1, R4     skill
+```
+
+### `orcanaut skill settings set <skill> <key> <value>`
+
+Set one key of the skill's own settings and save them as a new version. Keys: `evalBudget` (USD), the limits
+`gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop`, `gate.success.maxDrop`, `gate.passHatK.maxDrop` (points),
+`gate.costPerRun.maxIncrease`, `gate.timePerRun.maxIncrease`, `gate.tokens.maxIncrease`, `gate.floor.successRate` (percent),
+and `gate.requiredRules` (rule IDs, `R1,R4`). A limit looser than the project's needs an admin (exit 3). API tokens cannot
+change these settings.
+
+### `orcanaut skill settings unset <skill> <key>`
+
+Remove one key, so the project's value applies again, and save a new version. Nothing is saved when it is not set.
 
 ### `orcanaut skill show <skill>`
 
@@ -621,7 +647,7 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the valid 
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
-at least $0.0001, defaulting to the original project's eval budget). Only the missing runs run, on the same commit and task pack.
+at least $0.0001, defaulting to the skill's or the project's eval budget). Only the missing runs run, on the same commit and task pack.
 A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the owning eval or use `orcanaut pack resume <packId>` for a standalone pack. Check `orcanaut status --eval <id>` again for availability. Generating or resuming a generated pack requires at least $1 per part after the project and pack caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
@@ -665,7 +691,8 @@ versions the same way.
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
-| `--budget <usd>` | `eval resume` only: the new budget for the missing runs (default: the project's eval budget) |
+| `--budget <usd>` | The most this eval may spend, at least $0.0001 (default: the skill's eval budget, else the project's, else the plan's). With `eval resume`, the new budget for the missing runs |
+| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate taskWorks=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesFollowed`, `taskWorks`, `success`, `passHatK` (points), `costPerRun`, `timePerRun`, `tokens`, `floor` (percent). A looser one is refused (exit 3) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 
 Without gate rules the result ends with how to set them, and `--json` has `verdict.verdict: "no_gate"`

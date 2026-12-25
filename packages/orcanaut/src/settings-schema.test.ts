@@ -88,7 +88,7 @@ test("skill overrides also check calibration and difficulty", () => {
   assert.deepEqual(validateSettings({ packs: { shop: { calibration: { min: 0, max: 80 } } } }, schema), []);
 });
 
-test("offline gate settings use points and percent, and require a target and rule ID", () => withApi(async (api) => {
+test("offline gate settings use points and percent, and required rules are a skill's setting", () => withApi(async (api) => {
   const configDir = tempDir();
   const file = join(configDir, "gate.json");
   const check = (gate: object) => {
@@ -96,12 +96,12 @@ test("offline gate settings use points and percent, and require a target and rul
     return runCli(["project", "settings", "validate", file, "--offline"], { api, configDir });
   };
   const ok = await check({ rulesFollowed: { maxDrop: 10 }, taskWorks: { maxDrop: 0 },
-    timePerRun: { maxIncrease: 30 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] });
+    timePerRun: { maxIncrease: 30 } });
   assert.equal(ok.code, 0, ok.out);
   const bad = await check({ rulesFollowed: { maxDrop: 101 }, taskWorks: { maxDrop: -1 },
-    timePerRun: { maxIncreasePct: 30 }, requiredRules: [{ ruleId: " " }] });
+    timePerRun: { maxIncreasePct: 30 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] });
   assert.equal(bad.code, 3, bad.out);
-  for (const key of ["rulesFollowed.maxDrop", "taskWorks.maxDrop", "timePerRun.maxIncreasePct", "requiredRules.0.skill", "requiredRules.0.ruleId"]) {
+  for (const key of ["rulesFollowed.maxDrop", "taskWorks.maxDrop", "timePerRun.maxIncreasePct", "requiredRules"]) {
     assert.ok(bad.out.includes(`gate.${key}`), bad.out);
   }
   assert.equal(api.find("GET /v1/schemas/project-settings").length, 0);

@@ -16,7 +16,7 @@ the first one too:
 
 ## Add a project
 
-**Add project** creates a project for a repository the GitHub App reaches; only repositories that
+**Add project** (admins) creates a project for a repository the GitHub App reaches; only repositories that
 have no project yet are offered. It is not shown during the setup above. When the plan's projects
 are reached (Developer: 1, the default project included), a note says to change a project's repository
 in its settings instead.
@@ -31,9 +31,10 @@ in its settings instead.
 
 ## A project's settings
 
-One form with one **Save**; each save is a new version of the settings.
+One form with one **Save**; each save is a new version of the settings. Only admins change them; members see the same
+form without **Save**.
 
-- **Name** and **Eval budget (USD)**.
+- **Name** and **Eval budget (USD)**: the most one eval may spend. Empty means the plan's default.
 - **Tests**: the test command.
 - **Gate**: how many points the success rate may drop and by how much the cost per run may grow. An empty field is no
   limit. When the current task pack is too small for the limit, a line says how many tasks it needs. See

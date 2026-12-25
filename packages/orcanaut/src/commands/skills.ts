@@ -139,7 +139,13 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     const movable = project && project !== skill.project
       && (!skill.project || skill.project === (await api.request<{ defaultProject?: string | null }>("GET", `/v1/orgs/${seg(org)}`)).defaultProject);
     if (movable && (await ctx.confirm(`Assign ${s.name} to project ${project} (from git remote)?`))) {
-      skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project } });
+      try {
+        skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project } });
+      } catch (e) {
+        // the push itself is done; only an admin moves a skill that has evals
+        if (!(e instanceof ApiError) || e.status !== 403) throw e;
+        ctx.info(`warning: ${s.name} stays in ${skill.project ?? "the default project"}: ${e.message}`);
+      }
     }
   }
 

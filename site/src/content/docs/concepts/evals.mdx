@@ -14,7 +14,8 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   decide. Fewer than 3 runs is only allowed for a trial on a few tasks (`--limit`), which checks the
   setup, not whether the change is better.
 - **The commit**: the head of the repository's default branch when the eval starts.
-- **The budget**: the project's eval budget is the most the eval may spend. **Estimate** (or
+- **The budget**: the most the eval may spend: what you give at the start, else the skill's eval budget, else the
+  project's, else the plan's default. **Estimate** (or
   `--dry-run`) shows the expected cost first, as a range: the runs (tasks × runs × 2 versions) at
   the price of a run, plus the task pack when the eval makes it and the AI review (also for a
   first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the pack's
@@ -163,7 +164,7 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 - A paused eval holds nothing of the month's budget; it counts what it spent.
 
 **Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
-a new budget, the project's eval budget unless you give one. Only the missing runs run, on the same
+a new budget, the skill's or the project's eval budget unless you give one. Only the missing runs run, on the same
 commit and task pack; the phases say `resumed` and their time and cost count every attempt. As
 for a start, Orcanaut first checks the plan and that the new budget fits into the month. What the eval
 spends from then on counts in the month you continue it, not in the month it started.
