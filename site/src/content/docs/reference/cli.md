@@ -197,10 +197,9 @@ and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` 
 project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push never
 starts an eval.
 
-A new version whose `SKILL.md`, or a file it references, differs from its parent's, while an earlier version has a
-rule list stored with its pack: push says the rules may have changed, so the task set needs a top-up, and prints the
-`orcanaut pack instructions <name> --kind <kind> --version <n>` command to give your coding agent. When the rule files
-are the parent's, the parent's rule list carries over and push says so.
+Orcanaut extracts rules from uploaded skills on push. When the rule files are unchanged, the version can
+inherit its parent's list. Run `orcanaut pack instructions <name> --kind <kind> --version <n>` to check
+which rules still need tasks. If only an earlier list is available, push can ask you to update the mapping.
 
 Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
 stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.
@@ -359,15 +358,16 @@ command itself (see `--bootstrap` and [Write a pack with your agent](/guides/wri
 Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
 `--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
 reads the project's test command and pack size from its settings, fetches Orcanaut's generation
-instructions (free on every plan; you need to be signed in and online), and writes `pack.yaml` to
-the pack folder, `.orcanaut/packs/<kind>/<name>` by default. If an existing `pack.yaml` cannot be
-read or fails manifest validation, the command exits 3 and leaves the file untouched. Rules and tasks the pack already holds
-are kept: the document lists them, and also the rules Orcanaut stored for the base version (the
-nearest earlier version with a rule list). For a new version the agent marks each rule `change: same`,
-`changed` (a new id, with `from:` the old one) or `new`, lists rules the version dropped as
-`removed: true`, writes tasks only for new and changed rules, and sets `skillVersion` in every task it
-writes. [`pack push`](#orcanaut-pack-push-dir) stores the version's rule list and refuses a mapping
-that leaves a base rule out, counts it twice or reuses an id. For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
+instructions (free on every plan; you need to be signed in and online), and creates `pack.yaml` if missing in
+the pack folder, `.orcanaut/packs/<kind>/<name>` by default. Existing files stay untouched. Review
+the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
+or invalid manifest stops the command with exit code 3.
+
+The document lists existing tasks and the current version's rules when available. To keep the extracted
+list, omit `rules` from `pack.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
+and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-a-pack-with-your-agent/#a-new-version)
+before pushing. If the current list is unavailable, the document uses the nearest earlier list when supplied.
+For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
 Before anything is written the command checks what every task would fail on. It exits 3 when the commit

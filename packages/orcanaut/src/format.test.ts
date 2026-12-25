@@ -201,6 +201,10 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · not enough tasks",
     "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
   ]);
+  const fallback = ruleTestsText({ ruleTests: { noLinks: "No linked tasks", rows: [
+    { id: "R8", text: "Check input", textSource: "task", change: "changed", from: "R3", tasks: [], result: "not-checked" },
+  ] } });
+  assert.deepEqual(fallback.slice(-2), ["  R8 [not known] Check input (from task.yaml)", "      not checked by this eval"]);
   const lines = reportText(r);
   assert.ok(lines.indexOf("Test success") < lines.indexOf(ruleTestsText(r)[1]!), "after the scores");
   assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by its hidden tests." } }),

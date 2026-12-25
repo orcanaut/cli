@@ -48,6 +48,12 @@ source: authored
 author: { agent: claude-code }  # optional, for people
 ```
 
+To keep the rules extracted on push, omit `rules` from the manifest. If you already maintain an explicit
+list, keep it and [review its mapping](/guides/write-a-pack-with-your-agent/#a-new-version).
+Use `orcanaut pack instructions ef-migrations --kind skill` to see the list. Copy the checked rule's exact
+id and text into the task. This example assumes the index rule has id `R1`. Use the actual id in the
+test name and patch filename too.
+
 `<task>/task.yaml`:
 
 ```yaml

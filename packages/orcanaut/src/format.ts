@@ -328,9 +328,8 @@ function reportLabels(r: Json): string[] {
 export function ruleTestsText(r: Record<string, unknown>, title?: string, shown: (label: string) => string = (l) => l): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
-  if (typeof t.noLinks === "string") return ["", `Rules: ${t.noLinks}`];
   const rows = Array.isArray(t.rows) ? t.rows.map((x) => obj(x) ?? {}) : [];
-  if (!rows.length) return [];
+  if (!rows.length) return typeof t.noLinks === "string" ? ["", `Rules: ${t.noLinks}`] : [];
   const labels = reportLabels(r);
   // each task alike; beside a change, the means it is the difference of (pairedSides)
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
@@ -347,9 +346,11 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     if (grouped && x.skill !== rows[i - 1]?.skill) out.push(`  ${String(x.skill ?? "the plugin")}:`);
     const tasks = Array.isArray(x.tasks) ? x.tasks.length : 0;
     // a version without its own rule list: not known whether a rule is new, changed or the same; an older report says "same" without text
-    const change = t.version === undefined && x.change === "same" && typeof x.text !== "string" ? "unknown" : String(x.change);
-    const text = typeof x.text === "string" ? `${x.text}${typeof x.textFrom === "number" ? ` (from v${x.textFrom}'s rule list)` : ""}` : "(no text in the rule list)";
-    out.push(`  ${String(x.id)}${typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[change] ?? ""} ${text}`);
+    const taskText = x.textSource === "task";
+    const change = taskText || (t.version === undefined && x.change === "same" && typeof x.text !== "string") ? "unknown" : String(x.change);
+    const source = taskText ? " (from task.yaml)" : typeof x.textFrom === "number" ? ` (from v${x.textFrom}'s rule list)` : "";
+    const text = typeof x.text === "string" ? `${x.text}${source}` : "(no text in the rule list)";
+    out.push(`  ${String(x.id)}${!taskText && typeof x.from === "string" ? ` (was ${x.from})` : ""}${RULE_MARK[change] ?? ""} ${text}`);
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare(new Set([String(x.id), ...(typeof x.from === "string" ? [x.from] : [])]), new Set((Array.isArray(x.tasks) ? x.tasks : []).map(String)))) : null;
