@@ -94,9 +94,9 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; lint?: SkillLint | null; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: { version: number } | null }>("POST", `${base}/versions/precheck`,
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; lint?: SkillLint | null; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: PushResult["registry"]; registryStatus?: PushResult["registryStatus"] }>("POST", `${base}/versions/precheck`,
       { body: { sha256: s.sha256, kind } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, lint: pre.lint, contents: pre.contents, secrets: pre.secrets, registry: pre.registry };
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, lint: pre.lint, contents: pre.contents, secrets: pre.secrets, registry: pre.registry, registryStatus: pre.registryStatus };
   }
   if (!result) {
     const gz = gzipOf(s), leftOut = leftOutHeader(s.ignored);
@@ -136,7 +136,13 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   const what = kind === "plugin" ? "plugin " : "";
   if (result.status === "unchanged") ctx.out(`unchanged, ${what}${s.name} v${v.version}`);
   else ctx.out(`new version: ${what}${s.name} v${v.version}${v.parent ? ` (parent v${v.parent})` : ""}`);
-  if (result.registry) ctx.out(registryLine(result.registry.version, result.status, v.version));
+  // The follow-up read (or interactive reassignment) can change which project supplies the gate.
+  const registry = skill.registryStatus ?? result.registryStatus;
+  if (kind !== "plugin" && registry && registry.status !== "unpublished") {
+    ctx.out(`Skill Registry: ${registry.reason}`);
+  } else if (!registry && result.registry) {
+    ctx.out(`In the Skill Registry: connected agents get v${result.registry.version}.`);
+  }
   for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
@@ -145,12 +151,6 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   }
   if (skill.project) ctx.out(`Project: ${skill.project}`);
   else ctx.out(`Not assigned to a project; evals run on the organization's default project. Pick one: orcanaut skill assign ${s.name} --project <project>`);
-}
-
-/** A push of a skill in the Skill Registry reaches people at once, so whoever pushes must read it. */
-function registryLine(agentsGet: number, status: PushResult["status"], pushed: number): string {
-  if (agentsGet !== pushed) return `In the Skill Registry: connected agents still get v${agentsGet}, the latest version. To give them these files again, push them with a change.`;
-  return `In the Skill Registry: connected agents ${status === "created" ? `now get v${pushed}` : `get v${pushed}, the latest version`}.`;
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
