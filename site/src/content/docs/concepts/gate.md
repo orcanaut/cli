@@ -98,7 +98,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 ## Broken evals
 
-A run that changed protected files is always **Fail**. An eval is **invalid** (exit code `4`) when more than 10 % of the
+A run that changed protected files is always **Fail**. An eval is **invalid** (exit code `4`) when more than 10% of the
 runs of either version, the new one or the one it is compared with, ended in an infrastructure error;
 `gate.maxInfraErrorRate` sets another limit.
 

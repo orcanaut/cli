@@ -38,7 +38,7 @@ If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it repl
 Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
 the skill. Compare **Published version** with **Latest version** on its page to see what is waiting and why.
 
-Copy the MCP URL or choose **Connect an agent** in Settings → Skill Registry. **Connections** lists
+Copy the server address or choose **Connect an agent** in Settings → Skill Registry. **Connections** lists
 your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
 connections, listing and loading while keeping the policy and selections for when you turn it back on.
 Unticking a skill removes it from MCP. Neither action removes copies agents already loaded.
