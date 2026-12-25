@@ -237,6 +237,16 @@ function warnings(value: unknown): string[] {
   return out;
 }
 
+/** Under the table: which other skill the agent used when it did not use one, as the API says it; skills with the same reason share a line. */
+function notUsedWhy(skills: Json[]): string[] {
+  const by = new Map<string, string[]>();
+  for (const s of skills) {
+    const why = obj(s.result)?.why;
+    if (typeof why === "string" && why) by.set(why, [...(by.get(why) ?? []), hostile(s.skill)]);
+  }
+  return [...by].map(([why, names]) => `Not used: ${names.join(", ")}. ${hostile(why, 500)}`);
+}
+
 /**
  * What a plugin's eval says about each skill, as the web's eval page: the result and the measure it was read from, its own
  * step's verdict, and the numbers alone and in the whole plugin: rules followed first and the success rate under it, or
@@ -269,6 +279,7 @@ function skillResultLines(report: unknown, evalId: string): string[] {
   });
   return [byRules ? "Rules followed of each skill, with the success rate under it:" : "Success rate of each skill:",
     ...table(["SKILL", "RESULT", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
+    ...notUsedWhy(skills),
     `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
 }
 
@@ -814,6 +825,9 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   const skill = String(sk.skill);
   const alone = obj(sk.alone), used = obj(sk.used), own = scoresOf(sk.ownScores), whole = scoresOf(sk.wholeScores);
   const out = [...warnings(r.reliability), `Skill ${skill} of plugin ${String(p.name)} (${sk.changed ? "changed" : "unchanged: no own step"})`];
+  // every other skill the agent used, where the table names only the most frequent
+  const result = obj(sk.result), why = result?.whyAll ?? result?.why;
+  if (result?.kind === "not-used") out.push(`${hostile(result.word)}.${typeof why === "string" ? ` ${hostile(why, 2000)}` : ""}`);
   if (!own && !whole) {
     out.push("This eval is from before per-skill scores (23 Dec 2026): only its success changes.",
       `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`);

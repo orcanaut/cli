@@ -626,6 +626,8 @@ With `--wait` the result says what happened to each skill, the worse ones first:
 rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the agent used it. The
 success rate, the runs where every hidden test passed, is under them. `by` names what the result was read from; beside
 the verdict of a step it names another measure that decided the step's gate. Without measured rules the table has the success rate only.
+A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
+runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
 See [Plugins](/concepts/evals/#plugins) for what each result means.
 
 ```text
@@ -772,7 +774,8 @@ Whole plugin: v2 is worse
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
 the whole plugin on its tasks, each with the 95% interval of every change and its reading, the
-runs by task (passed/runs per version), and the skill's rules in each step. An eval from before
+runs by task (passed/runs per version), and the skill's rules in each step. When the agent never used the
+skill, the second line names every other skill it used. An eval from before
 per-skill scores shows only the success changes. With `--json` it prints that skill's entry of
 `plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).
 
