@@ -1,10 +1,17 @@
 ---
 title: Evals page
-description: Every eval, its live progress, result and report.
+description: Start evals; every eval, its live progress, result and report.
 ---
 
 **Evals** lists every eval of the organization, newest first, with versions, project, its result (**Pass**, **Fail**,
 **Inconclusive**, **No gate** or **Error**) or, while it is not finished, its status. The numbers are on the eval's page. Filter by gate, project and skill; **Previous** and **Next** turn the pages.
+
+## Start an eval
+
+**Start eval** asks for the skill or plugin, its version, the baseline (a version, the previous one or no skill) and
+optionally a task limit for a trial, and says the expected cost before you start. Coming from a skill's page, that
+skill and its newest version are already chosen. **More options** has a budget and stricter limits for this eval.
+When an eval cannot start, the dialog says why, for example that the skill has no tasks yet.
 
 ## An eval's page
 

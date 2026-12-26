@@ -1,6 +1,6 @@
 ---
 title: Skills page
-description: Skills, their versions and eval tasks; start an eval.
+description: Skills, their versions, rules and eval tasks.
 ---
 
 **Skills** lists the skills with the mark **In Skill Registry** and the latest version, and with their project when several
@@ -14,10 +14,8 @@ with a line saying where the value comes from; see [Limits of one skill](/concep
 
 The page is about the newest version, from top to bottom:
 
-- **The newest version**: the [gate](/concepts/gate/) of its last eval; **Open eval** says why it came out so. The
-  highlighted button is the next step. **Start eval** asks for the version, the baseline (a version, the previous one or no
-  skill) and optionally a task limit for a trial, and says the expected cost before you start.
-  **More options** has a budget and stricter limits for this eval. A skill without tasks shows **Needs tasks**: add them first.
+- **The newest version**: the [gate](/concepts/gate/) of its last eval. Click it to open the eval, which says why. **NOT TESTED**
+  leads to **Evals**, where you [start one](/cloud/evals/#start-an-eval). A highlighted button is the next step.
 - **Rules**: each rule, how many tasks check it and its result in the last eval. Rules that got worse, are new or changed, or
   have too few tasks come first. Open a rule to see its tasks and where the skill says it.
 
@@ -29,7 +27,7 @@ The page is about the newest version, from top to bottom:
   | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
   | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
 
-- **Versions**: what each one changed, its last result and who pushed it; **CURRENT** marks the newest. **Compare
+- **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. **Compare
   versions** shows the diff of two versions. **Previews** are below them.
 
 Four links lead further: **Files** to the version as it was pushed, **All tasks** to the skill's Tasks page,
