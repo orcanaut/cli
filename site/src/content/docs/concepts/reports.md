@@ -23,7 +23,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   (as a change in percent). **Scope**: runs that changed protected files. Each
   row has both versions (previous, then new), the change with its 95% confidence interval drawn as a bar.
   A change is proven when the interval leaves out 0. A note stands beside it only where the bar does not show it: the
-  gate's limit, **not enough tasks**, or **not proven**. See [when a change is proven](#when-a-change-is-proven).
+  gate's limit, how many tasks are missing (**needs 2 more tasks**), or **not proven**. See [when a change is proven](#when-a-change-is-proven).
 - **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
   and the checks. Each run's own split is in its line when you open a task under **Runs by
@@ -79,7 +79,7 @@ its interval are enough to read most rows; these words stand beside them where t
 | **not proven** | The interval leaves out 0, but this number needs stronger proof; the reason stands beside it | See below |
 | *numbers read side by side need stronger proof* | Several numbers are read together, so one of them could look changed by chance | Add tasks |
 | *1 run per task needs stronger proof* | One run per task on a few tasks is too little to trust | Run the eval again with 3 runs per task |
-| **not enough tasks** | Too few tasks were measured in both versions. A rate or a rule needs at least 2, cost, time and steps at least 5 | Add tasks |
+| **needs 1 more task** | Too few tasks were measured in both versions. A rate or a rule needs at least 2, cost, time and steps at least 5 | Add tasks |
 
 **Tasks help most.** Aim for 20 tasks, and see [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs). With fewer
 than 10 tasks, more runs per task hardly help; from 10 tasks on they do too. A finished report keeps the numbers it was

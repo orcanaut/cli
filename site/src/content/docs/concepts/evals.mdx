@@ -147,7 +147,7 @@ in `orcanaut report`, shows each rule:
 | Previous, new | The share of each version's runs of those tasks that followed it |
 | No skill | The same for the runs without the skill, when there are any |
 | Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
-| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
+| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **needs 1 more task** (fewer than 2 tasks ran its tests in both versions), **no clear change**, or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
 
 A removed rule's tests still run, because its tasks stay, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 

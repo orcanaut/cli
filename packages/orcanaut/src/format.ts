@@ -441,10 +441,10 @@ export function reusedText(r: Json, webUrl?: string): string[] {
 /** What a rule's change and interval do not say by themselves. A proven difference is one whose interval leaves out 0. */
 const ruleNote = (x: Json): string | null => {
   if (heldBack(x)) return `not proven${heldBack(x)}`;
-  if (x.result === "not-enough-tasks") return "not enough tasks";
-  if (x.result === "not-checked") return "not checked by this eval";
   const d = obj(x.difference);
-  return x.result === "no-difference" ? (typeof d?.value !== "number" ? "no difference shown" : leavesOutZero(d as unknown as Est) ? "not proven" : null) : null;
+  if (x.result === "not-enough-tasks") return x.change === "removed" ? "too few tasks" : needsTasks(typeof d?.n === "number" ? d.n : Array.isArray(x.tasks) ? x.tasks.length : 0, MIN_RULE_TASKS);
+  if (x.result === "not-checked") return "not checked by this eval";
+  return x.result === "no-difference" ? (typeof d?.value !== "number" ? "no clear change" : leavesOutZero(d as unknown as Est) ? "not proven" : null) : null;
 };
 /** What holds back a change whose 95% interval leaves out 0 (the engine's HeldBack): a rule, a number of the conclusion or a plugin's score. */
 type HeldBack = { oneRun?: unknown; sideBySide?: unknown };
@@ -546,7 +546,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
 /** One of the conclusion's two numbers, or its cost and time, as the engine writes them (report conclusion). */
 type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number } & HeldBack;
 /** What the interval does not show: a proven change and one whose interval includes 0 are read from it. */
-const numberNote = (n: ConclusionNumber) => (n.reading === "not-enough-tasks" ? "not enough tasks" : n.reading === "not-proven" && (heldBack(n) || (n.change && leavesOutZero(n.change))) ? `not proven${heldBack(n)}` : "");
+const numberNote = (n: ConclusionNumber) => (n.reading === "not-enough-tasks" ? fewTasks(n.tasks, MIN_RULE_TASKS) : n.reading === "not-proven" && (heldBack(n) || (n.change && leavesOutZero(n.change))) ? `not proven${heldBack(n)}` : "");
 const numberText = (n: ConclusionNumber) => [
   `${n.previous === null ? "" : `${pct(n.previous)} → `}${pct(n.new)}`,
   n.change ? `${signedPts(n.change.value)} (95% CI ${signedPts(n.change.ciLow)} to ${signedPts(n.change.ciHigh)})` : "",
@@ -755,8 +755,12 @@ const change = (e: unknown) => {
 
 /** The gate's floor for cost, time and steps (MIN_EFFECT_TASKS in the engine): below it a change has no direction. */
 const MIN_EFFECT_TASKS = 5;
-/** Fewer tasks than this read "not enough tasks" (MIN_RULE_TASKS in the engine's rule table). */
+/** Fewer tasks than this read "needs 1 more task" (MIN_RULE_TASKS in the engine's rule table). */
 const MIN_RULE_TASKS = 2;
+/** What a number without enough tasks says: how many more it needs, the web's words. `have`: the tasks both versions ran. */
+const needsTasks = (have: number, min: number) => `needs ${plural(Math.max(1, min - have), "more task")}`;
+/** The same for a count that can be enough and still have no reading (nothing to pair). */
+const fewTasks = (have: number, min: number) => (have < min ? needsTasks(have, min) : "too few tasks");
 /** The smallest change a reading names a direction for when the interval includes 0 (10 points or 10%; the web's READING_MIN_CHANGE). */
 const READING_MIN_CHANGE = 10;
 
@@ -772,13 +776,13 @@ const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0
  * How to read a change, as the web's Scores: "proven …" when the 95% interval leaves out 0 (cost, time and steps, read
  * side by side: the 97.5% interval, from the strict upper bound), "…, not proven" from a change of 10 points or 10%,
  * (held, the engine's: the 95% interval is not enough for this number, so not proven, with the reason),
- * "not proven" below that, "no change seen" at 0; cost and time below 5 tasks "not enough tasks"; never better or worse.
+ * "not proven" below that, "no clear change" at 0; cost and time below 5 tasks "needs 2 more tasks"; never better or worse.
  */
 const strictEffort = (e: Est): Est => (e.ciHighStrict === undefined || e.ciHighStrict < e.ciHigh ? e
   : { ...e, ciLow: Math.min(e.ciLow, 100 * ((1 + e.value / 100) ** 2 / (1 + e.ciHighStrict / 100) - 1)), ciHigh: e.ciHighStrict });
 export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success = false, held?: HeldBack): string {
   if (!e || typeof e.value !== "number") return "-";
-  if (unit === "%" && e.n < MIN_EFFECT_TASKS) return "not enough tasks";
+  if (unit === "%" && e.n < MIN_EFFECT_TASKS) return needsTasks(e.n, MIN_EFFECT_TASKS);
   if (e.ciLow === e.ciHigh && e.value !== 0) return "-";
   const [down, up] = success ? ["drop", "gain"] : ["lower", "higher"];
   const x = unit === "%" ? strictEffort(e) : e;
@@ -786,7 +790,7 @@ export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success =
   if (!why && x.ciLow > 0) return `proven ${up}`;
   if (!why && x.ciHigh < 0) return `proven ${down}`;
   const size = unit === "pp" ? e.value * 100 : e.value;
-  if (Math.abs(size) < 1e-7) return "no change seen";
+  if (Math.abs(size) < 1e-7) return "no clear change";
   return `${Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`}${why}`;
 }
 
@@ -799,7 +803,7 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   if (!full) return `${name} ${values}${ch ? ` (${ch})` : ""}`.replace(/ +/g, " ");
   const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
   // the interval shows what is proven; said only: too few tasks, and an interval without 0 that is not enough
-  const reading = readingOf(e, unit, success, m), note = reading === "not enough tasks" ? reading : e && leavesOutZero(e) && !reading.startsWith("proven") ? `not proven${heldBack(m)}` : "";
+  const reading = readingOf(e, unit, success, m), note = reading.startsWith("needs ") ? reading : e && leavesOutZero(e) && !reading.startsWith("proven") ? `not proven${heldBack(m)}` : "";
   return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}${note ? `  ${note}` : ""}`;
 }
 
@@ -812,8 +816,8 @@ const scoreLines = (s: Scores, full: boolean) => [
   metricText("cost per run", s.costPerRun, "%", (x) => usd(x), full),
 ].filter((x): x is string => !!x);
 
-/** RESULT of a whole-plugin row: the success change read as the web's Scores; fewer than 2 tasks not enough tasks. */
-const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? "not enough tasks" : readingOf(e, "pp", true, s?.success));
+/** RESULT of a whole-plugin row: the success change read as the web's Scores; fewer than 2 tasks say how many it needs. */
+const wholeResult = (s: Scores | undefined, e: Est | undefined) => ((s?.tasks ?? e?.n ?? 0) < MIN_RULE_TASKS ? needsTasks(s?.tasks ?? e?.n ?? 0, MIN_RULE_TASKS) : readingOf(e, "pp", true, s?.success));
 const usedText = (u: Record<string, unknown> | undefined) => (u ? `used on ${String(u.ownTasks)} of ${String(u.ownTotal)} own tasks${Number(u.otherTasks) ? `, and on ${String(u.otherTasks)} other task${u.otherTasks === 1 ? "" : "s"}` : ""}` : "");
 
 /**
