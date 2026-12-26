@@ -88,7 +88,7 @@ function saveManifest(dir: string, text: string, original: ReturnType<typeof rea
 function existingPack(dir: string) {
   const file = join(dir, PACK_FILE);
   const original = readManifest(file);
-  if (!original) return { text: "Nothing: the pack is new. Write every task." };
+  if (!original) return { text: "Nothing: there are no tasks yet. Write every task." };
   let manifest: Record<string, unknown>;
   try {
     manifest = parse(new TextDecoder("utf-8", { fatal: true }).decode(original.bytes)) as Record<string, unknown>;

@@ -453,7 +453,7 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
     const packDir = join(realpathSync(repo), ".orcanaut", "packs", "skill", "shell-math");
     assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+\\.`));
     assert.match(r.out, /PARTS The pack has one part: every task goes into `.*\/\.orcanaut\/packs\/skill\/shell-math\/<task-id>\/`/);
-    assert.match(r.out, /EXISTING\nNothing: the pack is new/);
+    assert.match(r.out, /EXISTING\nNothing: there are no tasks yet/);
     assert.ok(r.out.endsWith(`repo acme/math at ${base}; tests sh run-tests.sh /logs/verifier/junit.xml; install none; 3 tasks; into ${packDir}`), r.out);
     assert.match(r.err, /left out: logo\.png \(binary\)/);
     const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+)\./.exec(r.out)![1]!;
