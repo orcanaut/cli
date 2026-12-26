@@ -8,15 +8,16 @@ are in view. Choose the projects in the [top bar](/cloud/projects/) and filter b
 
 ## A skill's page
 
-**Settings** in the head opens the skill's own eval budget, limits and required rules, each with a line saying where the
-value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
+The head has the latest version and the project the skill is evaluated on. **Settings** changes the project (**change**
+moves the skill to another; every skill is in one) and has the skill's own eval budget, limits and required rules, each
+with a line saying where the value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
 
-The head also has the project the skill is evaluated on (**change** moves it to
-another; every skill is in one) and **Publish to Skill Registry**, see [below](#skill-registry). Then three tabs:
+Then four tabs:
 
 - **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
   **More options** has a budget and stricter limits for this eval.
+- **Rules**: each rule of the skill and how often the agent followed it, by version.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
   how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
   writes tasks without credits. On Team and Enterprise, **Generate pack** or **Regenerate** lets Orcanaut write them
@@ -31,28 +32,28 @@ another; every skill is in one) and **Publish to Skill Registry**, see [below](#
 ## Skill Registry
 
 On Team and Enterprise an organization admin can turn on **Enable Skill Registry** in
-**Organization settings → Skill Registry**. New organizations start with it off. An admin selects skills with
-**Publish to Skill Registry** on each skill page. The organization's **Publication policy** applies to all of them.
+**Organization settings → Skill Registry**. New organizations start with it off. Orcanaut Cloud has
+no control for publishing a skill or taking one out for now; skills published before stay published. The organization's
+**Publication policy** applies to all of them.
 
 - **Latest version** (default) offers the newest regular version as soon as anyone pushes it, including CI.
 - **Latest passing version** offers the highest version number with a final PASS as the candidate
-  on the skill's current project . One PASS qualifies even if a later
+  on the skill's current project. One PASS qualifies even if a later
   eval of that version fails. Previews and results without a gate never qualify. No eval starts automatically.
 
 If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it replaces v2.
 Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
-the skill. Compare **Published version** with **Latest version** on its page to see what is waiting and why.
+the skill.
 
 Copy the server address or choose **Connect an agent** in Settings → Skill Registry. **Connections** lists
 your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
 connections, listing and loading while keeping the policy and selections for when you turn it back on.
-Unticking a skill removes it from MCP. Neither action removes copies agents already loaded.
+It does not remove copies agents already loaded.
 
-Every member sees whether a skill is published, by whom and since when. Only admins can tick or untick, and an API token
-never can. A plugin cannot be published.
+Every member sees on the **Skills** list which skills are published. A plugin cannot be published.
 
-A skill whose latest version [likely holds a secret](/security/#what-push-uploads) cannot be published. Once it is
-published, a push with a likely secret, or one that agents could not load, is refused and nothing is stored.
+A push to a published skill that [likely holds a secret](/security/#what-push-uploads), or that agents could not load, is
+refused and nothing is stored.
 
 ## A plugin's page
 

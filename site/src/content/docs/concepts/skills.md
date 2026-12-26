@@ -46,4 +46,4 @@ evals run there:
 - `orcanaut skill assign <skill> --project <name>` moves it; earlier evals stay with the
   old project. A skill with evals, or with a limit looser than its project's, is moved only by an admin.
 
-The skill's page in Orcanaut Cloud does the same: **change** beside its project.
+The skill's page in Orcanaut Cloud does the same: **Settings**, then **change** under Project.
