@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.26.0
+
+### Minor Changes
+
+- 8533b7c: A task's `instruction.md` is now a title (`# …`), a description and an optional list under `## Acceptance criteria`. `pack validate` and `pack push` refuse a file that breaks this form, for example one with a title but no description. A file without a title and criteria still works, with a warning. `orcanaut pack show --skill <skill> --task <id>` prints one task with its description and acceptance criteria.
+
 ## 0.25.0
 
 ### Minor Changes
