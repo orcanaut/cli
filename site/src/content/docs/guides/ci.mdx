@@ -121,7 +121,8 @@ the price first, run `orcanaut eval review-kit --version <label> --dry-run`.
 | 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
 
 `--timeout <minutes>` (default 180) is how long `--wait` waits; the eval goes on in the cloud
-either way. For a job that fails on a regression, [set gate rules](/concepts/gate/#set-it) first. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
+either way. A new project already has a limit, so the job can fail from the first eval; an older project may need
+[gate rules](/concepts/gate/#set-it) first. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
 
 ## Other CI systems
 

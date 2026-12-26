@@ -33,7 +33,8 @@ partial and the exit code is 2, with or without gate rules.
   [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs)), run more runs per task from 10 tasks on
   (`--runs 5`, on Team and Enterprise; a Developer eval always runs 3), or allow a larger change in the
   [gate](/concepts/gate/) if that is fine for you.
-- **NO GATE**: read the measured change, and set [gate rules](/concepts/gate/#set-it) if CI should
+- **NO GATE**: a new project has a limit from the start, so this one's was removed, the project is older, or the eval was a
+  trial. Read the measured change, and set [gate rules](/concepts/gate/#set-it) if CI should
   fail on a regression.
 
 ## When the skill was not used
