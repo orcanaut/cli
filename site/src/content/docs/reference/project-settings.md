@@ -66,7 +66,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `gate.success` | object |  | How far the success rate may drop against the previous version. |
 | `gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
-| `gate.passHatK` | object |  | How far the share of tasks solved in every run may drop. |
+| `gate.passHatK` | object |  | How far the share of tasks that pass in every run may drop. |
 | `gate.passHatK.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 10. |
 | `gate.tokens` | object |  | Allowed increase in tokens per verified task. |
 | `gate.tokens.maxIncrease` | number (> 0) | percent | Allowed increase in tokens per verified task, in percent (e.g. 25). |
@@ -89,7 +89,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.gate.floor.successRate` | number (≥ 0, ≤ 100) | percent | In percent (0 to 100, e.g. 50). |
 | `thresholds.gate.success` | object |  | How far the success rate may drop against the previous version. |
 | `thresholds.gate.success.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18. |
-| `thresholds.gate.passHatK` | object |  | How far the share of tasks solved in every run may drop. |
+| `thresholds.gate.passHatK` | object |  | How far the share of tasks that pass in every run may drop. |
 | `thresholds.gate.passHatK.maxDrop` | number (≥ 0, ≤ 100) | percentage points | In percentage points (0 to 100), e.g. 10. |
 | `thresholds.gate.tokens` | object |  | Allowed increase in tokens per verified task. |
 | `thresholds.gate.tokens.maxIncrease` | number (> 0) | percent | Allowed increase in tokens per verified task, in percent (e.g. 25). |
@@ -103,7 +103,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.analysis.minTasks` | integer (≥ 2) |  | With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked. |
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate. |
 | `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked. |
-| `tests` | object |  | How the hidden tests run. |
+| `tests` | object |  | How the rule checks and the task's own tests run. |
 | `tests.command` | string |  | Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run. |
 | `tests.install` | string |  | Installs the dependencies, once per sandbox before the tests. |
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command. |
@@ -123,10 +123,10 @@ without it; the next save must remove it (the web's editor lists it).
 | `packs.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `packs.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `packs.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only. |
+| `packs.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only. |
 | `packs.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `packs.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20). |
-| `packs.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
+| `packs.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
+| `packs.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `packs.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
 | `packs.<skill>` | object |  | Pack settings of one skill (the key is the skill's name); over the ones for every skill. |
 | `packs.<skill>.dir` | string |  | The skill's pack folder in the repository (pack.yaml and one folder per task); evals import it instead of generating a pack. |
@@ -135,10 +135,10 @@ without it; the next save must remove it (the web's editor lists it).
 | `packs.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `packs.<skill>.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `packs.<skill>.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only. |
+| `packs.<skill>.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only. |
 | `packs.<skill>.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `packs.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20). |
-| `packs.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
+| `packs.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
+| `packs.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `packs.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
 | `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI review off (default on). |

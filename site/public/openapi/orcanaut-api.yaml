@@ -2446,7 +2446,7 @@ paths:
         pack before stays in use. A push that is refused changes nothing. The
         check costs sandbox time only (no tokens; it holds $1 of the monthly budget while it runs).
         `calibrate=true` (plans with `packCalibration`) also has the agent without the skill run every task to measure
-        its solve rate (tokens; the pack cap as its budget); a pushed pack keeps every task.
+        how often it passes without the skill (tokens; the pack cap as its budget); a pushed pack keeps every task.
         `pack.yaml`'s `kind` (default `skill`) must be what was uploaded under the name (`409 kind_conflict`), and its
         `skillVersion` (the version the pack was last written against; the pack belongs to the skill) an uploaded
         version (`404`; default the newest). Before any sandbox, every instruction is matched
@@ -2470,7 +2470,7 @@ paths:
             enum:
               - "true"
               - "false"
-          description: Measure the tasks' solve rate without the skill (default false)
+          description: Measure how often each task passes without the skill (default false)
       requestBody:
         required: true
         content:
@@ -4796,7 +4796,7 @@ components:
                 - maxDrop
               additionalProperties: false
               title: pass^k
-              description: How far the share of tasks solved in every run may drop.
+              description: How far the share of tasks that pass in every run may drop.
             tokens:
               type: object
               properties:
@@ -4948,7 +4948,7 @@ components:
                     - maxDrop
                   additionalProperties: false
                   title: pass^k
-                  description: How far the share of tasks solved in every run may drop.
+                  description: How far the share of tasks that pass in every run may drop.
                 tokens:
                   type: object
                   properties:
@@ -5050,7 +5050,7 @@ components:
               minLength: 1
           additionalProperties: false
           title: Tests
-          description: How the hidden tests run.
+          description: How the rule checks and the task's own tests run.
         environment:
           type: object
           properties:
@@ -5187,14 +5187,14 @@ components:
                       minimum: 0
                       maximum: 10
                     min:
-                      title: Lowest solve rate (%)
-                      description: Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).
+                      title: Lowest rate without the skill (%)
+                      description: Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).
                       type: number
                       minimum: 0
                       maximum: 100
                     max:
-                      title: Highest solve rate (%)
-                      description: Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
+                      title: Highest rate without the skill (%)
+                      description: Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
                       type: number
                       minimum: 0
                       maximum: 100
@@ -5206,7 +5206,7 @@ components:
                       maximum: 3
                   additionalProperties: false
               title: Calibration
-              description: Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only.
+              description: Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only.
           additionalProperties:
             type: object
             properties:
@@ -5262,14 +5262,14 @@ components:
                         minimum: 0
                         maximum: 10
                       min:
-                        title: Lowest solve rate (%)
-                        description: Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).
+                        title: Lowest rate without the skill (%)
+                        description: Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).
                         type: number
                         minimum: 0
                         maximum: 100
                       max:
-                        title: Highest solve rate (%)
-                        description: Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
+                        title: Highest rate without the skill (%)
+                        description: Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
                         type: number
                         minimum: 0
                         maximum: 100
@@ -5281,7 +5281,7 @@ components:
                         maximum: 3
                     additionalProperties: false
                 title: Calibration
-                description: Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only.
+                description: Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only.
             additionalProperties: false
             title: Skill's pack
             description: Pack settings of one skill (the key is the skill's name); over the ones for every skill.
