@@ -831,8 +831,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "type": "boolean"
             },
             "conformance": {
-              "title": "Rules check",
-              "description": "Also checks the changes against the skill's rules (default false).",
+              "title": "Rules read by AI",
+              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in Rules followed.",
               "type": "boolean"
             },
             "model": {
@@ -859,24 +859,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "description": "How many tasks the review reads at most.",
               "type": "integer",
               "minimum": 1
-            },
-            "gate": {
-              "title": "Rules gate",
-              "description": "Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check.",
-              "type": "object",
-              "properties": {
-                "minConformance": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Least conformance (%)",
-                  "description": "The least share of rules met, in percent (0 to 100, e.g. 80)."
-                }
-              },
-              "required": [
-                "minConformance"
-              ],
-              "additionalProperties": false
             }
           },
           "additionalProperties": false,

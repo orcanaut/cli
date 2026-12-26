@@ -490,6 +490,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
   const out = ["", title ?? "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)"];
+  const read = obj(r.aiRules)?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
   const all = pairedSides(r, diff, rulesShare(rows.filter((x) => x.change !== "removed")));
@@ -511,6 +512,10 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
     out.push(`      ${[...parts, heldBack(x) ? `not proven${heldBack(x)}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    // what an AI model read about a rule nothing else can check: in no number and no verdict
+    const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
+    const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
+    if (said.length) out.push(`      by AI, not counted: ${said.join(" · ")}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
   return out;

@@ -137,10 +137,7 @@
         "conformance": true,
         "model": "claude-sonnet-5-5",
         "budget": 0.5,
-        "limit": 10,
-        "gate": {
-          "minConformance": 80
-        }
+        "limit": 10
       }
     },
     {
@@ -383,7 +380,7 @@
     {
       "review": {
         "gate": {
-          "minConformance": 120
+          "minConformance": 80
         }
       }
     },

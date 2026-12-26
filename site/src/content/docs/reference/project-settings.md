@@ -143,12 +143,10 @@ without it; the next save must remove it (the web's editor lists it).
 | `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI review off (default on). |
 | `review.pairwise` | boolean |  | The blind comparison of the two versions' changes (default true). |
-| `review.conformance` | boolean |  | Also checks the changes against the skill's rules (default false). |
+| `review.conformance` | boolean |  | Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in Rules followed. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.budget` | number (≥ 0) | USD | The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20% of the eval's budget; 0 turns it off. |
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
-| `review.gate` | object |  | Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check. |
-| `review.gate.minConformance` | number (≥ 0, ≤ 100) | percent | The least share of rules met, in percent (0 to 100, e.g. 80). |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
 | `llm.model` | string |  | The Claude model of Orcanaut's own LLM (task generation, the AI review). Default: the agent's model when it is Claude, else Orcanaut's default. |

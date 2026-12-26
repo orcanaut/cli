@@ -317,6 +317,14 @@ test("report text: the result first, then the number that leads, Task works, and
   assert.deepEqual(evalResult(e).slice(0, 2).map((x) => x.slice(0, 21)), ["Result: v3 is worse", "Verdict: INCONCLUSIVE"]);
 });
 
+test("ruleTestsText: a rule nothing else can check says what AI read, marked as not counted; a checked rule does not", () => {
+  const said = { v2: { kept: 14, broken: 6, unclear: 0 }, v3: { kept: 17, broken: 2, unclear: 1 } };
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, aiRules: { rows: [{ id: "R1", byVersion: said }, { id: "R2", byVersion: said }] },
+    ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: no" },
+      { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: {}, result: "not-enough-tasks" }] } });
+  assert.deepEqual(lines.filter((x) => x.includes("AI")), ["      by AI, not counted: v2 kept 14, broken 6 · v3 kept 17, broken 2, unclear 1"]);
+});
+
 test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {
   const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 2, followed: 2, rate: 1 }, v1: { runs: 2, followed: 0, rate: 0 } },
     difference: { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, result: "no-difference", oneRun: true };

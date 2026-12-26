@@ -60,8 +60,8 @@ warning: the eval starts and the gate decides as before. Add tasks (`packs.targe
 
 A task can pass its own tests and break a rule. That run counts toward **Task works**,
 counts against the **success rate**, and lowers **Rules followed** if the broken rule is current.
-The optional AI rules check has its own setting, `review.gate.minConformance`.
-Plugins skip that AI check. If it is the only rule, a plugin eval has **NO GATE**.
+The AI review never decides. With `review.conformance: true` it also reads the rules nothing else can check, for information.
+Plugin evals have no AI review.
 
 ## Required rules
 
