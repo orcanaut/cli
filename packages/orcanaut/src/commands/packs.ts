@@ -129,7 +129,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
-      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "SOLVED W/O SKILL"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-", solved(t)]))
+      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "WITHOUT SKILL"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-", solved(t)]))
         : table(["TASK", "TITLE", "DIFFICULTY"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-"])));
     }
   }
@@ -496,7 +496,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A table cell of at most `max` characters (titles in full: --json). */
 const cell = (s: string, max = 60) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-/** A task's measured solves without the skill: 67% (2/3); - before calibration. */
+/** How often a task passed without the skill (its rules were kept): 67% (2/3); - before calibration. */
 const solved = (t: NonNullable<Pack["tasks"]>[number]) =>
   typeof t.solveRate === "number" ? `${pct(t.solveRate)}${t.solved ? ` (${t.solved.passed}/${t.solved.runs})` : ""}` : "-";
 
@@ -507,7 +507,7 @@ function calibrationLine(c: PackCalibration): string {
   const counts = new Map<string, number>();
   for (const d of dropped) counts.set(label(d.fit), (counts.get(label(d.fit)) ?? 0) + 1);
   const why = [...counts].map(([l, k]) => `${k} ${l}`).join(", ");
-  return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task up to ${c.runs}x; dropped tasks it solved in more than ${pct(c.band.max)} of runs, kept the ones it fails`
+  return `Calibrated: the agent without the skill${c.model ? ` (${c.model})` : ""} ran each task up to ${c.runs}x; dropped tasks that passed without the skill in more than ${pct(c.band.max)} of runs, kept the others`
     + `${dropped.length ? `; dropped ${dropped.length} (${why})` : ""}${c.rounds ? `, ${plural(c.rounds, "round")} of replacements` : ""}`
     + `${c.costUsd != null ? `, ${usd(c.costUsd)}` : ""}.${c.note ? `\nNote: ${c.note}` : ""}`;
 }
@@ -515,7 +515,7 @@ function calibrationLine(c: PackCalibration): string {
 /** One line on the rules leak check: every instruction checked against the skill's rules, what was sent back. */
 function rulesCheckLine(c: PackRulesCheck): string {
   const fixed = [c.rewritten ? `${plural(c.rewritten, "draft")} rewritten` : "", c.rejected ? `${plural(c.rejected, "task")} removed` : ""].filter(Boolean);
-  return `Rules hidden from the tasks: every instruction checked against the skill's rules (names, formats, rule phrases${c.judge ? ", LLM judge" : ""}); only the hidden tests check them. `
+  return `Rules hidden from the tasks: every instruction checked against the skill's rules (names, formats, rule phrases${c.judge ? ", LLM judge" : ""}); only the rule checks look at them. `
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 

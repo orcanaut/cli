@@ -113,10 +113,10 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it, so the plan's default applies) |
 | `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of solves that stay, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks solved above `max` are dropped) |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that pass without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
-| `gate.success.maxDrop`, `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop` | Maximum drop in points for all tests, current rule checks or task tests alone, respectively |
+| `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop`, `gate.success.maxDrop` | Maximum drop in points for the checks of current rules, the task's own tests, or both together |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
 | `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
 | `runs` | Runs of each task per version |
@@ -360,14 +360,14 @@ For a plugin, `pack show` displays each part, including verification failures, a
 
 A generated pack is calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
 `packs.budget`, `evalBudget` or `--budget`). During calibration, the agent without the skill runs every task up to a few times (2 by default,
-stopping early once a task has failed), and tasks it solves every time (above 80% by default) are
-dropped and replaced, while tasks it fails stay: that is where the skill can help. For such a pack
+stopping early once a task has failed), and tasks whose rules it keeps anyway (in more than 80% of the runs by default) are
+dropped and replaced, while the others stay: that is where the skill can help. For such a pack
 `pack show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
 of replacements, cost)
-and a `SOLVED W/O SKILL` column with each task's measured solve rate and runs, e.g. `67% (2/3)`.
+and a `WITHOUT SKILL` column with how often each task passed without the skill, e.g. `67% (2/3)`.
 
 Both arms of an eval get the same task instruction, so a generated task's instruction describes
-only the change wanted, never the skill's rules: the hidden tests check those. Every instruction is
+only the change wanted, never the skill's rules: the rule checks do that. Every instruction is
 checked against the skill's text, and a task that still gives a rule away is not used.
 `pack show` prints a `Rules hidden from the tasks:` line for such a pack, with how many drafts were
 rewritten and tasks removed.
@@ -556,7 +556,7 @@ a verified pack's line also shows what the rule-broken answers took (rules, seco
 | `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
 | `--confirm-validation` | Required for packs with optional validation files. Approve additional sandbox time. Verification reserves $1 per changed part, or uses the pack budget up to $30 per part with `--calibrate`. Validation adds no model calls |
-| `--calibrate` | Also have the agent without the skill run every task to measure its solve rate (costs tokens; no task is dropped; not on Developer) |
+| `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
 | `--json` | The pack as JSON |
@@ -589,7 +589,7 @@ argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before conta
 Start an eval on the skill's project in the cloud: by default the latest version against the
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
-with each version on every task of the current pack in sandboxes, checks the work with the tests
+with each version on every task of the current pack in sandboxes, checks whether it followed the skill's rules
 and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
 it is NO GATE, with the measured result. Without a pack the eval makes one first, within its budget; on the
 Developer plan it does not start, and the message says how your own agent writes the tasks. Without `--wait` it prints the estimate, the budget and the link to the eval in
@@ -627,7 +627,7 @@ Not tested: release-notes (no tasks)
 
 With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
 change, which does not run alone), the rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the
-agent used it. When a step's gate was read from the success rate, the runs where every hidden test passed, it is under the
+agent used it. When a step's gate was read from the success rate, the runs that passed the rule checks and the task's own tests, it is under the
 rules; another measure is named, for example `by cost per run`. Without measured rules the table has the success rate only.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
 runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
@@ -674,8 +674,8 @@ With `--wait` it prints the eval's five phases to stderr as they change, one lin
 Task pack is `skipped` when a ready pack is reused; otherwise it shows the pack being made (writing
 tasks, calibration round 2) and its cost. Prepare is the clone, the dependency install and the sandbox
 templates (`cached` when they were reused). Run agents counts the runs per version, named as on the web
-(`v2` and `v3`, `preview`, or `without skill`), and their cost so far, Verify the runs whose hidden tests ran
-and how many passed, Verdict the gate and the report. A phase is printed again only while it changes; once it
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far, Verify the runs that were checked
+and how many passed everything, Verdict the gate and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
 the eval spent: `status: done, 12 of 12 runs, $1.32 spent`. The report text (`orcanaut report`) names the
 versions the same way.
@@ -703,7 +703,7 @@ and `gateRules: false`:
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate changed by +4 points, likely between -6 and +15 points.
-Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
+Gate rules apply from 3 runs per task. If none are set, limit the drop in Rules followed to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`

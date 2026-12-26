@@ -1301,7 +1301,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   assert.match(r.out, /^Verdict: NO GATE \(/m);
   assert.match(r.out, /Success rate -12\.5 points/);
   assert.match(r.out, /^Success rate: v2 88% → v3 75%/m);
-  assert.match(r.out, /orcanaut project settings set gate\.success\.maxDrop 20 --project \S+/);
+  assert.match(r.out, /orcanaut project settings set gate\.rulesFollowed\.maxDrop 20 --project \S+/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
   const j = await runCli(["eval", "db-migrations", "--wait", "--json"], { api, configDir: dir });
@@ -1428,9 +1428,9 @@ test("pack show: a calibrated pack prints how it was calibrated and each task's 
   const dir = signedIn().with(api.url);
   const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task up to 3x; dropped tasks it solved in more than 80% of runs, kept the ones it fails; dropped 3 \(2 too easy, 1 too hard\), 1 round of replacements, \$1\.20\./);
+  assert.match(show.out, /Calibrated: the agent without the skill \(claude-sonnet-5-5\) ran each task up to 3x; dropped tasks that passed without the skill in more than 80% of runs, kept the others; dropped 3 \(2 too easy, 1 too hard\), 1 round of replacements, \$1\.20\./);
   assert.match(show.out, /^Note: round 1: 6 of 7 replacements$/m);
-  assert.match(show.out, /SOLVED W\/O SKILL/);
+  assert.match(show.out, /WITHOUT SKILL/);
   assert.match(show.out, /t1\s+Add a column\s+hard\s+67% \(2\/3\)/);
   assert.match(show.out, /t2\s+Drop an index\s+-\s+-/);
 }));
@@ -1440,7 +1440,7 @@ test("pack show: a generated pack says its instructions were checked against the
   const dir = signedIn().with(api.url);
   const show = await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /^Rules hidden from the tasks: every instruction checked against the skill's rules \(names, formats, rule phrases, LLM judge\); only the hidden tests check them\. 3 drafts rewritten and 1 task removed for revealing a rule\.$/m);
+  assert.match(show.out, /^Rules hidden from the tasks: every instruction checked against the skill's rules \(names, formats, rule phrases, LLM judge\); only the rule checks look at them\. 3 drafts rewritten and 1 task removed for revealing a rule\.$/m);
   // a pack made before the check says nothing about it
   api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: PACK, inProgress: null } });
   assert.doesNotMatch((await runCli(["pack", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);

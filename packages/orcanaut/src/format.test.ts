@@ -18,14 +18,14 @@ test("report text: where the runs' time went, the mean per version and every run
   };
   assert.deepEqual(timeSplitText(r), [
     "",
-    "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · hidden tests",
-    "  v2: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · hidden tests 45s",
-    "  v2 · t-1 run 1: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · hidden tests 45s",
+    "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · checks",
+    "  v2: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · checks 45s",
+    "  v2 · t-1 run 1: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · checks 45s",
   ]);
-  assert.ok(reportText(r).includes("  v2: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · hidden tests 45s"));
+  assert.ok(reportText(r).includes("  v2: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · checks 45s"));
   assert.deepEqual(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1 } } } }), []);
   // a part that was not measured (another harness has no model and tool split)
-  assert.match(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } })[2]!, /model n\/a · tools n\/a · hidden tests 2s/);
+  assert.match(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } })[2]!, /model n\/a · tools n\/a · checks 2s/);
 });
 
 test("report text: the AI review, the other arm named without skill when there was no previous version; why there is none", () => {
@@ -217,7 +217,7 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "  R3 [new] Log every request",
     "      not checked by this eval",
     "  R4 Ask before deleting",
-    "      not checked by this eval (no hidden test can check it: it shows only in the agent's steps, not in the code it leaves)",
+    "      not checked by this eval (nothing can check it: it shows only in the agent's steps, not in the code it leaves)",
     "  R9 [removed] Old rule",
     "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · not enough tasks",
     "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
@@ -300,14 +300,14 @@ test("report text: the verdict first, never the conclusion's word, then the numb
     "Verdict: INCONCLUSIVE",
     "Measured (previous → new):",
     "  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
-    "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks",
+    "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule checks left out, for information, does not decide · 24 tasks",
     "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%)",
     "Compared: v3 (new) vs v2 (previous)"]);
-  assert.ok(text.includes("Test success (every hidden test, rule tests included)"));
+  assert.ok(text.includes("Test success (rule checks and the task's own tests)"));
   // no rules: Task works leads; 1 run per task says why it is not proven; the full rate under its own name
   const lone = reportText({ ...base, conclusion: { ...conclusion, lead: "tasks", rules: undefined, alsoProven: undefined, noRules: "This eval has no rule results, so task success rate leads here.",
     tasks: { ...tasks, basis: "all-tests", new: 0.9, change: change(0.36, 0.02, 0.6), reading: "not-proven", oneRun: true } } });
-  assert.match(lone[2]!, /^  Task success rate: 54% → 90%, .* not proven: 1 run per task needs stronger proof · every hidden test passed, rule tests included/);
+  assert.match(lone[2]!, /^  Task success rate: 54% → 90%, .* not proven: 1 run per task needs stronger proof · every test passed, rule checks included/);
   assert.equal(lone[3], "  Rules followed: not checked. This eval has no rule results, so task success rate leads here.");
   assert.deepEqual(reportText(base).slice(0, 2), ["Verdict: INCONCLUSIVE", "Compared: v3 (new) vs v2 (previous)"]);
   // a version without its own rule list counts not known and never says same

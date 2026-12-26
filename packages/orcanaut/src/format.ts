@@ -317,7 +317,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     const states = (Array.isArray(e.summary?.skills?.results) ? e.summary.skills.results : []).filter((x) => skillState(x.kind));
     if (!skills.length && states.length) out.push(`Skills: ${states.map((x) => `${hostile(x.skill)} ${skillState(x.kind).toLowerCase()}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop in Rules followed to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
@@ -522,7 +522,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
-    out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (nothing can check it: ${notTestableText(x.notTestable)})` : ""}`);
     // what an AI model read about a rule nothing else can check: in no number and no verdict
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
     const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
@@ -563,7 +563,7 @@ function conclusionText(r: Json): string[] {
   const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`}${unmatched ? ` · ${count(unmatched, "measured rule")} without a matching definition` : ""} · ${count(x.tasks, "task")}`
     : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
   const own = t?.basis === "own-tests", limitedTasks = !!obj(obj(obj(obj(r.verdict)?.thresholds)?.values)?.gate)?.taskWorks;
-  const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every hidden test passed" : "the task's own tests passed, rule tests left out") + (c.lead === "rules" && !limitedTasks ? ", for information, does not decide" : "") : "every hidden test passed, rule tests included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
+  const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every test passed" : "the task's own tests passed, rule checks left out") + (c.lead === "rules" && !limitedTasks ? ", for information, does not decide" : "") : "every test passed, rule checks included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
   out.push(...(c.lead === "tasks" ? [tasks, rules] : [rules, tasks]).filter((y): y is string => !!y));
   // facts beside the two numbers: they decide nothing
   const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused);
@@ -639,7 +639,7 @@ function testSuccessText(r: Json, shown: (label: string) => string): string[] {
   if (!success) return [];
   const out: string[] = [];
   const t = obj(obj(r.conclusion)?.tasks);
-  out.push("", t && !t.sameAsSuccess ? "Test success (every hidden test, rule tests included)" : "Test success");
+  out.push("", t && !t.sameAsSuccess ? "Test success (rule checks and the task's own tests)" : "Test success");
   for (const label of new Set([...reportLabels(r), ...Object.keys(success)])) {
     if (!Object.hasOwn(success, label)) continue;
     const v = success[label];
@@ -983,7 +983,7 @@ const minSec = (ms: unknown) => {
   const s = Math.round(ms / 1000);
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
-const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], ["testsMs", "hidden tests"]] as const;
+const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], ["testsMs", "checks"]] as const;
 
 /**
  * Where the runs' time went (report time.byVersion[..].split and each run's time in testSuccess …perTask[..].runs):
@@ -992,7 +992,7 @@ const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], 
 export function timeSplitText(r: Json, shown: (label: string) => string = (l) => l): string[] {
   const time = obj(obj(r.time)?.byVersion);
   if (!time || !Object.values(time).some((v) => obj(obj(v)?.split))) return [];
-  const out = ["", "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · hidden tests"];
+  const out = ["", "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · checks"];
   for (const [label, v] of Object.entries(time)) {
     const s = obj(obj(v)?.split);
     if (s) out.push(`  ${shown(label)}: ${minSec(obj(v)?.durationMsPerRun)} = ${PARTS.map(([k, n]) => `${n} ${minSec(s[k])}`).join(" · ")}`);
