@@ -5311,8 +5311,8 @@ components:
                   description: The blind comparison of the two versions' changes (default true).
                   type: boolean
                 conformance:
-                  title: Rules check
-                  description: Also checks the changes against the skill's rules (default false).
+                  title: Rules read by AI
+                  description: "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in Rules followed."
                   type: boolean
                 model:
                   title: Model
@@ -5335,20 +5335,6 @@ components:
                   description: How many tasks the review reads at most.
                   type: integer
                   minimum: 1
-                gate:
-                  title: Rules gate
-                  description: Makes the rules check a gate rule. It does not count in a plugin eval, which does not run the rules check.
-                  type: object
-                  properties:
-                    minConformance:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Least conformance (%)
-                      description: The least share of rules met, in percent (0 to 100, e.g. 80).
-                  required:
-                    - minConformance
-                  additionalProperties: false
               additionalProperties: false
               title: AI review
               description: The advisory AI review after an eval's runs.
@@ -6359,11 +6345,18 @@ components:
                   type: object
                   required:
                     - id
+                    - checked
                     - unknown
                     - result
                   properties:
                     id:
                       type: string
+                    checked:
+                      enum:
+                        - result
+                        - steps
+                        - none
+                      description: "How the rule is checked: by hidden tests of the result, by the agent's steps, or not at all"
                     unknown:
                       type: boolean
                     result:
@@ -6382,6 +6375,9 @@ components:
                           type:
                             - number
                             - "null"
+                        without:
+                          type: number
+                          description: The rule's share without the skill; absent when not measured
     VersionRulesStatus:
       type: object
       description: |
@@ -6430,6 +6426,42 @@ components:
         reason:
           type: string
           description: "A rule that is not testable: why a hidden test cannot check it"
+        check:
+          type: object
+          description: How the agent's steps show whether the rule was kept. The rule then counts in Rules followed on every task
+          required:
+            - kind
+            - pattern
+          properties:
+            kind:
+              enum:
+                - command
+                - notCommand
+                - read
+              description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches was read"
+            pattern:
+              type: string
+              description: A regular expression, case ignored
+            afterLastEdit:
+              type: boolean
+              description: "command: only after the last change to a file"
+        steps:
+          type: object
+          description: Records of steps that prove the check
+          required:
+            - kept
+            - broken
+          properties:
+            kept:
+              type: array
+              items:
+                type: array
+                items:
+                  type: string
+            broken:
+              type: array
+              items:
+                type: string
         change:
           enum:
             - same
@@ -7252,6 +7284,26 @@ components:
         reusedRuns:
           type: integer
           description: "Of totalRuns, the previous version's runs reused from earlier evals on the same pack: not paid again. Absent when none"
+        withoutSkill:
+          type: object
+          required:
+            - runs
+            - reusedRuns
+            - usd
+          description: "An eval of two versions also runs the agent without the skill, for information: once per pack, model and agent version, then the runs are reused. Not in totalRuns; the cost is in usd. Absent against no skill, for a plugin and for a trial"
+          properties:
+            runs:
+              type: integer
+            reusedRuns:
+              type: integer
+              description: Of runs
+              those taken from earlier evals: null
+            usd:
+              type: number
+              description: What the others likely cost
+            skipped:
+              const: true
+              description: The eval's budget does not cover them beside the two versions, so they do not run
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
@@ -7472,6 +7524,8 @@ components:
                 enum:
                   - candidate
                   - baseline
+                  - without
+                description: "without: the agent without the skill, for information"
               done:
                 type: integer
               total:
@@ -7590,6 +7644,9 @@ components:
               type: string
             by:
               type: string
+            why:
+              type: string
+              description: The deciding reason when its gate failed
         inWhole:
           type: object
           required:
@@ -7599,6 +7656,34 @@ components:
           properties:
             tasks:
               type: integer
+            proof:
+              type: object
+              description: Whether the whole plugin is proven not worse on these tasks, for each limit on a drop the gate has. Absent in older reports
+              required:
+                - holds
+                - on
+              properties:
+                holds:
+                  type: boolean
+                on:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - measure
+                      - maxDrop
+                      - holds
+                    additionalProperties: true
+                    properties:
+                      measure:
+                        enum:
+                          - success
+                          - rules
+                          - tasks
+                      maxDrop:
+                        type: number
+                      holds:
+                        type: boolean
         used:
           type: object
           required:
@@ -8685,6 +8770,72 @@ components:
                     type: string
                     format: date-time
                     description: When that eval started
+        withoutSkill:
+          type: object
+          description: "How the agent did without the skill on the same tasks. Information beside the two versions: neither the gate nor the conclusion reads it. Absent when it was not measured, and when the eval itself compares with no skill"
+          required:
+            - label
+            - planned
+            - runs
+            - tasks
+            - taskWorks
+          properties:
+            label:
+              type: string
+              description: The name of these runs in the other sections
+            planned:
+              type: integer
+              description: Runs asked for
+            runs:
+              type: integer
+              description: Runs the numbers count (tasks with all of their runs)
+            tasks:
+              type: integer
+            reused:
+              type: object
+              required:
+                - runs
+                - evals
+              properties:
+                runs:
+                  type: integer
+                  description: Of runs, those taken from earlier evals
+                evals:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - evalId
+                      - runs
+                    properties:
+                      evalId:
+                        type: string
+                      at:
+                        type: string
+                        format: date-time
+                      runs:
+                        type: integer
+            rules:
+              type: object
+              required:
+                - checks
+                - followed
+                - rate
+              properties:
+                checks:
+                  type: integer
+                followed:
+                  type: integer
+                rate:
+                  type:
+                    - number
+                    - "null"
+              description: The new version's rules, counted as rules followed is
+            taskWorks:
+              type:
+                - number
+                - "null"
+              description: Share of runs that passed the task's own tests
         skillStart:
           type: object
           description: 'How the runs reached the skill under test. Absent in reports from before it was written: natural. In an explicit report "not used in any run" means the start failed or the agent ignored it'
@@ -8743,6 +8894,12 @@ components:
                     type:
                       - number
                       - "null"
+                  nothing:
+                    type: integer
+                    description: "Of the checks, those with nothing to check: the run never reached the situation the rule is about. Not followed"
+                  notMeasured:
+                    type: integer
+                    description: Checks that did not run. In no rate
             difference:
               type: object
               required:
@@ -8824,6 +8981,28 @@ components:
                           type:
                             - number
                             - "null"
+                        nothing:
+                          type: integer
+                          description: Of the runs, those where the rule had nothing to check. Not followed
+                        notMeasured:
+                          type: integer
+                          description: Runs whose check of the rule did not run. In no rate
+                  without:
+                    type: object
+                    required:
+                      - runs
+                      - followed
+                      - rate
+                    properties:
+                      runs:
+                        type: integer
+                      followed:
+                        type: integer
+                      rate:
+                        type:
+                          - number
+                          - "null"
+                    description: The agent without the skill on the rule's tasks; information
                   difference:
                     type: object
                     required:
@@ -8856,9 +9035,12 @@ components:
                   sideBySide:
                     const: true
                     description: "10 tasks or more: the 95% interval leaves out 0, the 97.5% one that numbers read side by side need does not"
+                  checkedBy:
+                    const: steps
+                    description: The rule is checked by the agent's steps, not by hidden tests
                   notTestable:
                     type: string
-                    description: A rule no hidden test can check (testable trajectory or no)
+                    description: A rule nothing can check (testable no, or trajectory without a check)
         paused:
           type: object
           description: "Only in the report of a paused eval: how far it got. Only `complete` tasks are scored; the verdict is inconclusive"
@@ -8918,6 +9100,63 @@ components:
                     - previous
                     - without
               additionalProperties: true
+          additionalProperties: true
+        aiRules:
+          type: object
+          description: "Rules no hidden test and no step can check, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of Rules followed, and never decides the verdict"
+          required:
+            - runs
+            - rows
+          properties:
+            runs:
+              type: object
+              required:
+                - read
+                - planned
+              properties:
+                read:
+                  type: integer
+                planned:
+                  type: integer
+            rows:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - text
+                  - byVersion
+                properties:
+                  id:
+                    type: string
+                  skill:
+                    type: string
+                  text:
+                    type: string
+                  byVersion:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required:
+                        - kept
+                        - broken
+                        - unclear
+                      properties:
+                        kept:
+                          type: integer
+                        broken:
+                          type: integer
+                        unclear:
+                          type: integer
+                        quotes:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              taskId:
+                                type: string
+                              quote:
+                                type: string
           additionalProperties: true
         aiReviewSkipped:
           type: object
@@ -9134,6 +9373,19 @@ components:
                         - infra_error
                         - duplicate
                         - invalid_patch
+              off:
+                type: array
+                items:
+                  type: string
+                description: "The task's own tests that refused another correct solution. They are switched off: in no result"
+              offAll:
+                const: true
+                description: None of the task's own tests is left. Its rules still count
+              names:
+                type: array
+                items:
+                  type: string
+                description: "Names the tests use that the instruction leaves open and every solution shares: not proven independent of them"
               review:
                 type: object
                 description: Untrusted advisory text. A rejected alternative alone does not establish a contradiction.
