@@ -161,7 +161,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--wait", "follow the verification until the tasks are verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   // the name until 0.28: no alias, only an error with the new name, whatever follows it (--help too)
-  program.command("pack [args...]", { hidden: true }).helpOption(false).allowUnknownOption()
+  program.command("pack [args...]", { hidden: true }).description("the old name of orcanaut tasks").helpOption(false).allowUnknownOption()
     .action((args: string[]) => {
       const sub = args[0] !== undefined && pack.commands.some((c) => c.name() === args[0]) ? args[0] : "<command>";
       throw new ExitError(EXIT.config, `orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${sub}`);
