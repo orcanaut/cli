@@ -569,7 +569,7 @@ An incompatible pack or missing archive stops the request. No agents run.
 - `--confirm <quote>` and `--max-cost <usd>` together authorize sandbox charges. Use the values from the preview after reviewing the price. If the quote changes, preview again.
 - `--wait` follows the new eval and returns its gate exit code. Use `orcanaut status --eval <new-id>` and `orcanaut report --eval <new-id>` for the separate result. The original report, gate and baseline stay unchanged. You can cancel a re-verification. Resume is unavailable.
 
-The estimate comes from how long the tests took in the original eval. The maximum is at most five times the estimate and at least $0.50. A re-verification that reaches it stops, keeps the tasks it has finished and exits 2 with `--wait`. The original eval stays unchanged.
+The estimate comes from how long the tests took in the original eval. The maximum is at most five times the estimate and at least $0.50, or the eval budget when that is lower. If the eval budget is below the estimate, raise it first. A re-verification that reaches the maximum stops, keeps the tasks it has finished and exits 2 with `--wait`. The original eval stays unchanged. A new preview with the same pack starts from the beginning and is priced by the test times measured before the stop.
 
 For a further correction, start from the original eval. If the same correction already exists, the CLI exits 3 and points to its eval ID (`error.details.evalId` with `--json`).
 
