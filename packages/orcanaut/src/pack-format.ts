@@ -4,6 +4,7 @@
 // pack-format.test.ts pins it to the published schema file of the docs site.
 
 import { stepRuleShape } from "./step-rules.js";
+import { TASK_BRIEF_FORM, taskBriefCheck } from "./task-brief.js";
 import { evidence, type Validation } from "./validation.js";
 import { parse, stringify } from "yaml";
 
@@ -117,7 +118,7 @@ export const PACK_SCHEMA = {
       required: ["id", "baseCommit", "rules"],
       properties: {
         id: { type: "string", pattern: TASK_ID_PATTERN, description: "The task's id: the same as its folder's name" },
-        title: { type: "string", minLength: 1, maxLength: 200, description: "A short title" },
+        title: { type: "string", minLength: 1, maxLength: 200, description: "The title of a task whose instruction.md has none (written before the form of title, description and acceptance criteria). Otherwise leave it out: the title in instruction.md counts" },
         source: { enum: ["authored", "generated", "history"], description: "How the task was made" },
         difficulty: { enum: ["easy", "medium", "hard"] },
         baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit, and the hidden tests must fail there" },
@@ -163,7 +164,7 @@ export const PACK_LAYOUT = `<pack>/
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
     task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
-    instruction.md     what the agent is asked to do (it never sees the rest of the folder)
+    instruction.md     what the agent is asked to do, all of it (it never sees the rest of the folder), in the form below
     tests/…            the hidden tests at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
     solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
     tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
@@ -179,6 +180,14 @@ behavior-broken answer. Use executable behavior tests with JUnit or TRX results.
 Every rule's tests must pass on the alternatives: a rule test that depends on a name the instruction leaves open refuses
 the task. A task test that refuses one is switched off, and the task stays. No rule's tests may pass on the project
 without a solution.
+
+instruction.md has a title, a description and, where they help, acceptance criteria:
+${TASK_BRIEF_FORM.split("\n").map((l) => (l ? `  ${l}` : l)).join("\n")}
+Title and description are required. The criteria are one list at the end of the file, under this heading in English: they make
+the description precise and add no work, and they never say how to do it or name a rule of the skill. The agent gets the file
+as it is, the same with every version and without the skill. The task's own tests check what the description and the
+criteria say, and every name they need is in the file. A text without a title and without the criteria heading, as tasks had before this form, still works:
+it is shown whole as the description, with a warning.
 
 A task is valid when, at baseCommit with its tests/ copied in, the project's test command fails (with testArgs, when
 set), and passes, the whole suite, once solution.patch is applied. baseCommit must be pushed to the repository on
@@ -294,6 +303,8 @@ function ruleProblems(id: string, raw: unknown, files: Map<string, Buffer | stri
 export interface PackFileCheck {
   /** problems that make the pack unusable, each naming its file */
   errors: string[];
+  /** what its author should know; the pack is usable, each naming its file */
+  warnings: string[];
   /** pack.yaml, parsed (when it parses) */
   manifest?: Record<string, unknown>;
   /** the task ids, sorted */
@@ -312,7 +323,8 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
  */
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
   const errors = o.manifest ? [] : yamlLimits(files);
-  if (errors.length) return { errors, tasks: [], specs: {} };
+  const warnings: string[] = [];
+  if (errors.length) return { errors, warnings, tasks: [], specs: {} };
   const validation: Record<string, Validation> = {};
   const specs: Record<string, Record<string, unknown>> = {};
   const yamlOf = (path: string): unknown => {
@@ -356,6 +368,11 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     const instruction = text(files.get(`${id}/${TASK_FILES.instruction}`));
     if (instruction === undefined) errors.push(`${id}/instruction.md: missing`);
     else if (!instruction.trim()) errors.push(`${id}/instruction.md: empty`);
+    else {
+      const brief = taskBriefCheck(instruction);
+      errors.push(...brief.errors.map((p) => `${id}/instruction.md: ${p}`));
+      warnings.push(...brief.warnings.map((p) => `${id}/instruction.md: ${p}`));
+    }
     const patch = text(files.get(`${id}/${TASK_FILES.solution}`));
     if (patch === undefined) errors.push(`${id}/solution.patch: missing`);
     else if (!/^diff --git a\/\S/m.test(patch)) errors.push(`${id}/solution.patch: not a git diff (make it with git diff at the starting commit)`);
@@ -374,7 +391,7 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
   }
   if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml, instruction.md, tests/ and solution.patch)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
-  return { errors, ...(manifest ? { manifest } : {}), tasks, specs, validation };
+  return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, specs, validation };
 }
 
 // ------------------------------------------------------------------ a plugin's pack: one part per skill, and boundary

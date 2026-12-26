@@ -263,7 +263,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "A short title"
+          "description": "The title of a task whose instruction.md has none (written before the form of title, description and acceptance criteria). Otherwise leave it out: the title in instruction.md counts"
         },
         "source": {
           "enum": [

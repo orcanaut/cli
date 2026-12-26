@@ -27,7 +27,7 @@ ef-pack/
   brief.md             optional: what the skill is for
   add-index/           one folder per task, named after its id
     task.yaml
-    instruction.md     what the agent is asked to do
+    instruction.md     what the agent is asked to do: a title, a description, optional acceptance criteria
     tests/…            the hidden tests at their repository paths
     solution.patch     the reference solution (a git diff)
     rule-broken/
@@ -58,7 +58,6 @@ test name and patch filename too.
 
 ```yaml
 id: add-index                   # the same as the folder name
-title: Add an index on Orders.CustomerId
 difficulty: medium              # easy | medium | hard
 baseCommit: 3f1c…               # the starting commit: the agent starts here
 testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's tests
@@ -69,7 +68,7 @@ rules:                          # the skill's rules this task checks: at least o
     # tests: ["FkIndexTests"]   # optional: which test cases are R1's (default: names containing Convention_R1_)
 ```
 
-- **`instruction.md`** is all the agent sees. Write it like an issue: what to do, not how.
+- **`instruction.md`** is all the agent sees, in the [form below](#instructionmd).
 - **`tests/`** holds the hidden test files at the paths they have in the repository:
   `tests/test/OrderHub.Tests/AddIndexTests.cs` is copied to `test/OrderHub.Tests/AddIndexTests.cs`. The agent never sees
   them.
@@ -79,6 +78,34 @@ rules:                          # the skill's rules this task checks: at least o
   (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. The other hidden tests check the work itself.
 - **`rule-broken/<rule>.patch`**, one per rule, is the reference solution with that one rule broken and the work still
   done: the answer an agent that does not know the rule would most likely give.
+
+### instruction.md
+
+A task's text has a title, a description and, where they help, acceptance criteria:
+
+```md
+# Find a customer's orders quickly
+
+The order search filters by customer and has become slow. Make the search by customer fast on a large table,
+with a migration the team can run on production.
+
+## Acceptance criteria
+
+- Applying the migration to an existing database keeps all orders.
+- The migration can be rolled back.
+```
+
+- **Title**: the first line, `# ` and a few words. Required.
+- **Description**: what to do and why. Required. Write it like an issue: what to do, not how.
+- **Acceptance criteria**: optional, one list under `## Acceptance criteria` at the end of the file. Usually 2 to 4 short
+  points that can be checked. They make the description precise and add no work, and they never say how to do it or name a
+  rule of the skill.
+
+The agent gets the file exactly as it is, the same with every version and without the skill. The task's own tests check what
+the description and the criteria say, and every name the tests need is in the text. `pack validate` and `pack push`
+refuse a file with a broken part, for example criteria that are not a list. A file with neither a title nor
+criteria, from before this form, still works with a warning: its whole text is the description, and `title` in `task.yaml`
+names the task.
 
 A task is **valid** when, at `baseCommit` with its tests copied in, the project's test command fails (with `testArgs`
 when set), and the whole suite passes once `solution.patch` is applied. The test command is the project's

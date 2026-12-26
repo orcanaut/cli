@@ -51,7 +51,7 @@ function fixture() {
     mkdirSync(join(pack, id, "tests", "test"), { recursive: true });
     mkdirSync(join(pack, id, "rule-broken"));
     writeFileSync(join(pack, id, "task.yaml"), `id: ${id}\ntitle: ${id}\ndifficulty: easy\nbaseCommit: ${base}\ntestArgs: [${Object.keys(tests).map((f) => `test/${f}`).join(", ")}]\nrules: [{ id: R1, text: add says NaN for a word }]\n`);
-    writeFileSync(join(pack, id, "instruction.md"), "Make add add.\n");
+    writeFileSync(join(pack, id, "instruction.md"), "# Add two numbers\n\nMake add add.\n");
     writeFileSync(join(pack, id, "solution.patch"), patch);
     writeFileSync(join(pack, id, "rule-broken", "R1.patch"), broken);
     for (const [f, body] of Object.entries(tests)) writeFileSync(join(pack, id, "tests", "test", f), body);
@@ -98,6 +98,57 @@ test("pack validate: the format first, every problem by file (exit 3)", async ()
     assert.match(r.out, /add-fix\/task\.yaml: baseCommit: "nope" does not match/);
     assert.match(r.out, /add-fix\/task\.yaml: id is other, but the folder is add-fix/);
     assert.equal(checkPackFiles(new Map([["pack.yaml", "formatVersion: 1\n"]])).errors.some((e) => /skill: required/.test(e)), true);
+  } finally { await api.stop(); }
+});
+
+test("pack validate and push: instruction.md is a title, a description and optional criteria; a broken one is refused, one from before the form only warned about", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack } = fixture();
+    const text = (id: string, t: string) => writeFileSync(join(pack, id, "instruction.md"), t);
+    const validate = (...more: string[]) => runCli(["pack", "validate", pack, "--no-run", "--no-rules-check", ...more], { api });
+    for (const id of ["add-fix", "already-ok"]) text(id, "Make add add.\n");
+    const old = await validate();
+    assert.equal(old.code, 0, old.err);
+    assert.match(old.err, /warning: add-fix\/instruction\.md, already-ok\/instruction\.md: has no title and is shown whole as the description/);
+    assert.deepEqual((JSON.parse((await validate("--json", "--task", "add-fix")).out) as { warnings: string[] }).warnings.map((w) => w.split(":")[0]), ["add-fix/instruction.md"]);
+
+    text("add-fix", "# Say NaN for a word\n\nMake add add.\n\n## Acceptance criteria\n\n- `add 2 3` is 5.\n");
+    text("already-ok", "# Multiply\n\nMake mul multiply.\n");
+    const good = await validate();
+    assert.equal(good.code, 0, good.err);
+    assert.doesNotMatch(good.err, /warning/);
+
+    text("already-ok", "# Multiply\n\nMake mul multiply.\n\n## Acceptance criteria\n\nIt works.\n");
+    const bad = await validate();
+    assert.equal(bad.code, 3);
+    assert.match(bad.out, /already-ok\/instruction\.md: "## Acceptance criteria" is not a list/);
+    const push = await runCli(["pack", "push", pack, "--skill", "shell-math"], { api, configDir: signedIn(api.url) });
+    assert.equal(push.code, 3);
+    assert.equal(api.requests.length, 0, "nothing uploaded");
+  } finally { await api.stop(); }
+});
+
+test("pack show --task: one task's title, description and acceptance criteria, found in a plugin's parts too; an older API's text whole", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const p = (id: string, task: string, part?: string) => ({ id, number: 1, project: "math", skill: "shell-math", source: "pushed", status: "ready", commit: null, sha256: null, taskCount: 1, createdAt: "2026-12-18T10:00:00Z", ...(part ? { part } : {}), tasks: [{ id: task, title: task }] });
+    api.on("GET /v1/orgs/acme/skills/shell-math/pack", { json: { project: "math", current: null, inProgress: null, failed: null,
+      parts: [{ part: "one", current: p("p1", "add-fix", "one") }, { part: "two", current: p("p2", "mul", "two") }] } })
+      .on("GET /v1/orgs/acme/packs/p2/tasks/mul", { json: { pack: { id: "p2" }, webUrl: "https://example.test/t",
+        task: { id: "mul", title: "Multiply", difficulty: "easy", instruction: "# Multiply\n\nMake it.", description: "Make it.", acceptanceCriteria: ["2 by 3 is 6.", "0 stays 0."] } } })
+      .on("GET /v1/orgs/acme/packs/p1/tasks/add-fix", { json: { task: { id: "add-fix", title: "add-fix", instruction: "Make add add." } } });
+    const show = (...a: string[]) => runCli(["pack", "show", "--skill", "shell-math", ...a], { api, configDir: signedIn(api.url) });
+    const r = await show("--task", "mul");
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out.trim(), "Multiply\nmul, easy, pack 1 of shell-math, part two\n\nDescription\n\nMake it.\n\nAcceptance criteria\n\n- 2 by 3 is 6.\n- 0 stays 0.\n\nhttps://example.test/t");
+    const older = await show("--task", "add-fix");
+    assert.match(older.out, /Description\n\nMake add add\.$/m);
+    assert.doesNotMatch(older.out, /Acceptance criteria/);
+    assert.equal((JSON.parse((await show("--task", "mul", "--json")).out) as { task: { title: string } }).task.title, "Multiply");
+    const none = await show("--task", "nope");
+    assert.equal(none.code, 3);
+    assert.match(none.err, /has no task nope; it has add-fix, mul/);
   } finally { await api.stop(); }
 });
 

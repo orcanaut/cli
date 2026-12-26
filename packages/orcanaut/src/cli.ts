@@ -115,7 +115,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("list").description("the skill's packs, newest first; the current one is what evals run")
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
   run(pack.command("show").description("the skill's current pack: its tasks, the commit it was made on, when; and one being made")
-    .requiredOption("--skill <skill>", "skill"), packShow, { json: true });
+    .requiredOption("--skill <skill>", "skill")
+    .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
   run(pack.command("generate").description("make a pack in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write one with your own agent, without credits: pack instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
