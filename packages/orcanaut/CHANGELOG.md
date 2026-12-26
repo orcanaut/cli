@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.29.1
+
+### Patch Changes
+
+- 155ec87: An eval started right after a push says that it waits for the analysis of the rules: `orcanaut eval`, `orcanaut eval --wait` and `orcanaut status --eval`.
+
 ## 0.29.0
 
 ### Minor Changes
