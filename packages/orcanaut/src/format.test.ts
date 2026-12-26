@@ -115,6 +115,14 @@ test("a plugin's skills (168): changed first; own step and the whole plugin as s
   assert.ok(rules > 0 && text.indexOf("  kit:beta:") > rules, "rules grouped by skill, by name");
 });
 
+test("orcanaut report --skill says why the skill did not pass alone; an eval without a stored reason says nothing", () => {
+  const why = "Rules followed dropped 40 points, more than the limit of 20 points";
+  const skills = pluginReport.plugin.skills.map((s) => (s.name === "beta" ? { ...s, alone: { verdict: "fail", why } } : s));
+  const line = (r: unknown) => pluginSkillText(r, "beta")!.find((l) => l.startsWith("Its own step did not pass"));
+  assert.equal(line({ ...pluginReport, plugin: { ...pluginReport.plugin, skills } }), `Its own step did not pass: ${why}`);
+  assert.equal(line(pluginReport), undefined);
+});
+
 test("orcanaut report --skill: own step first, then the whole plugin, each with its intervals and readings; never combined", () => {
   const t = pluginSkillText(pluginReport, "beta")!;
   assert.equal(t[0], "Skill kit:beta of plugin kit (changed)");
