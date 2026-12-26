@@ -174,6 +174,9 @@ const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number 
   const ok = (x: unknown) => { const s = x as { cpus?: unknown; memoryMb?: unknown } | null | undefined; return typeof s?.cpus === "number" && typeof s.memoryMb === "number" ? { cpus: s.cpus, memoryMb: s.memoryMb } : undefined; };
   return ok(e.sandbox) ?? ok((report as { environment?: { sandbox?: unknown } } | null)?.environment?.sandbox);
 };
+/** Why a queued eval does not start yet: its rule lists are fixed only after the analysis. */
+const WAITS = "waiting for the analysis of the rules, at most 10 minutes";
+const waits = (e: Eval) => e.status === "queued" && e.waitsForAnalysis === true;
 const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
 
 async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {
@@ -222,6 +225,7 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   if (!o.wait) {
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id} ${e.status}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}${agentText(e)}`);
+    if (waits(e)) ctx.out(`It is ${WAITS}.`);
     for (const l of estimateLines(e)) ctx.out(l);
     if (e.webUrl) ctx.out(e.webUrl);
     ctx.out(`Follow it: orcanaut status ${e.skill}`);
@@ -240,7 +244,7 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
     terminal: TERMINAL,
     timeoutMs,
     onTimeout: e.reverify ? `check orcanaut status --eval ${e.id}` : `the eval goes on in the cloud: orcanaut status ${e.skill}`,
-    statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
+    statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : waits(s) ? `status: ${s.status}, ${WAITS}` : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
     names: versionNames(e),
   });
   if (json) ctx.json(final);
@@ -287,7 +291,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     // a finished eval's progress is its last message ("Storing the report"): not shown
     const retry = e.resumes && e.status === "queued";
     const live = !retry && !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
-    ctx.out(`Status: ${e.status}${live ? ` (${progressText(e.progress)})` : ""}`);
+    ctx.out(`Status: ${e.status}${waits(e) ? ` (${WAITS})` : live ? ` (${progressText(e.progress)})` : ""}`);
     if (!retry) for (const l of phaseLines(e.phases, versionNames(e))) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
