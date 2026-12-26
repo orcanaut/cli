@@ -84,7 +84,7 @@ export function endedText(status: string, p: Progress | undefined): string {
 }
 
 const PHASE_NAMES: Record<EvalPhase["id"], string> = {
-  pack: "Task pack", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
+  pack: "Tasks", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
 };
 const ARM = { candidate: "new", baseline: "previous", without: "without skill" } as const;
 /** The previous version first, then the new one. */
@@ -108,7 +108,18 @@ function verification(p: EvalPhase): string {
 }
 
 /**
- * One phase as a line: `[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
+ * The words of today for a message of the cloud: evals from before 26 Dec 2026 stored "pack" for a skill's eval tasks,
+ * and a reason starts with the machine's label `pack: `. The same as Orcanaut Cloud's web shows (its app/web/src/lib/format.ts).
+ */
+const taskWords = (stored: string): string => stored
+  .replace(/^pack: /, "tasks: ").replace(/^((?:tasks: )?)pack (\d+): /, "$1task set $2: ")
+  .replace(/^(reused|made|waiting for) pack (\d+)$/, "$1 task set $2").replace(/^pack (\d+) is ready$/, "task set $1 is ready")
+  .replace(/ of pack \S+ (could not be checked|failed the check)/, " $1").replace(/^Pack (\d+) (was checked|failed its check)/, "Task set $1 $2")
+  .replace(/changed since pack (\d+) was/, "changed since task set $1 was").replace(/changed since pack \S+ was made/, "changed since the tasks were made").replace("The pack was made", "The tasks were made")
+  .replace(/([Mm])ake the pack again/, "$1ake the tasks again").replace("runs the pack's hidden tests", "runs their hidden tests");
+
+/**
+ * One phase as a line: `[1/5] Tasks  reused task set 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
  * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
  * ended phase took.
  */
@@ -116,7 +127,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNam
   const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
     : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? verification(p)
     : p.id === "verdict" && p.verdict ? verdictText(p.verdict)
-    : (p.detail ?? "");
+    : taskWords(p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
   if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev, without: ARM.without }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
@@ -153,9 +164,9 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
-  const old = (e.packWarnings ?? []).map((w) => `Warning: ${w}`);
+  const old = (e.packWarnings ?? []).map((w) => `Warning: ${taskWords(w)}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
@@ -214,7 +225,7 @@ function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.reviewUsd) rows.push(["AI review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
-  if (x.packUsd > 0) rows.push(["task pack", "", usd(x.packUsd), "made first"]);
+  if (x.packUsd > 0) rows.push(["tasks", "", usd(x.packUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
 }
@@ -309,7 +320,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
   else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
-    for (const r of e.verdict.reasons) out.push(`  - ${r}`);
+    for (const r of e.verdict.reasons) out.push(`  - ${taskWords(r)}`);
     const steps = (e.summary as { steps?: { id: string; verdict: string }[] } | null)?.steps;
     const skills = skillResultLines(report, e.id);
     if (skills.length) out.push(...skills);
@@ -321,7 +332,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
-    for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
+    for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
     out.push(`Start again from the original eval: orcanaut eval re-verify ${e.reverify.sourceEvalId} --pack ${e.reverify.packId}`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
     const block = e.blockedByPack;
@@ -329,16 +340,16 @@ export function evalResult(e: Eval, report?: unknown): string[] {
       const org = e.webUrl?.split("/evals/")[0];
       if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/pack#pack-${block.packId}`);
       const next = block.evalId ? `eval resume ${block.evalId}` : `pack resume ${block.packId}`;
-      out.push(`Waiting for paused pack ${block.packId}. First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
+      out.push(`Waiting for tasks whose making is paused (${block.packId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
       out.push(`The eval paused. ${e.gateRules === false ? "The result is partial" : "The verdict is INCONCLUSIVE"} until it is resumed.`);
-      for (const r of e.verdict?.reasons ?? []) out.push(`  - ${r}`);
+      for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
       out.push(`Continue it: orcanaut eval resume ${e.id} [--budget <usd>]`);
     } else out.push("The eval paused. Continue is unavailable.");
-    if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This cancels its own unfinished pack. Money already spent stays spent.`);
+    if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This also stops the tasks it was still making. Money already spent stays spent.`);
   } else {
-    out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.join("; ")}` : ""}`);
-    if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${e.verdict.next.text}`);
+    out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.map(taskWords).join("; ")}` : ""}`);
+    if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${taskWords(e.verdict.next.text)}`);
     if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
     else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
@@ -663,7 +674,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);
-    if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${String(x)}`);
+    if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${taskWords(String(x))}`);
     const notUsed = decision.skillUse === undefined ? notUsedInOldReport(r) : undefined;
     if (notUsed) out.push(`  - Not used: ${notUsed}`);
   }

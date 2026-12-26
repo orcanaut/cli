@@ -111,14 +111,14 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | Key | Meaning |
 |---|---|
 | `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it, so the plan's default applies) |
-| `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 20) |
-| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that pass without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
+| `packs.target`, `packs.<skill>.target` | How many tasks Orcanaut generates for a skill (default 20) |
+| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of generated tasks, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that pass without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop`, `gate.success.maxDrop` | Maximum drop in points for the checks of current rules, the task's own tests, or both together |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
-| `packs.<skill>.dir` | A folder of the repository to import as the skill's pack |
+| `packs.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
 | `agent.model`, `tests.command`, `tests.install`, `environment.…` | The agent, the repository's test commands and the sandbox |
@@ -187,7 +187,7 @@ Orcanaut found: its skills, agents, commands, hooks, MCP servers, other parts an
 the version it is compared with, and the skills no task tests yet. A name keeps its kind: a
 skill cannot get a plugin version. Content that is already a
 version uploads nothing (`unchanged`). Symbolic links and special files are refused; at most 20,000 files, 50 MiB
-unpacked and 10 MiB compressed. The same upload limits apply to task packs.
+unpacked and 10 MiB compressed. The same upload limits apply to eval tasks.
 
 Push leaves out what does not belong in a skill and says what it left out: `.git/`, `node_modules/`
 and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
@@ -332,17 +332,20 @@ Unified diff of every changed file from version `vA` to `vB` (`v3`, `3` or `late
 or too large file is named without a diff; the summary (files changed, lines added and removed)
 goes to stderr.
 
-## Task packs
+## Eval tasks
 
-A task pack is the set of tasks an eval runs, stored in Orcanaut Cloud per project and skill. The
-cloud generates it from the project's repository and checks every task (its tests fail without the
-reference solution and pass with it). The current pack is the newest ready one; evals on the same
-pack compare.
+Eval tasks are what an eval gives the agent to do, stored in Orcanaut Cloud per project and skill. Your own agent
+writes them, or the cloud generates them from the project's repository, and Orcanaut checks every task (its tests fail
+without the reference solution and pass with it). They are stored as numbered sets: the current set is the newest ready
+one, and evals on the same set compare.
+
+The commands say pack: on disk, a set of eval tasks is a folder with `pack.yaml` at the top, which holds
+what the tasks have in common.
 
 ### `orcanaut pack list`
 
-The skill's packs on its project, newest first: number (the current one marked), origin
-(`generated`, `repo` for an import, `pushed (CLI)` for a pack you wrote and pushed), status, whether
+The skill's sets of tasks on its project, newest first: number (the current one marked), origin
+(`generated`, `repo` for an import, `pushed (CLI)` for tasks you wrote and pushed), status, whether
 it is verified, tasks, commit, hash and when it was made. Both the table and `--json` follow all pages. If the history exceeds 100 pages, the command exits with code 4 without printing a partial list.
 
 | Option | Meaning |
@@ -351,21 +354,21 @@ it is verified, tasks, commit, hash and when it was made. Both the table and `--
 
 ### `orcanaut pack show`
 
-The skill's current pack: its tasks, where it comes from (generated by Orcanaut, imported, or
-pushed from the CLI), the commit it was made on, when, and that it is verified; a pack being made
-or verified, with its progress; and a newer pack whose verification failed, with every task's
+The skill's current tasks: where they come from (generated by Orcanaut, imported, or
+pushed from the CLI), the commit they were made on, when, and that they are verified; a set being made
+or verified, with its progress; and a newer set whose verification failed, with every task's
 outcome.
 
-`--task <id>` prints one task of that pack instead: its title, its description and its
+`--task <id>` prints one of these tasks instead: its title, its description and its
 [acceptance criteria](/guides/author-a-task-pack/#instructionmd) as a list. A task written before that form has its whole text
 as the description. For a plugin the task is found in any part.
 
 For a plugin, `pack show` displays each part, including verification failures, and `pack list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
 
-A generated pack is calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
+Generated tasks are calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
 `packs.budget`, `evalBudget` or `--budget`). During calibration, the agent without the skill runs every task up to a few times (2 by default,
 stopping early once a task has failed), and tasks whose rules it keeps anyway (in more than 80% of the runs by default) are
-dropped and replaced, while the others stay: that is where the skill can help. For such a pack
+dropped and replaced, while the others stay: that is where the skill can help. For such tasks
 `pack show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
 of replacements, cost)
 and a `WITHOUT SKILL` column with how often each task passed without the skill, e.g. `67% (2/3)`.
@@ -373,7 +376,7 @@ and a `WITHOUT SKILL` column with how often each task passed without the skill, 
 Both arms of an eval get the same task instruction, so a generated task's instruction describes
 only the change wanted, never the skill's rules: the rule checks do that. Every instruction is
 checked against the skill's text, and a task that still gives a rule away is not used.
-`pack show` prints a `Rules hidden from the tasks:` line for such a pack, with how many drafts were
+`pack show` prints a `Rules hidden from the tasks:` line for them, with how many drafts were
 rewritten and tasks removed.
 
 | Option | Meaning |
@@ -383,49 +386,49 @@ rewritten and tasks removed.
 
 ### `orcanaut pack cancel <id>`
 
-Permanently stop a standalone pack, including a paused one. Charges remain. Evals waiting for that pack need a new start.
-For a pack made by an eval, cancel the owning eval instead. Find IDs with `orcanaut pack list --skill <name>`.
+Permanently stop making a set of tasks that no eval started, also a paused one. Charges remain. Evals waiting for these tasks need a new start.
+For tasks an eval is making, cancel that eval instead. Find IDs with `orcanaut pack list --skill <name>`.
 Supports `--org` and `--json`.
 
 ### `orcanaut pack resume <id>`
 
-Continue a paused standalone pack from saved tasks. This spends credits. Use `--budget <usd>` to set the budget
+Go on making a paused set of tasks that no eval started, from the tasks it saved. This spends credits. Use `--budget <usd>` to set the budget
 for remaining work (defaults to the project's eval budget). Supports `--org` and `--json`.
 
 ### `orcanaut pack generate`
 
-Make a pack in the cloud, on Team and Enterprise (on the Developer plan your own agent writes the tasks). The first
-eval of a skill does this on its own when there is no pack;
-run it yourself to see the tasks before an eval. It is refused when the skill has a pack already,
-unless `--regenerate`. To write a pack on your own machine with your own coding agent instead, see
+Make eval tasks in the cloud, on Team and Enterprise (on the Developer plan your own agent writes the tasks). The first
+eval of a skill does this on its own when there are no tasks;
+run it yourself to see the tasks before an eval. It is refused when the skill has tasks already,
+unless `--regenerate`. To write them on your own machine with your own coding agent instead, see
 [`pack instructions`](#orcanaut-pack-instructions-name).
 
-For a plugin, it makes one pack per skill of the plugin's newest version. Each pack is a
-part of the plugin's pack. A skill whose part is verified keeps it, unless `--regenerate`. Each skill gets its own budget. Boundary
+For a plugin, it makes one set of tasks per skill of the plugin's newest version. Each set is a
+part of the plugin's tasks. A skill whose part is verified keeps it, unless `--regenerate`. Each skill gets its own budget. Boundary
 tasks (where no skill, or another one, should be used) are not generated; write them with `pack instructions` and
 `pack push`. `--wait` follows each part.
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill or plugin (required) |
-| `--regenerate` | Make a new pack although one exists; the current one stays until the new one is ready |
-| `--budget <usd>` | The most this pack may cost (a plugin: the pack of each skill). The default cap is the lowest of $30, the project's `packs.budget` and its eval budget. Generation needs at least $1 per part. When it runs out, the pack pauses and keeps its tasks |
-| `--wait` | Follow the progress; exit 0 when the pack is ready, 4 otherwise |
+| `--regenerate` | Make new tasks although there are some; the current ones stay until the new ones are ready |
+| `--budget <usd>` | The most the tasks may cost (a plugin: the tasks of each skill). The default cap is the lowest of $30, the project's `packs.budget` and its eval budget. Generation needs at least $1 per part. When it runs out, making them pauses and keeps the finished tasks |
+| `--wait` | Follow the progress; exit 0 when the tasks are ready, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 240) |
 
 ### `orcanaut pack instructions [name]`
 
-Print the document your own coding agent (Claude Code, Codex or another) follows to write a task
-pack **on this machine** for a skill or plugin you uploaded with
+Print the document your own coding agent (Claude Code, Codex or another) follows to write eval
+tasks **on this machine** for a skill or plugin you uploaded with
 [`push`](#orcanaut-push-folder) (`--kind`). It costs no credits: the agent runs on your machine and
 your own subscription. The CLI starts no agent; give the text to yours, or let your agent run the
-command itself (see `--bootstrap` and [Write a pack with your agent](/guides/write-a-pack-with-your-agent/)).
+command itself (see `--bootstrap` and [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/)).
 
 Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
 `--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
-reads the project's test command and pack size from its settings, fetches Orcanaut's generation
+reads the project's test command and number of tasks from its settings, fetches Orcanaut's generation
 instructions (free on every plan; you need to be signed in and online), and creates `pack.yaml` if missing in
-the pack folder, `.orcanaut/packs/<kind>/<name>` by default. Existing files stay untouched. Review
+the tasks' folder, `.orcanaut/packs/<kind>/<name>` by default. Existing files stay untouched. Review
 the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
 or invalid manifest stops the command with exit code 3.
 
@@ -433,7 +436,7 @@ The document lists existing tasks and the current version's rules when available
 list, omit `rules` from `pack.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
 and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-a-pack-with-your-agent/#a-new-version)
 before pushing. If the current list is unavailable, the document uses the nearest earlier list when supplied.
-For a plugin the pack has one part per skill of the plugin (`skills/<skill>/`) and
+A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
 Before anything is written the command checks what every task would fail on. It exits 3 when the commit
@@ -449,7 +452,7 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 |---|---|
 | `--kind <kind>` | `skill` or `plugin`: what `name` was uploaded as (required, unless `--bootstrap`) |
 | `--version <vN>` | The uploaded version to write against (default: latest) |
-| `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
+| `--out <dir>` | The folder of the tasks (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
 | `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 20) |
 | `--test-command <cmd>` | The test command (default: the project's `tests.command`); its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
@@ -460,26 +463,26 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 
 ### `orcanaut pack pull <skill>`
 
-Write the current pack of a skill or plugin, the one new evals run, to the pack folder of this checkout, so that your
-agent can add tasks to it. Then run [`pack instructions`](#orcanaut-pack-instructions-name), check with
-[`pack validate`](#orcanaut-pack-validate-dir) and push with [`pack push`](#orcanaut-pack-push-dir). A push replaces the
-whole pack, so pull first when the tasks are not on your machine. It costs no credits and works with every pack,
-also one Orcanaut generated. It needs the same permission as reading the pack's tasks, and a token of one project
-reads only that project's packs.
+Write the current tasks of a skill or plugin, the ones new evals run, to their folder in this checkout, so that your
+agent can add more. Then run [`pack instructions`](#orcanaut-pack-instructions-name), check with
+[`pack validate`](#orcanaut-pack-validate-dir) and push with [`pack push`](#orcanaut-pack-push-dir). A push replaces
+all the tasks, so pull first when they are not on your machine. It costs no credits and works with all eval tasks,
+also those Orcanaut generated. It needs the same permission as reading the tasks, and a token of one project
+reads only that project's tasks.
 
 Local work is never overwritten: when the folder has other content, the command names the files, writes nothing and
-exits 3. The command writes only inside the pack folder and refuses symbolic links.
+exits 3. The command writes only inside that folder and refuses symbolic links.
 
 | Option | Meaning |
 |---|---|
-| `--out <dir>` | The pack folder (default: `.orcanaut/packs/<kind>/<name>` at the top of the repository) |
-| `--replace` | Delete the content of the pack folder and take the pack instead. It deletes only a folder whose `pack.yaml` names this skill |
-| `--json` | The folder, the pack's numbers and how many files and tasks it has, as JSON |
+| `--out <dir>` | The folder of the tasks (default: `.orcanaut/packs/<kind>/<name>` at the top of the repository) |
+| `--replace` | Delete the content of the folder and take the current tasks instead. It deletes only a folder whose `pack.yaml` names this skill |
+| `--json` | The folder, the numbers of the sets and how many files and tasks it has, as JSON |
 
 ### `orcanaut pack spec`
 
-Print the task pack format (version 1): the folder layout and the JSON Schema of `pack.yaml` and
-`task.yaml`. Works offline. See [Author a task pack locally](/guides/author-a-task-pack/).
+Print the format of eval tasks (version 1): the folder layout and the JSON Schema of `pack.yaml` and
+`task.yaml`. Works offline. See [Eval task format](/guides/author-a-task-pack/).
 
 | Option | Meaning |
 |---|---|
@@ -487,8 +490,8 @@ Print the task pack format (version 1): the folder layout and the JSON Schema of
 
 ### `orcanaut pack validate <dir>`
 
-Use only trusted repositories and packs. A temporary worktree runs code on your machine.
-To inspect an unfamiliar pack without running its tests or contacting the API, use `--no-run --no-rules-check`.
+Use only trusted repositories and tasks. A temporary worktree runs code on your machine.
+To inspect unfamiliar tasks without running their tests or contacting the API, use `--no-run --no-rules-check`.
 
 [Optional validation files](/guides/author-a-task-pack/#optional-validation-files) enable extra checks.
 These tasks use the full test command without `testArgs`. Local results include `tasks[].validation`.
@@ -496,14 +499,14 @@ They follow the same rules as Orcanaut's check after a push. `off` lists the tas
 solution and are switched off. A missing or uncertain review stays visible even when local tests pass.
 Basic tasks retain their existing checks.
 
-Check a pack on your machine, with no Docker. First the format (every problem named by file, exit
+Check eval tasks on your machine, with no Docker. First the format (every problem named by file, exit
 3; an `instruction.md` without a title is only a warning, also in `warnings` of `--json`). Then every task's instruction is matched against the text of the uploaded skill (its names,
 distinctive tokens, formats and rule phrases; a token or format your repository already has at the
 task's starting commit does not count): an instruction that gives a rule away fails its task. A plain
 name that the skill uses only in its example code (`HouseNumber` in an example migration) is only a
 warning that names it, since the task may well ask to build exactly that. This
 match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
-Orcanaut runs it again on push. A request rejected for an invalid pack kind or missing version exits with code 3.
+Orcanaut runs it again on push. A request rejected for an invalid `kind` or missing version exits with code 3.
 The CLI checks YAML sizes before parsing (256 KiB for `pack.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's hidden tests copied in, the test command (with the task's
 `testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
@@ -534,7 +537,7 @@ commands need fixing.
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
 | `--accept-commands` | Run the project's commands without asking, this once (for CI); nothing is remembered |
-| `--task <id...>` | Only these tasks (in a plugin's pack, `skills/<skill>/<id>` or the bare id); one the pack does not have is exit 3 |
+| `--task <id...>` | Only these tasks (for a plugin, `skills/<skill>/<id>` or the bare id); one that is not in the folder is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Check the format and the instructions only; run no tests |
 | `--timeout <minutes>` | How long one command may run (default 15); then it is ended with everything it started |
@@ -542,50 +545,50 @@ commands need fixing.
 
 ### `orcanaut pack push <dir>`
 
-Upload a pack you wrote for a skill or plugin (`pack.yaml`'s `skill`). The CLI checks the format
+Upload eval tasks you wrote for a skill or plugin (`pack.yaml`'s `skill`). The CLI checks the format
 first; the API checks it again, that `pack.yaml`'s `kind` is what the name was uploaded as, that
 its `repo` is the skill's project, and matches every instruction against the skill's text as
-`pack validate` does. A plugin's pack is stored as one pack per part (each skill, and `boundary`);
-a part whose files did not change keeps its current pack, and the answer lists it as unchanged. A skill's pack
-without a change stays too, and nothing is checked again (with `--calibrate` it is). Otherwise the pack becomes the skill's
-next pack, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
+`pack validate` does. A plugin's tasks are stored as one set per part (each skill, and `boundary`);
+a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks
+without a change stay too, and nothing is checked again (with `--calibrate` it is). Otherwise the tasks become the skill's
+next set, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
 the reference solution, passes with it, each rule-broken answer fails only its rule's tests; tests
-without network). Then it replaces the current pack for new evals. While it is checked, evals of the skill
-refuse to start (`pack_unverified`). When it fails, `pack show` lists every task's outcome, evals go on using the pack
-before it, and you push a fixed pack again. The check bills sandbox time only, no model tokens; with `--wait`
-a verified pack's line also shows what the rule-broken answers took (rules, seconds, dollars).
+without network). Then it replaces the current one for new evals. While it is checked, evals of the skill
+refuse to start (`pack_unverified`). When it fails, `pack show` lists every task's outcome, evals go on using the set
+before it, and you push the fixed tasks again. The check bills sandbox time only, no model tokens; with `--wait`
+the line of a verified set also shows what the rule-broken answers took (rules, seconds, dollars).
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--confirm-validation` | Required for packs with optional validation files. Approve additional sandbox time. Verification reserves $1 per changed part, or uses the pack budget up to $30 per part with `--calibrate`. Validation adds no model calls |
+| `--confirm-validation` | Required for tasks with optional validation files. Approve additional sandbox time. Verification reserves $1 per changed part, or uses the budget for tasks up to $30 per part with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
-| `--json` | The pack as JSON |
+| `--json` | The set of tasks as JSON |
 
 ## Evals and reports
 
 ### `orcanaut eval <skill> [id]`
 
 **Re-verify archived runs.** Use `orcanaut eval re-verify <eval-id> --pack <id>` to check compatibility and preview the cost.
-Find the ID of a newer verified pack with `orcanaut pack list --skill <skill>`.
+Find the ID of a newer verified set of tasks with `orcanaut pack list --skill <skill>`.
 Only completed skill version evals with a complete archive are eligible. Plugin and preview evals are unsupported.
-An incompatible pack or missing archive stops the request. No agents run.
+Incompatible tasks or a missing archive stop the request. No agents run.
 
-- `--pack <id>` selects the corrected pack. The default preview returns `quote` and `reverify.maxCostUsd` with `--json`.
+- `--pack <id>` selects the set with the corrected tasks. The default preview returns `quote` and `reverify.maxCostUsd` with `--json`.
 - `--confirm <quote>` and `--max-cost <usd>` together authorize sandbox charges. Use the values from the preview after reviewing the price. If the quote changes, preview again.
 - `--wait` follows the new eval and returns its gate exit code. Use `orcanaut status --eval <new-id>` and `orcanaut report --eval <new-id>` for the separate result. The original report, gate and baseline stay unchanged. You can cancel a re-verification. Resume is unavailable.
 
-The estimate comes from how long the tests took in the original eval. The maximum is at most five times the estimate and at least $0.50, or the eval budget when that is lower. If the eval budget is below the estimate, raise it first. A re-verification that reaches the maximum stops, keeps the tasks it has finished and exits 2 with `--wait`. The original eval stays unchanged. A new preview with the same pack starts from the beginning and is priced by the test times measured before the stop.
+The estimate comes from how long the tests took in the original eval. The maximum is at most five times the estimate and at least $0.50, or the eval budget when that is lower. If the eval budget is below the estimate, raise it first. A re-verification that reaches the maximum stops, keeps the tasks it has finished and exits 2 with `--wait`. The original eval stays unchanged. A new preview with the same tasks starts from the beginning and is priced by the test times measured before the stop.
 
 For a further correction, start from the original eval. If the same correction already exists, the CLI exits 3 and points to its eval ID (`error.details.evalId` with `--json`).
 
 On the web, open **Re-verify** on the original eval and select **Check compatibility** before approving the cost.
 
-Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including its own unfinished pack.
-History and charges remain. A shared pack owned by another eval stays untouched. Only `--org` and `--json` apply.
+Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including the tasks it was still making.
+History and charges remain. Tasks another eval is making stay untouched. Only `--org` and `--json` apply.
 
 For both a start and a resume, omit optional values to use the defaults. An explicitly empty
 argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before contacting the API.
@@ -593,15 +596,15 @@ argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before conta
 Start an eval on the skill's project in the cloud: by default the latest version against the
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
-with each version on every task of the current pack in sandboxes, checks whether it followed the skill's rules
+with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
 and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
-it is NO GATE, with the measured result. Without a pack the eval makes one first, within its budget; on the
+it is NO GATE, with the measured result. Without tasks the eval makes them first, within its budget; on the
 Developer plan it does not start, and the message says how your own agent writes the tasks. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier
-runs of the skill on the project (else of the organization, else a cautious default), plus the task
-pack when the eval makes it first. When it is above the eval's budget or what is left of the
+runs of the skill on the project (else of the organization, else a cautious default), plus the
+tasks when the eval makes them first. When it is above the eval's budget or what is left of the
 month, it prints a warning with how many tasks likely fit; use `--limit` for fewer.
 
 ```text
@@ -611,7 +614,7 @@ Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of th
 
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
 plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
-tasks come from the plugin's pack, one part per skill (pushed, or generated with `pack generate`). On the Developer plan each step runs
+tasks come from the plugin's own, one part per skill (pushed, or generated with `pack generate`). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
 `--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
 start, `--dry-run` lists every step with its tasks, its part of the price and why it runs, and the
@@ -652,8 +655,8 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the valid 
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
-at least $0.0001, defaulting to the skill's or the project's eval budget). Only the missing runs run, on the same commit and task pack.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the owning eval or use `orcanaut pack resume <packId>` for a standalone pack. Check `orcanaut status --eval <id>` again for availability. Generating or resuming a generated pack requires at least $1 per part after the project and pack caps apply. A lower amount returns `422 pack_budget_too_small`.
+at least $0.0001, defaulting to the skill's or the project's eval budget). Only the missing runs run, on the same commit and tasks.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the eval that makes the tasks, or use `orcanaut pack resume <packId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires at least $1 per part after the project's caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
@@ -668,14 +671,14 @@ orcanaut eval resume 4f1c2d9e --budget 3 --wait
 With `--wait` it prints the eval's five phases to stderr as they change, one line each:
 
 ```text
-[1/5] Task pack  reused pack 5 (skipped)
+[1/5] Tasks  reused task set 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
 [3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
 [4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
 [5/5] Verdict  PASS (done)
 ```
 
-Task pack is `skipped` when a ready pack is reused; otherwise it shows the pack being made (writing
+Tasks is `skipped` when ready tasks are reused; otherwise it shows the tasks being made (writing
 tasks, calibration round 2) and its cost. Prepare is the clone, the dependency install and the sandbox
 templates (`cached` when they were reused). Run agents counts the runs per version, named as on the web
 (`v2` and `v3`, `preview`, or `without skill`), and their cost so far, Verify the runs that were checked
@@ -714,7 +717,7 @@ Gate rules apply from 3 runs per task. If none are set, limit the drop in Rules 
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
 progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), verdict. With `--eval` it prints
-the eval's phases as `[1/5] Task pack  reused pack 5 (skipped)` lines (evals from before phases have
+the eval's phases as `[1/5] Tasks  reused task set 5 (skipped)` lines (evals from before phases have
 none).
 
 | Option | Meaning |
@@ -796,7 +799,7 @@ per-skill scores shows only the success changes. With `--json` it prints that sk
 | 1 | Fail (`eval --wait`), including a verified violation of a required rule |
 | 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression, or the eval paused before it finished measuring (with or without gate rules); the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
-| 4 | Infrastructure: the API cannot be reached or failed, the eval or pack ended in error or was canceled, a timeout while waiting |
+| 4 | Infrastructure: the API cannot be reached or failed, the eval or the making of tasks ended in error or was canceled, a timeout while waiting |
 
 ## Configuration
 

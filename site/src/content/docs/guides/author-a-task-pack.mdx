@@ -1,28 +1,28 @@
 ---
-title: Author a task pack locally
-description: Write a skill's task pack on your own machine with your own coding agent, check it locally, push it, and let Orcanaut verify it.
+title: Eval task format
+description: The files of eval tasks you write on your own machine, how to check them locally, push them and let Orcanaut verify them.
 ---
 
-An eval runs the skill's [task pack](/concepts/task-packs/). On Team and Enterprise Orcanaut can generate one in the
-cloud, which spends credits. On every plan you can write the pack yourself, by hand or with your own coding agent on your own
-subscription, check it on your machine and push it. Writing it then uses no credits. Orcanaut
-only checks it again in its sandbox, which costs a little sandbox time.
+An eval runs the skill's [eval tasks](/concepts/task-packs/). On Team and Enterprise Orcanaut can generate them in the
+cloud, which spends credits. On every plan you can write them yourself, by hand or with your own coding agent on your own
+subscription, check them on your machine and push them. Writing them then uses no credits. Orcanaut
+only checks them again in its sandbox, which costs a little sandbox time.
 
 ```sh
 orcanaut pack spec                                    # the format
-orcanaut pack validate ./ef-pack                      # format + every task, in your checkout
-orcanaut pack push ./ef-pack --skill ef-migrations --wait
-orcanaut eval ef-migrations --wait                    # runs the pushed pack once it is verified
+orcanaut pack validate ./ef-tasks                     # format + every task, in your checkout
+orcanaut pack push ./ef-tasks --skill ef-migrations --wait
+orcanaut eval ef-migrations --wait                    # runs the pushed tasks once they are verified
 ```
 
 ## The format
 
-A pack is a folder. Its format is versioned: this page describes `formatVersion: 1`. `orcanaut pack spec` prints it,
-and its JSON Schema is at [`/schemas/task-pack-v1.json`](/schemas/task-pack-v1.json). It is the format Orcanaut stores
-its own generated packs in, so a pushed pack is stored and run exactly like a generated one.
+The tasks are in one folder, and `pack.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut pack spec` prints it,
+and its JSON Schema is at [`/schemas/task-pack-v1.json`](/schemas/task-pack-v1.json). Orcanaut stores the tasks it generates
+in the same format, so pushed tasks are stored and run exactly like generated ones.
 
 ```text
-ef-pack/
+ef-tasks/
   pack.yaml            manifest
   brief.md             optional: what the skill is for
   add-index/           one folder per task, named after its id
@@ -43,7 +43,7 @@ ef-pack/
 formatVersion: 1
 skill: ef-migrations            # the skill's name in Orcanaut
 repo: acme/order-service        # the project's GitHub repository
-commit: 3f1c…                   # the full commit id the pack was written at
+commit: 3f1c…                   # the full commit id the tasks were written at
 source: authored
 author: { agent: claude-code }  # optional, for people
 ```
@@ -132,9 +132,9 @@ Each patch starts from the task's base commit. An optional independent `review.j
 `status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
 Leave it out if no review took place.
 
-Review code before local execution. For packs with these files, [pack push](/reference/cli/#orcanaut-pack-push-dir)
+Review code before local execution. For tasks with these files, [pack push](/reference/cli/#orcanaut-pack-push-dir)
 requires `--confirm-validation` to approve additional sandbox time. See each task's result with
-`orcanaut pack show --skill <skill>` or open **Validation** on the skill's **Task pack** page.
+`orcanaut pack show --skill <skill>` or open **Validation** on the skill's **Tasks** tab.
 Without these files the extended checks are unverified: nothing shows that the tests accept a right solution with other names.
 
 With them, `pack validate` and Orcanaut check that:
@@ -168,13 +168,13 @@ rules:
   `pattern` is a regular expression, case ignored.
 - **`steps`** prove the check: at least two records that keep the rule in different ways, and one that breaks it.
   `pack validate` tries them and refuses a check that reads one wrong.
-- The rule then counts in **Rules followed** on every task of the pack. A run that changed no file has nothing to check.
+- The rule then counts in **Rules followed** on every task of the skill. A run that changed no file has nothing to check.
 
 ## Validate on your machine
 
 ```sh
 cd ~/src/order-service            # your checkout of the project's repository
-orcanaut pack validate ../ef-pack
+orcanaut pack validate ../ef-tasks
 ```
 
 `pack validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
@@ -201,48 +201,48 @@ time and after a change (in CI, pass `--accept-commands`). Without a signed-in C
 ## Push
 
 ```sh
-orcanaut pack push ../ef-pack --skill ef-migrations --wait
+orcanaut pack push ../ef-tasks --skill ef-migrations --wait
 ```
 
-The pack becomes the skill's next pack on its project and, once verified, replaces the current one for new evals. To
-add to the current pack instead, [pull it first](/guides/write-a-pack-with-your-agent/#add-tasks-to-a-pack). It is **unverified** at first: Orcanaut checks every task again in the
+The pushed tasks become the skill's next set on its project and, once verified, replace the current ones for new evals. To
+add to the current tasks instead, [pull them first](/guides/write-a-pack-with-your-agent/#add-tasks-to-the-ones-you-have). They are **unverified** at first: Orcanaut checks every task again in the
 project's sandbox, from the same image an eval uses, with the hidden tests run **without network**: they must fail
 without the reference solution and pass with it, and each rule-broken answer must fail its rule's tests only. Tasks are checked at the same time, each in its own sandbox, as many
 at once as an eval's runs (the project's `run.concurrency` within your plan).
 
 ### Tests run without root
 
-In the pack check and in every eval the install and test commands run as an ordinary user who owns only the copy of the
+When tasks are checked and in every eval the install and test commands run as an ordinary user who owns only the copy of the
 repository. A test that installs a system package, writes outside the repository and `/tmp`, or listens on a port below
 1024 fails. The check then says that the tests need root. Put what such a test needs into the project's image
 (`environment.base`), or change the test so that it works without root.
 
 ## When the project moves on
 
-A pack stays on the commit it was made on, and an eval runs on the current commit of the default branch. Two changes make an older
-pack stop working. The start of an eval warns about both, on the web and in the CLI, and starts anyway:
+Tasks stay on the commit they were made on, and an eval runs on the current commit of the default branch. Two changes make older
+tasks stop working. The start of an eval warns about both, on the web and in the CLI, and starts anyway:
 
-- **The test or install command changed.** The eval first checks the tasks with the new command on the pack's commit.
+- **The test or install command changed.** The eval first checks the tasks with the new command on their commit.
   When the command runs a file that commit does not have, the eval ends before any run and says which command failed, its exit code
-  and the missing file. Set a command that works on both commits, or make the pack again.
+  and the missing file. Set a command that works on both commits, or make the tasks again.
 - **Dependency files changed**, such as `package.json`, a lockfile or a `.csproj`. The sandboxes have the dependencies of the
-  current commit, so tasks made before the change cannot run. Make the pack again on the current commit.
+  current commit, so tasks made before the change cannot run. Make the tasks again on the current commit.
 
-- **Verified**: the pack is the skill's current pack, and evals run it.
-- **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs an unverified pack.
+- **Verified**: the pushed tasks are the skill's current ones, and evals run them.
+- **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs unverified tasks.
 - **Verification failed**: `orcanaut pack show --skill ef-migrations` and the skill's page list every task's outcome and
-  why. Fix the tasks, validate again, and push again; the pack gets the next number.
+  why. Fix the tasks, validate again, and push again; the new set gets the next number.
 
 The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. The
 rule-broken answers add one test run per rule; `pack push --wait` and `pack show --json` (`verification.ruleBroken`)
 show their seconds and their share of the cost. Calibration (the
-agent without the skill runs every task to measure how it does there) is off for pushed packs; `--calibrate` turns
+agent without the skill runs every task to measure how it does there) is off for pushed tasks; `--calibrate` turns
 it on, which costs tokens, and keeps every task.
 
 ## Where it shows
 
-The skill's page and its eval pages show where the pack comes from (**pushed from the CLI** or **generated by
-Orcanaut**), when, the commit, and whether it is verified. In the CLI, `orcanaut pack list` and `orcanaut pack show` show
+The skill's page and its eval pages show where the tasks come from (**pushed from the CLI** or **generated by
+Orcanaut**), when, the commit, and whether they are verified. In the CLI, `orcanaut pack list` and `orcanaut pack show` show
 the same.
 
-Your own agent can write the pack for you: see [Write a pack with your agent](/guides/write-a-pack-with-your-agent/).
+Your own agent can write the tasks for you: see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/).

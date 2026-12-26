@@ -30,7 +30,7 @@ Every error has the same shape:
 | 400 | `expired_token` | Device sign-in: the code expired or was used; start again |
 | 400 | `access_denied` | Device sign-in: the user declined on GitHub |
 | 401 | `unauthenticated` | No token or session, or it expired or was revoked |
-| 402 | `budget_exceeded` | The eval or pack does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals and packs are refused until `renewsOn` or until the organization moves to Team |
+| 402 | `budget_exceeded` | The eval or the task generation does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals and generated tasks are refused until `renewsOn` or until the organization moves to Team |
 | 403 | `forbidden` | Not allowed: not an admin (a project's settings, a skill's limit looser than the project's, moving a skill that has evals), a token without the permission, or a token limited to another project |
 | 403 | `free_org_limit` | This GitHub account already founded a Developer organization |
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
@@ -43,16 +43,16 @@ Every error has the same shape:
 | 409 | `repo_unavailable` | The GitHub App cannot read the project's repository |
 | 409 | `connection_lost` | The project's GitHub connection was removed |
 | 409 | `kind_conflict` | The name is a skill and the upload a plugin, or the other way; `details.kind` has the stored kind. Push it under another name |
-| 409 | `plugin_not_supported` | The skill is a plugin and this is not available for plugins (importing its pack from the repo). Nothing was started or charged |
+| 409 | `plugin_not_supported` | The skill is a plugin and this is not available for plugins (importing its tasks from the repo). Nothing was started or charged |
 | 409 | `project_required` | A skill or plugin is always in a project: move it to another one (`PUT …/skills/{skill}/project`), it cannot be taken out |
-| 409 | `pack_exists` | The skill has a pack already; regenerate to make a new one |
-| 409 | `pack_in_progress` | A pack for the skill is being made |
-| 409 | `pack_paused` | A pack of the skill paused when its budget ran out; continue it (or the eval that makes it, `details.evalId`) instead of starting another |
+| 409 | `pack_exists` | The skill has tasks already; regenerate to make new ones |
+| 409 | `pack_in_progress` | Tasks for the skill are being made |
+| 409 | `pack_paused` | Making the skill's tasks paused when the budget ran out; continue it (or the eval that makes them, `details.evalId`) instead of starting another |
 | 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Developer 1, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
-| 422 | `pack_budget_too_small` | The pack's budget is below the minimum ($1, or $2 for an eval that makes the pack); `details.minUsd` has it |
+| 422 | `pack_budget_too_small` | The budget for tasks is below the minimum ($1, or $2 for an eval that makes its tasks first); `details.minUsd` has it |
 | 422 | `settings_invalid` | The project settings are invalid: the message names the first problem (an unknown key with the closest valid one, e.g. `tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one (`path`, `message`, `suggestion`). See the [project settings reference](/reference/project-settings/) |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |

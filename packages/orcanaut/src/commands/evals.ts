@@ -64,7 +64,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     const org = await ctx.org();
     const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/cancel`, { body: {} });
     if (o.json) return ctx.json(e);
-    ctx.out(`Eval ${id} cancelled permanently, including its own unfinished pack. Evals waiting for that pack need a new start. Money already spent stays spent.`);
+    ctx.out(`Eval ${id} cancelled permanently, including the tasks it was still making. Evals waiting for those tasks need a new start. Money already spent stays spent.`);
     return;
   }
   if (skill === "resume" && id) return resumeEval(ctx, id, o);
@@ -90,7 +90,7 @@ async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promi
       { body: { packId: o.pack, dryRun: true } });
     if (o.json) return ctx.json(preview);
     const r = preview.reverify;
-    ctx.out(`Compatible packs ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs on ${r.tasks} tasks. No agents will run.`);
+    ctx.out(`Compatible: task set ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs on ${r.tasks} tasks. No agents will run.`);
     ctx.out(`Changed tasks: ${r.changedTasks.join(", ") || "none"}`);
     ctx.out(`Sandbox estimate $${preview.estimateUsd}, maximum $${r.maxCostUsd}. Nothing started.`);
     ctx.out(`To approve, repeat with --confirm ${preview.quote} --max-cost ${r.maxCostUsd} [--wait]`);
@@ -258,7 +258,7 @@ async function provenance(ctx: Ctx, org: string, e: Eval) {
   if (Array.isArray(e.reverifiedBy)) for (const id of e.reverifiedBy) ctx.out(`Reverified by: orcanaut status --eval ${id}`);
   const r = e.reverify;
   if (!r) return;
-  ctx.out(`Reverification of ${r.sourceEvalId}, pack ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs, no new agents.`);
+  ctx.out(`Reverification of ${r.sourceEvalId}, task set ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs, no new agents.`);
   const path = "/v1/orgs/" + seg(org) + "/evals/";
   const [source, usage] = await Promise.all([
     ctx.api().request<Eval>("GET", path + seg(r.sourceEvalId)).catch(() => null),

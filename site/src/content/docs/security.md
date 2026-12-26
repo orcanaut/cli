@@ -120,7 +120,7 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ## Your data in Orcanaut
 
-Skill versions, task packs, eval results and reports are stored in Orcanaut Cloud for your
+Skill versions, eval tasks, eval results and reports are stored in Orcanaut Cloud for your
 organization and visible only to its members (and to API tokens with access). How long eval and
 report history is kept depends on the [plan](/plans/).
 

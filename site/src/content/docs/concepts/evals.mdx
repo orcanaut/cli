@@ -1,10 +1,10 @@
 ---
 title: Evals
-description: A version of a skill against a baseline, on every task of the pack, in five phases.
+description: A version of a skill against a baseline, on every task of the skill, in five phases.
 ---
 
 An **eval** runs your agent with two versions of a skill on every task of the skill's
-[task pack](/concepts/task-packs/), checks in every run whether the agent followed the skill's rules and decides a
+[eval tasks](/concepts/task-packs/), checks in every run whether the agent followed the skill's rules and decides a
 [verdict](/concepts/verdicts/).
 
 - **The version under test**: the latest one by default.
@@ -17,8 +17,8 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
 - **The budget**: the most the eval may spend: what you give at the start, else the skill's eval budget, else the
   project's, else the plan's default. **Estimate** (or
   `--dry-run`) shows the expected cost first, as a range: the runs (tasks × runs × 2 versions) at
-  the price of a run, plus the task pack when the eval makes it and the AI review (also for a
-  first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the pack's
+  the price of a run, plus the tasks when the eval makes them and the AI review (also for a
+  first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the tasks'
   calibration runs, else the organization's, else a default for the agent's model; the less it
   knows, the wider the range. A run's price is its model tokens plus its agent run (sandbox time),
   shown as separate lines. It warns when the estimate is above the eval's budget or what is left of
@@ -40,14 +40,14 @@ one line per change:
 
 | Phase | What happens |
 |---|---|
-| **1. Task pack** | The current pack is reused (`skipped`), or the first pack is made |
+| **1. Tasks** | The current tasks are reused (`skipped`), or the first ones are made |
 | **2. Prepare** | Clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
 | **4. Verify** | The rule checks and the task's own tests run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built), then the whole test suite |
 | **5. Verdict** | The gate decides and the report is written |
 
 ```text
-[1/5] Task pack  reused pack 5 (skipped)
+[1/5] Tasks  reused task set 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
 [3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
 [4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
@@ -120,7 +120,7 @@ previous version's runs**). **Run again** always runs both versions fresh.
 ## Runs without the skill
 
 An eval of two versions also runs the agent **without the skill** on the same tasks, so the report can say which rules
-the agent keeps anyway. This happens once for a task pack, model and agent version. Later evals reuse the runs, whatever
+the agent keeps anyway. This happens once for a set of tasks, model and agent version. Later evals reuse the runs, whatever
 versions they compare. The estimate names these runs and their price before you start, and they are paid from the eval's
 budget. When the budget does not cover them, they are left out.
 
@@ -149,7 +149,7 @@ in `orcanaut report`, shows each rule:
 | Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
 | Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
 
-A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
+A removed rule's tests still run, because its tasks stay, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 
 ## Status
 
@@ -179,16 +179,16 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 
 **Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
 a new budget, the skill's or the project's eval budget unless you give one. Only the missing runs run, on the same
-commit and task pack; the phases say `resumed` and their time and cost count every attempt. As
+commit and tasks; the phases say `resumed` and their time and cost count every attempt. As
 for a start, Orcanaut first checks the plan and that the new budget fits into the month. What the eval
 spends from then on counts in the month you continue it, not in the month it started.
 
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
 about the skill. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
 
-A task pack whose generation runs out of budget pauses the same way and keeps the tasks it already
+Generating tasks that runs out of budget pauses the same way and keeps the tasks it already
 made; continuing it (with its eval, or on its own) generates only the missing tasks.
 
-If another paused pack blocks the eval, continue the owning eval or standalone pack first. Refresh the eval page
+If other paused tasks block the eval, continue the eval or the generation that makes them first. Refresh the eval page
 or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
-This also stops the eval's own unfinished pack. History and charges remain.
+This also stops the tasks the eval was still making. History and charges remain.

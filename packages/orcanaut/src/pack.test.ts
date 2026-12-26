@@ -141,7 +141,7 @@ test("pack show --task: one task's title, description and acceptance criteria, f
     const show = (...a: string[]) => runCli(["pack", "show", "--skill", "shell-math", ...a], { api, configDir: signedIn(api.url) });
     const r = await show("--task", "mul");
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out.trim(), "Multiply\nmul, easy, pack 1 of shell-math, part two\n\nDescription\n\nMake it.\n\nAcceptance criteria\n\n- 2 by 3 is 6.\n- 0 stays 0.\n\nhttps://example.test/t");
+    assert.equal(r.out.trim(), "Multiply\nmul, easy, task set 1 of shell-math, part two\n\nDescription\n\nMake it.\n\nAcceptance criteria\n\n- 2 by 3 is 6.\n- 0 stays 0.\n\nhttps://example.test/t");
     const older = await show("--task", "add-fix");
     assert.match(older.out, /Description\n\nMake add add\.$/m);
     assert.doesNotMatch(older.out, /Acceptance criteria/);
@@ -186,12 +186,12 @@ test("pack validate --task: a task the pack does not have is exit 3 and names th
     for (const args of [["--task", "add-fx"], ["--task", "add-fix", "add-fx"], ["--task", "add-fx", "--no-run"]]) {
       const r = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, ...args], { api });
       assert.equal(r.code, 3, r.out + r.err);
-      assert.match(r.err, /--task add-fx: not in this pack; it has add-fix, already-ok/);
+      assert.match(r.err, /--task add-fx: not in this folder; it has add-fix, already-ok/);
       assert.doesNotMatch(r.out, /pass the check|PASS/);
     }
     const j = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, "--task", "add-fx", "--json"], { api });
     assert.equal(j.code, 3);
-    assert.deepEqual(JSON.parse(j.out), { ok: false, errors: ["--task add-fx: not in this pack; it has add-fix, already-ok"], tasks: [] });
+    assert.deepEqual(JSON.parse(j.out), { ok: false, errors: ["--task add-fx: not in this folder; it has add-fix, already-ok"], tasks: [] });
     const t = await runCli(["pack", "validate", pack, "--repo", repo, "--test-command", TEST, "--timeout", "abc"], { api });
     assert.equal(t.code, 3);
     assert.match(t.err, /--timeout: a positive number/);
@@ -318,7 +318,7 @@ test("pack push uploads the folder as a gzipped tar; --wait follows the verifica
     const cfg = signedIn(api.url);
     const r = await runCli(["pack", "push", pack, "--skill", "shell-math"], { api, configDir: cfg });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /Pack 7 of shell-math pushed to project math: 2 tasks on commit aaaaaaa, unverified/);
+    assert.match(r.out, /Task set 7 of shell-math pushed to project math: 2 tasks on commit aaaaaaa, unverified/);
     const req = api.find("POST /v1/orgs/acme/skills/shell-math/packs/push")[0]!;
     assert.equal(req.headers["content-type"], "application/gzip");
     const tar = gunzipSync(req.body).toString("latin1");
@@ -328,7 +328,7 @@ test("pack push uploads the folder as a gzipped tar; --wait follows the verifica
     assert.equal(w.code, 1, w.err);
     assert.match(w.err, /Verifying pushed pack 7/);
     assert.equal(api.find("POST /v1/orgs/acme/skills/shell-math/packs/push")[1]!.query.get("calibrate"), "true");
-    assert.match(w.out, /Pack 7 failed verification: 1 of 2 task\(s\) failed verification/);
+    assert.match(w.out, /Task set 7 failed verification: 1 of 2 task\(s\) failed verification/);
     assert.match(w.out, /FAIL {2}already-ok {2}the tests pass without the change/);
 
     // verified: the line shows what the rule-broken answers (check V4) took of the sandbox cost
@@ -338,12 +338,12 @@ test("pack push uploads the folder as a gzipped tar; --wait follows the verifica
       .on("GET /v1/orgs/acme/packs/pk7", { json: ready });
     const ok = await runCli(["pack", "push", pack, "--skill", "shell-math", "--wait"], { api, configDir: cfg });
     assert.equal(ok.code, 0, ok.err);
-    assert.match(ok.out, /Pack 7 is verified: 2 tasks, SHA-256 dddddddddddd, \$0\.12 of sandbox time \(rule-broken answers: 3 rules, 41\.5s, \$0\.03 of it\)/);
+    assert.match(ok.out, /Task set 7 is verified: 2 tasks, SHA-256 dddddddddddd, \$0\.12 of sandbox time \(rule-broken answers: 3 rules, 41\.5s, \$0\.03 of it\)/);
 
     // the wrong skill never reaches the API
     const bad = await runCli(["pack", "push", pack, "--skill", "other"], { api, configDir: cfg });
     assert.equal(bad.code, 3);
-    assert.match(bad.err, /skill is shell-math, but the pack is pushed for skill other/);
+    assert.match(bad.err, /skill is shell-math, but the tasks are pushed for skill other/);
     assert.equal(api.find("POST /v1/orgs/acme/skills/other/packs/push").length, 0);
   } finally { await api.stop(); }
 });
@@ -358,9 +358,9 @@ test("pack show: a pushed pack's origin and verification, one being verified, on
       failed: { ...base, id: "p2", number: 2, status: "error", verification: { status: "failed", tasks: [{ id: "x", status: "failed", reason: "the reference solution does not apply" }] } } } });
     const r = await runCli(["pack", "show", "--skill", "shell-math"], { api, configDir: signedIn(api.url) });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /Pack 1 of shell-math on project math: 1 task, pushed from the CLI on commit bbbbbbb, .*, verified/);
-    assert.match(r.out, /Pack 3, pushed from the CLI on commit bbbbbbb, is unverified/);
-    assert.match(r.out, /Pack 2, pushed from the CLI .*: verification failed; evals refuse it/);
+    assert.match(r.out, /Task set 1 of shell-math on project math: 1 task, pushed from the CLI on commit bbbbbbb, .*, verified/);
+    assert.match(r.out, /Task set 3, pushed from the CLI on commit bbbbbbb, is unverified/);
+    assert.match(r.out, /Task set 2, pushed from the CLI .*: verification failed; evals refuse it/);
     assert.match(r.out, /FAIL {2}x {2}the reference solution does not apply/);
     assert.ok(!existsSync(join(tempDir(), "nothing")));
   } finally { await api.stop(); }
@@ -373,9 +373,9 @@ test("pack show: the first pushed pack, still being verified, is not called a mi
       inProgress: { id: "p1", number: 1, project: "math", skill: "shell-math", source: "pushed", status: "verifying", commit: "b".repeat(40), createdAt: "2026-12-18T10:00:00Z", verification: { status: "unverified" } } } });
     const r = await runCli(["pack", "show", "--skill", "shell-math"], { api, configDir: signedIn(api.url) });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /shell-math has no verified pack on project math yet\./);
+    assert.match(r.out, /shell-math has no verified tasks on project math yet\./);
     assert.doesNotMatch(r.out, /first eval makes one/);
-    assert.match(r.out, /Pack 1, pushed from the CLI on commit bbbbbbb, is unverified/);
+    assert.match(r.out, /Task set 1, pushed from the CLI on commit bbbbbbb, is unverified/);
   } finally { await api.stop(); }
 });
 
@@ -453,7 +453,7 @@ test("pack instructions: checks the kind, downloads the version, writes pack.yam
     const packDir = join(realpathSync(repo), ".orcanaut", "packs", "skill", "shell-math");
     assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+\\.`));
     assert.match(r.out, /PARTS The pack has one part: every task goes into `.*\/\.orcanaut\/packs\/skill\/shell-math\/<task-id>\/`/);
-    assert.match(r.out, /EXISTING\nNothing: the pack is new/);
+    assert.match(r.out, /EXISTING\nNothing: there are no tasks yet/);
     assert.ok(r.out.endsWith(`repo acme/math at ${base}; tests sh run-tests.sh /logs/verifier/junit.xml; install none; 3 tasks; into ${packDir}`), r.out);
     assert.match(r.err, /left out: logo\.png \(binary\)/);
     const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+)\./.exec(r.out)![1]!;
@@ -602,7 +602,7 @@ test("pack instructions --bootstrap prints a SKILL.md for Claude Code or an AGEN
     assert.match(c.out, /Only the developer can approve.*--confirm-validation/);
     assert.match(c.out, /orcanaut pack instructions <name> --kind <skill\|plugin>/);
     const x = await runCli(["pack", "instructions", "--bootstrap", "codex"], { api });
-    assert.match(x.out, /^## Orcanaut task packs/);
+    assert.match(x.out, /^## Orcanaut eval tasks/);
     const bad = await runCli(["pack", "instructions", "--bootstrap", "cursor"], { api });
     assert.equal(bad.code, 3);
     for (const doc of [x.out, c.out]) {
@@ -677,8 +677,8 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
     api.on("POST /v1/orgs/acme/skills/toolbox/packs/push", { status: 202, json: { kind: "plugin", packs: [pk(4, "adder")], unchanged: [{ ...pk(2, "muler"), status: "ready" }] } });
     const p = await runCli(["pack", "push", plugin], { api, configDir: signedIn(api.url) });
     assert.equal(p.code, 0, p.err);
-    assert.match(p.out, /Pack 4 of part adder of toolbox pushed to project math: 1 task/);
-    assert.match(p.out, /Part muler of toolbox is unchanged: pack 2 stays/);
+    assert.match(p.out, /Task set 4 of part adder of toolbox pushed to project math: 1 task/);
+    assert.match(p.out, /Part muler of toolbox is unchanged: task set 2 stays/);
     const tar = gunzipSync(api.find("POST /v1/orgs/acme/skills/toolbox/packs/push")[0]!.body).toString("latin1");
     assert.ok(tar.includes("skills/adder/add-fix/task.yaml"));
   } finally { await api.stop(); }
@@ -827,7 +827,7 @@ test("pack validate JSON distinguishes selection errors, explicit skip, rule fai
     const validate = (...args: string[]) => runCli(["pack", "validate", pack, "--repo", repo, "--json", ...args], opts);
     const bad = await validate("--task", "add-fix", "missing", "--no-run");
     assert.equal(bad.code, 3);
-    assert.deepEqual(JSON.parse(bad.out), { ok: false, errors: ["--task missing: not in this pack; it has add-fix, already-ok"], tasks: [] });
+    assert.deepEqual(JSON.parse(bad.out), { ok: false, errors: ["--task missing: not in this folder; it has add-fix, already-ok"], tasks: [] });
     const skip = await validate("--no-rules-check", "--no-run");
     assert.equal(skip.code, 0);
     assert.deepEqual(JSON.parse(skip.out), { ok: true, errors: [], tasks: [],

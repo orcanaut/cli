@@ -111,35 +111,35 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(skillSettings.command("unset <skill> <key>").description("remove one key, so the project's value applies, and save a new version"), skillSettingsUnset, { json: true });
   run(skill.command("diff <skill> <vA> <vB>").description("unified diff of a skill from version vA to version vB"), skillDiff, { json: true });
 
-  const pack = program.command("pack").description("task packs: the tasks an eval runs, stored per project and skill in the cloud");
-  run(pack.command("list").description("the skill's packs, newest first; the current one is what evals run")
+  const pack = program.command("pack").description("eval tasks: the tasks an eval runs, stored per project and skill in the cloud (a pack is one numbered set of them)");
+  run(pack.command("list").description("the skill's task sets, newest first; evals run the current one")
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
-  run(pack.command("show").description("the skill's current pack: its tasks, the commit it was made on, when; and one being made")
+  run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("generate").description("make a pack in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write one with your own agent, without credits: pack instructions")
+  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write them with your own agent, without credits: pack instructions")
     .requiredOption("--skill <skill>", "skill")
-    .option("--regenerate", "make a new pack even though one exists (the current one stays until it is ready)")
-    .option("--budget <usd>", "the most this pack may cost, lower than that (a plugin: each skill's pack)")
-    .option("--wait", "follow progress until the pack is ready")
+    .option("--regenerate", "make new tasks even though there are some (the current ones stay until the new ones are ready)")
+    .option("--budget <usd>", "the most the tasks may cost, lower than that (a plugin: each skill's tasks)")
+    .option("--wait", "follow progress until the tasks are ready")
     .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
-  run(pack.command("instructions [name]").description("print the document your coding agent follows to write a pack for an uploaded skill or plugin on this machine (no credits)")
+  run(pack.command("instructions [name]").description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
     .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
-    .option("--out <dir>", "the pack folder (default: .orcanaut/packs/<kind>/<name> of the repository)")
+    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/packs/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--target <n>", "tasks to aim for (default: the project's packs.target, else 20)")
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
     .option("--project <name>", "the project whose settings give the commands (default: the skill's project)")
     .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
-  run(pack.command("pull <skill>").description("write the current pack of a skill or plugin to the pack folder of this checkout, so your agent can add tasks to it")
-    .option("--out <dir>", "the pack folder (default: .orcanaut/packs/<kind>/<name> of the repository)")
-    .option("--replace", "delete a pack folder with other content and take the pack instead"), packPull, { json: true });
-  run(pack.command("spec").description("print the pack format: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
+  run(pack.command("pull <skill>").description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
+    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/packs/<kind>/<name> of the repository)")
+    .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
+  run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check a trusted pack on this machine: the format, then every task including any alternatives and negative controls in a temporary worktree of your checkout (fails without the solution, passes with it)")
-    .option("--skill <skill>", "the skill the pack is for (checked against pack.yaml)")
+  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task including any alternatives and negative controls in a temporary worktree of your checkout (fails without the solution, passes with it)")
+    .option("--skill <skill>", "the skill the tasks are for (checked against pack.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
@@ -149,18 +149,18 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "check the format and the instructions only; run no tests")
     .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
-  run(pack.command("cancel <id>").description("permanently cancel a standalone pack, including a paused one. Money already spent stays spent"), packCancel, { json: true });
-  run(pack.command("resume <id>").description("continue a paused standalone pack")
+  run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
+  run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
-  run(pack.command("push <dir>").description("upload a pack written on this machine for a skill or plugin; once every task is verified, it replaces the current pack for new evals")
+  run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
-    .option("--confirm-validation", "approve additional sandbox time for alternative checks ($1 reserved per changed part, or pack budget up to $30 with --calibrate)")
+    .option("--confirm-validation", "approve additional sandbox time for alternative checks ($1 reserved per changed part, or the budget for tasks, up to $30, with --calibrate)")
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
-    .option("--wait", "follow the verification until the pack is verified or failed")
+    .option("--wait", "follow the verification until the tasks are verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
-  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and its unfinished pack, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
-    .option("--pack <id>", "eval re-verify <eval-id>: preview a newer verified pack on archived runs without starting agents")
+  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
+    .option("--pack <id>", "eval re-verify <eval-id>: preview newer verified tasks (the ID of their set) on archived runs without starting agents")
     .option("--confirm <quote>", "eval re-verify: approve the preview quote and bill sandbox time (requires --max-cost)")
     .option("--max-cost <usd>", "eval re-verify: maximum approved cost from the preview")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")

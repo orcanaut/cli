@@ -332,7 +332,7 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
   };
   let manifest: Record<string, unknown> | undefined;
   if (o.manifest) manifest = o.manifest;
-  else if (!files.has(PACK_FILE)) errors.push(`${PACK_FILE}: missing (the manifest at the top of the pack folder)`);
+  else if (!files.has(PACK_FILE)) errors.push(`${PACK_FILE}: missing (the manifest at the top of the tasks folder)`);
   else {
     const m = yamlOf(PACK_FILE);
     if (m !== undefined) {
@@ -343,14 +343,14 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
       }
     }
     if (manifest && o.skill && typeof manifest.skill === "string" && manifest.skill !== o.skill) {
-      errors.push(`${PACK_FILE}: skill is ${manifest.skill}, but the pack is pushed for skill ${o.skill}`);
+      errors.push(`${PACK_FILE}: skill is ${manifest.skill}, but the tasks are pushed for skill ${o.skill}`);
     }
   }
   const folders = new Set<string>();
   for (const p of files.keys()) {
     const i = p.indexOf("/");
     if (i > 0) folders.add(p.slice(0, i));
-    else if (p !== PACK_FILE && p !== "brief.md" && !p.startsWith(".")) errors.push(`${p}: unexpected file at the top of the pack (only pack.yaml, brief.md and task folders)`);
+    else if (p !== PACK_FILE && p !== "brief.md" && !p.startsWith(".")) errors.push(`${p}: unexpected file at the top of the folder (only pack.yaml, brief.md and task folders)`);
   }
   const tasks = [...folders].filter((d) => !d.startsWith(".")).sort();
   for (const id of tasks) {
@@ -414,15 +414,15 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
   const errors = top.errors.filter((e) => !e.startsWith("no task folders"));
   const manifest = top.manifest;
   if (!manifest) return { errors, parts: [] };
-  if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's pack`);
+  if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's tasks`);
   const listed = new Set(Array.isArray(manifest.parts) ? manifest.parts.map(String) : []);
   if (listed.size > 200) return { parts: [], errors: ["pack.yaml: at most 200 plugin parts"] };
-  if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's pack (one per skill of the plugin, and ${BOUNDARY_PART})`);
+  if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's tasks (one per skill of the plugin, and ${BOUNDARY_PART})`);
   for (const p of files.keys()) {
     if (p === PACK_FILE || p === "brief.md" || p.startsWith(".")) continue;
     const m = /^skills\/([^/]+)\//.exec(p);
     const part = m ? m[1]! : p.startsWith(`${BOUNDARY_PART}/`) ? BOUNDARY_PART : undefined;
-    if (!part) { errors.push(`${p}: a plugin's pack holds only pack.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
+    if (!part) { errors.push(`${p}: a plugin's tasks folder holds only pack.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
     if (!listed.has(part)) { errors.push(`${p}: part ${part} is not in pack.yaml's parts`); listed.add(part); }
     if (listed.size > 200) return { errors, manifest, parts: [] };
   }
@@ -463,6 +463,6 @@ export function yamlLimits(files: Map<string, Buffer | string>): string[] {
     total += bytes;
     if (bytes > kb * 1024) errors.push(`${file}: larger than ${kb} KB`);
   }
-  if (total > 2 * 1024 * 1024) errors.push("Pack and task YAML exceed 2 MB together");
+  if (total > 2 * 1024 * 1024) errors.push("pack.yaml and the task.yaml files exceed 2 MB together");
   return errors;
 }

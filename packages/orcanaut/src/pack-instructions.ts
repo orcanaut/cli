@@ -88,7 +88,7 @@ function saveManifest(dir: string, text: string, original: ReturnType<typeof rea
 function existingPack(dir: string) {
   const file = join(dir, PACK_FILE);
   const original = readManifest(file);
-  if (!original) return { text: "Nothing: the pack is new. Write every task." };
+  if (!original) return { text: "Nothing: there are no tasks yet. Write every task." };
   let manifest: Record<string, unknown>;
   try {
     manifest = parse(new TextDecoder("utf-8", { fatal: true }).decode(original.bytes)) as Record<string, unknown>;
@@ -196,7 +196,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   if (top.status !== 0) throw new ExitError(EXIT.config, `${cwd} is not a git repository: run in your checkout of the project's repository, or pass --repo <path>`);
   const root = top.stdout.trim();
   const slug = (ctx.deps.gitRepo ?? originRepo)(root);
-  if (!slug) throw new ExitError(EXIT.config, `${root} has no GitHub remote (origin): the pack names the project's repository`);
+  if (!slug) throw new ExitError(EXIT.config, `${root} has no GitHub remote (origin): pack.yaml names the project's repository`);
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
   if (!/^[0-9a-f]{40}$/.test(head)) throw new ExitError(EXIT.config, `${root} has no commit yet`);
   // what every task would fail on, said now and not after the agent has written them
@@ -244,10 +244,10 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   const baseN = status?.base;
   const baseRules = current?.rules || baseN == null ? null : await api.request<VersionRules>("GET", `/v1/orgs/${seg(org)}/skills/${seg(name)}/versions/${baseN}/rules`);
   const skills = kind === "plugin" ? pluginSkills(version.contents) : [];
-  if (kind === "plugin" && !skills.length) throw new ExitError(EXIT.config, `${name} v${version.version} holds no skills, so a plugin's pack has no parts`);
+  if (kind === "plugin" && !skills.length) throw new ExitError(EXIT.config, `${name} v${version.version} holds no skills, so its eval tasks have no parts`);
   const parts = kind === "plugin" ? [...skills.map((s) => s.name), BOUNDARY_PART] : undefined;
   const prev = existing.manifest ?? {};
-  if (prev.skill !== undefined && prev.skill !== name) throw new ExitError(EXIT.config, `${join(packDir, PACK_FILE)} is a pack of ${String(prev.skill)}, not ${name}: pass --out <dir>`);
+  if (prev.skill !== undefined && prev.skill !== name) throw new ExitError(EXIT.config, `${join(packDir, PACK_FILE)} holds the tasks of ${String(prev.skill)}, not ${name}: pass --out <dir>`);
   const manifest: Record<string, unknown> = {
     formatVersion: PACK_FORMAT_VERSION, skill: name, kind, skillVersion: version.version, repo: slug, commit: head,
     ...(parts ? { parts: [...new Set([...(Array.isArray(prev.parts) ? prev.parts.map(String) : []), ...parts])] } : {}),
@@ -290,18 +290,18 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
 
 // ---- --bootstrap: a short file that teaches the developer's agent to start with `orcanaut pack instructions`
 
-const BOOTSTRAP_BODY = `When the developer asks you to write, update or extend an Orcanaut task pack (evaluation tasks) for a skill or plugin:
+const BOOTSTRAP_BODY = `When the developer asks you to write, update or extend Orcanaut eval tasks for a skill or plugin:
 
 1. Find out its name and whether it was uploaded as a skill or a plugin. If it is not uploaded yet, ask the developer to
    run \`orcanaut push <folder> --kind <skill|plugin>\` first.
 2. In the developer's checkout of the project's repository, run
    \`orcanaut pack instructions <name> --kind <skill|plugin>\`
-   and follow the document it prints, step by step. It names the skill's files, the repository's test command, the pack
-   folder and what the pack already holds. Keep explicit rule lists. Copy each checked rule's id and text into task.yaml,
+   and follow the document it prints, step by step. It names the skill's files, the repository's test command, the folder
+   of the tasks (with pack.yaml at its top) and what is already there. Keep explicit rule lists. Copy each checked rule's id and text into task.yaml,
    preserving its skill. When using extracted rules, omit rules from pack.yaml.
-3. Check your work with \`orcanaut pack validate <pack folder> --json\` and fix what it reports.
+3. Check your work with \`orcanaut pack validate <folder> --json\` and fix what it reports.
    When it says that the project's commands are not accepted on this computer, show them to the developer and let them accept.
-4. Let the developer review cost and upload the pack with \`orcanaut pack push <pack folder>\`.
+4. Let the developer review cost and upload the tasks with \`orcanaut pack push <folder>\`.
    Only the developer can approve extra sandbox time with --confirm-validation.
 
 Never change, commit or stash anything in the developer's checkout: build each task in a temporary git worktree.`;
@@ -309,14 +309,14 @@ Never change, commit or stash anything in the developer's checkout: build each t
 const BOOTSTRAP: Record<string, string> = {
   "claude-code": `---
 name: orcanaut-pack
-description: Write an Orcanaut task pack (evaluation tasks) for an uploaded skill or plugin, with the orcanaut CLI. Use when the developer asks for Orcanaut tasks, a task pack, or to evaluate a skill with Orcanaut.
+description: Write Orcanaut eval tasks for an uploaded skill or plugin, with the orcanaut CLI. Use when the developer asks for Orcanaut tasks, eval tasks or a pack, or to evaluate a skill with Orcanaut.
 ---
 
-# Orcanaut task pack
+# Orcanaut eval tasks
 
 ${BOOTSTRAP_BODY}
 `,
-  codex: `## Orcanaut task packs
+  codex: `## Orcanaut eval tasks
 
 ${BOOTSTRAP_BODY}
 `,
