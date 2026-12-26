@@ -9,9 +9,11 @@ import { table } from "../format.js";
 import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
-import type { SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { AnalysisAnswer, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
-interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; json?: boolean }
+interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; wait?: boolean; json?: boolean }
+/** Orcanaut ends an analysis after 10 minutes; a little longer, so its own end is seen. */
+const ANALYSIS_WAIT_MS = 10.5 * 60_000;
 
 
 /** The parts the API found in a plugin, one per line. */
@@ -87,6 +89,7 @@ function prepare(ctx: Ctx, dir: string, o: PushOptions) {
   // required, no default (owner, 22 Dec 2026): say what the folder is
   if (!o.kind) throw new ExitError(EXIT.config, `--kind is required: --kind skill (SKILL.md at the top) or --kind plugin (a manifest and its skills)`);
   const kind = o.kind as UploadKind;
+  if (o.preview && o.wait) throw new ExitError(EXIT.config, "--wait is for a version: the rules of a preview are found when an eval of it starts");
   if (!UPLOAD_KINDS.includes(kind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
   const s = kind === "plugin" ? readPlugin(resolve(ctx.deps.cwd, dir), o.name) : readSkill(resolve(ctx.deps.cwd, dir), o.name);
   return { kind, folder: s };
@@ -151,7 +154,10 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
 
   for (const l of secretLines(result.secrets)) ctx.info(l);
   const server = result.lint ?? result.version.lint;
-  if (o.json) return ctx.json({ ...result, lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
+  const found = o.wait && (result.analysis || result.status === "unchanged") ? await analysisOf(ctx, `${base}/versions/${result.version.version}/analysis`) : null;
+  // what the analysis found replaces what the push knew
+  const analysis = found?.analysis ? { status: found.analysis.status, url: found.url, reason: found.analysis.reason, costUsd: found.analysis.costUsd, steps: found.analysis.steps, rules: found.rules } : result.analysis;
+  if (o.json) return ctx.json({ ...result, ...(analysis === undefined ? {} : { analysis }), lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
   for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));
   const v = result.version;
   const what = kind === "plugin" ? "plugin " : "";
@@ -164,7 +170,9 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   } else if (!registry && result.registry) {
     ctx.out(`In the Skill Registry: connected agents get v${result.registry.version}.`);
   }
-  for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
+  if (found?.analysis) for (const l of analysisLines(found, s.name, kind, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
+  else if (result.analysis && ["queued", "running"].includes(result.analysis.status)) ctx.out(`Analysis: running in the background: ${result.analysis.url}`);
+  else for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents, result.plugin?.sharedFiles)) ctx.out(l);
@@ -176,6 +184,33 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   ctx.out(`Project: ${skill.project}`);
   // a new skill nobody named a project for: say how to move it while that is still free
   if (!o.project && v.version === 1 && result.status !== "unchanged") ctx.out(`Another project: orcanaut skill assign ${s.name} --project <project>`);
+}
+
+/** `push --wait`: the analysis once it is over; the last state seen when it takes too long or cannot be read. The push is done either way. */
+async function analysisOf(ctx: Ctx, path: string): Promise<AnalysisAnswer | null> {
+  const until = ctx.now() + ANALYSIS_WAIT_MS;
+  let seen: AnalysisAnswer | null = null, said = false;
+  try {
+    for (;;) {
+      seen = await ctx.api().request<AnalysisAnswer>("GET", path);
+      if (!seen.analysis || !["queued", "running"].includes(seen.analysis.status) || ctx.now() >= until) return seen;
+      if (!said) ctx.info("Finding the skill's rules…");
+      said = true;
+      await ctx.sleep(3000);
+    }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null; // an older API
+    ctx.info(`warning: the analysis could not be read: ${(e as Error).message}`);
+    return seen;
+  }
+}
+
+function analysisLines({ analysis: a, rules: r, url }: AnalysisAnswer, name: string, kind: string, version: number): string[] {
+  if (a!.status === "queued" || a!.status === "running") return [`Analysis: still running: ${url}`];
+  if (a!.status !== "done") return [`warning: ${r.source === "estimate" ? "the rules are an estimate" : "the rules were not analyzed"}: ${a!.error ?? "the analysis failed."}`, `Analysis: ${url}`];
+  const first = r.new === r.total;
+  const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
+  return [`Analysis: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut pack instructions ${name} --kind ${kind} --version ${version}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {

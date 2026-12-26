@@ -94,7 +94,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
     .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")
-    .option("--preview", "push a preview, not a version: for a pull request (its number and head commit are taken from a GitHub pull_request job); evaluate it with eval --version <label>"), push, { json: true });
+    .option("--preview", "push a preview, not a version: for a pull request (its number and head commit are taken from a GitHub pull_request job); evaluate it with eval --version <label>")
+    .option("--wait", "wait until the skill's rules are found, at most 10 minutes; the exit code is that of the push"), push, { json: true });
 
   const skill = program.command("skill").description("skills of the organization");
   run(skill.command("assign <skill>").description("move a skill to another project (every skill is in one)")

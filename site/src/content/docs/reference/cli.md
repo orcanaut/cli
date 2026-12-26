@@ -197,10 +197,20 @@ and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` 
 project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push says which project the skill is in. Push never
 starts an eval.
 
-Push does not wait for the skill's rules. Orcanaut finds them in the background after the push: it sends `SKILL.md` and the text
+Push does not wait for the skill's rules, unless you add `--wait`. Orcanaut finds them in the background after the push: it sends `SKILL.md` and the text
 files it names to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
 waits because of credits. [What is sent](/security/#analysis-after-a-push) says exactly which files and when none. Orcanaut is
 rolling this out by organization; until it reaches yours, the rules are an estimate and no model reads them.
+
+Push prints a link to the page where the analysis runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
+
+```text
+Analysis: 17 rules, 1 new, 1 changed, 2 without a task ($0.01)
+```
+
+An analysis that fails does not fail the push: the exit code stays 0, a warning says why, and the rules are an estimate. In `--json`,
+`analysis` has `status` (`queued`, `running`, `done`, `failed` or `skipped`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
+`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`). It is `null` when no analysis was needed.
 
 When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut pack instructions <name> --kind <kind> --version <n>` to check
 which rules still need tasks. Push flags new or revised rules that need tasks. If only an earlier list
@@ -221,6 +231,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 | `--name <name>` | Orcanaut name, up to 63 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
 | `--project <name>` | Put the skill in this project in the same request |
 | `--preview` | Push a preview, not a version (see below) |
+| `--wait` | Wait until the skill's rules are found, at most about 10 minutes; the exit code stays that of the push |
 
 #### Skill lint
 
