@@ -787,7 +787,8 @@ paths:
         with the installations' settings links in `details.settingsUrls`); no active connection at all is
         `409 github_not_connected`. The name defaults to the repo name. A project with the same
         name, or one that already uses the repo, is `409 conflict` (`details.project`). A
-        `ProjectCheck` is queued at once.
+        `ProjectCheck` is queued at once. The project's settings start with
+        `gate.rulesFollowed.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on Rules followed.
       requestBody:
         required: true
         content:
@@ -802,6 +803,10 @@ paths:
                   $ref: "#/components/schemas/ProjectName"
                 repo:
                   $ref: "#/components/schemas/RepoFullName"
+                gate:
+                  type: object
+                  additionalProperties: true
+                  description: "The gate the project starts with instead of the default, as `gate` in its settings (validated the same way). `{}`: no limit"
       responses:
         "201":
           description: Created

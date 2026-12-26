@@ -33,6 +33,7 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
      to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
    - **Eval budget** is optional: the most one eval may spend. Empty means your plan's default
      (see [Plans and limits](/plans/)).
+   - **Gate**: Rules followed may drop by at most 20 points. The limit is already set; an admin changes it here. See [The gate](/concepts/gate/).
 
    After **Save**, **Repository** on the same page lists what is still missing, with **Check again** beside it.
 
@@ -63,7 +64,8 @@ tests, and a skill folder (`SKILL.md` at the top) you want to measure.
    orcanaut eval db-migrations --wait
    ```
 
-   For a cheap first trial that only checks the setup, run `orcanaut eval db-migrations --limit 3 --wait`.
+   For a cheap first trial that only checks the setup, run `orcanaut eval db-migrations --limit 3 --wait`. Three tasks are
+   too few for the limit, so expect **INCONCLUSIVE** (exit code `2`).
 
 9. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
    the verdict and the [report](/concepts/reports/). In the terminal: `orcanaut report db-migrations`.

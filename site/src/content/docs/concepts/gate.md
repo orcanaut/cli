@@ -8,6 +8,10 @@ verdict and the reasons that led to it. `orcanaut report` shows those reasons ag
 The web app, the CLI and the API use the same words: **PASS**, **FAIL** and **INCONCLUSIVE**.
 When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
+**A new project starts with one limit**: Rules followed may drop by at most 20 points. With it, a new serious
+[security finding](#a-new-serious-security-finding) fails the eval too. An admin can [change or remove it](#set-it).
+Projects created before 26 December 2026 keep the settings they had.
+
 ## Limits on changes
 
 Each comparison runs both sides on the same tasks. Read the numbers **previous → new**.
@@ -31,7 +35,8 @@ not only the measured value.
 - A drop fails when it is larger than the limit and the drop is proven.
   The check passes when the runs rule out a drop larger than the limit.
   Rules followed and Task works need at least two tasks measured on both sides.
-  When no rule was checked, or more than 10% of the rule checks did not run, the Rules followed check is inconclusive.
+  When no rule was checked in both versions, the Rules followed check is inconclusive: add a task that checks one of the rules.
+  It is also inconclusive when more than 10% of the rule checks did not run.
   Without separate task test results, the success rate cannot stand in for Task works.
 - Time and cost need at least five tasks measured on both sides. The check fails when the runs show
   an increase above the limit and passes when they rule one out.
@@ -87,7 +92,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 | Value | Meaning |
 |---|---|
-| `"fail"` | The gate is **Fail** (exit code `1`), with `security: 3 new serious findings` first in the reasons. This is the default once the project has any other gate rule. It can also be the only rule |
+| `"fail"` | The gate is **Fail** (exit code `1`), with `security: 3 new serious findings` first in the reasons. This is the default once the project has any other gate rule, so a new project has it from the start. It can also be the only rule |
 | `"report"` | The finding is only shown |
 
 - A serious finding the previous version also had, a warning or a note never fails the gate.
@@ -118,7 +123,7 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for Rules followed,
 Task works and cost, and choose how to handle security findings.
 Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
-to inherit the value shown below it.
+to inherit the value shown below it. A limit you clear does not come back by itself.
 
 You can also edit the settings as JSON or use
 [`orcanaut project settings`](/reference/cli/). For example, to hold the rules and

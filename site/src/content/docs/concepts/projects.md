@@ -19,6 +19,9 @@ Admins create projects in Orcanaut Cloud: **Add project** in the [project switch
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
+Every new project, the `default` one too, starts with a [gate](/concepts/gate/): Rules followed may drop by at most 20 points.
+An admin can change or remove the limit. When the organization has its own limit for Rules followed, the project uses that one.
+
 The `default` project counts towards the plan's projects. On Developer (1 project) it is the only one:
 connect your repository to it instead of adding a project.
 
@@ -48,10 +51,10 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `environment.resources` | The size of every sandbox (the agent runs, their checks, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
-| `packs.target` | Tasks in a generated pack (default 10) |
+| `packs.target` | Tasks in a generated pack (default 20) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
-| `gate` | Set drops in Rules followed, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set drops in Rules followed, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size

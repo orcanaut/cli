@@ -111,7 +111,7 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | Key | Meaning |
 |---|---|
 | `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it, so the plan's default applies) |
-| `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 10) |
+| `packs.target`, `packs.<skill>.target` | How many tasks a generated pack has (default 20) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of a generated pack, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of a generated pack: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that pass without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
