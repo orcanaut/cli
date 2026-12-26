@@ -56,20 +56,24 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 ## The result
 
-Two numbers decide it, each a mean over the tasks, with the change paired by task. The eval page shows the two numbers;
+The rules of the skill decide it. Both numbers are a mean over the tasks, with the change paired by task. The eval page shows the two numbers;
 the word from the table below is in the **Result** line of `orcanaut report`.
 
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
   the ones that did not change.
 - **Task works**: the share of runs where the task's own hidden tests passed, rule tests left out. When no
-  rule was tested it is the same as the success rate.
+  rule was tested it is the same as the success rate. It is information: a skill is judged by its rules. Set
+  `gate.taskWorks` when a drop must fail your gate. When no rule was checked, Task works decides the result.
+- **Without the skill**: how often the same agent follows the rules on the same tasks without the skill. A rule it always
+  keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
+- **Nothing to check**: rule checks where the run never got as far as the rule. They count as not kept.
 
 | Result | When |
 |---|---|
-| **Worse** | Task works is proven worse, whatever the rules say; or rules followed is proven worse |
-| **Better** | Either number is proven better and neither is proven worse. The sentence says at what |
-| **Not worse** | Nothing is proven better, the gate has a success limit, and both numbers rule out a larger drop |
+| **Worse** | Rules followed is proven worse |
+| **Better** | Rules followed is proven better |
+| **Not worse** | Nothing is proven, and rules followed rules out a drop larger than your gate allows |
 | **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, stronger proof needed, a wide interval, or the skill was not used |
 
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.

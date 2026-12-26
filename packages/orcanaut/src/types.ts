@@ -157,7 +157,7 @@ export interface EvalPhase {
   done?: number;
   total?: number;
   passed?: number;
-  arms?: { arm: "candidate" | "baseline"; done: number; total: number }[];
+  arms?: { arm: "candidate" | "baseline" | "without"; done: number; total: number }[];
   verdict?: string;
 }
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
@@ -250,6 +250,8 @@ export interface EvalEstimate {
   tasks: number;
   runs: number;
   totalRuns: number;
+  /** beside totalRuns: the agent without the skill, for information; its cost is in usd (skipped: the budget does not cover it) */
+  withoutSkill?: { runs: number; reusedRuns: number; usd: number; skipped?: true };
   /** of totalRuns, on a resume: the runs kept before the eval paused (not run nor paid again); absent when none */
   keptRuns?: number;
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */

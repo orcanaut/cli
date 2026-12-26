@@ -18,7 +18,7 @@ another; every skill is in one) and **Publish to Skill Registry**, see [below](#
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
   **More options** has a budget and stricter limits for this eval.
 - **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
-  each task's solve rate without the skill. **Add tasks** shows the commands for your own coding agent, which
+  how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
   writes tasks without credits. On Team and Enterprise, **Generate pack** or **Regenerate** lets Orcanaut write them
   and says the most it can cost first. A pack being made shows its progress. Under the tasks, **Rules it checks**
   shows how many tasks check each rule of the skill, the least covered first: an eval can say that a rule got better

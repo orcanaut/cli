@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText } from "./format.js";
+import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -200,7 +200,7 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     ] } };
   assert.deepEqual(ruleTestsText(r), [
     "",
-    "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)",
+    "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)",
     "  followed: v1 17%, v2 92%; change +75 points [50, 95]",
     "  R1 Page with page and size",
     "      3 tasks · v1 11% (9 runs) · v2 89% (9 runs) · +78 points [56, 100] · better",
@@ -292,7 +292,7 @@ test("report text: the result first, then the number that leads, Task works, and
     "Result: v3 is better at following the rules",
     "  Rules followed rose by 32 points, proven on 24 tasks.",
     "  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points), proven · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
-    "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks",
+    "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks",
     "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%), proven",
     "Compared: v3 (new) vs v2 (previous)"]);
   assert.ok(text.includes("Test success (every hidden test, rule tests included)"));
@@ -536,4 +536,18 @@ test("a plugin's skill nobody used: which other skill the agent used under the t
   assert.equal(pluginSkillText(report, "d")![1], "Not used.");
   const works = { ...report, plugin: { ...report.plugin, skills: [{ ...skill("a"), result: { kind: "works", word: "Works", tone: "good" } }] } };
   assert.ok(!pluginSkillText(works, "a")!.some((l) => l.includes("Works")));
+});
+
+test("the agent without the skill: its price before the start, its runs in the phase line, and its numbers in the report as information", () => {
+  const e = (withoutSkill: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, packUsd: 0, budgetUsd: 10, warnings: [], withoutSkill } }) as unknown as Eval;
+  assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0.33 }))[0]!, / plus 60 runs without the skill, about \$0\.33, once for these tasks and then reused; budget/);
+  assert.match(estimateLines(e({ runs: 60, reusedRuns: 60, usd: 0 }))[0]!, / plus 60 runs without the skill reused from earlier evals \(not paid again\); budget/);
+  assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0, skipped: true }))[0]!, /the budget does not cover the runs without the skill, so they are left out/);
+  assert.match(phaseLine({ id: "run", status: "running", done: 3, total: 9, arms: [{ arm: "without", done: 1, total: 3 }, { arm: "candidate", done: 1, total: 3 }, { arm: "baseline", done: 1, total: 3 }] } as never, 2, 5), /previous 1\/3, new 1\/3, without skill 1\/3/);
+  const out = ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, ruleTests: { version: 3, rows: [
+    { id: "R1", text: "A", change: "same", tasks: ["t1", "t2"], byVersion: { new: { runs: 6, followed: 6, rate: 1 }, old: { runs: 6, followed: 3, rate: 0.5 } }, without: { runs: 6, followed: 2, rate: 1 / 3 }, result: "better" },
+    { id: "R5", text: "B", change: "same", checkedBy: "steps", tasks: ["t1"], byVersion: { new: { runs: 3, followed: 3, rate: 1 }, old: { runs: 3, followed: 3, rate: 1 } }, without: { runs: 3, followed: 3, rate: 1 }, result: "no-difference" },
+  ] } }).join("\n");
+  assert.match(out, /without skill 33% \(6 runs\) · better/);
+  assert.match(out, /without skill 100% \(3 runs\), kept without it too · checked by the agent's steps/);
 });

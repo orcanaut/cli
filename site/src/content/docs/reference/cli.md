@@ -734,9 +734,10 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 ```text
 Result: v3 is better at following the rules
-  Rules followed rose by 32 points, proven on 24 tasks. The gain also holds on the 4 checked rules that did not change. No change in task works is proven.
+  Rules followed rose by 32 points, proven on 24 tasks. The gain also holds on the 4 checked rules that did not change.
   Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points), proven · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
-  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out · 24 tasks
+  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks
+  Without the skill: rules followed 42% · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
 
 Before the result it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their

@@ -24,7 +24,7 @@ Each task has:
   done and pass with the reference solution; a task that does not behave like that is not kept.
 - **Gherkin scenarios**: one `Scenario` per test case, describing in plain words what the hidden
   tests check (`Given … When … Then …`). Members can read them, and the tests, on the task's page.
-- **A difficulty** (easy, medium, hard) and, after calibration, a **solve rate**.
+- **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
 
 The pack records the commit it was made on and a hash of its tasks.
 
@@ -61,12 +61,12 @@ For an eval's pack, use `orcanaut eval resume <id>` or `orcanaut eval cancel <id
 
 ## Calibration
 
-A task the agent already solves every time without the skill cannot show whether the skill helps.
+A task whose rules the agent already keeps without the skill cannot show whether the skill helps.
 So after generating a pack, Orcanaut runs the agent **without the skill** on every task, up to 2
-times by default, and replaces tasks it solves more than 80% of the time with harder ones. Tasks
-it fails stay: that is where a skill can make a difference.
+times by default, and replaces tasks where it keeps every checked rule in more than 80% of the runs. The others
+stay: that is where a skill can make a difference. A task that checks no rule is measured by whether the agent solves it.
 
-The pack then shows each task's **solve rate without the skill**, for example `67% (2 of 3)`, and
+The pack then shows each task's rate **without the skill**, for example `67% (2 of 3)`, and
 how it was calibrated. Change it with the project setting `packs.calibration`, for example
 `{"runs": 3, "max": 70}` (the band in percent: `min` 20 and `max` 80 by default), or turn it off with `false`.
 
