@@ -2017,6 +2017,19 @@ test("confirmed replay links original before result, preserves gate and warning 
   assert.deepEqual(JSON.parse(json.out), final);
 }));
 
+test("a re-verification that stopped at its maximum says why, exits 2 and offers no resume", () => withApi(async api => {
+  const why = "Re-verify stopped at its maximum cost of $0.54: 10 of 12 archived runs were checked.";
+  const final = { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null };
+  api.on(previewPath, { json: final }).on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
+    .on("GET /v1/orgs/acme/evals/source", { json: { ...EVAL, id: "source", status: "done" } })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: final });
+  const r = await runCli([...previewArgs, ...approve, "--wait"], { api, configDir: signedIn().with(api.url) });
+  assert.equal(r.code, 2, r.err);
+  assert.ok(r.out.includes(why), r.out);
+  assert.match(r.out, /eval re-verify source --pack p2/);
+  assert.doesNotMatch(r.out, /eval resume|eval cancel|Continue/);
+}));
+
 test("report shows advisory findings before the comparison including plugin step, tasks and limits", () => withApi(async api => {
   const signal = { stepId: "whole", metric: "taskWorks", previous: { passed: 3, total: 6 }, new: { passed: 0, total: 6 },
     reason: "No new passes.", tasks: ["add"], limitation: "May be difficult.", recommendation: "Review tests." };

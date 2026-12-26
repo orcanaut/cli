@@ -3230,7 +3230,7 @@ paths:
       tags:
         - evals
       summary: Re-verify archived skill runs with corrected tests
-      description: Requires evals:start. Preview first. Start requires the returned quote, the exact USD ceiling and Idempotency-Key. Plugins and previews are unsupported.
+      description: Requires evals:start. Preview first. Start requires the returned quote, the exact USD ceiling and Idempotency-Key. Plugins and previews are unsupported. Runs of the previous version that the eval reused from earlier evals are read from the eval that made them and verified again too. The estimate comes from how long the tests took in the original eval; the maximum is at most five times the estimate and at least $0.50, or the eval budget when that is lower. An eval budget below the estimate is refused with `402 budget_exceeded`. A Re-verify that reaches its maximum stops as `paused`, keeps the tasks checked so far and cannot be resumed; a new preview for the same pack is priced by the times it measured.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -3286,6 +3286,7 @@ paths:
                     $ref: "#/components/schemas/Reverify"
                   estimateUsd:
                     type: number
+                    description: The likely sandbox cost in USD. Approve `reverify.maxCostUsd`, not this
                   quote:
                     type: string
         "202":
@@ -3301,7 +3302,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: archive_unavailable, incompatible_pack, reverify_unsupported, quote_changed, eval_not_finished or admission conflict
+          description: archive_unavailable (a saved run is missing or changed; the message and `details.evalId` name the eval that lacks it), incompatible_pack, reverify_unsupported, quote_changed, eval_not_finished or admission conflict
           content:
             application/json:
               schema:
@@ -7514,8 +7515,23 @@ components:
           type: integer
         runs:
           type: integer
+          description: Every archived run that is verified again, both versions
+        sources:
+          type: array
+          description: "How many of the runs each eval made: the source eval first, then the earlier evals it reused runs of the previous version from. Absent in older results"
+          items:
+            type: object
+            required:
+              - evalId
+              - runs
+            properties:
+              evalId:
+                type: string
+              runs:
+                type: integer
         maxCostUsd:
           type: number
+          description: The most it may cost in USD, held from the credits until it ends
     SkillInEval:
       type: object
       description: One skill of a plugin in one eval of the plugin, as its report says (`plugin.skills[]`). The gate decides the whole plugin; this is no verdict
