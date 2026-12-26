@@ -6446,6 +6446,10 @@ components:
               quote:
                 type: string
           description: Where the skill says it, word for word; only for a rule an analysis found
+        by:
+          enum:
+            - person
+          description: A person wrote its words
         testable:
           type: string
           description: yes, trajectory or no
