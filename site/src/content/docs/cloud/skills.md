@@ -84,7 +84,8 @@ and in all; the others keep theirs. A changed skill needs tasks of its own befor
 ## A version
 
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
-the SHA-256, who pushed it and when, and its parent. **Compare with previous** opens the diff.
+the SHA-256, who pushed it and when, and its parent. **What changed since v1** opens the diff,
+and a changed rule shows its wording before.
 
 **Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
 The page follows it while it runs. When it could not run, the page says why, the rules are an estimate, and
