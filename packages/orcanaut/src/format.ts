@@ -862,6 +862,8 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
     out.push("", title, ...scoreLines(scores, true).map((line) => `  ${line}`),
       "  Runs by task (passed/runs):", ...taskRunLines(scores, labels, shown));
   };
+  // why its own step did not pass: the same words as on the web
+  if (typeof alone?.why === "string") out.push("", `Its own step did not pass: ${hostile(alone.why, 2000)}`);
   if (alone && own) addStep(`Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, own);
   if (whole) addStep(`In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
   out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more for a reading; the two steps are never added together.`);

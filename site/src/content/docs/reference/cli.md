@@ -610,8 +610,8 @@ start, `--dry-run` lists every step with its tasks, its part of the price and wh
 skills without tasks. An eval whose estimate
 does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
 how many tasks per skill would fit. The whole plugin decides the verdict; a skill that fails alone
-holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks, and
-the reasons name the skill.
+holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks for
+every limit you set, and the reasons name the skill and the limit it missed.
 
 ```text
   checkout-fix alone   8 tasks  $2.88  changed

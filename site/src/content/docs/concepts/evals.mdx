@@ -103,8 +103,11 @@ The report gives every skill one result:
 | Not proven | The runs show neither a drop nor that the skill holds. More tasks help |
 | Not tested | The skill has no tasks |
 
-These results explain the verdict, they do not decide it. PASS or FAIL comes from the whole plugin. A skill that does not
-pass alone holds a PASS at INCONCLUSIVE, unless the whole plugin proves its tasks still hold.
+These results explain the verdict, they do not decide it. PASS or FAIL comes from the whole plugin.
+
+A changed skill that runs alone is judged by the plugin's own limits, including the one on **Rules followed**, and by the
+[required rules](/concepts/gate/#required-rules) that belong to it. A skill that fails alone holds a PASS at INCONCLUSIVE,
+unless the whole plugin proves its tasks still hold within every limit you set. The reasons name the skill and the limit.
 
 ## Reused runs
 
