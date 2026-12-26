@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.28.0
+
+### Minor Changes
+
+- aee0856: The output says **eval tasks** instead of "task pack": the first phase of an eval is `Tasks`, and a numbered pack is a task set ("Task set 3 is ready"). The names of the commands (such as `orcanaut pack push`), flags, JSON fields and `pack.yaml` stay. A script that reads the texts has to follow the new words.
+- 402aa75: `orcanaut push` prints a link to the analysis of the skill's rules, `--wait` waits for it, and `--json` has it as `analysis`.
+
 ## 0.27.2
 
 ### Patch Changes
