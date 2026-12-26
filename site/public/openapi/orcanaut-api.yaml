@@ -2165,7 +2165,7 @@ paths:
     get:
       tags:
         - skills
-      summary: A version's rules with their identity across versions (orcanaut pack instructions)
+      summary: A version's rules with their identity across versions (orcanaut tasks instructions)
       description: |
         Rules extracted at upload, supplied by a pack, or inherited from the parent when the rule
         files did not change: each rule same as the base version's rule with its id, changed from one (a new id), or new;
@@ -2435,7 +2435,7 @@ paths:
     post:
       tags:
         - packs
-      summary: Push a pack written on your own machine (orcanaut pack push)
+      summary: Push a pack written on your own machine (orcanaut tasks push)
       description: |
         The body is the pack folder as a gzipped tar (paths relative to the folder, `pack.yaml` at the top), at most
         10 MB compressed and 50 MB unpacked (`413 payload_too_large`), regular files only, in the public pack format
@@ -2538,7 +2538,7 @@ paths:
     post:
       tags:
         - packs
-      summary: The rules check of a pack's instructions (orcanaut pack validate)
+      summary: The rules check of a pack's instructions (orcanaut tasks validate)
       description: |
         Matches every instruction against the text of the uploaded skill or plugin (`version`, default the newest) for
         what gives a rule away: its name, distinctive tokens, formats and rule phrases (`tasks`, each a refusal); names
@@ -2663,7 +2663,7 @@ paths:
       summary: The public format of eval tasks (pack.yaml and a folder per task, formatVersion 1)
       description: |
         The JSON Schema (draft 2020-12) of `pack.yaml` (`$defs.manifest`) and of every `<task>/task.yaml`
-        (`$defs.task`), and the folder layout as text. `orcanaut pack spec` prints the same. Any signed-in caller.
+        (`$defs.task`), and the folder layout as text. `orcanaut tasks spec` prints the same. Any signed-in caller.
       responses:
         "200":
           description: The format
@@ -2692,7 +2692,7 @@ paths:
         - packs
       summary: The instructions the developer's agent follows to write a pack, current version
       description: |
-        What the developer's own agent follows to write a pack on their machine; `orcanaut pack instructions` fetches and fills them. `version`
+        What the developer's own agent follows to write a pack on their machine; `orcanaut tasks instructions` fetches and fills them. `version`
         names the current version and `retired` lists the earlier ones; which prompts a version has is in `prompts`. Each prompt has its SHA-256 and
         the placeholders the CLI fills, and the answer carries the public pack format. Any signed-in caller, on every plan, no credits; at
         most 30 fetches per user or API token per hour (`429 rate_limited` with `Retry-After`). A version is fixed;
@@ -2801,7 +2801,7 @@ paths:
     get:
       tags:
         - packs
-      summary: The current pack as a folder to work on (orcanaut pack pull)
+      summary: The current pack as a folder to work on (orcanaut tasks pull)
       description: |
         Every file of the pack new evals run, with its content, to write to a folder, extend and push again: the tasks
         byte for byte as they are stored (instructions, hidden tests, reference solutions) and `pack.yaml` in the public
@@ -6389,7 +6389,7 @@ components:
       type: object
       description: |
         Whether the version has a rule list, with each rule's identity across versions. `stored`: extracted at upload or from a pack's
-        pack.yaml (`orcanaut pack push`); `inherited`: the parent's list, because the version's rule files (every
+        pack.yaml (`orcanaut tasks push`); `inherited`: the parent's list, because the version's rule files (every
         SKILL.md and each file a SKILL.md names) match the parent's bytes and the same plugin skills are active; `missing`: no list (also every version
         uploaded before 23 Dec 2026). Missing never means "no rules changed".
       required:
@@ -6415,7 +6415,7 @@ components:
           description: An analysis of the skill's text found the list; absent for an estimate and for a list from pack.yaml
         topUp:
           type: boolean
-          description: "New or revised extracted rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut pack instructions)"
+          description: "New or revised extracted rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut tasks instructions)"
     VersionRule:
       type: object
       required:
@@ -6994,10 +6994,14 @@ components:
                   - type: object
                     required:
                       - latestEval
+                      - evals
                       - analysis
                     properties:
                       latestEval:
                         $ref: "#/components/schemas/LatestEval"
+                      evals:
+                        type: integer
+                        description: How many evals of the version the evals list has (`GET /orgs/{org}/evals?skill=&version=`)
                       analysis:
                         $ref: "#/components/schemas/AnalysisLine"
     SkillFileEntry:
