@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.25.0
+
+### Minor Changes
+
+- 8bfe9d3: `review.conformance` in the project settings now reads only the rules nothing else can check. `orcanaut report` shows what AI said under the rule, marked as not counted. `review.gate` is no longer a setting, because the AI review never decides.
+- 63189c2: `pack validate` checks a pack the way Orcanaut does. A second correct solution (`alternatives/`) with other names must pass: a rule's test that refuses it refuses the task and says which names it depends on, and a task's own test that refuses it is switched off. A rule's test must not pass on the project without a solution. A test that expects `null`, or that loads the code and runs it, is accepted, also with `expect` of Vitest and Jest and in TypeScript, and the message tells an assertion that is not recognised from a run that broke. Rules about how the agent works can carry a `check` in `pack.yaml`.
+- 5edccc2: `orcanaut report` shows how the agent did without the skill, which rules it keeps without it, which rules are checked by the agent's steps, and rule checks with nothing to check. The estimate names the runs without the skill and their price. Task works is marked as information when the skill's rules decide.
+
+### Patch Changes
+
+- 22b305a: `orcanaut report --skill` says why a skill of a plugin did not pass alone, for example because Rules followed dropped more than its limit.
+
 ## 0.24.1
 
 ### Patch Changes
