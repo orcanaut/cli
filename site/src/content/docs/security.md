@@ -69,7 +69,7 @@ A push with a likely secret to a skill that is published is refused. Passwords a
 
 ### Analysis after a push
 
-After a push, Orcanaut finds the rules in the skill with a model. This applies on every plan and starts by itself.
+Right after a push, Orcanaut sends the text of the skill to a model, which finds its rules. This applies on every plan and starts by itself.
 
 - **What is sent:** `SKILL.md` and the text files in the skill that it names directly. No other file of the upload and nothing from your repository.
 - **To whom:** Anthropic, the provider of the model.
@@ -78,8 +78,7 @@ After a push, Orcanaut finds the rules in the skill with a model. This applies o
 - **Secrets:** Orcanaut recognizes known key formats only. A password written in a sentence is not recognized, so do not put one in a skill.
 - **Previews:** `push --preview` sends nothing. Starting an eval of a preview with changed rules does.
 
-It is paid from [credits](/plans/#what-a-push-costs). Orcanaut is rolling the analysis out by organization. Until it reaches yours, a push sends nothing to a model and
-the rules are an estimate.
+It is paid from the organization's [credits](/plans/#what-a-push-costs).
 
 ## The security check
 

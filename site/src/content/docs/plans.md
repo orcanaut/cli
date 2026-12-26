@@ -46,15 +46,13 @@ no markup. What an eval costs is always shown in dollars, at cost.
 
 ### What a push costs
 
-A push that changes a skill's rules starts an analysis, paid from credits like an eval, at what the model costs.
+A push that changes a skill's rules starts an analysis, paid from the organization's credits like an eval, at what the model costs.
 
 - **Usually** $0.01 to $0.06 per changed skill, at most $0.50. A plugin pays for each of its skills whose rules changed.
 - **Nothing** when the rules did not change, or when the analysis fails because of us.
 - **Without enough credits** the push still works. The version keeps an estimate of its rules and says so; run **Analyze again** once there are credits.
 - While an analysis runs, it holds up to $0.50 of the month's credits per skill. The rest returns when it ends.
 - **It counts against the same credits as evals.** After several pushes, the credits left can be less than an eval's budget. Then lower the eval's budget to start it.
-
-Orcanaut is rolling this out by organization. Until it reaches yours, a push costs nothing.
 
 **Developer credits belong to your GitHub account**, not to an organization: each month's credits
 are shared by every Developer organization you founded (deleted ones too), and a GitHub account can

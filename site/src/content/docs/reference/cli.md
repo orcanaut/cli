@@ -199,8 +199,7 @@ starts an eval.
 
 Push does not wait for the skill's rules, unless you add `--wait`. Orcanaut finds them in the background after the push: it sends `SKILL.md` and the text
 files it names to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
-waits because of credits. [What is sent](/security/#analysis-after-a-push) says exactly which files and when none. Orcanaut is
-rolling this out by organization; until it reaches yours, the rules are an estimate and no model reads them.
+waits because of credits. [What is sent](/security/#analysis-after-a-push) says exactly which files and when none.
 
 Push prints a link to the page where the analysis runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
 
