@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.24.1
+
+### Patch Changes
+
+- 5828197: A re-verification that reaches its maximum cost says so, with the reason and the command to start again.
+
 ## 0.24.0
 
 ### Minor Changes
