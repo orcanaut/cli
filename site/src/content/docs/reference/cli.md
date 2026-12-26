@@ -352,6 +352,10 @@ pushed from the CLI), the commit it was made on, when, and that it is verified; 
 or verified, with its progress; and a newer pack whose verification failed, with every task's
 outcome.
 
+`--task <id>` prints one task of that pack instead: its title, its description and its
+[acceptance criteria](/guides/author-a-task-pack/#instructionmd) as a list. A task written before that form has its whole text
+as the description. For a plugin the task is found in any part.
+
 For a plugin, `pack show` displays each part, including verification failures, and `pack list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
 
 A generated pack is calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
@@ -372,6 +376,7 @@ rewritten and tasks removed.
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill (required) |
+| `--task <id>` | One task in full: its title, description and acceptance criteria |
 
 ### `orcanaut pack cancel <id>`
 
@@ -489,7 +494,7 @@ solution and are switched off. A missing or uncertain review stays visible even 
 Basic tasks retain their existing checks.
 
 Check a pack on your machine, with no Docker. First the format (every problem named by file, exit
-3). Then every task's instruction is matched against the text of the uploaded skill (its names,
+3; an `instruction.md` without a title is only a warning, also in `warnings` of `--json`). Then every task's instruction is matched against the text of the uploaded skill (its names,
 distinctive tokens, formats and rule phrases; a token or format your repository already has at the
 task's starting commit does not count): an instruction that gives a rule away fails its task. A plain
 name that the skill uses only in its example code (`HouseNumber` in an example migration) is only a

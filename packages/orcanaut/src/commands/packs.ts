@@ -10,7 +10,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,9 +76,10 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   for (const p of items) if (p.status === "paused") ctx.out(pausedPack(p));
 }
 
-export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
+export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json?: boolean }) {
   const org = await ctx.org();
   const r = await ctx.api().request<SkillPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/pack`);
+  if (o.task) return showTask(ctx, org, { skill: o.skill, id: o.task, json: o.json }, r);
   if (o.json) return ctx.json(r);
   if (r.parts?.length) {
     for (const part of r.parts) {
@@ -88,6 +89,23 @@ export async function packShow(ctx: Ctx, o: { skill: string; json?: boolean }) {
     return;
   }
   await showPack(ctx, org, o, r);
+}
+
+/** One task of the current pack (of a plugin: of any part's): what the agent is asked, in its parts. */
+async function showTask(ctx: Ctx, org: string, { skill, id, json }: { skill: string; id: string; json: boolean | undefined }, r: SkillPack) {
+  const packs = (r.parts?.length ? r.parts : [r]).flatMap((p) => p.current ?? []);
+  const cur = packs.find((p) => p.tasks?.some((t) => t.id === id));
+  if (!cur) {
+    const ids = packs.flatMap((p) => p.tasks ?? []).map((t) => t.id);
+    throw new ExitError(EXIT.config, `The current pack of ${skill} has no task ${id}${ids.length ? `; it has ${ids.join(", ")}` : ""}`);
+  }
+  const d = await ctx.api().request<PackTaskDetail>("GET", `/v1/orgs/${seg(org)}/packs/${seg(cur.id)}/tasks/${seg(id)}`);
+  if (json) return ctx.json(d);
+  const t = d.task;
+  ctx.out(`${t.title}\n${t.id}${t.difficulty ? `, ${t.difficulty}` : ""}, pack ${cur.number} of ${skill}${cur.part ? `, part ${cur.part}` : ""}`);
+  ctx.out(`\nDescription\n\n${t.description ?? t.instruction}`);
+  if (t.acceptanceCriteria?.length) ctx.out(`\nAcceptance criteria\n\n${t.acceptanceCriteria.map((c) => `- ${c.split("\n").join("\n  ")}`).join("\n")}`);
+  if (d.webUrl) ctx.out(`\n${d.webUrl}`);
 }
 
 async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPack) {
@@ -251,6 +269,18 @@ async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask
   return rules;
 }
 
+/** What the format check only warns about in the chosen tasks: each with its file for --json, one line per kind for people. */
+function formatWarnings(ctx: Ctx, chosen: SelectedTask[]): string[] {
+  const all = chosen.flatMap(({ part, id }) => part.check.warnings.filter((w) => w.startsWith(`${id}/`)).map((w) => part.prefix + w));
+  const byKind = new Map<string, string[]>();
+  for (const w of all) {
+    const at = w.indexOf(": ");
+    byKind.set(w.slice(at + 2), [...(byKind.get(w.slice(at + 2)) ?? []), w.slice(0, at)]);
+  }
+  for (const [kind, files] of byKind) ctx.info(`warning: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}: ${kind}`);
+  return all;
+}
+
 /** Only commands supplied by the project need confirmation. */
 async function validationCommands(ctx: Ctx, manifest: Record<string, unknown>, o: ValidateOptions, say: Say) {
   let test = o.testCommand, install = o.installCommand;
@@ -336,6 +366,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   }
   const { chosen, total } = selection;
   say(`Format: ok (formatVersion ${String(manifest.formatVersion)}, ${pack.kind} ${String(manifest.skill)}, ${pack.kind === "plugin" ? `${plural(pack.parts.length, "part")}, ` : ""}${plural(total, "task")})`);
+  const warnings = formatWarnings(ctx, chosen);
   const repo = resolve(ctx.deps.cwd, o.repo ?? ".");
   const rules: RulesCheckResult = o.rulesCheck === false
     ? { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} }
@@ -363,7 +394,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
       }
     }
     for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
-    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], tasks: failed, ...(validation.length ? { validation } : {}), rulesCheck: rulesJson });
+    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: failed, ...(validation.length ? { validation } : {}), rulesCheck: rulesJson });
     return failed.length ? EXIT.fail : EXIT.ok;
   }
   const rp = repoProblems(repo, chosen.map((t) => t.commit));
@@ -381,7 +412,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const bad = results.filter((r) => r.status !== "passed");
   const ruleBroken = ruleTimings(results);
   if (ruleBroken.tasks) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
-  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
+  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
   else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
@@ -397,6 +428,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut pack validate ${dir}`);
+  formatWarnings(ctx, selectTasks(pack).chosen!);
   const extended = pack.parts.flatMap(p => Object.values(p.check.validation ?? {}).filter(t => t.status !== "basic"));
   if (extended.some(t => t.review.status === "contradiction")) {
     throw new ExitError(EXIT.config, "Resolve the independent review contradiction before pushing: " + extended.filter(t => t.review.status === "contradiction").map(t => t.id).join(", "));

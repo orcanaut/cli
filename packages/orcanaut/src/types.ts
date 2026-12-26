@@ -332,6 +332,11 @@ export interface PackVerification {
 /** GET …/skills/:skill/pack: the current pack on the skill's project, the one being made, and a newer one whose check failed. */
 interface PackState { current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
 export interface SkillPack extends PackState { project: string; parts?: (PackState & { part: string })[] | null }
+/** GET /v1/orgs/:org/packs/:packId/tasks/:taskId, what the CLI reads of it. An API from before the parts has the whole text only. */
+export interface PackTaskDetail {
+  task: { id: string; title: string; difficulty?: string; instruction: string; description?: string; acceptanceCriteria?: string[] };
+  webUrl?: string;
+}
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
 
 /** One hit of the rules check (POST …/rules-check): what of the skill's text an instruction contains, and where it is from. */
