@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.30.0
+
+### Minor Changes
+
+- 2b5f2f7: `orcanaut report` and `orcanaut eval --wait` say what a number still needs: "needs 1 more task" instead of "not enough tasks", and "no clear change" instead of "no difference shown" and "no change seen". `--json` is unchanged.
+
 ## 0.29.1
 
 ### Patch Changes
