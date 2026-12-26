@@ -33,8 +33,8 @@ One page, top to bottom:
   out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
 - **Result**: the [gate](/concepts/gate/) is the badge beside the title: **PASS**, **FAIL**, **INCONCLUSIVE**, or **NO GATE**
   when the project has no gate rules, with a link to set them. What decided is marked at its number, rule or finding;
-  click the badge to go there. Then **Rules followed**, the previous version first, with the change in points and its
-  interval, and cost, time and steps per run (see [The numbers](/concepts/reports/#the-numbers)). Color only marks a
+  click the badge to go there. Then the [**Rules score**](/concepts/reports/#the-rules-score) of both versions, the previous first, with a bar
+  and a table of its parts, and cost, time and steps per run (see [The numbers](/concepts/reports/#the-numbers)). Color only marks a
   proven change or what decided the gate. The last row is what the
   [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
   result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,

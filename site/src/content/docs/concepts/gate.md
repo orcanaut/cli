@@ -1,6 +1,6 @@
 ---
 title: The gate
-description: Set limits on rules followed, time and cost, require specific rules, and read the CI exit codes.
+description: Set limits on the skill's rules, time and cost, require specific rules, and read the CI exit codes.
 ---
 
 The gate decides whether CI should accept a change. `orcanaut eval --wait` prints the
@@ -8,7 +8,7 @@ verdict and the reasons that led to it. `orcanaut report` shows those reasons ag
 The web app, the CLI and the API use the same words: **PASS**, **FAIL** and **INCONCLUSIVE**.
 When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
-**A new project starts with one limit**: Rules followed may drop by at most 20 points. With it, a new serious
+**A new project starts with one limit**: the share of tested rules the agent keeps may drop by at most 20 points. With it, a new serious
 [security finding](#a-new-serious-security-finding) fails the eval too. An admin can [change or remove it](#set-it).
 Projects created before 26 December 2026 keep the settings they had.
 
@@ -20,7 +20,7 @@ without the skill, so a first version can still be checked for a drop.
 
 | Measure | Setting | What it checks |
 |---|---|---|
-| Rules followed | `gate.rulesFollowed.maxDrop` | Passed checks of the skill's current rules. Start with this one |
+| Kept, tested rules only | `gate.rulesFollowed.maxDrop` | Passed checks of the skill's current rules. Not the [Rules score](#the-rules-score-and-the-gate). Start with this one |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
 | Cost per run | `gate.costPerRun.maxIncrease` | How much more a run's model calls may cost at Orcanaut's LLM proxy |
 | Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, without the rule checks. For information unless you set it |
@@ -34,8 +34,8 @@ not only the measured value.
 
 - A drop fails when it is larger than the limit and the drop is proven.
   The check passes when the runs rule out a drop larger than the limit.
-  Rules followed and Task works need at least two tasks measured on both sides.
-  When no rule was checked in both versions, the Rules followed check is inconclusive: add a task that checks one of the rules.
+  The tested rules and Task works need at least two tasks measured on both sides.
+  When no rule was checked in both versions, that check is inconclusive: add a task that checks one of the rules.
   It is also inconclusive when more than 10% of the rule checks did not run.
   Without separate task test results, the success rate cannot stand in for Task works.
 - Time and cost need at least five tasks measured on both sides. The check fails when the runs show
@@ -61,9 +61,18 @@ With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the pro
 start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a
 warning: the eval starts and the gate decides as before. Add tasks (`packs.target`) or allow a larger drop.
 
-## Rules followed
+## The Rules score and the gate
 
-A skill is judged by its rules. A run that finishes the task and breaks a rule lowers **Rules followed**;
+An eval leads with the [Rules score](/concepts/reports/#the-rules-score): the part of the skill's rules that is tested and that the
+agent kept. The gate reads another number, **Kept, tested rules only**, so the two can move apart:
+
+- **PASS with a lower score**: a new rule has no task yet. The agent kept the tested rules as before.
+- **FAIL with a higher score**: more rules have tasks, but the agent keeps the tested ones less often.
+
+Example: a skill has 10 rules, all tested, and the agent keeps 90% of the checks: the score is 90%. The next version adds 2 rules
+without a task and is kept as before: the score is 75% (10 of 12 rules tested × 90%), the gate reads 90% → 90% and passes.
+
+A run that finishes the task and breaks a rule lowers both;
 **Task works** counts it as working and does not decide unless you limit it.
 The AI review never decides. With `review.conformance: true` it also reads the rules nothing else can check, for information.
 Plugin evals have no AI review.
@@ -120,7 +129,7 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for Rules followed,
+An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for the tested rules,
 Task works and cost, and choose how to handle security findings.
 Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
 to inherit the value shown below it. A limit you clear does not come back by itself.

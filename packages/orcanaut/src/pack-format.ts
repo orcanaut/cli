@@ -85,7 +85,7 @@ export const PACK_SCHEMA = {
               reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {
                 type: "object", required: ["kind", "pattern"],
-                description: "How the agent's steps show whether the rule was kept. Such a rule counts in Rules followed on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
+                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
                 properties: {
                   kind: { enum: ["command", "notCommand", "read"], description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read" },
                   pattern: { type: "string", minLength: 1, maxLength: 200, description: "A regular expression, case ignored. It must accept every right way to keep the rule" },

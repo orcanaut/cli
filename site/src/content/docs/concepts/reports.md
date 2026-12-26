@@ -16,10 +16,10 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 [phases](/cloud/evals/):
 
 - **Result**: the [gate](/concepts/gate/) is the badge beside the title (**PASS**, **FAIL**, **INCONCLUSIVE** or **NO GATE**).
-  Under it **Rules followed**, previous → new, with the change in points (66% → 72% is +6 points) and its interval.
-  It covers only the rules that were tested: how many stands under it, for example **8 of 10 rules tested**, and opens the list of rules.
+  Under it the [**Rules score**](#the-rules-score) of both versions, the previous first: a bar each and a table of its parts. A row opens the
+  list of its rules.
   Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
-- **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside Rules followed, on the row
+- **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside **Kept, tested rules only**, on the row
   of cost or time, on a required rule or at the head of Runs by task. Click the badge to go there.
 - **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
   or ended with an infrastructure error.
@@ -45,23 +45,46 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   it did not, per version.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
+## The Rules score
+
+The part of the skill's rules that is tested and that the agent kept. Its parts make 100%:
+
+| Part | What it means |
+|---|---|
+| Agent kept the rule | The score |
+| Agent broke the rule | A task tests the rule and the agent did not keep it |
+| Nothing to check | The run never got as far as the rule. Shown only when it happened |
+| No task tests the rule | [Add a task](/guides/write-a-pack-with-your-agent/) for it |
+
+Example: a skill has 10 rules a task can test, and 8 of them have one. The agent kept 90% of the checks. The score is 72%
+(8 of 10 × 90%), the agent broke 8%, and no task tests 20%.
+
+- Each version is measured against its own rules; the agent without the skill against the new version's.
+- Rules nothing can check are left out.
+- When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
+- For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
+
+It does not decide: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
+
 ## The numbers
 
 The [gate](/concepts/gate/) is the only rating of an eval. The numbers behind it are means over the tasks, with the
 change paired by task.
 
-- **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
-  count; the report says how many are the same as before, changed and new, and whether a gain also holds on
-  the ones that did not change.
+- **Kept, tested rules only**: of all checks of the new version's rules, the share its runs passed. This is the number the
+  gate reads, with its change and interval. It stands at the top of the list of rules, and under the score when its limit
+  decided. All current rules count; the report says how many are the same as before, changed and new, and whether a gain also
+  holds on the ones that did not change.
 - **Task works**: the share of runs where the task's own tests passed, without the rule checks. When no
   rule was checked it is the same as the success rate. You read it in **Runs by task**: a skill is judged by its rules. Set
   `gate.taskWorks` when a drop must fail your gate.
-- **Without the skill**: how often the same agent follows the rules on the same tasks without the skill. A rule it always
+- **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
-- **Nothing to check**: rule checks where the run never got as far as the rule. They count as not kept.
+- **Nothing to check**: rule checks where the run never got as far as the rule. In the score they
+  have a row of their own. The gate counts them as not kept.
 
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
-The [gate](/concepts/gate/) can check Rules followed, Task works, success rate (including rule tests),
+The [gate](/concepts/gate/) can check the tested rules, Task works, success rate (including rule tests),
 time, cost and individual required rules.
 
 When an older report is opened and its test results are no longer

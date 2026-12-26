@@ -103,7 +103,7 @@ stand there:
 The result of the eval comes from the whole plugin. When a skill passes alone and its numbers drop in the plugin, look at
 what it shares with the others.
 
-A changed skill that runs alone is judged by the plugin's own limits, including the one on **Rules followed**, and by the
+A changed skill that runs alone is judged by the plugin's own limits, including the one on the tested rules, and by the
 [required rules](/concepts/gate/#required-rules) that belong to it. A skill that fails alone holds a PASS at INCONCLUSIVE,
 unless the whole plugin proves its tasks still hold within every limit you set. The reasons name the skill and the limit.
 
@@ -132,12 +132,12 @@ They are information only: they never change the result, the gate or the exit co
 Orcanaut extracts rules from a skill on push. A rule can appear in the report even when no task checks it.
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
 between versions unknown. With a complete rule list, checks that cannot be matched to a definition
-still count toward **Rules followed**. Coverage counts only matched definitions, so you can see a measured
+still count toward the number the gate reads. Coverage counts only matched definitions, so you can see a measured
 rate even when coverage is zero. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
 cases pass. A rule about how the agent works, such as running the tests before it ends, can be checked by the agent's
 steps instead. Open a task under **Runs by task** to see what each run did with each rule: kept, broken, nothing to
-check, or not measured, and what the check found. **Rules followed** at the top of the report counts every rule check of the runs, per version, with
-the change in points and its 95% interval. The rule table, in the skill part of the web report and after the scores
+check, or not measured, and what the check found. The [Rules score](/concepts/reports/#the-rules-score) at the top of the report
+says which part of the rules is tested and kept. The rule table, in the skill part of the web report and after the scores
 in `orcanaut report`, shows each rule:
 
 | Column | What it says |
@@ -149,7 +149,7 @@ in `orcanaut report`, shows each rule:
 | Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
 | Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **needs 1 more task** (fewer than 2 tasks ran its tests in both versions), **no clear change**, or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
 
-A removed rule's tests still run, because its tasks stay, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
+A removed rule's tests still run, because its tasks stay, so its row shows what dropping it cost; it is not part of the Rules score or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 
 ## Status
 

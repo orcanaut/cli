@@ -243,7 +243,7 @@ function warnings(value: unknown): string[] {
     const n = obj(v);
     return typeof n?.passed === "number" && typeof n.total === "number" ? `${n.passed}/${n.total}` : "unknown";
   };
-  const labels = new Map([["taskWorks", "Task works"], ["rules", "Rules followed"], ["combined", "Combined"], ["infrastructure", "Infrastructure"]]);
+  const labels = new Map([["taskWorks", "Task works"], ["rules", KEPT_TESTED], ["combined", "Combined"], ["infrastructure", "Infrastructure"]]);
   for (const raw of Array.isArray(w.signals) ? w.signals : []) {
     const s = obj(raw);
     if (!s || typeof s.reason !== "string") continue;
@@ -266,7 +266,22 @@ function notUsedWhy(skills: Json[]): string[] {
   return [...by].map(([why, names]) => `Not used: ${names.join(", ")}. ${hostile(why, 500)}`);
 }
 
-/** What a gate stands on when no rate of the row shows it: "by cost per run"; "" for a pass, rules followed and the success rate. */
+/** What the gate's limit on rules reads, as the web names it: not the Rules score, which counts the rules no task tests too. */
+const KEPT_TESTED = "Kept, tested rules only";
+type Percent = Partial<Record<"kept" | "broken" | "nothing" | "notTested", number>>;
+/** The Rules score of a report or of a skill's step (rulesScore, score): whole percents, the previous version null without one. */
+function scoreOf(x: unknown): { tested: boolean; previous: Percent | null; now: Percent } | undefined {
+  const s = obj(x), now = obj(obj(s?.new)?.percent) as Percent | undefined;
+  return s && typeof now?.kept === "number" ? { tested: s.of === "tested-rules", previous: (obj(obj(s.previous)?.percent) as Percent | undefined) ?? null, now } : undefined;
+}
+const scorePair = (s: NonNullable<ReturnType<typeof scoreOf>>, k: keyof Percent = "kept") => `${s.previous ? `${s.previous[k] ?? 0}% → ` : ""}${s.now[k] ?? 0}%`;
+/** "72% → 81% · agent broke the rule 28% → 5% · no task tests the rule 0% → 14%"; what never happened is left out. */
+const scoreText = (s: NonNullable<ReturnType<typeof scoreOf>>) => [scorePair(s),
+  `agent broke the rule ${scorePair(s, "broken")}`,
+  ...(s.now.nothing || s.previous?.nothing ? [`nothing to check ${scorePair(s, "nothing")}`] : []),
+  s.tested ? "of the tested rules, not every rule is known" : `no task tests the rule ${scorePair(s, "notTested")}`].join(" · ");
+
+/** What a gate stands on when no rate of the row shows it: "by cost per run"; "" for a pass, the rules and the success rate. */
 const otherMeasure = (verdict: unknown, by: unknown) =>
   (typeof by === "string" && by && (verdict === "fail" || verdict === "inconclusive") && !/rules followed|success rate/.test(by) ? `by ${hostile(by)}` : "");
 /** What stands instead of a gate: the agent did not use the skill, or no task tested it. */
@@ -274,7 +289,7 @@ const skillState = (kind: unknown) => (kind === "not-used" ? "Not used" : kind =
 
 /**
  * What a plugin's eval found about each skill, as the web's eval page: the gate of its own step (GATE; Unchanged when
- * it did not run alone for that) and the numbers alone and in the whole plugin: rules followed first and, when the gate was read from it, the
+ * it did not run alone for that) and the numbers alone and in the whole plugin: the Rules score first (an older API: the share of the tested rules kept) and, when the gate was read from it, the
  * success rate under it, or the success rate only when no rules were measured. What failed comes first, then what
  * changed. Empty for a report whose skills have no result (a skill's eval, an older API, or nothing to trust).
  */
@@ -288,6 +303,8 @@ function skillResultLines(report: unknown, evalId: string): string[] {
   const pair = (m: Metric | undefined) => (m && typeof m.new === "number" ? (typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new)) : "");
   const success = (s: Scores | undefined, delta: unknown) => { const d = obj(delta)?.value; return pair(s?.success) || (typeof d === "number" ? signedPts(d) : "-"); };
   const byRules = skills.some((s) => pair(scoresOf(s.ownScores)?.rules) || pair(scoresOf(s.wholeScores)?.rules));
+  // one measure for the whole table: the score only when every measured step has it
+  const byScore = byRules && skills.every((s) => [scoresOf(s.ownScores), scoresOf(s.wholeScores)].every((x) => !pair(x?.rules) || scoreOf(x?.score)));
   let under = false;
   const rows = skills.flatMap((s) => {
     const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used), result = obj(s.result), own = scoresOf(s.ownScores), all = scoresOf(s.wholeScores);
@@ -297,14 +314,14 @@ function skillResultLines(report: unknown, evalId: string): string[] {
     const said = [verdict ? state : "", alone ? otherMeasure(alone.verdict, alone.by) : ""].filter(Boolean).join(", ");
     const aloneSuccess = alone ? success(own, alone.successDelta) : "", wholeSuccess = none ? "no tasks" : success(all, whole?.successDelta);
     if (!byRules) return [[...base, aloneSuccess || "-", wholeSuccess, usedOn], ...(said ? [["", said, "", "", ""]] : [])];
-    const rules = (x: Scores | undefined) => pair(x?.rules) || "no rules measured";
+    const rules = (x: Scores | undefined) => { const score = byScore ? scoreOf(x?.score) : undefined; return score ? scorePair(score) : pair(x?.rules) || "no rules measured"; };
     const bySuccess = String(alone?.by ?? "").includes("success rate");
     const line = (x: string, y: Scores | undefined) => (x && x !== "-" && (bySuccess || !pair(y?.rules)) ? `success rate ${x}` : "");
     const second = ["", said, alone ? line(aloneSuccess, own) : "", none ? "" : line(wholeSuccess, all), ""];
     under ||= !!second[2] || !!second[3];
     return [[...base, alone ? rules(own) : "-", none ? "no tasks" : rules(all), usedOn], ...(second.some(Boolean) ? [second] : [])];
   });
-  return [byRules ? `Rules followed of each skill${under ? ", with the success rate under it where it matters" : ""}:` : "Success rate of each skill:",
+  return [byRules ? `${byScore ? "Rules score" : KEPT_TESTED + ","} of each skill${under ? ", with the success rate under it where it matters" : ""}:` : "Success rate of each skill:",
     ...table(["SKILL", "GATE", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
     ...notUsedWhy(skills),
     `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
@@ -328,7 +345,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     const states = (Array.isArray(e.summary?.skills?.results) ? e.summary.skills.results : []).filter((x) => skillState(x.kind));
     if (!skills.length && states.length) out.push(`Skills: ${states.map((x) => `${hostile(x.skill)} ${skillState(x.kind).toLowerCase()}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop in Rules followed to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop in kept, tested rules to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
@@ -554,8 +571,8 @@ const numberText = (n: ConclusionNumber) => [
 ].filter(Boolean).join(", ");
 
 /**
- * The measured numbers of the report's conclusion (the cloud's; nothing is computed here): rules followed and Task works,
- * the one that leads first, and cost or time when proven. The verdict above them is the only rating (owner, 26 Dec
+ * The measured numbers of the report's conclusion (the cloud's; nothing is computed here): the Rules score,
+ * the number the gate reads and Task works, the one that leads first, and cost or time when proven. The verdict above them is the only rating (owner, 26 Dec
  * 2026): the conclusion's own word and sentence stay in --json. Nothing for a report without one.
  */
 function conclusionText(r: Json): string[] {
@@ -571,14 +588,15 @@ function conclusionText(r: Json): string[] {
   // With a version list, unmatched checks contribute to the measured rate but not to definition coverage.
   const unmatched = rt?.version !== undefined && typeof x?.unknown === "number" && x.unknown > 0 ? x.unknown : 0;
   const kinds = x && !listless ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"], [unmatched ? 0 : x.unknown, "not known"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
-  const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`}${unmatched ? ` · ${count(unmatched, "measured rule")} without a matching definition` : ""} · ${count(x.tasks, "task")}`
-    : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
+  const rules = x ? `  ${KEPT_TESTED}: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`}${unmatched ? ` · ${count(unmatched, "measured rule")} without a matching definition` : ""} · ${count(x.tasks, "task")}`
+    : `  Rules score: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
+  const score = scoreOf(r.rulesScore), whole = score ? `  Rules score: ${scoreText(score)}` : null;
   const own = t?.basis === "own-tests", limitedTasks = !!obj(obj(obj(obj(r.verdict)?.thresholds)?.values)?.gate)?.taskWorks;
   const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every test passed" : "the task's own tests passed, rule checks left out") + (c.lead === "rules" && !limitedTasks ? ", for information, does not decide" : "") : "every test passed, rule checks included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
-  out.push(...(c.lead === "tasks" ? [tasks, rules] : [rules, tasks]).filter((y): y is string => !!y));
+  out.push(...(c.lead === "tasks" ? [tasks, whole, rules] : [whole, rules, tasks]).filter((y): y is string => !!y));
   // facts beside the two numbers: they decide nothing
   const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused);
-  if (plain && plain.runs) out.push(`  Without the skill: ${typeof alone === "number" ? `rules followed ${pct(alone)}` : "no rule checked"} · ${count(plain.runs, "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""} · for information, does not decide`);
+  if (plain && plain.runs) out.push(`  Without the skill: ${typeof alone === "number" ? `${pct(alone)} of the tested rules kept` : "no rule checked"} · ${count(plain.runs, "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""} · for information, does not decide`);
   const labels = reportLabels(r), nothing = labels.map((l) => obj(obj(rt?.overall)?.[l])?.nothing).map((y) => (typeof y === "number" ? y : 0));
   if (nothing.some((y) => y > 0)) out.push(`  Nothing to check: ${nothing.join(" → ")} rule checks where the agent did not get as far as the rule; they count as not kept`);
   for (const p of (Array.isArray(c.alsoProven) ? c.alsoProven : []).map(obj)) {
@@ -794,6 +812,8 @@ export function readingOf(e: Est | null | undefined, unit: "pp" | "%", success =
   return `${Math.abs(size) < READING_MIN_CHANGE ? "not proven" : `${size > 0 ? up : down}, not proven`}${why}`;
 }
 
+/** The width of a metric's name on a skill's page. */
+const NAME = 23;
 /** One metric of a skill's row: previous → new and the change; with the interval and its reading on the skill's page. */
 function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x: number | null) => string, full: boolean, success = false): string | null {
   if (!m) return null;
@@ -804,14 +824,15 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
   // the interval shows what is proven; said only: too few tasks, and an interval without 0 that is not enough
   const reading = readingOf(e, unit, success, m), note = reading.startsWith("needs ") ? reading : e && leavesOutZero(e) && !reading.startsWith("proven") ? `not proven${heldBack(m)}` : "";
-  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}${note ? `  ${note}` : ""}`;
+  return `${name.padEnd(NAME)} ${values}${ch ? `  ${ch}${ci}` : ""}${note ? `  ${note}` : ""}`;
 }
 
-type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, TaskCounts[]> };
+type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; /** the Rules score, from cloud 26 Dec 2026 */ score?: unknown; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, TaskCounts[]> };
 const scoresOf = (x: unknown) => obj(x) as unknown as Scores | undefined;
 const scoreLines = (s: Scores, full: boolean) => [
   metricText("success rate", s.success, "pp", (x) => pct(x), full, true),
-  metricText("rules followed", s.rules, "pp", (x) => pct(x), full),
+  scoreOf(s.score) ? `${full ? "rules score".padEnd(NAME) : "rules score"} ${full ? scoreText(scoreOf(s.score)!) : scorePair(scoreOf(s.score)!)}` : null,
+  full || !scoreOf(s.score) ? metricText(KEPT_TESTED.toLowerCase(), s.rules, "pp", (x) => pct(x), full) : null,
   metricText("time per run", s.timePerRun, "%", minutes, full),
   metricText("cost per run", s.costPerRun, "%", (x) => usd(x), full),
 ].filter((x): x is string => !!x);

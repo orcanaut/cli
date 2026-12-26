@@ -165,7 +165,7 @@
                   "kind",
                   "pattern"
                 ],
-                "description": "How the agent's steps show whether the rule was kept. Such a rule counts in Rules followed on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
+                "description": "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
                 "properties": {
                   "kind": {
                     "enum": [

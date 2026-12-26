@@ -238,7 +238,7 @@ Before sign-in or any network request, push checks the files left after ignore r
 This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
 each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
 or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
-MCP checks, Rules followed and the eval gate.
+MCP checks, the Rules score and the eval gate.
 
 **Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
 two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
@@ -643,7 +643,7 @@ Not tested: release-notes (no tasks)
 ```
 
 With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
-change, which does not run alone), the rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the
+change, which does not run alone), its [Rules score](/concepts/reports/#the-rules-score) alone and in the whole plugin (previous → new), and on how many of its tasks the
 agent used it. When a step's gate was read from the success rate, the runs that passed the rule checks and the task's own tests, it is under the
 rules; another measure is named, for example `by cost per run`. Without measured rules the table has the success rate only.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
@@ -652,7 +652,7 @@ See [Plugins](/concepts/evals/#plugins).
 
 ```text
 Verdict: FAIL (review-kit v6 → v7 on shop)
-Rules followed of each skill:
+Rules score of each skill:
   SKILL          GATE        ALONE      IN THE PLUGIN  USED ON
   checkout-fix   FAIL        88% → 46%  88% → 50%      8 of 8 tasks
   api-review     PASS        83% → 89%  83% → 79%      2 of 6 tasks
@@ -720,7 +720,7 @@ and `gateRules: false`:
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate changed by +4 points, likely between -6 and +15 points.
-Gate rules apply from 3 runs per task. If none are set, limit the drop in Rules followed to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
+Gate rules apply from 3 runs per task. If none are set, limit the drop in kept, tested rules to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`
@@ -739,10 +739,10 @@ none).
 
 A comparison warning calls for checking the evidence before relying on a result. It leaves the gate and exit code unchanged.
 Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing warning, including on earlier reports, does not establish reliability.
-**Rules followed** and **Task works** remain separate.
+The **Rules score** and **Task works** remain separate.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
-[verdict](/concepts/verdicts/) with its reasons, [rules followed and Task works](/concepts/reports/#the-numbers), what was
+[verdict](/concepts/verdicts/) with its reasons, [the Rules score, the number the gate reads and Task works](/concepts/reports/#the-rules-score), what was
 compared, success rate and tokens per verified task for each version, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
@@ -750,11 +750,12 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 ```text
 Verdict: PASS
-  - Rules followed may drop by at most 20 points. 61% → 93%. A larger drop is ruled out.
+  - Kept, tested rules only: may drop by at most 20 points. 61% → 93%. A larger drop is ruled out.
 Measured (previous → new):
-  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
+  Rules score: 41% → 62% · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
+  Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
   Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks
-  Without the skill: rules followed 42% · 72 runs, 72 reused from earlier evals · for information, does not decide
+  Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
 
 Before the verdict it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
@@ -778,8 +779,8 @@ UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Cla
 
 ```text
 Verdict: FAIL
-  - Rules followed may drop by at most 20 points. 70% → 48%. The drop exceeded the limit.
-Rules followed of each skill:
+  - Kept, tested rules only: may drop by at most 20 points. 70% → 48%. The drop exceeded the limit.
+Rules score of each skill:
   SKILL  GATE       ALONE      IN THE PLUGIN  USED ON
   beta   FAIL       75% → 25%  60% → 20%      3 of 4 tasks
   alpha  Unchanged  -          80% → 80%      4 of 4 tasks
