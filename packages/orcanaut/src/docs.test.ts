@@ -18,12 +18,15 @@ const tree = program({ env: {}, cwd: ROOT, version: "0.0.0", io: { out: () => {}
 
 interface Leaf { path: string; usage: string; options: string[] }
 
+/** The commands a user sees: a hidden one only says its new name. */
+const shown = (c: Command) => c.createHelp().visibleCommands(c).filter((s) => s.name() !== "help");
+
 function leaves(c: Command, prefix: string[] = []): Leaf[] {
-  return c.commands.flatMap((sub) => {
+  return shown(c).flatMap((sub) => {
     const path = [...prefix, sub.name()];
     if (sub.commands.length) return leaves(sub, path);
     const args = sub.registeredArguments.map((a) => (a.required ? `<${a.name()}>` : `[${a.name()}]`));
-    const options = sub.options.map((o) => o.long!).filter((l) => l !== "--org" && l !== "--json");
+    const options = sub.options.filter((o) => !o.hidden).map((o) => o.long!).filter((l) => l !== "--org" && l !== "--json");
     return [{ path: path.join(" "), usage: ["orcanaut", ...path, ...args].join(" "), options }];
   });
 }
@@ -53,11 +56,11 @@ test("every `orcanaut <command>` in the docs exists", () => {
     for (const name of readdirSync(join(ROOT, dir))) {
       const p = `${dir}/${name}`;
       if (statSync(join(ROOT, p)).isDirectory()) walk(p);
-      else if (/\.mdx?$/.test(name)) files.push(p);
+      else if (/\.mdx?$/.test(name) && name !== "changelog.md") files.push(p); // the changelog names the commands of its time
     }
   };
   walk("site/src/content/docs");
-  const top = new Map(tree.commands.map((c) => [c.name(), c]));
+  const top = new Map(shown(tree).map((c) => [c.name(), c]));
   for (const f of files) {
     for (const m of read(f).matchAll(/\borcanaut ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/g)) {
       const c = top.get(m[1]!);

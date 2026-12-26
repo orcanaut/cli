@@ -1,8 +1,8 @@
-// orcanaut pack instructions: the document the developer's own coding agent follows to write a task pack on this
+// orcanaut tasks instructions: the document the developer's own coding agent follows to write a task pack on this
 // machine, for a skill or plugin already uploaded to Orcanaut (`orcanaut push <folder> --kind`). The CLI fetches the
 // generation instructions (GET /v1/generation-instructions, every plan, no credits; they are not part of this
 // open-source CLI), downloads the uploaded version's files, initializes pack.yaml in the pack folder and prints the
-// document with its placeholders filled. The agent then writes the tasks, runs `pack validate --json` and `pack push`.
+// document with its placeholders filled. The agent then writes the tasks, runs `tasks validate --json` and `tasks push`.
 // The CLI starts no agent itself. `--bootstrap` prints a short file that teaches Claude Code or Codex to start here.
 import { spawnSync } from "node:child_process";
 import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -93,7 +93,7 @@ function existingPack(dir: string) {
   try {
     manifest = parse(new TextDecoder("utf-8", { fatal: true }).decode(original.bytes)) as Record<string, unknown>;
   } catch {
-    throw new ExitError(EXIT.config, `${file} is not valid YAML. Fix it before running pack instructions again.`);
+    throw new ExitError(EXIT.config, `${file} is not valid YAML. Fix it before running orcanaut tasks instructions again.`);
   }
   const problems = schemaProblems(PACK_SCHEMA.$defs.manifest, manifest);
   if (manifest?.rules === null) problems.push("rules: must be a list");
@@ -184,10 +184,10 @@ async function downloadVersion(ctx: Ctx, base: string, dir: string): Promise<{ f
   return { files: n, omitted };
 }
 
-/** `orcanaut pack instructions <name> --kind <kind>`: prints the document the developer's agent follows. */
+/** `orcanaut tasks instructions <name> --kind <kind>`: prints the document the developer's agent follows. */
 export async function packInstructions(ctx: Ctx, name: string | undefined, o: InstructionsOptions): Promise<void> {
   if (o.bootstrap !== undefined) return printBootstrap(ctx, o.bootstrap);
-  if (!name) throw new ExitError(EXIT.config, "Name the skill or plugin: orcanaut pack instructions <name> --kind <skill|plugin> (or --bootstrap <claude-code|codex>)");
+  if (!name) throw new ExitError(EXIT.config, "Name the skill or plugin: orcanaut tasks instructions <name> --kind <skill|plugin> (or --bootstrap <claude-code|codex>)");
   const kind = checkKind(o.kind);
   const say = (l: string) => ctx.info(l);
   // the developer's checkout: where the agent works and the pack folder lives
@@ -288,20 +288,20 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   }
 }
 
-// ---- --bootstrap: a short file that teaches the developer's agent to start with `orcanaut pack instructions`
+// ---- --bootstrap: a short file that teaches the developer's agent to start with `orcanaut tasks instructions`
 
 const BOOTSTRAP_BODY = `When the developer asks you to write, update or extend Orcanaut eval tasks for a skill or plugin:
 
 1. Find out its name and whether it was uploaded as a skill or a plugin. If it is not uploaded yet, ask the developer to
    run \`orcanaut push <folder> --kind <skill|plugin>\` first.
 2. In the developer's checkout of the project's repository, run
-   \`orcanaut pack instructions <name> --kind <skill|plugin>\`
+   \`orcanaut tasks instructions <name> --kind <skill|plugin>\`
    and follow the document it prints, step by step. It names the skill's files, the repository's test command, the folder
    of the tasks (with pack.yaml at its top) and what is already there. Keep explicit rule lists. Copy each checked rule's id and text into task.yaml,
    preserving its skill. When using extracted rules, omit rules from pack.yaml.
-3. Check your work with \`orcanaut pack validate <folder> --json\` and fix what it reports.
+3. Check your work with \`orcanaut tasks validate <folder> --json\` and fix what it reports.
    When it says that the project's commands are not accepted on this computer, show them to the developer and let them accept.
-4. Let the developer review cost and upload the tasks with \`orcanaut pack push <folder>\`.
+4. Let the developer review cost and upload the tasks with \`orcanaut tasks push <folder>\`.
    Only the developer can approve extra sandbox time with --confirm-validation.
 
 Never change, commit or stash anything in the developer's checkout: build each task in a temporary git worktree.`;

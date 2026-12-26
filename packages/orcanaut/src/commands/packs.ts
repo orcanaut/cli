@@ -1,7 +1,7 @@
-// pack list, show, generate, spec, validate, push: the task packs Orcanaut Cloud stores per project × skill. An eval runs
-// the skill's current pack; on paid plans the first eval makes one when there is none and `pack generate` makes a new one.
-// A pack can also be written on your own machine (the public format, `pack spec`), checked here (`pack validate`, in a
-// temporary worktree of your checkout) and pushed (`pack push`); Orcanaut verifies it in its sandbox before evals use it.
+// tasks list, show, generate, spec, validate, push: the task packs Orcanaut Cloud stores per project × skill. An eval runs
+// the skill's current pack; on paid plans the first eval makes one when there is none and `tasks generate` makes a new one.
+// A pack can also be written on your own machine (the public format, `tasks spec`), checked here (`tasks validate`, in a
+// temporary worktree of your checkout) and pushed (`tasks push`); Orcanaut verifies it in its sandbox before evals use it.
 import { describeValidation, type Validation } from "../validation.js";
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
@@ -9,7 +9,7 @@ import type { ProjectCommands } from "../config.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { table, usd } from "../format.js";
+import { table, taskWords, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -39,10 +39,10 @@ function showValidation(ctx: Ctx, p: Pack) {
 const outcomes = (p: Pack) => (p.verification?.tasks ?? []).map((t) => `  ${t.status === "passed" ? "PASS" : t.status === "failed" ? "FAIL" : "----"}  ${t.id}${t.reason ? `  ${t.reason}` : ""}`);
 
 /** A skill without tasks: the way that works on every plan first. */
-const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut pack instructions ${skill} --kind <skill|plugin>. On Team and Enterprise the first eval makes tasks too, or: orcanaut pack generate --skill ${skill}`;
+const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut tasks instructions ${skill} --kind <skill|plugin>. On Team and Enterprise the first eval makes tasks too, or: orcanaut tasks generate --skill ${skill}`;
 
 export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
-  if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (pack list shows it)");
+  if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
   const org = await ctx.org();
   const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/cancel`, { body: {} });
   if (o.json) return ctx.json(p);
@@ -50,18 +50,18 @@ export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
 }
 
 export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budget?: string }) {
-  if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (pack list shows it)");
+  if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
   const budget = o.budget === undefined ? undefined : Number(o.budget);
   if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
   const org = await ctx.org();
   const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/resume`, { body: { budget } });
   if (o.json) return ctx.json(p);
-  ctx.out(`Task set ${id} is ${p.status}. Follow it: orcanaut pack show --skill ${p.skill}`);
+  ctx.out(`Task set ${id} is ${p.status}. Follow it: orcanaut tasks show --skill ${p.skill}`);
 }
 
 function pausedPack(p: Pack): string {
   return p.evalId ? `Task set ${p.number} paused. Check its owner: orcanaut status --eval ${p.evalId}`
-    : `Task set ${p.number} paused. Continue: orcanaut pack resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut pack cancel ${p.id}. Money already spent stays spent.`;
+    : `Task set ${p.number} paused. Continue: orcanaut tasks resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut tasks cancel ${p.id}. Money already spent stays spent.`;
 }
 
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
@@ -124,7 +124,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     if (gen && gen.status !== "current") {
       // a reminder only: nothing is written again or spent until the developer runs the command
       const kind = (await ctx.api().request<Skill>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}`).catch(() => null))?.kind ?? "skill";
-      ctx.out(`Write it again with the current instructions: give your coding agent the output of orcanaut pack instructions ${o.skill} --kind ${kind}, then orcanaut pack push (no credits).`);
+      ctx.out(`Write it again with the current instructions: give your coding agent the output of orcanaut tasks instructions ${o.skill} --kind ${kind}, then orcanaut tasks push (no credits).`);
     }
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
@@ -146,11 +146,11 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     showValidation(ctx, failed);
     const lines = outcomes(failed);
     if (lines.length) ctx.out(lines.join("\n"));
-    else if (failed.error) ctx.out(failed.error);
+    else if (failed.error) ctx.out(taskWords(failed.error));
   }
 }
 
-// ---- pack spec, validate, push: a pack written on your own machine
+// ---- tasks spec, validate, push: a pack written on your own machine
 
 export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   if (o.json) return ctx.json(PACK_SCHEMA);
@@ -159,7 +159,7 @@ export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
 
 interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
 
-const formatProblems = (errors: string[]) => `The tasks do not match the format (orcanaut pack spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
+const formatProblems = (errors: string[]) => `The tasks do not match the format (orcanaut tasks spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
 
 /** A text the repository has at a commit (outside .orcanaut/): it names something that exists, so it gives no rule away. */
 const repoHas = (repo: string, commit: string, text: string) =>
@@ -405,7 +405,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     return EXIT.config;
   }
   const commands = await validationCommands(ctx, manifest, o, say);
-  const logDir = mkdtempSync(join(tmpdir(), "orcanaut-pack-logs-"));
+  const logDir = mkdtempSync(join(tmpdir(), "orcanaut-tasks-logs-"));
   const results = await runSelectedTasks(chosen, { repo, ...commands, timeoutSec, logDir, say });
   applyLeaks(results, rules.leaks, say);
   for (const task of results) if (task.validation) say(describeValidation({ ...task.validation, id: task.id }));
@@ -413,7 +413,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const ruleBroken = ruleTimings(results);
   if (ruleBroken.tasks) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
   if (o.json) ctx.json({ ok: bad.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
-  else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut pack push ${dir}`);
+  else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut tasks push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
 
@@ -427,7 +427,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const timeoutMs = minutes(o.timeout, 60) * 60_000; // before the upload: a bad value starts nothing
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
-  if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut pack validate ${dir}`);
+  if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut tasks validate ${dir}`);
   formatWarnings(ctx, selectTasks(pack).chosen!);
   const extended = pack.parts.flatMap(p => Object.values(p.check.validation ?? {}).filter(t => t.status !== "basic"));
   if (extended.some(t => t.review.status === "contradiction")) {
@@ -462,7 +462,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     }
     for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${skill} is unchanged: task set ${p.number} stays.`);
     if (plugin && !pushed.length) ctx.out(`No part of ${skill} changed: nothing to verify.`);
-    if (pushed.length) ctx.out(`Follow it: orcanaut pack show --skill ${skill}`);
+    if (pushed.length) ctx.out(`Follow it: orcanaut tasks show --skill ${skill}`);
     return;
   }
   const deadline = ctx.now() + timeoutMs;
@@ -539,7 +539,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
     }
     for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: task set ${p.number} stays.`);
     if (plugin && made[0]?.webUrl) ctx.out(made[0].webUrl);
-    ctx.out(`Follow it: orcanaut pack show --skill ${o.skill}`);
+    ctx.out(`Follow it: orcanaut tasks show --skill ${o.skill}`);
     return;
   }
   const deadline = ctx.now() + timeoutMs;
@@ -568,7 +568,7 @@ function waitPack(ctx: Ctx, org: string, p: Pack, timeoutMs: number, skill: stri
     path: `/v1/orgs/${seg(org)}/packs/${seg(p.id)}`,
     terminal: PACK_TERMINAL,
     timeoutMs,
-    onTimeout: `the tasks are still being made in the cloud: orcanaut pack show --skill ${skill}`,
+    onTimeout: `the tasks are still being made in the cloud: orcanaut tasks show --skill ${skill}`,
     statusLine: (s) => `status: ${s.status}`,
   });
 }

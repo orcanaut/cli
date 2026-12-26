@@ -1,7 +1,7 @@
 // The command line: commands, options and exit codes. `main` takes its dependencies (environment,
 // output, fetch, clock) so tests run it in-process against a fake API; `program` builds the command
 // tree (the docs test walks it).
-import { Command, CommanderError } from "commander";
+import { Command, CommanderError, Option } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packCancel, packResume, packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
@@ -11,7 +11,7 @@ import { projectCheck, projectLink, projectList, projectUse, settingsGet, settin
 import { push, skillAssign, skillDiff, skillList, skillShow } from "./commands/skills.js";
 import { skillSettingsGet, skillSettingsSet, skillSettingsUnset } from "./commands/skill-settings.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
-import { EXIT, exitCodeOf } from "./errors.js";
+import { EXIT, ExitError, exitCodeOf } from "./errors.js";
 import { terminalSafe } from "./format.js";
 
 type Action = (ctx: Ctx, ...args: never[]) => Promise<number | void>;
@@ -112,13 +112,13 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(skillSettings.command("unset <skill> <key>").description("remove one key, so the project's value applies, and save a new version"), skillSettingsUnset, { json: true });
   run(skill.command("diff <skill> <vA> <vB>").description("unified diff of a skill from version vA to version vB"), skillDiff, { json: true });
 
-  const pack = program.command("pack").description("eval tasks: the tasks an eval runs, stored per project and skill in the cloud (a pack is one numbered set of them)");
+  const pack = program.command("tasks").description("eval tasks: the tasks an eval runs, stored per project and skill in the cloud in numbered sets");
   run(pack.command("list").description("the skill's task sets, newest first; evals run the current one")
     .requiredOption("--skill <skill>", "skill"), packList, { json: true });
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write them with your own agent, without credits: pack instructions")
+  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write them with your own agent, without credits: tasks instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make new tasks even though there are some (the current ones stay until the new ones are ready)")
     .option("--budget <usd>", "the most the tasks may cost, lower than that (a plugin: each skill's tasks)")
@@ -160,8 +160,15 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the tasks are verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
+  // the name until 0.28: no alias, only an error with the new name, whatever follows it (--help too)
+  program.command("pack [args...]", { hidden: true }).helpOption(false).allowUnknownOption()
+    .action((args: string[]) => {
+      const sub = args[0] !== undefined && pack.commands.some((c) => c.name() === args[0]) ? args[0] : "<command>";
+      throw new ExitError(EXIT.config, `orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${sub}`);
+    });
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
-    .option("--pack <id>", "eval re-verify <eval-id>: preview newer verified tasks (the ID of their set) on archived runs without starting agents")
+    .option("--tasks <id>", "eval re-verify <eval-id>: preview newer verified tasks (the ID of their set) on archived runs without starting agents")
+    .addOption(new Option("--pack [id]").hideHelp()) // the name until 0.28: evalCommand names the new one
     .option("--confirm <quote>", "eval re-verify: approve the preview quote and bill sandbox time (requires --max-cost)")
     .option("--max-cost <usd>", "eval re-verify: maximum approved cost from the preview")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")

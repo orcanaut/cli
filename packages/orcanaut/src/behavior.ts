@@ -1,5 +1,5 @@
 // What the failing assertion of a hidden test proves: that the code ran and its value was compared, or only that its text
-// was read. A copy of Orcanaut Cloud's engine/packages/core/src/behavior.ts, so that `pack validate` says the same.
+// was read. A copy of Orcanaut Cloud's engine/packages/core/src/behavior.ts, so that `tasks validate` says the same.
 import { tsPlugin } from "@sveltejs/acorn-typescript";
 import { Parser, type AnyNode, type CallExpression } from "acorn";
 import type { Validation } from "./validation.js";

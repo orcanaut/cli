@@ -10,7 +10,7 @@ endpoints.
 ## Principles
 
 - **No eval engine.** No Docker, Python or model keys; no agent runs on your machine. The
-  dependencies are `commander` and `yaml` (task packs). Push lints the upload in memory. `pack validate` runs
+  dependencies are `commander` and `yaml` (task packs). Push lints the upload in memory. `tasks validate` runs
   a pack's tests in a temporary git worktree of your checkout before you push the pack.
 - **Nothing in the repository.** The CLI reads the current folder's `git remote origin` to find the
   project, and writes only to its config folder (`~/.config/orcanaut`).
@@ -34,10 +34,10 @@ endpoints.
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
 | `skill-lint.ts` | Static skill validation against the files selected for upload |
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
-| `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `pack spec` |
-| `pack-check.ts` | `pack validate`: every task in a temporary worktree, without and with its reference solution |
-| `pack-instructions.ts` | `pack instructions`: the document the user's own agent follows to write a pack |
-| `test-report.ts` | The per-test report (JUnit or TRX) `pack validate` reads |
+| `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `tasks spec` |
+| `pack-check.ts` | `tasks validate`: every task in a temporary worktree, without and with its reference solution |
+| `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write a pack |
+| `test-report.ts` | The per-test report (JUnit or TRX) `tasks validate` reads |
 | `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings validate`: the settings' JSON Schema and a small validator |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
@@ -70,7 +70,7 @@ a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, m
 
 ## Waiting for an eval or a pack
 
-`eval --wait` and `pack generate --wait` read `GET …/evals/:id/events` or `…/packs/:id/events`
+`eval --wait` and `tasks generate --wait` read `GET …/evals/:id/events` or `…/packs/:id/events`
 (server-sent events: `status`, `progress`, `done`). A dropped stream is opened again with
 `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or pack
 once more. An eval exits with the verdict's `exitCode` (0, 1, 2), or 4 when it ended in error or
@@ -96,10 +96,10 @@ every 3 seconds instead.
 | `push --preview` | `POST …/skills/:skill/previews` |
 | `skill list`, `assign` | `GET /v1/orgs/:org/skills`, `PUT …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
-| `pack list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
-| `pack instructions` | `GET /v1/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
-| `pack validate` | Local, except `POST …/skills/:skill/rules-check` |
-| `pack push` | `POST …/skills/:skill/packs/push` (`pack spec` is local) |
+| `tasks list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
+| `tasks instructions` | `GET /v1/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
+| `tasks validate` | Local, except `POST …/skills/:skill/rules-check` |
+| `tasks push` | `POST …/skills/:skill/packs/push` (`tasks spec` is local) |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v1/orgs/:org/evals/:evalId[/events]` |
 | `eval resume` | `POST …/evals/:evalId/resume` |
 | `status` | `GET /v1/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
