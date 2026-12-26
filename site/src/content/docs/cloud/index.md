@@ -12,8 +12,8 @@ projects, start and follow evals, read reports and administer your organization.
 |---|---|
 | Organization switcher | Switch organizations, or create one with **New organization…** |
 | Home | The **Get started** steps until they are done, then the newest evals, and results and spend of the last 7, 30 or 90 days |
-| [Evals](/cloud/evals/) | Every eval, live progress, results and reports |
-| Instructions | [Skills](/cloud/skills/) and Plugins: versions, eval tasks; start evals |
+| [Evals](/cloud/evals/) | Start evals; every eval, live progress, results and reports |
+| Instructions | [Skills](/cloud/skills/) and Plugins: versions, rules, eval tasks |
 | Organization settings | [General](/cloud/settings/), [Members](/cloud/members/), [Connections](/cloud/connections/), [Skill Registry](/cloud/skills/#skill-registry), [API tokens](/cloud/api-tokens/), [Billing](/cloud/billing/) |
 | Docs | These docs |
 
