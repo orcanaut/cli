@@ -76,6 +76,19 @@ and in all; the others keep theirs. A changed skill needs tasks of its own befor
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
 the SHA-256, who pushed it and when, and its parent. **Compare with previous** opens the diff.
 
+**Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
+The page follows it while it runs. When it could not run, the page says why, the rules are an estimate, and
+**Analyze again** starts it again. [What is sent to a model](/security/#analysis-after-a-push) and
+[what it costs](/plans/#what-a-push-costs). The analysis is being rolled out by organization.
+
+On the newest version you can correct the rules it found; the next analysis keeps your change:
+
+- **Edit** changes a rule's wording, until its sentence in the skill changes.
+- **Edit → Not a rule** takes it off the list. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
+- **Add rule** adds one that was missed. It has no task yet, so no eval checks it until you add one.
+
+Rules from a `pack.yaml` are changed there.
+
 ## A task
 
 Click a task to see it in full: the instruction the agent gets, the difficulty and its rate

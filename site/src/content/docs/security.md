@@ -112,7 +112,8 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ### What it does not do
 
-- **A version with no eval is not checked.** There is no such check at push and none when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
+- **A version with no eval is not checked.** An [analyzed](#analysis-after-a-push) push has its files checked
+  with the same rules; the version's page lists serious findings and warnings for information only. Nothing is checked when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
 - The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
   Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.

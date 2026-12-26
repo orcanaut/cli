@@ -102,7 +102,15 @@ export interface PluginInfo {
   /** its skills no task tests */
   noTasks: string[];
 }
-export interface PushResult { /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+export interface PushResult { /** the analysis of the version's rules after the push; null or absent: none was needed, or an older API */ analysis?: { status: AnalysisStatus; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+
+export type AnalysisStatus = "queued" | "running" | "done" | "failed" | "skipped";
+/** `GET …/versions/{version}/analysis`: how the version's rules were found, and the list it has now. */
+export interface AnalysisAnswer {
+  analysis: { status: AnalysisStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
+  url: string;
+  rules: { source: "analysis" | "estimate" | "pack" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
+}
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
 export interface PreviewResult {

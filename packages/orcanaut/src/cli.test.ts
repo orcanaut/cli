@@ -501,6 +501,40 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
   }
 }));
 
+test("push: the analysis of the rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
+  const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
+  const answer = (status: string, more = {}, rules = {}) => ({ url, analysis: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });
+  let answers: unknown[] = [];
+  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
+    .on("GET /v1/orgs/acme/skills/db-migrations/versions/3/analysis", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
+    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  let now = 0;
+  const go = (...args: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
+  const plain = await go();
+  assert.match(plain.out, /Analysis: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
+  assert.doesNotMatch(plain.out, /Top up tasks/);
+  const over = answer("done", { costUsd: 0.0079 }, { source: "analysis", total: 17, new: 1, changed: 1, withoutTask: 2 });
+  answers = [answer("queued"), answer("running"), over];
+  const waited = await go("--wait");
+  assert.equal(waited.code, 0, waited.err);
+  assert.match(waited.out, /Analysis: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
+  assert.match(waited.out, /Add tasks for them: orcanaut pack instructions db-migrations --kind skill --version 3/);
+  answers = [over];
+  const json = await go("--wait", "--json");
+  assert.deepEqual(JSON.parse(json.out).analysis, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.analysis.steps, rules: over.rules });
+  answers = [answer("skipped", { reason: "credits", error: "Not enough credits left for the analysis." })];
+  const none = await go("--wait");
+  assert.equal(none.code, 0);
+  assert.match(none.err, /warning: the rules are an estimate: Not enough credits left for the analysis\./);
+  answers = [answer("running")];
+  const long = await go("--wait");
+  assert.equal(long.code, 0);
+  assert.match(long.out, /Analysis: still running/);
+  assert.ok(now <= 11.5 * 60_000);
+  assert.equal((await go("--wait", "--preview")).code, 3);
+}));
+
 test("push: likely secrets are named with file and line, on a new and on an unchanged version", () => withApi(async (api) => {
   const secrets = [{ path: "scripts/run.sh", line: 2, kind: "github_token" }, { path: "data.db", line: null, kind: "stripe_key" }];
   api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
