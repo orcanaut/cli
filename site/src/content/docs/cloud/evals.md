@@ -24,8 +24,8 @@ One page, top to bottom:
   to change; the full error is folded under it. When the cause was ours, it says so. A paused eval (its LLM budget ran
   out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
 - **Result**: the [gate](/concepts/gate/) with **Pass**, **Fail** or **Inconclusive** and the numbers that decided with
-  their limit, or **No gate** when the project has no gate rules, with a link to set them. Under it rules followed and
-  task works, the previous version first, with the change in points and its interval (see
+  their limit, or **No gate** when the project has no gate rules, with a link to set them. Under it rules followed, and
+  task works for information, the previous version first, with the change in points and its interval (see
   [The numbers](/concepts/reports/#the-numbers)). Color only marks a proven change. The last row is what the
   [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
   result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,

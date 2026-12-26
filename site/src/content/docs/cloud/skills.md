@@ -77,7 +77,7 @@ the SHA-256, who pushed it and when, and its parent. **Compare with previous** o
 
 ## A task
 
-Click a task in the pack to see it in full: the instruction the agent gets, the difficulty and solve
-rate, the Gherkin **Scenarios** of what the hidden tests check, the **Test files** themselves, the
+Click a task in the pack to see it in full: the instruction the agent gets, the difficulty and its rate
+without the skill, the Gherkin **Scenarios** of what is checked, the **Test files** themselves, the
 test command, and the files the reference solution changes. The agent never sees the tests; members
 of the organization do.

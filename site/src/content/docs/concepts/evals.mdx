@@ -4,7 +4,7 @@ description: A version of a skill against a baseline, on every task of the pack,
 ---
 
 An **eval** runs your agent with two versions of a skill on every task of the skill's
-[task pack](/concepts/task-packs/), checks every run with the hidden tests and decides a
+[task pack](/concepts/task-packs/), checks in every run whether the agent followed the skill's rules and decides a
 [verdict](/concepts/verdicts/).
 
 - **The version under test**: the latest one by default.
@@ -43,7 +43,7 @@ one line per change:
 | **1. Task pack** | The current pack is reused (`skipped`), or the first pack is made |
 | **2. Prepare** | Clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
-| **4. Verify** | The hidden tests run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built), then the whole test suite |
+| **4. Verify** | The rule checks and the task's own tests run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built), then the whole test suite |
 | **5. Verdict** | The gate decides and the report is written |
 
 ```text
@@ -147,7 +147,7 @@ in `orcanaut report`, shows each rule:
 | Previous, new | The share of each version's runs of those tasks that followed it |
 | No skill | The same for the runs without the skill, when there are any |
 | Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
-| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only a proven change is coloured |
+| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
 
 A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 

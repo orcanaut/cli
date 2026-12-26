@@ -82,7 +82,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
   run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20%)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.success.maxDrop 20")
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.rulesFollowed.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
@@ -156,7 +156,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
     .option("--confirm-validation", "approve additional sandbox time for alternative checks ($1 reserved per changed part, or pack budget up to $30 with --calibrate)")
-    .option("--calibrate", "also measure each task's solve rate without the skill (costs tokens; default off)")
+    .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the pack is verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and its unfinished pack, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")

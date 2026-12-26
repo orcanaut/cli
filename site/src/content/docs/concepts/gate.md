@@ -1,6 +1,6 @@
 ---
 title: The gate
-description: Set limits on test results, time and cost, require specific rules, and read the CI exit codes.
+description: Set limits on rules followed, time and cost, require specific rules, and read the CI exit codes.
 ---
 
 The gate decides whether CI should accept a change. `orcanaut eval --wait` prints the
@@ -16,11 +16,11 @@ without the skill, so a first version can still be checked for a drop.
 
 | Measure | Setting | What it checks |
 |---|---|---|
-| Success rate | `gate.success.maxDrop` | Runs passing every hidden test, including rule tests |
-| Rules followed | `gate.rulesFollowed.maxDrop` | Checks of current rules that passed their tests |
-| Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, excluding rule tests |
+| Rules followed | `gate.rulesFollowed.maxDrop` | Passed checks of the skill's current rules. Start with this one |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
 | Cost per run | `gate.costPerRun.maxIncrease` | How much more a run's model calls may cost at Orcanaut's LLM proxy |
+| Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, without the rule checks. For information unless you set it |
+| Success rate | `gate.success.maxDrop` | Runs passing both the rule checks and the task's own tests |
 
 Use **points** (0 to 100) for these drops. A change from 90% → 80% is a drop of 10 points.
 Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
@@ -41,10 +41,10 @@ To require a minimum success rate regardless of the comparison, set `gate.floor.
 
 ### How many tasks a limit needs
 
-A small limit needs many tasks. These numbers are for the best case, when every run of both versions passes; when some
-runs fail you need more:
+A small limit needs many tasks. These numbers are for the best case, when both versions pass every check; when some
+fail you need more:
 
-| `gate.success.maxDrop` | Tasks needed |
+| `gate.rulesFollowed.maxDrop` | Tasks needed |
 |---|---|
 | `5` | about 75 |
 | `10` | 38 |
@@ -58,8 +58,8 @@ warning: the eval starts and the gate decides as before. Add tasks (`packs.targe
 
 ## Rules followed
 
-A task can pass its own tests and break a rule. That run counts toward **Task works**,
-counts against the **success rate**, and lowers **Rules followed** if the broken rule is current.
+A skill is judged by its rules. A run that finishes the task and breaks a rule lowers **Rules followed**;
+**Task works** counts it as working and does not decide unless you limit it.
 The AI review never decides. With `review.conformance: true` it also reads the rules nothing else can check, for information.
 Plugin evals have no AI review.
 
@@ -121,14 +121,13 @@ Expand **Advanced limits** for time, success rate, reliability and tokens. Clear
 to inherit the value shown below it.
 
 You can also edit the settings as JSON or use
-[`orcanaut project settings`](/reference/cli/). For example, to protect task results and
+[`orcanaut project settings`](/reference/cli/). For example, to hold the rules and
 limit slowdowns:
 
 ```json
 {
   "gate": {
-    "rulesFollowed": { "maxDrop": 10 },
-    "taskWorks": { "maxDrop": 5 },
+    "rulesFollowed": { "maxDrop": 20 },
     "timePerRun": { "maxIncrease": 20 }
   }
 }

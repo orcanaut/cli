@@ -26,7 +26,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   gate's limit, **not enough tasks**, or **not proven**. See [when a change is proven](#when-a-change-is-proven).
 - **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
-  and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
+  and the checks. Each run's own split is in its line when you open a task under **Runs by
   task**.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
@@ -53,8 +53,8 @@ change paired by task.
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
   the ones that did not change.
-- **Task works**: the share of runs where the task's own hidden tests passed, rule tests left out. When no
-  rule was tested it is the same as the success rate. It is information: a skill is judged by its rules. Set
+- **Task works**: the share of runs where the task's own tests passed, without the rule checks. When no
+  rule was checked it is the same as the success rate. It is information: a skill is judged by its rules. Set
   `gate.taskWorks` when a drop must fail your gate.
 - **Without the skill**: how often the same agent follows the rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.

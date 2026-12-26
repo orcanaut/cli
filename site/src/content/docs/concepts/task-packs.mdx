@@ -1,6 +1,6 @@
 ---
 title: Task packs
-description: The tasks an eval runs, written once for your repository and reused, each with hidden tests.
+description: The tasks an eval runs, written once for your repository and reused, each with checks of the skill's rules.
 ---
 
 A **task pack** is the set of tasks an eval runs. There is one per **project and skill**, written for the project's
@@ -20,10 +20,12 @@ repository and aimed at what the skill is about. Every eval of that skill reuses
 Each task has:
 
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
-- **Hidden tests**: test files the agent never sees. They fail on the repository before the task is
-  done and pass with the reference solution; a task that does not behave like that is not kept.
-- **Gherkin scenarios**: one `Scenario` per test case, describing in plain words what the hidden
-  tests check (`Given … When … Then …`). Members can read them, and the tests, on the task's page.
+- **Rule checks**: how the skill's rules show in the result, written as tests the agent never sees. They decide
+  [Rules followed](/concepts/reports/#the-numbers). A task is kept only when they accept a solution that keeps the rule
+  and refuse one that breaks it.
+- **Its own tests**: whether the work is done. They give [Task works](/concepts/reports/#the-numbers), which is information.
+- **Gherkin scenarios**: one `Scenario` per test case, describing in plain words what the checks and
+  tests look at (`Given … When … Then …`). Members can read them, and the test files, on the task's page.
 - **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
 
 The pack records the commit it was made on and a hash of its tasks.
@@ -81,7 +83,7 @@ A pack written on your own machine is checked there with `orcanaut pack validate
 runs it.
 
 ```sh
-orcanaut pack show --skill db-migrations   # tasks, commit, solve rates
+orcanaut pack show --skill db-migrations   # tasks, commit, rates without the skill
 orcanaut pack list --skill db-migrations   # every pack, the current one marked
 orcanaut pack pull db-migrations           # the current pack into your checkout, to add tasks
 ```

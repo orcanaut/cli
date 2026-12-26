@@ -75,7 +75,7 @@ rules:                          # the skill's rules this task checks: at least o
 - **`solution.patch`** is a `git diff` that applies at `baseCommit`. It changes production code only, never a hidden
   test file.
 - **`rules`** lists the skill's rules the task checks, and each rule's tests are named after it
-  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. The other hidden tests check the work itself.
+  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. The other hidden tests check the work itself; they give **Task works**, which is information.
 - **`rule-broken/<rule>.patch`**, one per rule, is the reference solution with that one rule broken and the work still
   done: the answer an agent that does not know the rule would most likely give.
 

@@ -52,7 +52,7 @@ orcanaut pack instructions db-migrations --kind skill        # what your own age
 orcanaut pack push .orcanaut/packs/skill/db-migrations       # send them; new evals use them once verified
 orcanaut pack pull db-migrations                             # the current pack into your checkout, to add tasks
 orcanaut pack generate --skill db-migrations --wait          # let Orcanaut write them (Team and Enterprise)
-orcanaut pack show --skill db-migrations                     # its tasks and solve rates
+orcanaut pack show --skill db-migrations                     # its tasks and rates without the skill
 orcanaut pack list --skill db-migrations                     # every pack, the current one marked
 orcanaut pack generate --skill db-migrations --regenerate    # a new pack; the old one stays until it is ready
 ```
