@@ -1473,7 +1473,7 @@ test("pack show: one task is singular; a long title is cut in the table and whol
 }));
 
 test("status: a finished eval shows no stale progress message", () => withApi(async (api) => {
-  const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 }, summary: { conclusion: { kind: "not-worse", word: "Not worse", tone: "none", headline: "v2 is not worse" } } };
+  const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 }, summary: { rulesFollowed: { previous: 0.8, new: 0.9, checked: 2, total: 2 }, conclusion: { kind: "not-worse", word: "Not worse", tone: "none", headline: "v2 is not worse" } } };
   api.on("GET /v1/orgs/acme/evals/ev1", { json: done })
     .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [done], nextCursor: null } });
   const dir = signedIn().with(api.url);
@@ -1482,7 +1482,8 @@ test("status: a finished eval shows no stale progress message", () => withApi(as
   assert.doesNotMatch(one.out, /Storing the report/);
   const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
   assert.doesNotMatch(list.out, /Storing the report/);
-  assert.match(list.out, /done\s+Not worse\s+PASS/);
+  assert.doesNotMatch(list.out, /%|MEASURED|Not worse/);
+  assert.match(list.out, /done\s+PASS\s+\d{4}-/);
 }));
 
 test("pack generate: --regenerate is sent; pack_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {
@@ -2008,7 +2009,7 @@ test("confirmed replay links original before result, preserves gate and warning 
   assert.deepEqual(api.requests[0]?.json, { packId: "p2", quote, confirm: true, maxCostUsd: 0.54 });
   const result = await runCli([...args, "--wait"], opts);
   assert.equal(result.code, 1, result.err);
-  assert.match(result.out, /Old result[\s\S]*WARNING: Check tests first[\s\S]*New result[\s\S]*Verdict: FAIL/);
+  assert.match(result.out, /Verdict: FAIL[\s\S]*WARNING: Check tests first[\s\S]*Verdict: FAIL/);
   const status = await runCli(["status", "--eval", "ev1"], opts);
   assert.match(status.out, /spent \$0.21/);
   assert.match(status.out, /Original:[\s\S]*Reverified:[\s\S]*WARNING/);

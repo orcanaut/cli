@@ -174,7 +174,7 @@ export interface EvalSummary {
   tokensIncreasePct?: Estimate | number | null;
   tasks?: number;
   runs?: number;
-  /** The report's conclusion for lists: Better, Worse, Not worse, Cannot tell (null: nothing to say); absent or null in older evals. */
+  /** The report's conclusion in a word; only --json shows it: the verdict is the only rating in the text. */
   conclusion?: { kind: string; word: string | null; tone: string; headline: string } | null;
   /** A plugin's eval: its skills together, and the result of each (absent from an older API). */
   skills?: { headline: string; results: { skill: string; kind: string; word: string }[] } | null;

@@ -15,22 +15,15 @@ can check eligible archived runs for a separate result. Review and approve the s
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
 [phases](/cloud/evals/):
 
-- **Result**: is the new version better, worse, not worse, or can the runs not tell (see
-  [The result](#the-result); `orcanaut report` also says it in a sentence with the reason): rules followed and task works, previous → new with the change in points
-  (66% → 72% is +6 points), cost and time per run when their change is proven, and the
-  [gate](/concepts/gate/).
+- **Result**: the [gate](/concepts/gate/) (Pass, Fail, Inconclusive or No gate) with the numbers that decided and their
+  limits, then [rules followed and Task works](#the-numbers), previous → new with the change in points
+  (66% → 72% is +6 points), and cost and time per run.
 - **Scores**: one table in three groups. **Rules and result**: rules followed (**which rules** leads to each rule), task works, success
   rate with rule tests included, all runs of a task pass, runs that broke other tests. **Cost and effort**: time, cost and steps per run, cost per verified task
   (as a change in percent). **Scope**: runs that changed protected files. Each
-  row has both versions (previous, then new), the change with its 95% confidence interval drawn as a bar, and a
-  reading. Success rate and all runs pass read **proven drop**, **drop, not proven**,
-  **gain, not proven** or **proven gain**; cost, time, steps and rules followed read **proven
-  higher**, **higher, not proven**, **lower, not proven** or **proven lower**.
-  *Proven* means the runs are enough to trust the change, *not proven* that it can still be chance; a change too small to
-  name a direction reads **not proven**, and a change of 0 **no change seen**. See
-  [when a change is proven](#when-a-change-is-proven) for what to do about each.
-  The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
-  interval.
+  row has both versions (previous, then new), the change with its 95% confidence interval drawn as a bar.
+  A change is proven when the interval leaves out 0. A note stands beside it only where the bar does not show it: the
+  gate's limit, **not enough tasks**, or **not proven**. See [when a change is proven](#when-a-change-is-proven).
 - **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
   agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
   and the hidden tests. Each run's own split is in its line when you open a task under **Runs by
@@ -52,47 +45,38 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Rules**: each rule of the skill with the share of runs that followed it, previous → new.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
-## The result
+## The numbers
 
-The rules of the skill decide it. Both numbers are a mean over the tasks, with the change paired by task. The eval page shows the two numbers;
-the word from the table below is in the **Result** line of `orcanaut report`.
+The [gate](/concepts/gate/) is the only rating of an eval. Under it stand two numbers, each a mean over the tasks, with the
+change paired by task.
 
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
   the ones that did not change.
 - **Task works**: the share of runs where the task's own hidden tests passed, rule tests left out. When no
   rule was tested it is the same as the success rate. It is information: a skill is judged by its rules. Set
-  `gate.taskWorks` when a drop must fail your gate. When no rule was checked, Task works decides the result.
+  `gate.taskWorks` when a drop must fail your gate.
 - **Without the skill**: how often the same agent follows the rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
 - **Nothing to check**: rule checks where the run never got as far as the rule. They count as not kept.
 
-| Result | When |
-|---|---|
-| **Worse** | Rules followed is proven worse |
-| **Better** | Rules followed is proven better |
-| **Not worse** | Nothing is proven, and rules followed rules out a drop larger than your gate allows |
-| **Cannot tell** | Anything else, with the reason: too few tasks, tasks too easy or too hard, stronger proof needed, a wide interval, or the skill was not used |
-
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
 The [gate](/concepts/gate/) can check Rules followed, Task works, success rate (including rule tests),
-time, cost and individual required rules. An eval can be better and still not pass your gate.
+time, cost and individual required rules.
 
-An older report gets its result when it is opened. When its test results are no longer
+When an older report is opened and its test results are no longer
 there, it shows **Task success rate**, rule tests included, instead of task works, and says so.
 
 ### When a change is proven
 
 Next to a change the report shows its 95% confidence interval: how far the real change can be from the measured one. For
 example, +10 points with an interval of −3 to +23 can still mean no change at all. A change is proven when its interval
-leaves out 0. Where chance could mislead more easily, Orcanaut asks for stronger proof, and the report says so.
+leaves out 0. Where chance could mislead more easily, Orcanaut asks for stronger proof, and the report says so. The change and
+its interval are enough to read most rows; these words stand beside them where they are not:
 
 | The report says | It means | What to do |
 |---|---|---|
-| **proven** (better, worse, higher, lower, gain, drop) | The runs are enough to trust the direction of the change | Act on it |
-| **gain, not proven**, **drop, not proven** and the like | A change was measured, but it can be chance | Add tasks |
-| **not proven** | The measured change is small, and it can be chance | Add tasks if a small change matters to you |
-| **no change seen** | Both versions measured the same. This does not prove that they are equal | Nothing, or add tasks |
+| **not proven** | The interval leaves out 0, but this number needs stronger proof; the reason stands beside it | See below |
 | *numbers read side by side need stronger proof* | Several numbers are read together, so one of them could look changed by chance | Add tasks |
 | *1 run per task needs stronger proof* | One run per task on a few tasks is too little to trust | Run the eval again with 3 runs per task |
 | **not enough tasks** | Too few tasks were measured in both versions. A rate or a rule needs at least 2, cost, time and steps at least 5 | Add tasks |
@@ -109,9 +93,9 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The text form starts with the [security check](/security/#the-security-check), then the result and its two numbers, then prints the verdict, the success rate, tokens and where the runs' time went (per
+The text form starts with the [security check](/security/#the-security-check), then the verdict with its reasons and the two numbers, then the success rate, tokens and where the runs' time went (per
 version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
-Cloud draws; the result is in `conclusion`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
+Cloud draws; the two numbers are in `conclusion`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 
 ## Statistics
 

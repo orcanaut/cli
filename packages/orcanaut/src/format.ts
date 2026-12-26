@@ -255,38 +255,46 @@ function notUsedWhy(skills: Json[]): string[] {
   return [...by].map(([why, names]) => `Not used: ${names.join(", ")}. ${hostile(why, 500)}`);
 }
 
+/** What a gate stands on when no rate of the row shows it: "by cost per run"; "" for a pass, rules followed and the success rate. */
+const otherMeasure = (verdict: unknown, by: unknown) =>
+  (typeof by === "string" && by && (verdict === "fail" || verdict === "inconclusive") && !/rules followed|success rate/.test(by) ? `by ${hostile(by)}` : "");
+/** What stands instead of a gate: the agent did not use the skill, or no task tested it. */
+const skillState = (kind: unknown) => (kind === "not-used" ? "Not used" : kind === "not-tested" ? "Not tested" : "");
+
 /**
- * What a plugin's eval says about each skill, as the web's eval page: the result and the measure it was read from, its own
- * step's verdict, and the numbers alone and in the whole plugin: rules followed first and the success rate under it, or
- * the success rate only when no rules were measured. What got worse comes first, then what changed. Empty for a report
- * whose skills have no result (a skill's eval, an older API, or nothing to trust).
+ * What a plugin's eval found about each skill, as the web's eval page: the gate of its own step (GATE; Unchanged when
+ * it did not run alone for that) and the numbers alone and in the whole plugin: rules followed first and, when the gate was read from it, the
+ * success rate under it, or the success rate only when no rules were measured. What failed comes first, then what
+ * changed. Empty for a report whose skills have no result (a skill's eval, an older API, or nothing to trust).
  */
 function skillResultLines(report: unknown, evalId: string): string[] {
   const p = obj(obj(report)?.plugin);
   const skills = (Array.isArray(p?.skills) ? p.skills : []).map((x) => obj(x) ?? {});
-  if (!skills.some((s) => typeof obj(s.result)?.word === "string")) return [];
-  const weight = (s: Json) => (obj(s.result)?.tone === "bad" ? 2 : 0) + Number(!!s.changed);
+  if (!skills.some((s) => typeof obj(s.result)?.kind === "string" || typeof obj(s.result)?.word === "string")) return [];
+  const failed = (s: Json) => ({ pass: 0, no_gate: 0, fail: 4 })[String(obj(s.alone)?.verdict ?? "pass")] ?? 2;
+  const weight = (s: Json) => failed(s) + Number(!!s.changed);
   skills.sort((a, b) => weight(b) - weight(a));
   const pair = (m: Metric | undefined) => (m && typeof m.new === "number" ? (typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new)) : "");
   const success = (s: Scores | undefined, delta: unknown) => { const d = obj(delta)?.value; return pair(s?.success) || (typeof d === "number" ? signedPts(d) : "-"); };
   const byRules = skills.some((s) => pair(scoresOf(s.ownScores)?.rules) || pair(scoresOf(s.wholeScores)?.rules));
-  const by = (x: unknown) => (typeof x === "string" && x ? `by ${hostile(x)}` : "");
+  let under = false;
   const rows = skills.flatMap((s) => {
-    const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used), own = scoresOf(s.ownScores), all = scoresOf(s.wholeScores);
-    const none = (all?.tasks ?? whole?.tasks) === 0;
-    const verdict = alone ? verdictText(String(alone.verdict)) : "", said = by(obj(s.result)?.by), gate = by(alone?.by);
-    const base = [hostile(s.skill), hostile(obj(s.result)?.word) || "-"], usedOn = used && Number(used.ownTotal) > 0 ? `${String(used.ownTasks)} of ${plural(Number(used.ownTotal), "task")}` : "-";
+    const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used), result = obj(s.result), own = scoresOf(s.ownScores), all = scoresOf(s.wholeScores);
+    const none = (all?.tasks ?? whole?.tasks) === 0, state = skillState(result?.kind);
+    const verdict = alone ? verdictText(String(alone.verdict)) : "", usedOn = used && Number(used.ownTotal) > 0 ? `${String(used.ownTasks)} of ${plural(Number(used.ownTotal), "task")}` : "-";
+    const base = [hostile(s.skill), verdict || state || (s.changed ? "-" : "Unchanged")];
+    const said = [verdict ? state : "", alone ? otherMeasure(alone.verdict, alone.by) : ""].filter(Boolean).join(", ");
     const aloneSuccess = alone ? success(own, alone.successDelta) : "", wholeSuccess = none ? "no tasks" : success(all, whole?.successDelta);
-    // the gate's measure stands beside the verdict only when it is not the one the result already names
-    const step = `${verdict}${gate && gate !== said ? ` ${gate}` : ""}`;
-    if (!byRules) return [[...base, alone ? `${step}  ${aloneSuccess}` : "-", wholeSuccess, usedOn], ...(said && said !== "by success rate" ? [["", said, "", "", ""]] : [])];
+    if (!byRules) return [[...base, aloneSuccess || "-", wholeSuccess, usedOn], ...(said ? [["", said, "", "", ""]] : [])];
     const rules = (x: Scores | undefined) => pair(x?.rules) || "no rules measured";
-    const line = (x: string) => (x && x !== "-" ? `success rate ${x}` : "");
-    const second = ["", said, alone ? line(aloneSuccess) : "", none ? "" : line(wholeSuccess), ""];
-    return [[...base, alone ? `${step}  ${rules(own)}` : "-", none ? "no tasks" : rules(all), usedOn], ...(second.some(Boolean) ? [second] : [])];
+    const bySuccess = String(alone?.by ?? "").includes("success rate");
+    const line = (x: string, y: Scores | undefined) => (x && x !== "-" && (bySuccess || !pair(y?.rules)) ? `success rate ${x}` : "");
+    const second = ["", said, alone ? line(aloneSuccess, own) : "", none ? "" : line(wholeSuccess, all), ""];
+    under ||= !!second[2] || !!second[3];
+    return [[...base, alone ? rules(own) : "-", none ? "no tasks" : rules(all), usedOn], ...(second.some(Boolean) ? [second] : [])];
   });
-  return [byRules ? "Rules followed of each skill, with the success rate under it:" : "Success rate of each skill:",
-    ...table(["SKILL", "RESULT", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
+  return [byRules ? `Rules followed of each skill${under ? ", with the success rate under it where it matters" : ""}:` : "Success rate of each skill:",
+    ...table(["SKILL", "GATE", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
     ...notUsedWhy(skills),
     `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
 }
@@ -299,10 +307,6 @@ export function evalResult(e: Eval, report?: unknown): string[] {
   const sec = obj(obj(e.summary)?.security);
   if (typeof sec?.open === "number" && sec.open > 0) out.push(`Security: ${plural(sec.open, "new serious finding")}${e.webUrl ? `: ${e.webUrl}/security` : ""}`);
   else if (typeof sec?.newSerious === "number" && sec.newSerious > 0) out.push(`Security: ${plural(sec.newSerious, "new serious finding")}, accepted by an admin`);
-  // a plugin's result is about its skills; the whole plugin's own conclusion is in the report
-  const perSkill = obj(obj(e.summary)?.skills)?.headline;
-  const headline = typeof perSkill === "string" ? hostile(perSkill, 500) : obj(obj(e.summary)?.conclusion)?.headline;
-  if (typeof headline === "string") out.push(`Result: ${headline}`);
   if (e.status === "done" && e.verdict) {
     out.push(`Verdict: ${verdictWord(e.verdict)} (${e.skill} ${versionLabel(e)} on ${e.project})`);
     for (const r of e.verdict.reasons) out.push(`  - ${r}`);
@@ -310,8 +314,8 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     const skills = skillResultLines(report, e.id);
     if (skills.length) out.push(...skills);
     else if (Array.isArray(steps) && steps.length) out.push(`Steps: ${steps.map((s) => `${stepName(s.id)} ${verdictText(String(s.verdict))}`).join(", ")}`);
-    const words = e.summary?.skills?.results;
-    if (!skills.length && Array.isArray(words) && words.length) out.push(`Skills: ${words.map((x) => `${hostile(x.skill)} ${hostile(x.word)}`).join(", ")}`);
+    const states = (Array.isArray(e.summary?.skills?.results) ? e.summary.skills.results : []).filter((x) => skillState(x.kind));
+    if (!skills.length && states.length) out.push(`Skills: ${states.map((x) => `${hostile(x.skill)} ${skillState(x.kind).toLowerCase()}`).join(", ")}`);
     out.push(...skillStartLines(e));
     if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the success drop to 20 points with: orcanaut project settings set gate.success.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" && e.reverify) {
@@ -423,7 +427,14 @@ export function reusedText(r: Json, webUrl?: string): string[] {
  * The text form of an `orcanaut.report/v1` report: what was compared, the verdict and its reasons,
  * success rate and tokens per version. The whole report is `--json`; the full sections are on the web.
  */
-const RULE_RESULT: Record<string, string> = { better: "better", worse: "worse", "no-difference": "no difference shown", "not-enough-tasks": "not enough tasks", "not-checked": "not checked by this eval" };
+/** What a rule's change and interval do not say by themselves. A proven difference is one whose interval leaves out 0. */
+const ruleNote = (x: Json): string | null => {
+  if (heldBack(x)) return `not proven${heldBack(x)}`;
+  if (x.result === "not-enough-tasks") return "not enough tasks";
+  if (x.result === "not-checked") return "not checked by this eval";
+  const d = obj(x.difference);
+  return x.result === "no-difference" ? (typeof d?.value !== "number" ? "no difference shown" : leavesOutZero(d as unknown as Est) ? "not proven" : null) : null;
+};
 /** What holds back a change whose 95% interval leaves out 0 (the engine's HeldBack): a rule, a number of the conclusion or a plugin's score. */
 type HeldBack = { oneRun?: unknown; sideBySide?: unknown };
 /** Why such a change is not proven, the engine's words (heldBackReason); "" when nothing holds it back. */
@@ -511,7 +522,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
-    out.push(`      ${[...parts, heldBack(x) ? `not proven${heldBack(x)}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
     // what an AI model read about a rule nothing else can check: in no number and no verdict
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
     const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
@@ -523,23 +534,24 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
 
 /** One of the conclusion's two numbers, or its cost and time, as the engine writes them (report conclusion). */
 type ConclusionNumber = { previous: number | null; new: number | null; change: Est | null; reading: string; tasks: number } & HeldBack;
-/** The reading of a number of the conclusion, the words of the eval page. */
-const numberReading = (n: ConclusionNumber) => ({ better: "proven", worse: "proven", "not-worse": "a larger drop than the gate allows is ruled out", "not-proven": `not proven${heldBack(n)}`, "no-change-seen": "no change seen", "not-enough-tasks": "not enough tasks" })[n.reading] ?? "";
+/** What the interval does not show: a proven change and one whose interval includes 0 are read from it. */
+const numberNote = (n: ConclusionNumber) => (n.reading === "not-enough-tasks" ? "not enough tasks" : n.reading === "not-proven" && (heldBack(n) || (n.change && leavesOutZero(n.change))) ? `not proven${heldBack(n)}` : "");
 const numberText = (n: ConclusionNumber) => [
   `${n.previous === null ? "" : `${pct(n.previous)} → `}${pct(n.new)}`,
   n.change ? `${signedPts(n.change.value)} (95% CI ${signedPts(n.change.ciLow)} to ${signedPts(n.change.ciHigh)})` : "",
-  numberReading(n),
+  numberNote(n),
 ].filter(Boolean).join(", ");
 
 /**
- * The report's conclusion (the cloud's; nothing is computed here): whether the new version is better, worse, not worse
- * or the runs cannot tell, why, then rules followed and Task works, the one that leads first, and cost or time when
- * proven. It is not the verdict and does not change the exit code. Nothing for a report without one.
+ * The measured numbers of the report's conclusion (the cloud's; nothing is computed here): rules followed and Task works,
+ * the one that leads first, and cost or time when proven. The verdict above them is the only rating (owner, 26 Dec
+ * 2026): the conclusion's own word and sentence stay in --json. Nothing for a report without one.
  */
 function conclusionText(r: Json): string[] {
   const c = obj(r.conclusion);
-  if (typeof c?.headline !== "string") return [];
-  const out = [`Result: ${c.headline}`, ...(typeof c.why === "string" && c.why ? [`  ${c.why}`] : [])];
+  if (!c || (!obj(c.rules) && !obj(c.tasks))) return typeof c?.why === "string" && c.kind === "invalid" ? [`No reliable result. ${c.why}`] : [];
+  const out = [obj(r.plugin) ? "Measured in the whole plugin (previous → new):" : "Measured (previous → new):"];
+  if (c.kind === "invalid" || c.kind === "not-finished") out.push(`  ${c.kind === "invalid" ? "No reliable result." : "Partial result."}${typeof c.why === "string" ? ` ${c.why}` : ""}`);
   const x = obj(c.rules), t = obj(c.tasks), num = (y: Json) => y as unknown as ConclusionNumber;
   const count = (y: unknown, w: string) => `${String(y)} ${w}${y === 1 ? "" : "s"}`;
   // a version without its own rule list never reads "same": its rules are "not known"; an older report has no count of them
@@ -562,7 +574,7 @@ function conclusionText(r: Json): string[] {
     const e = obj(p?.change) as unknown as Est | undefined;
     if (!p || !e) continue;
     const f = (v: unknown) => (typeof v !== "number" ? "n/a" : p.metric === "Time per run" ? minutes(v) : usd(v));
-    out.push(`  ${String(p.metric)}: ${f(p.previous)} → ${f(p.new)}, ${signedPct(e.value)} (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)}), proven`);
+    out.push(`  ${String(p.metric)}: ${f(p.previous)} → ${f(p.new)}, ${signedPct(e.value)} (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`);
   }
   return out;
 }
@@ -645,17 +657,9 @@ function testSuccessText(r: Json, shown: (label: string) => string): string[] {
 
 export function reportText(report: unknown, at: { evalId?: string; version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
-  // a plugin's report starts with its skills; the whole plugin's own conclusion follows
-  const skills = obj(obj(r.plugin)?.conclusion), table = skills ? skillResultLines(r, at.evalId ?? "<id>") : [];
-  const lead = typeof skills?.headline === "string" ? [`Result: ${hostile(skills.headline, 500)}`, ...(skills.detail ? [`  ${hostile(skills.detail, 1000)}`] : []), ...table] : [];
-  const conclusion = conclusionText(r);
-  if (lead.length && conclusion.length) conclusion[0] = conclusion[0]!.replace(/^Result: /, "Whole plugin: ");
-  const out: string[] = [...warnings(r.reliability), ...securityText(r, at), ...lead, ...conclusion];
-  const versions = obj(r.versions);
-  const shown = shownOf(r, at.names);
-  if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
-  else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
-  out.push(...reusedText(r, at.webUrl));
+  const table = obj(obj(r.plugin)?.conclusion) ? skillResultLines(r, at.evalId ?? "<id>") : [];
+  const out: string[] = [...warnings(r.reliability), ...securityText(r, at)];
+  // the verdict and its reasons first: the only rating of the eval; then a plugin's skills and the numbers
   const decision = obj(obj(r.verdict)?.decision);
   if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);
@@ -663,6 +667,12 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
     const notUsed = decision.skillUse === undefined ? notUsedInOldReport(r) : undefined;
     if (notUsed) out.push(`  - Not used: ${notUsed}`);
   }
+  out.push(...table, ...conclusionText(r));
+  const versions = obj(r.versions);
+  const shown = shownOf(r, at.names);
+  if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
+  else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
+  out.push(...reusedText(r, at.webUrl));
   out.push(...reportSkillStartText(r));
   const questions = obj(obj(r.verdict)?.questions);
   const gate = obj(questions?.gate);
@@ -742,6 +752,7 @@ const READING_MIN_CHANGE = 10;
 /** A change with its 95% interval over n tasks, as the engine writes it in plugin.skills[].*Scores. */
 type Est = { value: number; ciLow: number; ciHigh: number; ciHighStrict?: number; n: number };
 type Metric = { previous: number | null; new: number | null; change: Est | null } & HeldBack;
+const leavesOutZero = (e: Est) => e.ciLow > 0 || e.ciHigh < 0;
 const minutes = (ms: number | null) => { if (ms == null) return "n/a"; const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
 const signedPct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x))}%`;
 const signedPts = (x: number) => { const v = Math.round(x * 100); return v === 0 ? "0 points" : `${v > 0 ? "+" : "−"}${Math.abs(v)} points`; };
@@ -776,7 +787,9 @@ function metricText(name: string, m: Metric | undefined, unit: "pp" | "%", f: (x
   const ch = !e ? "" : unit === "pp" ? signedPts(e.value) : signedPct(e.value);
   if (!full) return `${name} ${values}${ch ? ` (${ch})` : ""}`.replace(/ +/g, " ");
   const ci = e ? (unit === "pp" ? ` (95% CI ${signedPts(e.ciLow)} to ${signedPts(e.ciHigh)})` : ` (95% CI ${signedPct(e.ciLow)} to ${signedPct(e.ciHigh)})`) : "";
-  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}  ${readingOf(e, unit, success, m)}`;
+  // the interval shows what is proven; said only: too few tasks, and an interval without 0 that is not enough
+  const reading = readingOf(e, unit, success, m), note = reading === "not enough tasks" ? reading : e && leavesOutZero(e) && !reading.startsWith("proven") ? `not proven${heldBack(m)}` : "";
+  return `${name.padEnd(14)} ${values}${ch ? `  ${ch}${ci}` : ""}${note ? `  ${note}` : ""}`;
 }
 
 type Scores = { tasks: number; runs: { previous: number | null; new: number }; success: Metric; rules?: Metric; timePerRun: Metric; costPerRun?: Metric; perTask?: Record<string, TaskCounts[]> };
@@ -850,7 +863,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   const out = [...warnings(r.reliability), `Skill ${skill} of plugin ${String(p.name)} (${sk.changed ? "changed" : "unchanged: no own step"})`];
   // every other skill the agent used, where the table names only the most frequent
   const result = obj(sk.result), why = result?.whyAll ?? result?.why;
-  if (result?.kind === "not-used") out.push(`${hostile(result.word)}.${typeof why === "string" ? ` ${hostile(why, 2000)}` : ""}`);
+  if (result?.kind === "not-used") out.push(`Not used.${typeof why === "string" ? ` ${hostile(why, 2000)}` : ""}`);
   if (!own && !whole) {
     out.push("This eval is from before per-skill scores (23 Dec 2026): only its success changes.",
       `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}; in the whole plugin on its tasks ${change(obj(sk.inWhole)?.successDelta)}`);
@@ -866,7 +879,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (typeof alone?.why === "string") out.push("", `Its own step did not pass: ${hostile(alone.why, 2000)}`);
   if (alone && own) addStep(`Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, own);
   if (whole) addStep(`In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
-  out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more for a reading; the two steps are never added together.`);
+  out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more to prove a change; the two steps are never added together.`);
   const rules = (t: unknown, title: string) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
     return rows.length ? ruleTestsText({ versions: r.versions, ruleTests: { rows } }, title, shown).slice(1) : [];

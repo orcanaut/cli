@@ -94,20 +94,16 @@ label=$(npx @orcanaut/cli push ./plugins/review-kit --kind plugin --project shop
 npx @orcanaut/cli eval review-kit --version "$label" --wait
 ```
 
-One verdict covers the whole plugin and decides the exit code. The job's log also shows the result
-of each skill, so you see which one got worse:
+One verdict covers the whole plugin and decides the exit code. The job's log also shows the gate and the numbers
+of each skill, what failed first:
 
 ```text
-Result: 1 of 3 skills got worse.
 Verdict: FAIL (review-kit v6 → preview-pr12-3f9a1c2 on shop)
-Rules followed of each skill, with the success rate under it:
-  SKILL         RESULT               ALONE                   IN THE PLUGIN           USED ON
-  api-review    Worse in the plugin  PASS  83% → 89%         83% → 39%               2 of 6 tasks
-                by success rate      success rate 78% → 83%  success rate 78% → 33%
-  checkout-fix  Works                PASS  88% → 92%         88% → 92%               8 of 8 tasks
-                by success rate      success rate 83% → 88%  success rate 83% → 88%
-  help-text     Works                -                       80% → 80%               5 of 5 tasks
-                by success rate                              success rate 80% → 80%
+Rules followed of each skill:
+  SKILL         GATE       ALONE      IN THE PLUGIN  USED ON
+  api-review    FAIL       83% → 39%  83% → 39%      2 of 6 tasks
+  checkout-fix  PASS       88% → 92%  88% → 92%      8 of 8 tasks
+  help-text     Unchanged  -          80% → 80%      5 of 5 tasks
 One skill: orcanaut report --eval <id> --skill api-review
 ```
 
