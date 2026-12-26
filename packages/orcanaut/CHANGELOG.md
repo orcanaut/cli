@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.27.1
+
+### Patch Changes
+
+- f8227d7: Texts say what decides an eval: whether the agent followed the skill's rules. Without gate rules, `eval --wait` suggests a limit on Rules followed instead of the success rate. `pack show` names the column `WITHOUT SKILL`.
+
 ## 0.27.0
 
 ### Minor Changes
