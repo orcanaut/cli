@@ -67,6 +67,20 @@ OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Push war
 value, and a skill whose latest version has one cannot be published to the [Skill Registry](/cloud/skills/#skill-registry).
 A push with a likely secret to a skill that is published is refused. Passwords and other formats are not found.
 
+### Analysis after a push
+
+After a push, Orcanaut finds the rules in the skill with a model. This applies on every plan and starts by itself.
+
+- **What is sent:** `SKILL.md` and the text files in the skill that it names directly. No other file of the upload and nothing from your repository.
+- **To whom:** Anthropic, the provider of the model.
+- **When nothing is sent:** the rule files did not change, the version has its own rule list from `pack.yaml`, a file likely
+  holds a secret, or the organization does not have enough credits.
+- **Secrets:** Orcanaut recognizes known key formats only. A password written in a sentence is not recognized, so do not put one in a skill.
+- **Previews:** `push --preview` sends nothing. Starting an eval of a preview with changed rules does.
+
+It is paid from [credits](/plans/#what-a-push-costs). Orcanaut is rolling the analysis out by organization. Until it reaches yours, a push sends nothing to a model and
+the rules are an estimate.
+
 ## The security check
 
 Every eval looks at the files of the new version and of the previous one with fixed rules, and at the commands the
@@ -98,7 +112,7 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ### What it does not do
 
-- **A version with no eval is not checked.** There is no check at push and none when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
+- **A version with no eval is not checked.** There is no such check at push and none when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
 - The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
   Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.

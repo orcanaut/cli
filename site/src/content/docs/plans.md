@@ -3,7 +3,7 @@ title: Plans and limits
 description: Developer, Team and Enterprise; included credits, budgets and what happens when a budget runs out.
 ---
 
-Plans are per **organization**, not per member. Every plan includes **credits**, a dollar amount each month, that pays for the runs of evals and task packs: the model tokens and the agent runs (their sandbox time, at the sandbox provider's
+Plans are per **organization**, not per member. Every plan includes **credits**, a dollar amount each month, that pays for evals, task packs and the [analysis after a push](#what-a-push-costs): the model tokens and the agent runs (their sandbox time, at the sandbox provider's
 price per vCPU-second and GiB-second), at what they cost in dollars. An eval's cost shows the two as separate lines. Credits
 are always a dollar amount, never a separate unit.
 
@@ -43,6 +43,18 @@ spend beyond them is billed as extra credits, at what the runs cost plus 6%, up 
 budget an admin sets. Team buys them through its subscription; on Enterprise they are part of the
 agreement. With your own model API key (Enterprise), the model tokens go on your account and carry
 no markup. What an eval costs is always shown in dollars, at cost.
+
+### What a push costs
+
+A push that changes a skill's rules starts an analysis, paid from credits like an eval, at what the model costs.
+
+- **Usually** $0.01 to $0.06 per changed skill, at most $0.50. A plugin pays for each of its skills whose rules changed.
+- **Nothing** when the rules did not change, or when the analysis fails because of us.
+- **Without enough credits** the push still works. The version keeps an estimate of its rules and says so; run **Analyze again** once there are credits.
+- While an analysis runs, it holds up to $0.50 of the month's credits per skill. The rest returns when it ends.
+- **It counts against the same credits as evals.** After several pushes, the credits left can be less than an eval's budget. Then lower the eval's budget to start it.
+
+Orcanaut is rolling this out by organization. Until it reaches yours, a push costs nothing.
 
 **Developer credits belong to your GitHub account**, not to an organization: each month's credits
 are shared by every Developer organization you founded (deleted ones too), and a GitHub account can

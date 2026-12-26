@@ -5,7 +5,7 @@ description: This month's spend, the plan, the budget and project budgets. Cloud
 
 **Organization settings → Billing** shows:
 
-- **This month**: what the organization spent, and what running evals and packs hold, against the
+- **This month**: what the organization spent, and what running evals, packs and [analyses of pushed versions](/plans/#what-a-push-costs) hold, against the
   monthly budget that applies, and when the credits renew. On Developer, what your Developer organizations spent
   of this month's credits; the Developer plan cannot buy extra credits, so when they are used up new evals and
   packs are refused until the next month or until the organization moves to Team.
