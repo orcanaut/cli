@@ -788,7 +788,7 @@ paths:
         `409 github_not_connected`. The name defaults to the repo name. A project with the same
         name, or one that already uses the repo, is `409 conflict` (`details.project`). A
         `ProjectCheck` is queued at once. The project's settings start with
-        `gate.rulesFollowed.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on Rules followed.
+        `gate.rulesFollowed.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on the tested rules kept.
       requestBody:
         required: true
         content:
@@ -4813,12 +4813,12 @@ components:
                   minimum: 0
                   maximum: 100
                   title: Largest drop (points)
-                  description: Largest drop in current rules followed, in points (0 to 100, e.g. 20).
+                  description: Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20).
               required:
                 - maxDrop
               additionalProperties: false
-              title: Rules followed
-              description: Current rules checked by tests, separate from the AI review.
+              title: Kept, tested rules only
+              description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
             taskWorks:
               type: object
               properties:
@@ -4965,12 +4965,12 @@ components:
                       minimum: 0
                       maximum: 100
                       title: Largest drop (points)
-                      description: Largest drop in current rules followed, in points (0 to 100, e.g. 20).
+                      description: Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20).
                   required:
                     - maxDrop
                   additionalProperties: false
-                  title: Rules followed
-                  description: Current rules checked by tests, separate from the AI review.
+                  title: Kept, tested rules only
+                  description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
                 taskWorks:
                   type: object
                   properties:
@@ -5409,7 +5409,7 @@ components:
                   type: boolean
                 conformance:
                   title: Rules read by AI
-                  description: "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in Rules followed."
+                  description: "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score."
                   type: boolean
                 model:
                   title: Model
@@ -5762,7 +5762,7 @@ components:
               type: number
               minimum: 0
               maximum: 100
-              description: Largest drop in rules followed by tests, in points
+              description: Largest drop in how often the agent kept the tested rules, in points
           additionalProperties: false
         taskWorks:
           type: object
@@ -6406,6 +6406,7 @@ components:
               - tested
               - total
               - followed
+              - score
               - evidence
             properties:
               version:
@@ -6431,6 +6432,22 @@ components:
                 type:
                   - number
                   - "null"
+                description: Share of checks of the tested rules the agent kept
+              score:
+                description: The Rules score of the version's eval in percent, as the eval shows it
+                oneOf:
+                  - type: object
+                    required:
+                      - of
+                      - kept
+                    properties:
+                      of:
+                        enum:
+                          - all-rules
+                          - tested-rules
+                      kept:
+                        type: integer
+                  - type: "null"
               evidence:
                 type: boolean
               cells:
@@ -6548,7 +6565,7 @@ components:
           description: "A rule that is not testable: why a hidden test cannot check it"
         check:
           type: object
-          description: How the agent's steps show whether the rule was kept. The rule then counts in Rules followed on every task
+          description: How the agent's steps show whether the rule was kept. The rule then counts as tested on every task
           required:
             - kind
             - pattern
@@ -7863,7 +7880,80 @@ components:
           $ref: "#/components/schemas/RateChange"
         rules:
           $ref: "#/components/schemas/RateChange"
-          description: Rules followed; absent when no rule was measured
+          description: "The tested rules only: the share the agent kept; absent when no rule was measured"
+        score:
+          $ref: "#/components/schemas/RulesScore"
+    ScoreParts:
+      type: object
+      description: The parts of a version's rules, together all of them
+      required:
+        - kept
+        - broken
+        - nothing
+        - notTested
+      properties:
+        kept:
+          type: number
+          description: The agent kept the rule. This is the Rules score
+        broken:
+          type: number
+          description: The agent broke the rule
+        nothing:
+          type: number
+          description: "Nothing to check: the run never reached what the rule is about"
+        notTested:
+          type: number
+          description: No task tests the rule
+    RulesScoreSide:
+      description: "One version: its parts as shares (0 to 1), and `percent`, the same in whole percents that make 100"
+      allOf:
+        - $ref: "#/components/schemas/ScoreParts"
+        - type: object
+          required:
+            - percent
+            - tested
+          properties:
+            percent:
+              $ref: "#/components/schemas/ScoreParts"
+            tested:
+              type: integer
+              description: Rules a run of this version checked
+            testable:
+              type: integer
+              description: "Rules a task can test. Absent with `of: tested-rules`"
+            untested:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                  skill:
+                    type: string
+              description: "The rules no task tests. Absent with `of: tested-rules`"
+    RulesScore:
+      type: object
+      description: |
+        The Rules score: the part of the skill's rules that is tested and that the agent kept. For reading; the gate decides on
+        the tested rules only (`conclusion.rules`). Absent when no rule was checked.
+      required:
+        - of
+        - new
+      properties:
+        of:
+          enum:
+            - all-rules
+            - tested-rules
+          description: "tested-rules: the rule list of a version is not known, so only the tested rules count"
+        previous:
+          oneOf:
+            - $ref: "#/components/schemas/RulesScoreSide"
+            - type: "null"
+          description: Absent when there is nothing to compare with
+        new:
+          $ref: "#/components/schemas/RulesScoreSide"
     RateChange:
       type: object
       description: The previous and the new version's rate (0 to 1) and their paired difference
@@ -8464,6 +8554,26 @@ components:
                   why:
                     type: string
                     description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
+        rulesScore:
+          description: The Rules score in whole percents. Null when no rule was checked and in evals from before 26 Dec 2026
+          oneOf:
+            - type: object
+              required:
+                - of
+                - previous
+                - new
+              properties:
+                of:
+                  enum:
+                    - all-rules
+                    - tested-rules
+                previous:
+                  oneOf:
+                    - $ref: "#/components/schemas/ScoreParts"
+                    - type: "null"
+                new:
+                  $ref: "#/components/schemas/ScoreParts"
+            - type: "null"
         rulesFollowed:
           $ref: "#/components/schemas/RulesFollowed"
         taskWorksChange:
@@ -8820,6 +8930,8 @@ components:
           const: orcanaut.report/v1
         security:
           $ref: "#/components/schemas/SecuritySection"
+        rulesScore:
+          $ref: "#/components/schemas/RulesScore"
         plugin:
           type: object
           description: A plugin eval's steps and skills. Only what each skill's result needs is described here
@@ -8985,7 +9097,7 @@ components:
                   type:
                     - number
                     - "null"
-              description: The new version's rules, counted as rules followed is
+              description: The new version's rules, the share the agent kept
             taskWorks:
               type:
                 - number
@@ -9258,7 +9370,7 @@ components:
           additionalProperties: true
         aiRules:
           type: object
-          description: "Rules no hidden test and no step can check, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of Rules followed, and never decides the verdict"
+          description: "Rules no hidden test and no step can check, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of the Rules score, and never decides the verdict"
           required:
             - runs
             - rows

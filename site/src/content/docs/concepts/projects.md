@@ -19,8 +19,8 @@ Admins create projects in Orcanaut Cloud: **Add project** in the [project switch
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
-Every new project, the `default` one too, starts with a [gate](/concepts/gate/): Rules followed may drop by at most 20 points.
-An admin can change or remove the limit. When the organization has its own limit for Rules followed, the project uses that one.
+Every new project, the `default` one too, starts with a [gate](/concepts/gate/): the share of tested rules the agent keeps may drop by at most 20 points.
+An admin can change or remove the limit. When the organization has its own limit for the tested rules, the project uses that one.
 
 The `default` project counts towards the plan's projects. On Developer (1 project) it is the only one:
 connect your repository to it instead of adding a project.
@@ -54,7 +54,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `packs.target` | How many tasks Orcanaut generates for a skill (default 20) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/task-packs/#calibration) |
-| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set drops in Rules followed, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set drops in the kept, tested rules, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size

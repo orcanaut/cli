@@ -63,15 +63,15 @@
               "minimum": 0,
               "maximum": 100,
               "title": "Largest drop (points)",
-              "description": "Largest drop in current rules followed, in points (0 to 100, e.g. 20)."
+              "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
             }
           },
           "required": [
             "maxDrop"
           ],
           "additionalProperties": false,
-          "title": "Rules followed",
-          "description": "Current rules checked by tests, separate from the AI review."
+          "title": "Kept, tested rules only",
+          "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
         },
         "taskWorks": {
           "type": "object",
@@ -257,15 +257,15 @@
                   "minimum": 0,
                   "maximum": 100,
                   "title": "Largest drop (points)",
-                  "description": "Largest drop in current rules followed, in points (0 to 100, e.g. 20)."
+                  "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
                 }
               },
               "required": [
                 "maxDrop"
               ],
               "additionalProperties": false,
-              "title": "Rules followed",
-              "description": "Current rules checked by tests, separate from the AI review."
+              "title": "Kept, tested rules only",
+              "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
             },
             "taskWorks": {
               "type": "object",
@@ -829,7 +829,7 @@
             },
             "conformance": {
               "title": "Rules read by AI",
-              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in Rules followed.",
+              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score.",
               "type": "boolean"
             },
             "model": {

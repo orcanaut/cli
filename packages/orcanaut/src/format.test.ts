@@ -299,7 +299,7 @@ test("report text: the verdict first, never the conclusion's word, then the numb
   assert.deepEqual(text.slice(0, 6), [
     "Verdict: INCONCLUSIVE",
     "Measured (previous → new):",
-    "  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
+    "  Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
     "  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule checks left out, for information, does not decide · 24 tasks",
     "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%)",
     "Compared: v3 (new) vs v2 (previous)"]);
@@ -308,7 +308,7 @@ test("report text: the verdict first, never the conclusion's word, then the numb
   const lone = reportText({ ...base, conclusion: { ...conclusion, lead: "tasks", rules: undefined, alsoProven: undefined, noRules: "This eval has no rule results, so task success rate leads here.",
     tasks: { ...tasks, basis: "all-tests", new: 0.9, change: change(0.36, 0.02, 0.6), reading: "not-proven", oneRun: true } } });
   assert.match(lone[2]!, /^  Task success rate: 54% → 90%, .* not proven: 1 run per task needs stronger proof · every test passed, rule checks included/);
-  assert.equal(lone[3], "  Rules followed: not checked. This eval has no rule results, so task success rate leads here.");
+  assert.equal(lone[3], "  Rules score: not checked. This eval has no rule results, so task success rate leads here.");
   assert.deepEqual(reportText(base).slice(0, 2), ["Verdict: INCONCLUSIVE", "Compared: v3 (new) vs v2 (previous)"]);
   // a version without its own rule list counts not known and never says same
   assert.match(reportText({ ...base, conclusion: { ...conclusion, rules: { ...rules, same: 0, changed: 0, new_: 0, unknown: 6 } }, ruleTests: { overall: {}, rows: [] } })[2]!, /6 of 9 rules checked: 6 not known · 24 tasks$/);
@@ -317,13 +317,37 @@ test("report text: the verdict first, never the conclusion's word, then the numb
   for (const rate of [0, 0.75]) {
     const measured = { ...rules, previous: null, new: rate, change: null, reading: "not-enough-tasks", checked: 0, same: 0, changed: 0, new_: 0, unknown: 2 };
     const lines = reportText({ ...base, conclusion: { ...conclusion, rules: measured }, ruleTests: { version: 3, rows: [] } });
-    assert.equal(lines[2], `  Rules followed: ${rate * 100}%, too few tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
+    assert.equal(lines[2], `  Kept, tested rules only: ${rate * 100}%, too few tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
     assert.match(lines[3]!, /^  Task works:/);
   }
   // eval --wait has the summary only
   const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
   assert.match(evalResult(e)[0]!, /^Verdict: INCONCLUSIVE/);
   assert.ok(!evalResult(e).some((x) => x.includes("v3 is worse")));
+});
+
+test("report text: the Rules score leads with its parts, the previous version first; the number the gate reads is its own line", () => {
+  const part = (kept: number, broken: number, nothing: number, notTested: number) => ({ percent: { kept, broken, nothing, notTested } });
+  const rules = { previous: 0.72, new: 0.94, change: null, reading: "no-change-seen", tasks: 24, checked: 6, total: 7, same: 6 };
+  const line = (rulesScore: unknown) => reportText({ versions: { compared: "v3 vs v2" }, verdict: { decision: { verdict: "pass", reasons: [] } }, conclusion: { kind: "not-worse", lead: "rules", rules }, rulesScore });
+  const all = line({ of: "all-rules", previous: part(72, 28, 0, 0), new: part(81, 5, 0, 14) });
+  assert.equal(all[2], "  Rules score: 72% → 81% · agent broke the rule 28% → 5% · no task tests the rule 0% → 14%");
+  assert.match(all[3]!, /^  Kept, tested rules only: 72% → 94%/);
+  // nothing to check only when it happened; one version alone; a rule list that is not known gives no share of untested rules
+  assert.equal(line({ of: "all-rules", new: part(60, 20, 10, 10) })[2], "  Rules score: 60% · agent broke the rule 20% · nothing to check 10% · no task tests the rule 10%");
+  assert.equal(line({ of: "tested-rules", previous: null, new: part(94, 6, 0, 0) })[2], "  Rules score: 94% · agent broke the rule 6% · of the tested rules, not every rule is known");
+  // an older API has none
+  assert.match(line(undefined)[2]!, /^  Kept, tested rules only/);
+});
+
+test("a plugin's skills table shows the Rules score when every measured step has it", () => {
+  const m = (score?: number) => ({ tasks: 4, runs: { previous: 12, new: 12 }, success: { previous: 1, new: 1, change: null }, rules: { previous: 0.9, new: 0.8, change: null }, timePerRun: { previous: null, new: null, change: null },
+    ...(score === undefined ? {} : { score: { of: "all-rules", previous: { percent: { kept: 70 } }, new: { percent: { kept: score, broken: 100 - score, nothing: 0, notTested: 0 } } } }) });
+  const report = (a?: number, b?: number) => ({ verdict: { decision: { verdict: "pass", reasons: [] } }, plugin: { name: "kit", conclusion: { kind: "better" }, skills: [{ skill: "fix", changed: true, result: { word: "Works" }, alone: { verdict: "pass" }, ownScores: m(a), wholeScores: m(b), inWhole: { tasks: 4 } }] } });
+  const text = reportText(report(60, 50));
+  assert.ok(text.includes("Rules score of each skill:"));
+  assert.ok(text.some((l) => /fix .*70% → 60% +70% → 50%/.test(l)));
+  assert.ok(reportText(report(60)).includes("Kept, tested rules only, of each skill:"));
 });
 
 test("ruleTestsText: a rule nothing else can check says what AI read, marked as not counted; a checked rule does not", () => {
@@ -523,7 +547,7 @@ test("a plugin's skills: the gate of each that ran alone, what failed first, nev
   fix!.wholeScores.rules = { previous: 0.94, new: 0.88, change: null };
   assert.equal(notes!.skill, "notes");
   assert.deepEqual(reportText(by, { evalId: "e1" }).slice(2, 10), [
-    "Rules followed of each skill, with the success rate under it where it matters:",
+    "Kept, tested rules only, of each skill, with the success rate under it where it matters:",
     "  SKILL  GATE             ALONE      IN THE PLUGIN           USED ON",
     "  fix    FAIL             90% → 67%  94% → 88%               4 of 4 tasks",
     "         by cost per run",
