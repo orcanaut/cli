@@ -170,7 +170,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           ],
           "additionalProperties": false,
           "title": "pass^k",
-          "description": "How far the share of tasks solved in every run may drop."
+          "description": "How far the share of tasks that pass in every run may drop."
         },
         "tokens": {
           "type": "object",
@@ -364,7 +364,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               ],
               "additionalProperties": false,
               "title": "pass^k",
-              "description": "How far the share of tasks solved in every run may drop."
+              "description": "How far the share of tasks that pass in every run may drop."
             },
             "tokens": {
               "type": "object",
@@ -495,7 +495,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       },
       "additionalProperties": false,
       "title": "Tests",
-      "description": "How the hidden tests run."
+      "description": "How the rule checks and the task's own tests run."
     },
     "environment": {
       "type": "object",
@@ -665,15 +665,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                   "maximum": 10
                 },
                 "min": {
-                  "title": "Lowest solve rate (%)",
-                  "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
+                  "title": "Lowest rate without the skill (%)",
+                  "description": "Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
                 },
                 "max": {
-                  "title": "Highest solve rate (%)",
-                  "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                  "title": "Highest rate without the skill (%)",
+                  "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
@@ -690,7 +690,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             }
           ],
           "title": "Calibration",
-          "description": "Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only."
+          "description": "Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only."
         }
       },
       "additionalProperties": {
@@ -760,15 +760,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                     "maximum": 10
                   },
                   "min": {
-                    "title": "Lowest solve rate (%)",
-                    "description": "Tasks solved in fewer runs than this, in percent, are too hard (0 to 100, default 20).",
+                    "title": "Lowest rate without the skill (%)",
+                    "description": "Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 100
                   },
                   "max": {
-                    "title": "Highest solve rate (%)",
-                    "description": "Tasks solved in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                    "title": "Highest rate without the skill (%)",
+                    "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 100
@@ -785,7 +785,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               }
             ],
             "title": "Calibration",
-            "description": "Measures a generated pack with the agent without the skill and replaces tasks it always solves; false turns it off. Paid plans only."
+            "description": "Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only."
           }
         },
         "additionalProperties": false,
