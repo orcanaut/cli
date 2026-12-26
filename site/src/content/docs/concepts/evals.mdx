@@ -148,8 +148,8 @@ in `orcanaut report`, shows each rule:
 | Tasks | The tasks linked to it |
 | Previous, new | The share of each version's runs of those tasks that followed it |
 | No skill | The same for the runs without the skill, when there are any |
-| Change | In points, paired by task, with its 95% interval (the same method as the success rate; a task counts once however many rules it checks) |
-| Result | **better** or **worse** (the interval leaves 0), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only better and worse are coloured |
+| Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
+| Result | **better** or **worse** (proven), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only better and worse are coloured |
 
 A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 
@@ -169,7 +169,7 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 (`paused`, reason `budget`). The eval keeps usable results.
 
 - Each valid run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
-  budget covers it (estimated from the dearest run so far), so a run is rarely cut short; one that
+  budget likely covers it, so a run is rarely cut short; one that
   is cut short anyway is not counted and runs again later.
 - The pause message says which version stopped, what its share of the budget was, what it spent
   and has left, what one more run needs, and the budget a continue needs for the rest.

@@ -26,11 +26,9 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   reading. Success rate and all runs pass read **proven drop**, **drop, not proven**,
   **gain, not proven** or **proven gain**; cost, time, steps and rules followed read **proven
   higher**, **higher, not proven**, **lower, not proven** or **proven lower**.
-  *Proven* means the interval leaves out 0, whatever the size of the change; numbers read side by side, and small evals with
-  1 run per task, need [stronger proof](#when-a-change-is-proven). When it includes 0, the
-  direction is named (with *not proven*) only for a measured change of at least 10 points (rates) or
-  10% (cost, time, steps); a smaller one reads **not proven**, and a change of 0 **no change seen**. More tasks narrow the interval;
-  from 10 tasks on more runs per task narrow it too.
+  *Proven* means the runs are enough to trust the change, *not proven* that it can still be chance; a change too small to
+  name a direction reads **not proven**, and a change of 0 **no change seen**. See
+  [when a change is proven](#when-a-change-is-proven) for what to do about each.
   The reading is shown in Orcanaut Cloud only; the JSON and the text form carry the change and its
   interval.
 - **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
@@ -85,33 +83,23 @@ there, it shows **Task success rate**, rule tests included, instead of task work
 
 ### When a change is proven
 
-The interval shown is the 95% confidence interval. A change is proven when that interval leaves out 0, with three
-stricter cases, so that two identical versions rarely look different:
+Next to a change the report shows its 95% confidence interval: how far the real change can be from the measured one. For
+example, +10 points with an interval of −3 to +23 can still mean no change at all. A change is proven when its interval
+leaves out 0. Where chance could mislead more easily, Orcanaut asks for stronger proof, and the report says so.
 
-- **From 10 tasks**, in an eval that checks rules, rules followed and task works are read side by side, so each needs its
-  97.5% interval to leave out 0. The same holds for the two rates of a plugin's skills. Otherwise they read
-  *not proven: numbers read side by side need stronger proof*.
-- With **1 run per task and fewer than 10 tasks** rules followed, task works and each rule of the **Rules** table need the 99.5% interval to leave out 0, and so
-  do the success rate and rules followed of each skill of a plugin. Otherwise they read
-  *not proven: 1 run per task needs stronger proof*. Run the eval again with 3 runs per task.
-  Reports from before this change keep that limit whatever their number of tasks.
-- **Cost, time and steps** are read side by side, so each needs its 97.5% interval to leave out 0, on at least 5 tasks.
+| The report says | It means | What to do |
+|---|---|---|
+| **proven** (better, worse, higher, lower, gain, drop) | The runs are enough to trust the direction of the change | Act on it |
+| **gain, not proven**, **drop, not proven** and the like | A change was measured, but it can be chance | Add tasks |
+| **not proven** | The measured change is small, and it can be chance | Add tasks if a small change matters to you |
+| **no change seen** | Both versions measured the same. This does not prove that they are equal | Nothing, or add tasks |
+| *numbers read side by side need stronger proof* | Several numbers are read together, so one of them could look changed by chance | Add tasks |
+| *1 run per task needs stronger proof* | One run per task on a few tasks is too little to trust | Run the eval again with 3 runs per task |
+| **not enough tasks** | Too few tasks were measured in both versions. A rate or a rule needs at least 2, cost, time and steps at least 5 | Add tasks |
 
-In simulations two identical versions were called better or worse in about 5% of evals or fewer. Fewer than 2 tasks never
-read better or worse.
-
-### How wide the interval is
-
-The interval says how far the real change can be from the measured one. How it is made depends on the number of tasks:
-
-- **Fewer than 10 tasks**: too few to know how much tasks differ, so the interval is wide on purpose, and more runs per
-  task hardly change it.
-- **10 tasks or more**: the interval follows how much the change really differed from task to task. Tasks that agree give a
-  narrow interval, tasks that disagree a wide one, and more runs per task narrow it.
-
-It never gets narrower than the number of tasks allows, even when every run passes: ±34 points with 10 tasks, ±18 with 20,
-±9 with 40 and ±5 with 76. When a pack grows from 9 to 10 tasks the interval stays about as wide (±33 and ±34 points for
-typical tasks with 3 runs); from there every added task narrows it. A finished report keeps the numbers it was written with.
+**Tasks help most.** Aim for 20 tasks, and see [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs). With fewer
+than 10 tasks, more runs per task hardly help; from 10 tasks on they do too. A finished report keeps the numbers it was
+written with.
 
 ## In the terminal
 
@@ -127,10 +115,9 @@ Cloud draws; the result is in `conclusion`, the time split is in `time.byVersion
 
 ## Statistics
 
-Orcanaut never compares single runs. It compares per task, over several runs, and gives each
-difference a 95% confidence interval. A difference is called proven only when
-that interval leaves out 0 ([stricter](#when-a-change-is-proven) for numbers read side by side, and with 1 run per task on fewer than 10 tasks). That is why a small change on a few tasks is often
-[INCONCLUSIVE](/concepts/verdicts/): more tasks narrow the interval, and [from 10 tasks on](#how-wide-the-interval-is) more runs per task do too.
+Orcanaut never compares single runs. It compares per task, over several runs, and shows a 95% confidence interval with each
+difference. A small change on a few tasks is therefore often [INCONCLUSIVE](/concepts/verdicts/):
+[add tasks](#when-a-change-is-proven) to find out.
 
 ## History
 

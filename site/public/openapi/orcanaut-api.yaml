@@ -2687,8 +2687,8 @@ paths:
         - packs
       summary: The instructions the developer's agent follows to write a pack, current version
       description: |
-        What the developer's own agent follows to write a pack on their machine; `orcanaut pack instructions` fetches and fills them. v2 (current) has one prompt, `agent`, from reading the
-        rules to the push; v1 (retired 22 Dec 2026) had `plan`, `task` and `leakJudge`. Each prompt has its SHA-256 and
+        What the developer's own agent follows to write a pack on their machine; `orcanaut pack instructions` fetches and fills them. `version`
+        names the current version and `retired` lists the earlier ones; which prompts a version has is in `prompts`. Each prompt has its SHA-256 and
         the placeholders the CLI fills, and the answer carries the public pack format. Any signed-in caller, on every plan, no credits; at
         most 30 fetches per user or API token per hour (`429 rate_limited` with `Retry-After`). A version is fixed;
         the pack records it in `pack.yaml` (`generator.instructions`, `generator.sha256`), and on push or import the
@@ -2713,7 +2713,7 @@ paths:
                 properties:
                   version:
                     type: string
-                    example: "2"
+                    description: The current version
                   sha256:
                     type: string
                     description: SHA-256 of the version (of each prompt's name and SHA-256)
@@ -2723,7 +2723,7 @@ paths:
                     const: 1
                   prompts:
                     type: object
-                    description: plan, task and leakJudge
+                    description: The prompts of this version by name
                     additionalProperties:
                       type: object
                       required:
@@ -7739,10 +7739,10 @@ components:
             - type: "null"
         oneRun:
           const: true
-          description: "One run per task: the 95% interval leaves out 0, the stricter one does not"
+          description: "Not proven: one run per task needs stronger proof"
         sideBySide:
           const: true
-          description: The rates are read side by side
+          description: "Not proven: rates read side by side need stronger proof"
     Eval:
       type: object
       description: Version × baseline × project.
@@ -9031,10 +9031,10 @@ components:
                     description: "better or worse: the interval leaves 0; not-enough-tasks: fewer than 2 tasks ran its tests in both versions; not-checked: no task linked, or no hidden test can check it"
                   oneRun:
                     const: true
-                    description: "1 run per task, fewer than 10 tasks: the 95% interval leaves out 0, the stricter one such an eval needs does not"
+                    description: "Not proven: 1 run per task needs stronger proof"
                   sideBySide:
                     const: true
-                    description: "10 tasks or more: the 95% interval leaves out 0, the 97.5% one that numbers read side by side need does not"
+                    description: "Not proven: numbers read side by side need stronger proof"
                   checkedBy:
                     const: steps
                     description: The rule is checked by the agent's steps, not by hidden tests
