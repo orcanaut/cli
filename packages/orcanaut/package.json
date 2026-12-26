@@ -53,6 +53,8 @@
     "test": "tsc -p . && node ../../scripts/test.mjs --test-timeout=30000 dist/*.test.js"
   },
   "dependencies": {
+    "@sveltejs/acorn-typescript": "^1.0.13",
+    "acorn": "^8.19.2",
     "commander": "^14.0.3",
     "yaml": "^2.9.1"
   },

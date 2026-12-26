@@ -99,7 +99,8 @@ One way to make a task: check out the starting commit, write the change and its 
 ## Optional validation files
 
 Use `orcanaut pack spec` for the file layout. In a task folder, supply both `alternatives/<id>.patch`
-(one to three other correct solutions) and `behavior-broken.patch` (a functional error that preserves the rules).
+(one to three other correct solutions, with other file, type and function names wherever the instruction leaves them
+open) and `behavior-broken.patch` (a functional error that preserves the rules).
 Each patch starts from the task's base commit. An optional independent `review.json` contains
 `status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
 Leave it out if no review took place.
@@ -107,7 +108,40 @@ Leave it out if no review took place.
 Review code before local execution. For packs with these files, [pack push](/reference/cli/#orcanaut-pack-push-dir)
 requires `--confirm-validation` to approve additional sandbox time. See each task's result with
 `orcanaut pack show --skill <skill>` or open **Validation** on the skill's **Task pack** page.
-Basic or missing evidence means the extended checks are unverified. A failed alternative alone cannot tell you whether the test is too strict.
+Without these files the extended checks are unverified: nothing shows that the tests accept a right solution with other names.
+
+With them, `pack validate` and Orcanaut check that:
+
+- **A right solution with other names passes.** When a rule's test refuses an alternative, the task is refused, and the
+  message names the test and the names it depends on. Check what the rule asks, not how your solution does it. When one of
+  the task's own tests refuses an alternative, only that test is switched off, for every version.
+- **Doing nothing keeps no rule.** A rule's test must not pass on the project without a solution. Check first that the
+  work is there, and fail with a message that starts with `nothing to check` when it is not. The report then says that
+  the run did not get to the rule.
+- **The tests see broken behavior** by running the code and comparing what it returns. A test that only reads the source
+  is refused. The message says whether the run broke or the check did not recognise the assertion.
+
+## Rules about how the agent works
+
+No hidden test can see a rule such as "run the tests after the last change". Give it a `check` in `pack.yaml`, and Orcanaut
+reads it from the agent's steps:
+
+```yaml
+rules:
+  - id: R5
+    text: Run the tests after the last change
+    testable: trajectory
+    check: { kind: command, pattern: "npm (run )?test|vitest", afterLastEdit: true }
+    steps:
+      kept: [["edit src/a.ts", "run npm test"], ["edit lib/b.ts", "run npx vitest run lib"]]
+      broken: ["run npm test", "edit src/a.ts"]
+```
+
+- **`kind`** is `command` (a matching command was run), `notCommand` (none was) or `read` (a matching file was read).
+  `pattern` is a regular expression, case ignored.
+- **`steps`** prove the check: at least two records that keep the rule in different ways, and one that breaks it.
+  `pack validate` tries them and refuses a check that reads one wrong.
+- The rule then counts in **Rules followed** on every task of the pack. A run that changed no file has nothing to check.
 
 ## Validate on your machine
 

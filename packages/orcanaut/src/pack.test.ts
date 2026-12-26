@@ -813,7 +813,7 @@ function extendedFixture() {
   writeFileSync(alternative, other);
   writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 - $2"));
   const check = join(task, "tests", "test", "Task_add_test.sh");
-  writeFileSync(check, "# Task_add_test\n. ./src/lib.sh\n[ \"$(add 2 3)\" = 5 ]\n");
+  writeFileSync(check, ". ./src/lib.sh\nTask_add_test() { [ \"$(add 2 3)\" = 5 ]; }\nTask_add_test\n");
   const file = join(task, "review.json");
   const review = { status: "passed", evidence: "Both orders work.", uncertainty: "Only positive integers.", fix: "Check zero." };
   return { pack, repo, task, patch, alternative, other, file, review };
@@ -832,7 +832,7 @@ test("extended validation runs the same suite, isolates functional and rule cont
     writeFileSync(file, JSON.stringify(review));
     const valid = await run();
     assert.equal(valid.code, 0, valid.err);
-    assert.deepEqual(JSON.parse(valid.out).tasks[0].validation, { id: "add-fix", status: "passed", behavior: "unknown",
+    assert.deepEqual(JSON.parse(valid.out).tasks[0].validation, { id: "add-fix", status: "passed", behavior: "executed",
       negative: "passed", alternatives: [{ id: "blind", status: "passed" }], review: { ...review, source: "local" } });
     writeFileSync(alternative, patch.replace(/^index .*$/m, ""));
     const duplicate = await run();
@@ -840,8 +840,10 @@ test("extended validation runs the same suite, isolates functional and rule cont
     assert.equal(JSON.parse(duplicate.out).tasks[0].validation.alternatives[0].status, "duplicate");
     writeFileSync(alternative, other.replace("$2 + $1", "$2 * $1"));
     const failed = await run();
-    assert.equal(failed.code, 1);
-    assert.match(JSON.parse(failed.out).tasks[0].reason, /alternative failed/);
+    assert.equal(failed.code, 0, failed.err);
+    // the task's own test refuses it: that test would be off, but then none sees the broken behavior
+    const alone = JSON.parse(failed.out).tasks[0].validation;
+    assert.deepEqual([alone.alternatives[0].status, alone.off, alone.offAll], ["passed", ["t > Task_add_test"], true]);
     writeFileSync(alternative, other);
     writeFileSync(file, JSON.stringify({ ...review, status: "uncertain" }));
     const uncertain = await run();
@@ -912,5 +914,36 @@ test("missing tools, invalid alternatives and a functional control that passes c
     writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 + $2 + 0"));
     assert.equal((await run()).negative, "failed");
     assert.equal(api.requests.length, 0);
+  } finally { await api.stop(); }
+});
+
+test("extended validation: a rule's test that refuses the second solution, or passes on the unsolved project, refuses the task", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack, repo, task } = extendedFixture();
+    const run = async () => JSON.parse((await runCli(["pack", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", TEST, "--json"], { api })).out).tasks[0];
+    const rule = join(task, "tests", "test", "Convention_R1_word_test.sh"), good = readFileSync(rule, "utf8");
+    writeFileSync(rule, `${good.trim()} && grep -q '$1 + $2' src/lib.sh\n`);
+    assert.match((await run()).reason, /^rule R1: t > Convention_R1_word_test refuses alternatives\/blind\.patch, a correct solution that keeps the rule another way/);
+    writeFileSync(rule, "exit 0\n");
+    assert.match((await run()).reason, /^rule R1: its tests pass on the project without a solution/);
+    writeFileSync(rule, good);
+    assert.equal((await run()).status, "passed");
+  } finally { await api.stop(); }
+});
+
+test("a rule checked by the agent's steps: pack validate tries its check on its own records", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack } = fixture();
+    const file = join(pack, "pack.yaml"), top = readFileSync(file, "utf8");
+    const run = async (pattern: string) => {
+      writeFileSync(file, `${top}rules:\n  - { id: R5, text: Run the tests after the last change, testable: trajectory, check: { kind: command, pattern: "${pattern}", afterLastEdit: true },\n      steps: { kept: [["edit a.ts", "run npm test"], ["edit b.ts", "run npx vitest run"]], broken: ["run npm test", "edit a.ts"] } }\n`);
+      return runCli(["pack", "validate", pack, "--no-run", "--no-rules-check"], { api });
+    };
+    assert.equal((await run("npm test|vitest")).code, 0);
+    const one = await run("npm test");
+    assert.equal(one.code, 3);
+    assert.match(one.out, /pack\.yaml: rules: R5: steps\.kept 2 comes out broken, not kept/);
   } finally { await api.stop(); }
 });

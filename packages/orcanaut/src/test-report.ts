@@ -76,15 +76,20 @@ const NAMES_REPORT = /junit|trx|\/logs\/verifier/i;
  */
 export function reportPlan(command: string, repo: RepoTestSetup = {}): ReportPlan {
   const cmd = command.trim();
-  const found = RUNNERS.flatMap((r) => [...cmd.matchAll(r.at)].map((m) => ({ r, end: m.index! + m[0].length })));
+  const found = RUNNERS.flatMap((r) => [...cmd.matchAll(r.at)].map((m) => ({ r, match: m })));
   if (found.length === 1) {
-    const { r, end } = found[0]!;
-    if (r.own.test(cmd) || cmd.includes(REPORT_DIR)) return { kind: "own" };
+    const { r, match } = found[0]!;
+    if (r.own.test(cmd) || NAMES_REPORT.test(cmd)) return { kind: "own" };
     // Microsoft.Testing.Platform: --logger makes every test app stop with "Unknown option" (exit 5, zero tests ran),
     // and the TRX option is the framework's (--report-xunit-trx for xUnit v3, --report-trx with the TrxReport extension)
-    if (r.runner === "dotnet test" && repo.dotnetMtp && !NAMES_REPORT.test(cmd)) return { kind: "none", why: "dotnet test runs on Microsoft.Testing.Platform (global.json test.runner), which takes no --logger and whose TRX option depends on the test framework", howTo: MTP_HOW_TO };
+    if (r.runner === "dotnet test" && repo.dotnetMtp) return { kind: "none", why: "dotnet test runs on Microsoft.Testing.Platform (global.json test.runner), which takes no --logger and whose TRX option depends on the test framework", howTo: MTP_HOW_TO };
     const flags = r.flags(cmd);
-    if (flags) return { kind: "added", runner: r.runner, command: `${cmd.slice(0, end)} ${flags}${cmd.slice(end)}` };
+    if (flags) {
+      // Node pairs reporters and destinations by position. Keep our pair first even with a reporter before --test.
+      const beforeTest = r.runner === "node --test" && match[0].includes("--test-reporter");
+      const at = match.index! + (beforeTest ? "node".length : match[0].length);
+      return { kind: "added", runner: r.runner, command: `${cmd.slice(0, at)} ${flags}${cmd.slice(at)}` };
+    }
   }
   if (NAMES_REPORT.test(cmd)) return { kind: "own" };
   return {
@@ -127,7 +132,32 @@ export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test dir
  * --test-name-pattern filtered out, which cannot be told apart (such a run without the change then passes: the task
  * is invalid, never wrongly valid).
  */
-export interface ReportCase { name: string; failed: boolean; ran: boolean }
+export interface ReportCase { name: string; failed: boolean; ran: boolean; failureBody?: string;
+  /** a test that says the situation it checks did not occur (NOTHING_TO_CHECK in its message); it failed or was skipped */
+  nothing?: true;
+  /** the first line of a failed case's message, or of a skipped one's when it is `nothing` */
+  message?: string }
+
+/**
+ * What a rule's test says, as the first words of its failure (or of its skip reason), when the run never reached the
+ * situation the rule is about: no request created anything, no error was raised. Not kept, but not broken either.
+ */
+export const NOTHING_TO_CHECK = "nothing to check";
+/** Error names and node's codes a runner puts before the message ("AssertionError [ERR_ASSERTION]: ", "System.Exception : "). */
+const ERROR_NAME = /^(?:[\w.$]*(?:Error|Exception|Failure)(?:\s*\[[\w ]+\])?\s*:\s*)+/;
+const MESSAGE_CHARS = 200;
+
+/** The first line of a failure's or skip's message: its message attribute, else its text. Never the rest: it may quote the test's source. */
+function messageOf(body: string): string | undefined {
+  const tag = /<(?:failure|error|skipped)\b((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>([\s\S]*?)<\/(?:failure|error|skipped)>)/.exec(body);
+  if (!tag) return undefined;
+  const own = attr(tag[1]!, "message")?.trim() ? unescapeXml(attr(tag[1]!, "message")!) : "";
+  const text = own || (tag[2] ?? "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/^[\s\S]*$/, (s) => (/<!\[CDATA\[/.test(tag[2] ?? "") ? s : unescapeXml(s)));
+  const line = text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").split("\n").map((l) => l.trim()).find(Boolean)?.replace(ERROR_NAME, "");
+  // a TRX outcome alone is no message
+  return line && !TRX_FAILED.test(line) ? line.slice(0, MESSAGE_CHARS) : undefined;
+}
+const saysNothing = (message: string | undefined) => !!message && message.toLowerCase().startsWith(NOTHING_TO_CHECK);
 
 /**
  * A JUnit <testcase>: its attributes (quoted values may hold ">": node --test writes the failure message, with ">"
@@ -136,13 +166,15 @@ export interface ReportCase { name: string; failed: boolean; ran: boolean }
 const JUNIT_TESTCASE = /<testcase\b((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g;
 
 /** The test cases of a JUnit report, in order. */
-export function reportCases(junit: string | null): ReportCase[] {
+export function reportCases(junit: string | null, withFailureBody = false): ReportCase[] {
   if (!junit) return [];
   return [...junit.matchAll(JUNIT_TESTCASE)].map((m) => {
     const name = attr(m[1]!, "name") ?? "";
     const failed = /<(failure|error)[ />]/.test(m[2] ?? "");
     const ran = failed || !/<skipped[ />]/.test(m[2] ?? "");
-    return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran };
+    const message = failed || !ran ? messageOf(m[2] ?? "") : undefined, nothing = saysNothing(message);
+    return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran, ...(withFailureBody && failed ? { failureBody: m[2]! } : {}),
+      ...(nothing ? { nothing: true as const } : {}), ...(message && (failed || nothing) ? { message } : {}) };
   });
 }
 
@@ -173,13 +205,16 @@ export function trxToJunit(trx: string): string {
     const cls = /<TestMethod\b([^>]*)/.exec(m[2]!)?.[1];
     if (id && cls) classOf.set(id, attr(cls, "className") ?? "");
   }
-  const cases = [...trx.matchAll(/<UnitTestResult\b([^>]*?)\/?>/g)].flatMap((m) => {
+  // a result's own output ends where the next one starts: a data-driven parent holds its rows
+  const cases = [...trx.matchAll(/<UnitTestResult\b([^>]*?)(?:\/>|>((?:(?!<\/?UnitTestResult\b)[\s\S])*))/g)].flatMap((m) => {
     const a = m[1]!;
     if (attr(a, "resultType") === "DataDrivenTest") return [];
     const name = attr(a, "testName") ?? "";
     const outcome = attr(a, "outcome") ?? "";
     const cls = classOf.get(attr(a, "testId") ?? "") ?? "";
-    const body = TRX_FAILED.test(outcome) ? `<failure message="${outcome}"/>` : /^passed$/i.test(outcome) ? "" : "<skipped/>";
+    // the message as it is in the TRX, already escaped; in an attribute it may hold no quote
+    const said = /<ErrorInfo>[\s\S]*?<Message>([\s\S]*?)<\/Message>/.exec(m[2] ?? "")?.[1]?.trim().replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const body = TRX_FAILED.test(outcome) ? `<failure message="${said || outcome}"/>` : /^passed$/i.test(outcome) ? "" : said ? `<skipped message="${said}"/>` : "<skipped/>";
     return [`  <testcase classname="${cls}" name="${name}"${body ? `>${body}</testcase>` : "/>"}`];
   });
   return `<testsuite name="trx" tests="${cases.length}">\n${cases.join("\n")}\n</testsuite>`;
@@ -199,3 +234,60 @@ export function testReport(files: { name: string; text: string }[]): string | nu
 
 /** Says which report file names testReport reads. */
 export const isReportFile = (name: string) => name === "junit.xml" || name.toLowerCase().endsWith(".trx");
+
+/** The text in a test case's name that makes it one of a rule's tests: the rule's own `tests`, else the benchmark's naming. */
+export const ruleTestMarks = (rule: { id: string; tests?: readonly string[] }): string[] => (rule.tests?.length ? [...rule.tests] : [`Convention_${rule.id}_`]);
+
+const RULE_CASE = /Convention_([A-Za-z0-9.-]+?)_/i;
+
+/**
+ * THE definition of a rule's tests, for the pack check (V4), the run and the report: a case belongs to a rule when its
+ * name contains one of the rule's marks (ruleTestMarks), case ignored; one case may belong to several rules. `own`: the
+ * cases of no rule. `rules`: the task's (task.yaml); empty for a pack from before them, where the names alone say it.
+ */
+export function casesByRule<T extends { name: string }>(cases: readonly T[], rules: readonly { id: string; tests?: readonly string[] }[]): { rules: Map<string, T[]>; own: T[] } {
+  const by = new Map<string, T[]>(), own: T[] = [];
+  const marks = rules.map((r) => ({ id: r.id, marks: ruleTestMarks(r).map((m) => m.toLowerCase()) }));
+  for (const c of cases) {
+    const name = c.name.toLowerCase(), named = RULE_CASE.exec(c.name)?.[1];
+    const ids = rules.length ? marks.filter((r) => r.marks.some((m) => name.includes(m))).map((r) => r.id) : named ? [named] : [];
+    for (const id of ids) by.set(id, [...(by.get(id) ?? []), c]);
+    if (!ids.length) own.push(c);
+  }
+  return { rules: by, own };
+}
+
+/** A hidden test file of a task: its path in the repository and its text. */
+export interface TaskTestFile { path: string; text?: string }
+
+/** Match a direct title or method declaration, including qualified TRX names. */
+export function hiddenCaseName(name: string, f: TaskTestFile): string | undefined {
+  const title = unescapeXml(name).split(" > ").at(-1)?.trim();
+  if (!title || !f.text) return;
+  // A computed title needs a unique literal anchor in a test declaration.
+  // Never evaluate expressions in untrusted test files.
+  const dynamic: string[] = [];
+  for (const match of f.text.matchAll(/\b(?:it|test)\s*\(\s*(?:(["'])([^"'\n]+)\1\s*\+|`([^`$\n]+)\$\{)/g)) {
+    const prefix = match[2] ?? match[3]!;
+    if (prefix.trim() && title.startsWith(prefix) && title.length > prefix.length) dynamic.push(prefix);
+  }
+  if (dynamic.length) return dynamic.length === 1 ? dynamic[0] : undefined;
+  if (JS.test(f.path)) return declares(f, title) ? title : undefined;
+  const method = title.replace(/[[(].*$/, "").split(".").at(-1)?.trim();
+  return method && declares(f, title) ? method : undefined;
+}
+
+const JS = /\.[cm]?[jt]sx?$/i;
+/** A name or message as written in a report, for a person to read. */
+export const unescapeXml = (s: string) => s.replace(/&(?:#(\d+)|#x([\da-f]+)|(lt|gt|quot|apos|amp));/gi, (_, d?: string, h?: string, n?: string) =>
+  n ? { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[n.toLowerCase()]! : String.fromCodePoint(Math.min(parseInt(d ?? h!, d ? 10 : 16), 0x10ffff)));
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether the file has a test of this name: a quoted title (JavaScript), or a function or method. */
+function declares(f: TaskTestFile, name: string): boolean {
+  if (f.text === undefined || !name) return false;
+  // vitest joins suites and the title with " > ", and a title may hold it too
+  if (JS.test(f.path)) return name.split(" > ").some((_, i, all) => [`'`, `"`, "`"].some((q) => f.text!.includes(q + all.slice(i).join(" > ") + q)));
+  const method = /([^\W\d]\w*)$/.exec(name.replace(/[[(].*$/s, "").trim())?.[1];
+  return !!method && new RegExp(`(?<!\\w)${literal(method)}\\s*(?:<[^>()]*>)?\\s*\\(`).test(f.text);
+}

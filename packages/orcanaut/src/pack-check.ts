@@ -8,11 +8,14 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, cpSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { alternativeResult, chosenNames, evidenceProblem, negativeRunProblem, sharedNames, unsolvedProblem } from "./answer-check.js";
+import { assertionEvidence } from "./behavior.js";
 import { sameCases, type Validation } from "./validation.js";
 import { EXIT, ExitError } from "./errors.js";
-import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, ruleTestMarks, taskRules, type PackFileCheck } from "./pack-format.js";
+import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, RULE_BROKEN_DIR, taskRules, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, uploadReader, tarGz, type SkillFile } from "./skill.js";
-import { dotnetUsesMtp, isDotnetSetupFile, isReportFile, REPORT_HOW_TO, reportCases, reportPassed, reportPlan, testReport } from "./test-report.js";
+import { stepRuleProblems } from "./step-rules.js";
+import { casesByRule, dotnetUsesMtp, hiddenCaseName, isDotnetSetupFile, isReportFile, REPORT_HOW_TO, reportCases, reportPassed, reportPlan, ruleTestMarks, testReport } from "./test-report.js";
 
 /** Every regular file of a pack folder (paths relative, with /). Links and special files are refused; dot folders (.git) left out. */
 export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] {
@@ -45,6 +48,14 @@ export interface LocalPack { errors: string[]; manifest?: Record<string, unknown
  * pack.yaml names; the API checks them against the uploaded version again.
  */
 export function checkLocalPack(dir: string, o: { skill?: string } = {}): LocalPack {
+  const pack = readLocalPack(dir, o);
+  // the author's own patterns, tried on their own records
+  const rules = pack.manifest?.rules;
+  if (!pack.errors.length && Array.isArray(rules)) pack.errors.push(...rules.flatMap((r) => (r && typeof r === "object" ? stepRuleProblems(r as Record<string, unknown>) : [])).map((p) => `${PACK_FILE}: ${p}`));
+  return pack;
+}
+
+function readLocalPack(dir: string, o: { skill?: string }): LocalPack {
   const files = readPackFolder(dir);
   const map = new Map<string, Buffer | string>(files.map((f) => [f.path, f.data]));
   const errors = yamlLimits(map);
@@ -113,7 +124,9 @@ export function ruleBrokenProblem(rule: { id: string; tests?: string[] }, code: 
   const cases = reportCases(junit);
   const mine = cases.filter((c) => c.ran && marks.some((m) => c.name.toLowerCase().includes(m)));
   if (!mine.length) return `rule ${rule.id}: no test case of the rule ran (a name containing ${ruleTestMarks(rule).join(" or ")}), see ${log}`;
-  if (!mine.some((c) => c.failed)) return `rule ${rule.id}: its tests pass with the rule broken (${file}), so they cannot see the rule, see ${log}`;
+  if (!mine.some((c) => c.failed && !c.nothing)) return mine.some((c) => c.nothing)
+    ? `rule ${rule.id}: with the rule broken (${file}) its tests only say "nothing to check", so they do not see it broken, see ${log}`
+    : `rule ${rule.id}: its tests pass with the rule broken (${file}), so they cannot see the rule, see ${log}`;
   const others = cases.filter((c) => c.failed && !mine.includes(c)).map((c) => c.name);
   if (others.length) return `rule ${rule.id}: with the rule broken (${file}) other tests fail too: ${others.slice(0, 3).join(", ")}${others.length > 3 ? ` and ${others.length - 3} more` : ""}; only the rule's own tests may check it, see ${log}`;
   return null;
@@ -177,6 +190,25 @@ function sh(cmd: string, cwd: string, log: string, timeoutSec: number): Promise<
   });
 }
 
+const filesUnder = (dir: string, rel = ""): string[] => readdirSync(join(dir, rel), { withFileTypes: true }).flatMap((e) => {
+  const p = rel ? `${rel}/${e.name}` : e.name;
+  return e.isDirectory() ? filesUnder(dir, p) : [p];
+});
+
+/** What the failing tests of the task's own prove with the broken behavior: the code ran and its value was compared, or not. */
+function behaviorEvidence(tests: string, junit: string | null, rules: { id: string; tests?: string[] }[], off: ReadonlySet<string>): { behavior: "executed" | "text_only" | "unknown"; test: string } {
+  const failures = casesByRule(reportCases(junit, true).filter((c) => c.ran), rules).own.filter((c) => c.failed && !off.has(c.name));
+  const sources = filesUnder(tests).map((path) => ({ path, text: readFileSync(join(tests, path), "utf8") }));
+  for (const c of failures) {
+    const found = sources.flatMap((file) => { const name = hiddenCaseName(c.name, file); return name ? [{ file, name }] : []; });
+    const [only] = found;
+    if (!only || found.length !== 1) return { behavior: "unknown", test: c.name };
+    const behavior = assertionEvidence(only.file.text, only.name, only.file.path, c.failureBody ?? "", sources);
+    if (behavior !== "executed") return { behavior: behavior as "text_only" | "unknown", test: c.name };
+  }
+  return { behavior: failures.length ? "executed" : "unknown", test: "" };
+}
+
 /** Use Git's view of paths and changes without adding pack contents to the developer's object database. */
 function checkAnswer(wt: string, base: string, patch: string, tests: string, seen: Set<string>): string | null {
   const temp = mkdtempSync(join(tmpdir(), "orcanaut-answer-"));
@@ -227,8 +259,10 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       const args = Array.isArray(spec.testArgs) ? spec.testArgs.map(String) : [];
       const logs = join(o.logDir, id);
       mkdirSync(logs, { recursive: true });
-      const infrastructure = (step: string, code: number) => [124, 126, 127].includes(code) ||
-        /(?:command not found|could not be found|cannot find module|ModuleNotFoundError|error NU\d+|NETSDK10\d+|missing dependency|no such file or directory)/i.test(readFileSync(join(logs, step + ".log"), "utf8"));
+      // a missing module is the environment's only with the reference solution, which has every file: elsewhere it is the answer's own
+      const infrastructure = (step: string, code: number) => [124, 126, 127].includes(code) || (step === "with"
+        ? /(?:command not found|could not be found|cannot find module|ModuleNotFoundError|error NU\d+|NETSDK10\d+|missing dependency|no such file or directory)/i
+        : /(?:command not found|error NU\d+|NETSDK10\d+|could not resolve dependencies)/i).test(readFileSync(join(logs, step + ".log"), "utf8"));
       const done = (status: TaskOutcome["status"], reason?: string, ruleBroken?: TaskOutcome["ruleBroken"]) => {
         if (extended && status === "failed") {
           if (extended.status !== "infra_error") extended.status = "failed";
@@ -273,6 +307,11 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       if (without.code === 124) { done("failed", `the tests without the solution timed out after ${o.timeoutSec}s, see ${join(logs, "without.log")}`); continue; }
       if (without.code === 127) { done("failed", `the test command cannot run here (see ${join(logs, "without.log")})`); continue; }
       if (without.ok) { done("failed", `the hidden tests pass without the solution: they must fail at the starting commit, see ${join(logs, "without.log")}`); continue; }
+      const checked = taskRules(spec);
+      if (extended) {
+        const kept = unsolvedProblem(reportCases(without.xml), checked);
+        if (kept) { done("failed", kept); continue; }
+      }
       const fingerprints = new Set<string>();
       const prepare = async (file: string, step: string): Promise<string | null> => {
         if (!gitOk(wt, ["checkout", "-f", "--detach", base]) || !gitOk(wt, ["clean", extended ? "-ffdxq" : "-fdq"])) return "Cannot reset the worktree";
@@ -302,7 +341,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       if (withSol.code === 124) { done("failed", `the tests with the solution timed out after ${o.timeoutSec}s, see ${join(logs, "with.log")}`); continue; }
       if (!withSol.ok) { done("failed", `the test suite fails with the reference solution, see ${join(logs, "with.log")}`); continue; }
       // check V4: per rule, a clean copy of the commit with the hidden tests and the rule-broken answer in place of the solution
-      const rules = taskRules(spec);
+      const rules = checked;
       if (!rules.length) { done("failed", "the task checks no rule: list the skill's rules it checks in task.yaml (rules), each with rule-broken/<id>.patch"); continue; }
       const reference = reportCases(withSol.xml);
       const marks = rules.flatMap(ruleTestMarks).map(m => m.toLowerCase());
@@ -332,6 +371,12 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       if (problem) { done("failed", problem); continue; }
       const timing = { rules: rules.map((r) => r.id), seconds: (Date.now() - v0) / 1000 };
       if (extended) {
+        const text = (file: string) => readFileSync(join(packDir, id, file), "utf8");
+        const testsDir = join(packDir, id, "tests");
+        const chosen = chosenNames({ solution: text("solution.patch"), tests: filesUnder(testsDir).map((f) => `${f}\n${text(`tests/${f}`)}`).join("\n"), instruction: text("instruction.md"),
+          inProject: (name) => gitOk(o.repo, ["grep", "-q", "-w", "-F", "-e", name, base]) || git(o.repo, ["ls-tree", "-r", "--name-only", base]).stdout.split(/[\n/]/).includes(name) });
+        let shared = chosen;
+        const off = new Set<string>();
         for (const alt of [...extended.alternatives, null]) {
           const file = alt ? "alternatives/" + alt.id + ".patch" : "behavior-broken.patch";
           const step = alt ? "alternative-" + alt.id : "behavior-broken";
@@ -343,29 +388,29 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
           }
           const r = await run(step, test);
           const cases = reportCases(r.xml);
-          if ([124, 126, 127].includes(r.code) || !cases.some(c => c.ran)) {
-            const status = infrastructure(step, r.code) ? "infra_error" : "failed";
-            extended.status = status;
-            if (alt) alt.status = status;
-            else extended.negative = status;
-            problem = file + ": no usable test run. Check compilation, dependencies, timeout and reporter in " + join(logs, step + ".log");
-          } else if (!sameCases(reference, cases)) {
-            if (alt) alt.status = "failed";
-            else extended.negative = "failed";
-            problem = file + ": test cases differ from the reference";
+          const log = join(logs, step + ".log");
+          if (infrastructure(step, r.code) && !r.ok) {
+            extended.status = "infra_error";
+            if (alt) alt.status = "infra_error";
+            else extended.negative = extended.behavior = "infra_error";
+            problem = `${file}: a tool or a dependency is missing, or the tests timed out, see ${log}`;
           } else if (alt) {
-            alt.status = r.ok ? "passed" : "failed";
-            if (!r.ok) problem = file + ": alternative failed. Check the implementation and test assumptions before concluding that the test is too strict.";
+            const uses = sharedNames(chosen, text(file));
+            const result = alternativeResult({ file, ok: r.ok, cases, sameCases: sameCases(reference, cases), rules, missing: chosen.filter((n) => !uses.includes(n)), log });
+            alt.status = result.problem ? "failed" : "passed";
+            problem = result.problem ?? null;
+            for (const name of result.off) off.add(name);
+            shared = shared.filter((n) => uses.includes(n));
           } else {
-            const failed = cases.filter(c => c.failed);
-            if (!failed.length || failed.some(c => convention(c.name))) {
-              extended.negative = "failed";
-              problem = "behavior-broken.patch must fail a functional test and pass every rule";
-            } else {
-              extended.negative = "passed";
-              extended.behavior = "unknown";
-              o.say(id + ": functional control detected. Cloud verification of test coverage is pending.");
-            }
+            if (off.size) extended.off = [...off];
+            if (shared.length) extended.names = shared.slice(0, 10);
+            const wrong = negativeRunProblem({ file, ok: r.ok, cases, sameCases: sameCases(reference, cases), rules, off: [...off], log });
+            // no test is left that sees the broken behavior: the task's own tests are off, its rules still count
+            if (wrong?.unseen && off.size) { extended.offAll = true; continue; }
+            const proof = wrong ? null : behaviorEvidence(testsDir, r.xml, rules, off);
+            extended.behavior = proof?.behavior ?? "unknown";
+            extended.negative = extended.behavior === "executed" ? "passed" : "failed";
+            problem = wrong?.problem ?? (proof && proof.behavior !== "executed" ? evidenceProblem(file, proof.behavior, proof.test) : null);
           }
           if (problem) break;
         }
