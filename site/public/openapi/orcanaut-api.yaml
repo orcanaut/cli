@@ -3937,6 +3937,8 @@ components:
                 - hash_mismatch
                 - kind_mismatch
                 - kind_conflict
+                - analysis_off
+                - rules_from_pack
                 - plugin_not_supported
                 - payload_too_large
                 - precondition_required
@@ -8024,6 +8026,14 @@ components:
           items:
             type: string
           description: "What the start already knew about a task pack that is older than the project: its test or install command changed after the pack was checked, or dependency files changed since the pack's commit. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
+        waitsForAnalysis:
+          type: boolean
+          description: The eval is queued until the analysis of the skill's rules is over, at most 10 minutes after the push. Its rule lists are fixed when it starts
+        rulesNote:
+          type:
+            - string
+            - "null"
+          description: Why the tested version's rules are only an estimate, such as a failed analysis; null when there is nothing to say
         blockedByPack:
           type: object
           description: Eval detail only, instead of resume while another paused pack blocks this eval. Continue its owning eval if present, otherwise the pack.
@@ -9248,10 +9258,22 @@ components:
           format: date
         totalUsd:
           type: number
-          description: "What evals and packs made on their own spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
+          description: "What evals, packs made on their own and analyses of pushed versions spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
         reservedUsd:
           type: number
-          description: What evals and packs still queued or running may still spend (their budget's rest)
+          description: What evals
+          packs and analyses still queued or running may still spend (their budget's rest): null
+        analyses:
+          type: object
+          required:
+            - count
+            - totalUsd
+          properties:
+            count:
+              type: integer
+            totalUsd:
+              type: number
+          description: "Analyses of pushed versions: how many, and their part of `totalUsd`"
         plan:
           enum:
             - free
@@ -9301,6 +9323,11 @@ components:
                 type: integer
               packs:
                 type: integer
+              analyses:
+                type: integer
+              analysesUsd:
+                type: number
+                description: The analyses' part of `totalUsd`
     PackSource:
       enum:
         - generated
