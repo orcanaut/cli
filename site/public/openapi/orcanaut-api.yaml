@@ -2179,6 +2179,96 @@ paths:
                 $ref: "#/components/schemas/VersionRules"
         "404":
           $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/versions/{version}/rules/edits:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+      - $ref: "#/components/parameters/version"
+    post:
+      tags:
+        - skills
+      summary: Change one rule of the list an analysis found; later analyses keep the change
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - op
+              properties:
+                op:
+                  enum:
+                    - text
+                    - not_a_rule
+                    - add
+                  description: "text: another wording; not_a_rule: takes it off the list; add: a rule the analysis missed"
+                id:
+                  type: string
+                  description: "text and not_a_rule: the rule"
+                skill:
+                  type: string
+                  description: "A plugin's rule: the skill of the plugin it is from"
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: "text and add: the rule's words"
+      responses:
+        "200":
+          description: The version's rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionRules"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: "`analysis_off`, `analysis_running`, `rules_estimated` (not analyzed yet), `rules_from_pack`, `not_latest`, `rule_exists` (the same words) or `rule_required` (the gate requires the rule)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/versions/{version}/analysis:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+      - $ref: "#/components/parameters/version"
+    get:
+      tags:
+        - skills
+      summary: The latest analysis of a version (its rules read by a model after the push)
+      responses:
+        "200":
+          description: The analysis; null when none was needed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillAnalysisAnswer"
+        "404":
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - skills
+      summary: Analyze a version again; answers with the analysis that waits or runs when there is one
+      responses:
+        "202":
+          description: Queued
+          or why it could not start (`status` skipped): null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillAnalysisAnswer"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: "`analysis_off`: not switched on for the skill; `rules_from_pack`: the rules come from pack.yaml"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /orgs/{org}/skills/{skill}/versions/{version}/changes:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -9316,6 +9406,246 @@ components:
             changed:
               type: integer
         - type: "null"
+    SkillAnalysisAnswer:
+      type: object
+      required:
+        - analysis
+        - canAnalyze
+        - url
+        - rules
+      properties:
+        url:
+          type: string
+          format: uri
+        rules:
+          type: object
+          description: The version's rules as they are now
+          required:
+            - source
+            - total
+            - new
+            - changed
+            - removed
+            - withoutTask
+          properties:
+            source:
+              enum:
+                - analysis
+                - estimate
+                - pack
+                - none
+            total:
+              type: integer
+            new:
+              type: integer
+            changed:
+              type: integer
+            removed:
+              type: integer
+            withoutTask:
+              type:
+                - integer
+                - "null"
+              description: Rules no task of the current tasks checks; null without tasks
+        canAnalyze:
+          type: boolean
+          description: "Whether to offer Analyze again: switched on for the skill, and the rules do not come from pack.yaml"
+        analysis:
+          oneOf:
+            - $ref: "#/components/schemas/SkillAnalysis"
+            - type: "null"
+    SkillAnalysis:
+      type: object
+      required:
+        - id
+        - skill
+        - version
+        - status
+        - reason
+        - error
+        - dryRun
+        - steps
+        - costUsd
+        - rules
+        - list
+        - createdAt
+        - dispatchedAt
+        - startedAt
+        - finishedAt
+      properties:
+        id:
+          type: string
+        skill:
+          type: string
+        version:
+          type: integer
+        status:
+          enum:
+            - queued
+            - running
+            - done
+            - failed
+            - skipped
+        reason:
+          enum:
+            - credits
+            - secret
+            - too_large
+            - failed
+            - timeout
+            - null
+          description: Why the version keeps its estimate
+        error:
+          type:
+            - string
+            - "null"
+        dryRun:
+          type: boolean
+          description: The result is only stored; the version keeps its list
+        steps:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - status
+            properties:
+              name:
+                enum:
+                  - check_files
+                  - find_rules
+                  - compare
+              status:
+                enum:
+                  - queued
+                  - running
+                  - done
+                  - failed
+                  - skipped
+              startedAt:
+                type: string
+                format: date-time
+              finishedAt:
+                type: string
+                format: date-time
+              costUsd:
+                type: number
+              detail:
+                type: string
+              security:
+                type: object
+                description: "check_files: serious findings and warnings of the security check in the version's files. For information; only an eval's own check counts in the gate"
+                required:
+                  - new
+                  - same
+                  - previous
+                  - findings
+                properties:
+                  new:
+                    type: object
+                    required:
+                      - serious
+                      - warning
+                    properties:
+                      serious:
+                        type: integer
+                      warning:
+                        type: integer
+                  same:
+                    type: integer
+                    description: The previous version had them too
+                  previous:
+                    type:
+                      - integer
+                      - "null"
+                    description: "The version compared with; null: none, so all are new"
+                  findings:
+                    type: array
+                    description: New ones and serious ones first, at most 20
+                    items:
+                      type: object
+                      required:
+                        - level
+                        - title
+                        - path
+                        - line
+                        - state
+                      properties:
+                        level:
+                          enum:
+                            - serious
+                            - warning
+                        title:
+                          type: string
+                        path:
+                          type: string
+                        line:
+                          type:
+                            - integer
+                            - "null"
+                        state:
+                          enum:
+                            - new
+                            - same
+                  partly:
+                    type: boolean
+                    description: Not every file was read
+        costUsd:
+          type: number
+          description: Taken from the credits; 0 for an analysis that failed
+        rules:
+          type:
+            - object
+            - "null"
+          required:
+            - total
+            - new
+            - changed
+            - removed
+            - replacedEstimates
+            - lostOf
+          properties:
+            total:
+              type: integer
+            new:
+              type: integer
+            changed:
+              type: integer
+            removed:
+              type: integer
+            replacedEstimates:
+              type: integer
+            lostOf:
+              type:
+                - integer
+                - "null"
+              description: How many rules the version before had, when more than half of them are gone
+        list:
+          type:
+            - array
+            - "null"
+          items:
+            type: object
+            additionalProperties: true
+          description: A dry run's rules with their quotes
+        createdAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        startedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        finishedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
     OrgUsage:
       type: object
       required:
