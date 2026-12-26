@@ -55,7 +55,7 @@ fail you need more:
 | `10` | 38 |
 | `20` | 18 |
 
-Start with `20`: a new pack aims for 20 tasks. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
+Start with `20`: Orcanaut aims for 20 tasks when it generates them. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
 
 With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a

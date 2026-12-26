@@ -46,7 +46,7 @@ async function setup(run: (x: { api: FakeApi; repo: string; dir: string; pull: (
 test("pack pull writes the pack to the checkout's pack folder; a second pull has nothing to write; pack push sends the same files", () => setup(async ({ api, repo, dir, pull }) => {
   const r = await pull();
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /^Pack 3 of retries, 1 task, is in .*\.orcanaut\/packs\/skill\/retries$/m);
+  assert.match(r.out, /^Task set 3 of retries, 1 task, is in .*\.orcanaut\/packs\/skill\/retries$/m);
   assert.match(r.out, /orcanaut pack instructions retries --kind skill, then orcanaut pack push \.orcanaut\/packs\/skill\/retries/);
   for (const f of FILES) assert.deepEqual(readFileSync(join(dir, f.path)), Buffer.from(f.content, f.encoding), f.path);
   assert.deepEqual(readdirSync(join(repo, ".orcanaut", "packs", "skill")), ["retries"]); // no temporary folder stays
@@ -66,7 +66,7 @@ test("pack pull writes the pack to the checkout's pack folder; a second pull has
   for (const wait of [[], ["--wait"]]) {
     const p = await runCli(["pack", "push", dir, ...wait], { api, configDir });
     assert.equal(p.code, 0, p.err);
-    assert.match(p.out, /^Nothing changed since pack 3 of retries: it stays/);
+    assert.match(p.out, /^Nothing changed since task set 3 of retries: it stays/);
   }
 }));
 
@@ -76,7 +76,7 @@ test("pack pull stops at local work; --replace takes a pack folder's place, and 
   writeFileSync(join(dir, "my-task", "task.yaml"), "id: my-task\n");
   const stop = await pull();
   assert.equal(stop.code, 3);
-  assert.match(stop.err, /has other content than Pack 3 of retries: my-task\/task\.yaml, pack\.yaml, .* and 2 more\. Nothing was written\./);
+  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, pack\.yaml, .* and 2 more\. Nothing was written\./);
   assert.match(stop.err, /--out <dir>.*--replace/);
   assert.equal(readFileSync(join(dir, "my-task", "task.yaml"), "utf8"), "id: my-task\n");
   assert.ok(!existsSync(join(dir, "retry-fetch")));
@@ -95,7 +95,7 @@ test("pack pull stops at local work; --replace takes a pack folder's place, and 
   for (const out of ["src", "."]) {
     const no = await pull("--out", out, "--replace");
     assert.equal(no.code, 3, out);
-    assert.match(no.err, /is not a pack folder of retries, so --replace does not delete it/);
+    assert.match(no.err, /does not hold the tasks of retries, so --replace does not delete it/);
   }
   assert.equal(readFileSync(join(repo, "src", "a.ts"), "utf8"), "a");
 }));

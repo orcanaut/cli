@@ -317,6 +317,6 @@ function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
   return [
     `The rules may have changed since v${r.base} (SKILL.md or a file it references differs), so the task set needs a top-up: tasks for new and changed rules.`,
     `Give your coding agent the output of: orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`,
-    "If the rules turn out the same, pushing the pack with every rule marked same clears this without new tasks.",
+    "If the rules turn out the same, pushing the tasks with every rule marked same clears this without new tasks.",
   ];
 }

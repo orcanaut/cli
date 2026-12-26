@@ -45,16 +45,16 @@ orcanaut skill show db-migrations --file scripts/check.sh
 orcanaut skill diff db-migrations v2 v3              # unified diff of every changed file
 ```
 
-## Task packs
+## Eval tasks
 
 ```sh
 orcanaut pack instructions db-migrations --kind skill        # what your own agent follows to write tasks, no credits
 orcanaut pack push .orcanaut/packs/skill/db-migrations       # send them; new evals use them once verified
-orcanaut pack pull db-migrations                             # the current pack into your checkout, to add tasks
+orcanaut pack pull db-migrations                             # the current tasks into your checkout, to add more
 orcanaut pack generate --skill db-migrations --wait          # let Orcanaut write them (Team and Enterprise)
 orcanaut pack show --skill db-migrations                     # its tasks and rates without the skill
-orcanaut pack list --skill db-migrations                     # every pack, the current one marked
-orcanaut pack generate --skill db-migrations --regenerate    # a new pack; the old one stays until it is ready
+orcanaut pack list --skill db-migrations                     # every set of tasks, the current one marked
+orcanaut pack generate --skill db-migrations --regenerate    # new tasks; the old ones stay until they are ready
 ```
 
 ## Evals and reports

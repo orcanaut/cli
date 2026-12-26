@@ -104,38 +104,38 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate. |
 | `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked. |
 | `tests` | object |  | How the rule checks and the task's own tests run. |
-| `tests.command` | string |  | Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run. |
+| `tests.command` | string |  | Runs the repository's tests. Eval tasks need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval can run or tasks can be made. |
 | `tests.install` | string |  | Installs the dependencies, once per sandbox before the tests. |
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command. |
 | `environment` | object |  | The sandbox the agent and the tests run in. |
 | `environment.base` | string |  | The sandbox's base image, e.g. mcr.microsoft.com/dotnet/sdk:10.0. Default node:22-bookworm. |
-| `environment.resources` | object |  | The size of every sandbox of an eval or a pack. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB). |
+| `environment.resources` | object |  | The size of every sandbox of an eval or of making tasks. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB). |
 | `environment.resources.cpus` | integer (≥ 1, ≤ 8) |  | vCPUs of every sandbox (1 to 8); the plan's cap applies. |
 | `environment.resources.memory` | number (≥ 0.5, ≤ 8) | GB | Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Developer 4 GB, paid 8 GB). |
 | `sandbox` | object |  | The agent's network during its runs. |
 | `sandbox.agentHosts` | array of `"registry.npmjs.org"`, `"pypi.org"`, `"files.pythonhosted.org"`, `"registry.yarnpkg.com"`, `"crates.io"`, `"index.crates.io"`, `"static.crates.io"`, `"proxy.golang.org"`, `"sum.golang.org"`, `"rubygems.org"`, `"index.rubygems.org"`, `"repo1.maven.org"`, `"repo.maven.apache.org"`, `"api.nuget.org"`, `"repo.packagist.org"` (at most 20) |  | Package registries the agent may reach, added to the defaults (npm, PyPI). Only hosts from the list. |
 | `run` | object |  | How an eval's runs are scheduled. |
-| `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or a pack's calibration, both versions together (1 to 8, default 6); the plan's cap applies. |
-| `packs` | object |  | How task packs are made: for every skill, and per skill under the skill's name. |
-| `packs.budget` | number (≥ 1, ≤ 30) | USD | The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30). |
-| `packs.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 20). |
+| `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies. |
+| `packs` | object |  | How eval tasks are made: for every skill, and per skill under the skill's name. |
+| `packs.budget` | number (≥ 1, ≤ 30) | USD | The most generating and calibrating one skill's tasks may spend, in USD, from 1 to 30 (default 30). |
+| `packs.target` | integer (≥ 1) |  | How many tasks Orcanaut generates for a skill (default 20). |
 | `packs.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `packs.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `packs.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `packs.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only. |
+| `packs.calibration` | `false` or object |  | Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only. |
 | `packs.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
 | `packs.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
 | `packs.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `packs.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
-| `packs.<skill>` | object |  | Pack settings of one skill (the key is the skill's name); over the ones for every skill. |
-| `packs.<skill>.dir` | string |  | The skill's pack folder in the repository (pack.yaml and one folder per task); evals import it instead of generating a pack. |
-| `packs.<skill>.target` | integer (≥ 1) |  | How many tasks a generated pack aims for (default 20). |
+| `packs.<skill>` | object |  | Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill. |
+| `packs.<skill>.dir` | string |  | The folder with the skill's eval tasks in the repository (pack.yaml and one folder per task); evals import it instead of generating tasks. |
+| `packs.<skill>.target` | integer (≥ 1) |  | How many tasks Orcanaut generates for a skill (default 20). |
 | `packs.<skill>.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `packs.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `packs.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `packs.<skill>.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `packs.<skill>.calibration` | `false` or object |  | Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only. |
+| `packs.<skill>.calibration` | `false` or object |  | Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only. |
 | `packs.<skill>.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
 | `packs.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
 | `packs.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |

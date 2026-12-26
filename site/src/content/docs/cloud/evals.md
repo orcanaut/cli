@@ -14,10 +14,10 @@ One page, top to bottom:
   versions, task limit and runs on the project's current settings; it asks first, because it starts a paid eval),
   **Open in GitHub** (the commit it ran on) and **Cancel** while it runs. Under the title one line: when it started,
   how long it took and what it spent, with **Details** at its end. Details has the project, agent, tasks, commit, task
-  pack (and whether this eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit
+  set (and whether this eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit
   code for CI, what it spent of its budget, how the skill started, the phases and **Where the time goes** (see
   [Reports](/concepts/reports/)).
-- **Phases**, while the eval runs or when it stopped: Task pack, Prepare, Run agents, Verify, Verdict, each with its
+- **Phases**, while the eval runs or when it stopped: Tasks, Prepare, Run agents, Verify, Verdict, each with its
   status, what happened, and duration · cost. If the live connection drops, **Reconnect**. A finished eval has its
   phases in Details.
 - **When it did not finish**: an eval that failed says why in one line and gives the next step, for example the setting

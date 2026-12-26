@@ -73,7 +73,7 @@ test("all three pack budget defaults agree with the published schema", () => {
   const schema = JSON.parse(read("site/public/schemas/project-settings-v1.json"));
   const budget = schema.properties.packs.properties.budget.maximum;
   const lines = read("site/src/content/docs/reference/cli.md").split("\n").filter(l =>
-    l.startsWith("| `packs.budget`") || l.startsWith("A generated pack is calibrated") || l.includes("The most this pack may cost"));
+    l.startsWith("| `packs.budget`") || l.startsWith("Generated tasks are calibrated") || l.includes("The most the tasks may cost"));
   assert.equal(lines.length, 3);
   for (const line of lines) assert.ok(line.includes("$" + budget), line);
 });

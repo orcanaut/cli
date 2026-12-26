@@ -5,9 +5,9 @@ Guidance for coding agents (and humans) working in this repository.
 ## What this is
 
 The `orcanaut` CLI: a thin client over the Orcanaut Cloud API (sign-in, choosing an organization,
-projects, `push` and skills, task packs, `eval`, `status`, `report`). It is for working with skills
+projects, `push` and skills, eval tasks (`pack` in the code and the commands), `eval`, `status`, `report`). It is for working with skills
 and evals; organization administration (members, API tokens, the GitHub connection, billing, new
-projects) is on the web and stays out of the CLI. Evals and task packs run in the cloud; this
+projects) is on the web and stays out of the CLI. Evals run and tasks are generated in the cloud; this
 repository has no eval engine. pnpm workspace with one package (`packages/orcanaut`), TypeScript
 (strict, ESM, `NodeNext`), Node >= 22. See [docs/architecture.md](docs/architecture.md); the commands are in the docs site's CLI reference, `site/src/content/docs/reference/cli.md`.
 
@@ -35,7 +35,8 @@ pnpm typecheck
 - Keep dependencies minimal (today `commander`, and `yaml` to read task packs); prefer the Node standard library.
 - English only in code, comments, CLI messages and docs.
 - One wording everywhere, the same as in the web app: a gate's result is PASS, FAIL, INCONCLUSIVE, NO GATE or ERROR (Pass and
-  Fail in a sentence), never Success; percent has no space (`20%`, `+20%`). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
+  Fail in a sentence), never Success; percent has no space (`20%`, `+20%`); the tasks an eval runs are eval tasks, never a task pack
+  (`pack.yaml`, the `orcanaut pack` commands and JSON fields keep their names). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
   check it. Texts for people only: values in JSON (`pass`) and exit codes never change for wording.
 - Never print, log or store secret values except the user's own token in `credentials.json` (0600).
   The package and its README are public on npm: no internal URLs, project IDs or credentials.

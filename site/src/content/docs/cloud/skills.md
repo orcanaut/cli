@@ -1,6 +1,6 @@
 ---
 title: Skills page
-description: Skills, their versions and task packs; start an eval.
+description: Skills, their versions and eval tasks; start an eval.
 ---
 
 **Skills** lists the skills with the mark **In Skill Registry** and the latest version, and with their project when several
@@ -18,10 +18,10 @@ Then four tabs:
   skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
   **More options** has a budget and stricter limits for this eval.
 - **Rules**: each rule of the skill and how often the agent followed it, by version.
-- **Task pack**: the current pack on the project with its tasks, difficulty and, after calibration,
+- **Tasks**: the skill's current eval tasks on the project, their difficulty and, after calibration,
   how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
-  writes tasks without credits. On Team and Enterprise, **Generate pack** or **Regenerate** lets Orcanaut write them
-  and says the most it can cost first. A pack being made shows its progress. Under the tasks, **Rules it checks**
+  writes tasks without credits. On Team and Enterprise, **Generate tasks** or **Regenerate** lets Orcanaut write them
+  and says the most it can cost first. Tasks being made show their progress. Under the tasks, **Rules the tasks check**
   shows how many tasks check each rule of the skill, the least covered first: an eval can prove that a rule is followed
   more or less often when 2 or more tasks check it.
 - **Versions**: each version with its **Last result** (the gate; it opens the eval with the numbers) and
@@ -60,7 +60,7 @@ refused and nothing is stored.
 **Plugins** has the uploads of kind plugin. A plugin's page has these tabs:
 
 - **Skills**: the skills inside it, with what the last eval found in each, what the latest version changes and how many
-  tasks it has. Below them are the plugin's task pack and the tasks across skills, where no skill or a different one
+  tasks it has. Below them are the plugin's tasks and the tasks across skills, where no skill or a different one
   should be used.
 - **Evals** and **Versions**, as on a skill's page.
 - **Contents**: shared files, hooks, MCP servers, commands and agents, and which skills use them.
@@ -68,7 +68,7 @@ refused and nothing is stored.
 Click a skill to open its own page: its result in each of the plugin's evals, its rules and its tasks. A skill in a plugin
 has no versions or evals of its own; they are the plugin's.
 
-Tasks are kept per skill. **Generate pack** makes tasks for the skills without any and says the most it costs per skill
+Tasks are kept per skill. **Generate tasks** makes them for the skills without any and says the most it costs per skill
 and in all; the others keep theirs. A changed skill needs tasks of its own before an eval of the plugin starts.
 
 ## A version
@@ -78,7 +78,7 @@ the SHA-256, who pushed it and when, and its parent. **Compare with previous** o
 
 ## A task
 
-Click a task in the pack to see it in full: the instruction the agent gets, the difficulty and its rate
+Click a task to see it in full: the instruction the agent gets, the difficulty and its rate
 without the skill, the Gherkin **Scenarios** of what is checked, the **Test files** themselves, the
 test command, and the files the reference solution changes. The agent never sees the tests; members
 of the organization do.

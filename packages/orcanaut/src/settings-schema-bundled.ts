@@ -476,7 +476,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "command": {
           "title": "Test command",
-          "description": "Runs the repository's tests. Task packs need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval or a pack can run.",
+          "description": "Runs the repository's tests. Eval tasks need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval can run or tasks can be made.",
           "type": "string",
           "minLength": 1
         },
@@ -536,7 +536,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           },
           "additionalProperties": false,
           "title": "Sandbox size",
-          "description": "The size of every sandbox of an eval or a pack. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
+          "description": "The size of every sandbox of an eval or of making tasks. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
         }
       },
       "additionalProperties": false,
@@ -587,7 +587,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "concurrency": {
           "title": "Runs at once",
-          "description": "Runs at once of an eval or a pack's calibration, both versions together (1 to 8, default 6); the plan's cap applies.",
+          "description": "Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies.",
           "type": "integer",
           "minimum": 1,
           "maximum": 8
@@ -601,8 +601,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "type": "object",
       "properties": {
         "budget": {
-          "title": "Pack budget (USD)",
-          "description": "The most one pack (generation and calibration) may spend, in USD, from 1 to 30 (default 30).",
+          "title": "Budget for generating tasks (USD)",
+          "description": "The most generating and calibrating one skill's tasks may spend, in USD, from 1 to 30 (default 30).",
           "type": "number",
           "minimum": 1,
           "maximum": 30
@@ -611,7 +611,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "type": "integer",
           "minimum": 1,
           "title": "Tasks",
-          "description": "How many tasks a generated pack aims for (default 20)."
+          "description": "How many tasks Orcanaut generates for a skill (default 20)."
         },
         "difficulty": {
           "type": "object",
@@ -690,15 +690,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             }
           ],
           "title": "Calibration",
-          "description": "Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only."
+          "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
         }
       },
       "additionalProperties": {
         "type": "object",
         "properties": {
           "dir": {
-            "title": "Pack folder",
-            "description": "The skill's pack folder in the repository (pack.yaml and one folder per task); evals import it instead of generating a pack.",
+            "title": "Tasks folder",
+            "description": "The folder with the skill's eval tasks in the repository (pack.yaml and one folder per task); evals import it instead of generating tasks.",
             "type": "string",
             "minLength": 1
           },
@@ -706,7 +706,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             "type": "integer",
             "minimum": 1,
             "title": "Tasks",
-            "description": "How many tasks a generated pack aims for (default 20)."
+            "description": "How many tasks Orcanaut generates for a skill (default 20)."
           },
           "difficulty": {
             "type": "object",
@@ -785,15 +785,15 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               }
             ],
             "title": "Calibration",
-            "description": "Measures a generated pack with the agent without the skill and replaces tasks that pass without it anyway; false turns it off. Paid plans only."
+            "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
           }
         },
         "additionalProperties": false,
-        "title": "Skill's pack",
-        "description": "Pack settings of one skill (the key is the skill's name); over the ones for every skill."
+        "title": "Skill's tasks",
+        "description": "Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill."
       },
-      "title": "Task packs",
-      "description": "How task packs are made: for every skill, and per skill under the skill's name.",
+      "title": "Eval tasks",
+      "description": "How eval tasks are made: for every skill, and per skill under the skill's name.",
       "propertyNames": {
         "anyOf": [
           {

@@ -21,17 +21,17 @@ import { casesByRule, dotnetUsesMtp, hiddenCaseName, isDotnetSetupFile, isReport
 export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] {
   let st;
   try { st = lstatSync(dir); } catch { throw new ExitError(EXIT.config, `${dir} does not exist`); }
-  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; a pack is a folder with pack.yaml at the top`);
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; eval tasks are a folder with pack.yaml at the top`);
   const out: SkillFile[] = [];
   const walk = (abs: string, rel: string) => {
     for (const e of readdirSync(abs, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (!rel && e.name.startsWith(".")) continue; // .git, .DS_Store at the top
       if (e.name === ".DS_Store") continue;
-      if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a pack holds regular files and folders only`);
+      if (e.isSymbolicLink()) throw new ExitError(EXIT.config, `${r} is a symbolic link; a folder of eval tasks holds regular files and folders only`);
       if (e.isDirectory()) walk(join(abs, e.name), r);
       else if (e.isFile()) out.push({ path: r, data: read(join(abs, e.name)) });
-      else throw new ExitError(EXIT.config, `${r} is not a regular file; a pack holds regular files and folders only`);
+      else throw new ExitError(EXIT.config, `${r} is not a regular file; a folder of eval tasks holds regular files and folders only`);
     }
   };
   walk(dir, "");
@@ -77,7 +77,7 @@ function readLocalPack(dir: string, o: { skill?: string }): LocalPack {
 /** The tarball `pack push` uploads (at most 10 MB). */
 export function packTarball(files: SkillFile[]): Buffer {
   const gz = tarGz(files);
-  if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The pack is ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);
+  if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The tasks are ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);
   return gz;
 }
 

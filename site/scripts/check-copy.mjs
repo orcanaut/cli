@@ -36,6 +36,8 @@ for (const file of files) {
   for (const m of text.matchAll(/\bOrcanaut (cloud|Cli|cli)\b/g)) problems.push(`${where}: "${m[0]}" → Orcanaut Cloud / Orcanaut CLI`);
   // owner, 25 December 2026: a gate's result is Pass, as in the CLI and the app; percent has no space (code included)
   if (/\*\*Success\*\*|\bSUCCESS\b/.test(text)) problems.push(`${where}: a gate's result is Pass, not Success`);
+  // owner, 26 December 2026: users read "eval tasks"; pack stays in pack.yaml, the commands and the API
+  if (!file.endsWith('changelog.md') && /\b(task|evaluation) packs?\b|\bevaluation tasks?\b/i.test(text)) problems.push(`${where}: "task pack" → "eval tasks"`);
   if (!file.endsWith('changelog.md') && /\d[ \u00a0\u202f]%/.test(readFileSync(file, 'utf8'))) problems.push(`${where}: "20 %" → "20%"`);
 }
 // SSO and your own model API key are Enterprise only, set up on request (owner, 19 December 2026):

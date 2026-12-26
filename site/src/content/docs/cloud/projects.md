@@ -39,7 +39,7 @@ form without **Save**.
 - **Name** and **Eval budget (USD)**: the most one eval may spend. Empty means the plan's default.
 - **Tests**: the test command.
 - **Gate**: how many points Rules followed and Task works may drop and by how much the cost per run may grow. A new project
-  starts with 20 points for Rules followed. An empty field is no limit of its own. When the current task pack is too small for the limit, a line says how many tasks it needs. See
+  starts with 20 points for Rules followed. An empty field is no limit of its own. When a skill has too few tasks for the limit, a line says how many it needs. See
   [The gate](/concepts/gate/).
 - **All settings as JSON** (folded): every setting, also those without a field, and the earlier versions with who saved
   them and when. The editor suggests keys and values as you type (Ctrl+Space), explains a key on hover and underlines

@@ -30,7 +30,7 @@ connect your repository to it instead of adding a project.
 | Setting | What it is |
 |---|---|
 | Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies: $9 on Developer, $30 on Team and Enterprise. A [skill can have its own](/concepts/gate/#limits-of-one-skill) |
-| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Task packs need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
+| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Eval tasks need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
 | `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the checks') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
@@ -51,15 +51,15 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `environment.resources` | The size of every sandbox (the agent runs, their checks, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
-| `packs.target` | Tasks in a generated pack (default 20) |
+| `packs.target` | How many tasks Orcanaut generates for a skill (default 20) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
-| `packs.calibration` | How packs are calibrated; see [Task packs](/concepts/task-packs/#calibration) |
+| `packs.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/task-packs/#calibration) |
 | `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set drops in Rules followed, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size
 
-Every sandbox of an eval or a task pack has the same size, both versions alike: the agent runs,
+Every sandbox of an eval or of making tasks has the same size, both versions alike: the agent runs,
 their checks, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
 by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
@@ -84,7 +84,7 @@ for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 ```
 
 One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. Orcanaut's own model
-(writing task packs, calibrating them, the blind review) is Claude too.
+(writing eval tasks, calibrating them, the blind review) is Claude too.
 
 Edit them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/), or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add
