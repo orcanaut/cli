@@ -15,19 +15,19 @@ can check eligible archived runs for a separate result. Review and approve the s
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
 [phases](/cloud/evals/):
 
-- **Result**: the [gate](/concepts/gate/) (Pass, Fail, Inconclusive or No gate) with the numbers that decided and their
-  limits, then [rules followed and Task works](#the-numbers), previous → new with the change in points
-  (66% → 72% is +6 points), and cost and time per run.
-- **Scores**: one table in three groups. **Rules and result**: rules followed (**which rules** leads to each rule), task works, success
-  rate with rule tests included, all runs of a task pass, runs that broke other tests. **Cost and effort**: time, cost and steps per run, cost per verified task
-  (as a change in percent). **Scope**: runs that changed protected files. Each
-  row has both versions (previous, then new), the change with its 95% confidence interval drawn as a bar.
-  A change is proven when the interval leaves out 0. A note stands beside it only where the bar does not show it: the
-  gate's limit, how many tasks are missing (**needs 2 more tasks**), or **not proven**. See [when a change is proven](#when-a-change-is-proven).
-- **Where the time goes** (in **Details** under the title): the mean per run of each version's sandbox setup, model time (the
-  agent waiting for the LLM), tool time (the commands the agent ran, such as a build or the tests)
-  and the checks. Each run's own split is in its line when you open a task under **Runs by
-  task**.
+- **Result**: the [gate](/concepts/gate/) is the badge beside the title (**PASS**, **FAIL**, **INCONCLUSIVE** or **NO GATE**).
+  Under it **Rules followed**, previous → new, with the change in points (66% → 72% is +6 points) and its interval, then
+  a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
+- **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside Rules followed, on the row
+  of cost or time, on a required rule or at the head of Runs by task. Click the badge to go there.
+- **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
+  or ended with an infrastructure error.
+- **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
+- **Runs by task**: per task how many runs passed the task's own tests (**Task works**) and how many rule checks they kept.
+  The total of Task works is in the head of the section. Open a task to see each run.
+- **Details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
+  and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
+  tool time (the commands the agent ran, such as a build or the tests) and the checks.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
@@ -42,19 +42,18 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   eval is paused, or the review failed (with its error).
 - **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, and the success rate when it did and when
   it did not, per version.
-- **Rules**: each rule of the skill with the share of runs that followed it, previous → new.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
 ## The numbers
 
-The [gate](/concepts/gate/) is the only rating of an eval. Under it stand two numbers, each a mean over the tasks, with the
+The [gate](/concepts/gate/) is the only rating of an eval. The numbers behind it are means over the tasks, with the
 change paired by task.
 
 - **Rules followed**: of all checks of the new version's rules, the share its runs passed. All its current rules
   count; the report says how many are the same as before, changed and new, and whether a gain also holds on
   the ones that did not change.
 - **Task works**: the share of runs where the task's own tests passed, without the rule checks. When no
-  rule was checked it is the same as the success rate. It is information: a skill is judged by its rules. Set
+  rule was checked it is the same as the success rate. You read it in **Runs by task**: a skill is judged by its rules. Set
   `gate.taskWorks` when a drop must fail your gate.
 - **Without the skill**: how often the same agent follows the rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
@@ -65,7 +64,7 @@ The [gate](/concepts/gate/) can check Rules followed, Task works, success rate (
 time, cost and individual required rules.
 
 When an older report is opened and its test results are no longer
-there, it shows **Task success rate**, rule tests included, instead of task works, and says so.
+there, **Runs by task** shows whether all tests passed, rule tests included, instead of task works, and says so.
 
 ### When a change is proven
 

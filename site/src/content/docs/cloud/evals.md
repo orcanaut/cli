@@ -20,7 +20,8 @@ One page, top to bottom:
 - **Header**: the versions compared ("db-migrations v2 → v3") with the result as a badge, **Run again** (the same
   versions, task limit and runs on the project's current settings; it asks first, because it starts a paid eval),
   **Open in GitHub** (the commit it ran on) and **Cancel** while it runs. Under the title one line: when it started,
-  how long it took and what it spent, with **Details** at its end. Details has the project, agent, tasks, commit, task
+  how long it took and what it spent, with **Details** at its end. Details has the gate rules this eval ran with and
+  where each was set, the project, agent, tasks, commit, task
   set (and whether this eval made it), settings version, where it was started (Orcanaut Cloud, CLI or CI), the exit
   code for CI, what it spent of its budget, how the skill started, the phases and **Where the time goes** (see
   [Reports](/concepts/reports/)).
@@ -30,15 +31,16 @@ One page, top to bottom:
 - **When it did not finish**: an eval that failed says why in one line and gives the next step, for example the setting
   to change; the full error is folded under it. When the cause was ours, it says so. A paused eval (its LLM budget ran
   out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
-- **Result**: the [gate](/concepts/gate/) with **Pass**, **Fail** or **Inconclusive** and the numbers that decided with
-  their limit, or **No gate** when the project has no gate rules, with a link to set them. Under it rules followed, and
-  task works for information, the previous version first, with the change in points and its interval (see
-  [The numbers](/concepts/reports/#the-numbers)). Color only marks a proven change. The last row is what the
+- **Result**: the [gate](/concepts/gate/) is the badge beside the title: **PASS**, **FAIL**, **INCONCLUSIVE**, or **NO GATE**
+  when the project has no gate rules, with a link to set them. What decided is marked at its number, rule or finding;
+  click the badge to go there. Then **Rules followed**, the previous version first, with the change in points and its
+  interval, and cost, time and steps per run (see [The numbers](/concepts/reports/#the-numbers)). Color only marks a
+  proven change or what decided the gate. The last row is what the
   [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
   result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,
   what was checked and what the skill's scripts did in the recorded runs.
-- **Scores**, **AI review** (how the review works is behind the **?** next to its heading; it does not
-  change the gate), **Runs by task**, **Skill usage**, **Rules** and, last, **What changed in the skill**.
+- **Rules**, **Runs by task** (with **Task works**: whether the task's own tests passed), **AI review** (it does not
+  change the gate), **Skill usage** and, last, **What changed in the skill**.
   See [Reports](/concepts/reports/).
 
 A section without data is left out, so a running eval shows the header and phases only.
