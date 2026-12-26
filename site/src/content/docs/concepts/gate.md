@@ -31,6 +31,7 @@ to account for uncertainty.
 - A drop fails when it exceeds the limit and the stricter interval lies entirely below zero.
   The check passes when the lower end of the ordinary interval rules out a larger drop.
   Rules followed and Task works need at least two tasks measured on both sides.
+  When no rule was checked, or more than 10% of the rule checks did not run, the Rules followed check is inconclusive.
   Without separate task test results, the success rate cannot stand in for Task works.
 - Time and cost need at least five tasks measured on both sides. The check fails if
   the whole interval is above the limit and passes if its upper end is at or below it.

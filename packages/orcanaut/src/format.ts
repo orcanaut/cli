@@ -86,9 +86,9 @@ export function endedText(status: string, p: Progress | undefined): string {
 const PHASE_NAMES: Record<EvalPhase["id"], string> = {
   pack: "Task pack", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
 };
-const ARM = { candidate: "new", baseline: "previous" } as const;
+const ARM = { candidate: "new", baseline: "previous", without: "without skill" } as const;
 /** The previous version first, then the new one. */
-const ARM_ORDER: Record<string, number> = { baseline: 0, candidate: 1 };
+const ARM_ORDER: Record<string, number> = { baseline: 0, candidate: 1, without: 2 };
 
 /** "2m 05s", "41s". */
 function seconds(ms: number): string {
@@ -119,7 +119,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNam
     : (p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
-  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
+  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev, without: ARM.without }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
   if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
   if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) {
@@ -142,12 +142,20 @@ export function currentPhase(phases: EvalPhase[] | null | undefined): string {
 
 const BASIS = { project: "from earlier runs of this skill on this project", organization: "from earlier runs in this organization", default: "no runs yet, a cautious default" } as const;
 
+/** The runs without the skill beside the two versions: made once for these tasks, then reused. */
+const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): string => {
+  if (!w) return "";
+  if (w.skipped) return " (the budget does not cover the runs without the skill, so they are left out)";
+  const more = w.runs - w.reusedRuns;
+  return more > 0 ? ` plus ${more} runs without the skill, about ${usd(w.usd)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
+};
+
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   const old = (e.packWarnings ?? []).map((w) => `Warning: ${w}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for the task pack` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
@@ -481,7 +489,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   // each task alike; beside a change, the means it is the difference of (pairedSides)
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
-  const out = ["", title ?? "Rules (each rule by the hidden tests of the tasks linked to it; a run follows it when all its tests pass)"];
+  const out = ["", title ?? "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)"];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
   const all = pairedSides(r, diff, rulesShare(rows.filter((x) => x.change !== "removed")));
@@ -501,7 +509,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
-    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : [])] : [];
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
     out.push(`      ${[...parts, heldBack(x) ? `not proven${heldBack(x)}` : RULE_RESULT[String(x.result)] ?? String(x.result)].join(" · ")}${typeof x.notTestable === "string" ? ` (no hidden test can check it: ${notTestableText(x.notTestable)})` : ""}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");
@@ -537,9 +545,14 @@ function conclusionText(r: Json): string[] {
   const kinds = x && !listless ? ([[x.same, "same"], [x.changed, "changed"], [x.new_, "new"], [unmatched ? 0 : x.unknown, "not known"]] as const).filter(([k]) => k).map(([k, w]) => `${String(k)} ${w}`).join(", ") : "";
   const rules = x ? `  Rules followed: ${numberText(num(x))} · ${String(x.checked)} of ${count(x.total, "rule")} checked${num(x).previous === null || !kinds ? "" : `: ${kinds}`}${unmatched ? ` · ${count(unmatched, "measured rule")} without a matching definition` : ""} · ${count(x.tasks, "task")}`
     : `  Rules followed: not checked${typeof c.noRules === "string" ? `. ${c.noRules}` : ""}`;
-  const own = t?.basis === "own-tests";
-  const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every hidden test passed" : "the task's own tests passed, rule tests left out") : "every hidden test passed, rule tests included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
+  const own = t?.basis === "own-tests", limitedTasks = !!obj(obj(obj(obj(r.verdict)?.thresholds)?.values)?.gate)?.taskWorks;
+  const tasks = t ? `  ${own ? "Task works" : "Task success rate"}: ${numberText(num(t))} · ${own ? (t.sameAsSuccess ? "every hidden test passed" : "the task's own tests passed, rule tests left out") + (c.lead === "rules" && !limitedTasks ? ", for information, does not decide" : "") : "every hidden test passed, rule tests included: this eval did not keep the result of the task's own tests"} · ${count(t.tasks, "task")}` : null;
   out.push(...(c.lead === "tasks" ? [tasks, rules] : [rules, tasks]).filter((y): y is string => !!y));
+  // facts beside the two numbers: they decide nothing
+  const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused);
+  if (plain && plain.runs) out.push(`  Without the skill: ${typeof alone === "number" ? `rules followed ${pct(alone)}` : "no rule checked"} · ${count(plain.runs, "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""} · for information, does not decide`);
+  const labels = reportLabels(r), nothing = labels.map((l) => obj(obj(rt?.overall)?.[l])?.nothing).map((y) => (typeof y === "number" ? y : 0));
+  if (nothing.some((y) => y > 0)) out.push(`  Nothing to check: ${nothing.join(" → ")} rule checks where the agent did not get as far as the rule; they count as not kept`);
   for (const p of (Array.isArray(c.alsoProven) ? c.alsoProven : []).map(obj)) {
     const e = obj(p?.change) as unknown as Est | undefined;
     if (!p || !e) continue;
