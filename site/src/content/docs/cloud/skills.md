@@ -14,8 +14,8 @@ with a line saying where the value comes from; see [Limits of one skill](/concep
 
 The page is about the newest version, from top to bottom:
 
-- **The newest version**: the [gate](/concepts/gate/) of its last eval and why it came out so, with **Open eval**. Before the first eval
-  it says what is missing. **Start eval** asks for the version, the baseline (a version, the previous one or no
+- **The newest version**: the [gate](/concepts/gate/) of its last eval; **Open eval** says why it came out so. The
+  highlighted button is the next step. **Start eval** asks for the version, the baseline (a version, the previous one or no
   skill) and optionally a task limit for a trial, and says the expected cost before you start.
   **More options** has a budget and stricter limits for this eval. A skill without tasks shows **Needs tasks**: add them first.
 - **Rules**: each rule, how many tasks check it and its result in the last eval. Rules that got worse, are new or changed, or
@@ -23,13 +23,14 @@ The page is about the newest version, from top to bottom:
 
   | Result | It means |
   |---|---|
+  | **Broken** | A required rule was not kept in every run |
   | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
   | **No clear change** | The eval did not prove a change |
   | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
   | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
 
-- **Earlier versions**: what each one changed, its last result and who pushed it. **Compare versions** shows
-  the diff of two versions. **Previews** are below them.
+- **Versions**: what each one changed, its last result and who pushed it; **CURRENT** marks the newest. **Compare
+  versions** shows the diff of two versions. **Previews** are below them.
 
 Four links lead further: **Files** to the version as it was pushed, **All tasks** to the skill's Tasks page,
 **Results by version** to how often the agent followed each rule in every version, and **All evals** to the
@@ -84,7 +85,8 @@ and in all; the others keep theirs. A changed skill needs tasks of its own befor
 ## A version
 
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
-the SHA-256, who pushed it and when, and its parent. **Compare with previous** opens the diff.
+the SHA-256, who pushed it and when, and its parent. **What changed since v1** opens the diff,
+and a changed rule shows its wording before.
 
 **Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
 The page follows it while it runs. When it could not run, the page says why, the rules are an estimate, and
