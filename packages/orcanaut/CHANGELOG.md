@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.27.2
+
+### Patch Changes
+
+- 35db41b: `orcanaut project settings` describes calibration by how often a task passes without the skill. Keys and values stay the same.
+
 ## 0.27.1
 
 ### Patch Changes
