@@ -100,15 +100,15 @@ const pluginReport = {
   ] },
 };
 
-test("a plugin's skills (168): changed first; own step and the whole plugin as separate lines; below 2 tasks not enough tasks; rules grouped by skill", () => {
+test("a plugin's skills (168): changed first; own step and the whole plugin as separate lines; below 2 tasks how many are missing; rules grouped by skill", () => {
   const text = reportText(pluginReport);
   const at = text.findIndex((l) => l.startsWith("  Skills (previous → new"));
   assert.ok(at > 0, text.join("\n"));
   assert.equal(text[at + 1], "  kit:beta (changed)");
   assert.match(text[at + 2]!, /^ {4}own step: INCONCLUSIVE · 4 tasks · success rate 75(\.0)?% → 50(\.0)?% \(−25 points\) · /);
-  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no change seen · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
+  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no clear change · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
   assert.equal(text[at + 4], "  kit:gamma (unchanged)");
-  assert.match(text[at + 5]!, /^ {4}in the whole plugin: not enough tasks · 1 task · /, "one task: no reading, whatever the change");
+  assert.match(text[at + 5]!, /^ {4}in the whole plugin: needs 1 more task · 1 task · /, "one task: no reading, whatever the change");
   assert.ok(text.includes("  across skills"));
   assert.ok(!text.slice(at, at + 8).some((l) => /CI/.test(l)), "the skills lines carry no intervals");
   const rules = text.indexOf("  kit:alpha:");
@@ -129,7 +129,7 @@ test("orcanaut report --skill: own step first, then the whole plugin, each with 
   const own = t.findIndex((l) => l.startsWith("Own step")), whole = t.findIndex((l) => l.startsWith("In the whole plugin"));
   assert.ok(own > 0 && whole > own, t.join("\n"));
   assert.match(t[own + 1]!, /success rate +75(\.0)?% → 50(\.0)?% {2}−25 points \(95% CI −60 points to \+10 points\)$/);
-  assert.ok(t.slice(own, whole).some((l) => /time per run .* not enough tasks$/.test(l)), "4 tasks: no reading for time");
+  assert.ok(t.slice(own, whole).some((l) => /time per run .* needs 1 more task$/.test(l)), "4 tasks: no reading for time");
   assert.ok(t.includes("    b1: v1 3/3, v2 1/3"));
   assert.ok(t.includes("Rules of kit:beta · own step") && t.includes("Rules of kit:beta · in the whole plugin"));
   assert.ok(!t.join("\n").includes("Name the file"), "only this skill's rules");
@@ -138,15 +138,15 @@ test("orcanaut report --skill: own step first, then the whole plugin, each with 
   assert.equal(pluginSkillText({}, "beta"), null);
 });
 
-test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost and time read not enough tasks; never better or worse", () => {
+test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost and time say how many are missing; never better or worse", () => {
   assert.equal(readingOf(est(-0.3, -0.5, -0.1, 6), "pp", true), "proven drop");
   assert.equal(readingOf(est(0.2, -0.1, 0.5, 6), "pp", true), "gain, not proven");
   assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "not proven");
-  assert.equal(readingOf(est(0, -0.1, 0.1, 6), "pp", true), "no change seen");
+  assert.equal(readingOf(est(0, -0.1, 0.1, 6), "pp", true), "no clear change");
   // cost and time: the 97.5% interval (the strict upper bound) must leave out 0 too
   assert.equal(readingOf({ ...est(20, 1, 43, 6), ciHighStrict: 48 }, "%"), "higher, not proven");
   assert.equal(readingOf({ ...est(20, 10, 31, 6), ciHighStrict: 33 }, "%"), "proven higher");
-  assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "not enough tasks");
+  assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "needs 1 more task");
   assert.equal(readingOf(est(-40, -60, -20, 5), "%"), "proven lower");
   assert.equal(readingOf(null, "%"), "-");
 });
@@ -213,13 +213,13 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     "  R1 Page with page and size",
     "      3 tasks · v1 11% (9 runs) · v2 89% (9 runs) · +78 points [56, 100]",
     "  R2 (was R0) [changed] Reject a negative page",
-    "      1 task · v1 33% (3 runs) · v2 100% (3 runs) · not enough tasks",
+    "      1 task · v1 33% (3 runs) · v2 100% (3 runs) · needs 1 more task",
     "  R3 [new] Log every request",
     "      not checked by this eval",
     "  R4 Ask before deleting",
     "      not checked by this eval (nothing can check it: it shows only in the agent's steps, not in the code it leaves)",
     "  R9 [removed] Old rule",
-    "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · not enough tasks",
+    "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · too few tasks",
     "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
   ]);
   const fallback = ruleTestsText({ ruleTests: { noLinks: "No linked tasks", rows: [
@@ -238,7 +238,7 @@ test("ruleTestsText: each rule with its tasks, both versions, the change in poin
     { id: "R2", change: "same", tasks: [], byVersion: {}, result: "not-checked" }] } };
   assert.deepEqual(ruleTestsText(listless).slice(3), [
     "  R1 [not known] Error messages start with Error: (from v3's rule list)",
-    "      1 task · v1 100% (1 run) · v2 0% (1 run) · not enough tasks",
+    "      1 task · v1 100% (1 run) · v2 0% (1 run) · needs 1 more task",
     "  R2 [not known] (no text in the rule list)",
     "      not checked by this eval"]);
 });
@@ -317,7 +317,7 @@ test("report text: the verdict first, never the conclusion's word, then the numb
   for (const rate of [0, 0.75]) {
     const measured = { ...rules, previous: null, new: rate, change: null, reading: "not-enough-tasks", checked: 0, same: 0, changed: 0, new_: 0, unknown: 2 };
     const lines = reportText({ ...base, conclusion: { ...conclusion, rules: measured }, ruleTests: { version: 3, rows: [] } });
-    assert.equal(lines[2], `  Rules followed: ${rate * 100}%, not enough tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
+    assert.equal(lines[2], `  Rules followed: ${rate * 100}%, too few tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
     assert.match(lines[3]!, /^  Task works:/);
   }
   // eval --wait has the summary only

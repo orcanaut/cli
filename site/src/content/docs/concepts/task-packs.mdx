@@ -12,7 +12,7 @@ and each task has its own folder beside it. The commands that work with them are
 ## Where tasks come from
 
 - **Your own coding agent writes them** on your machine, on every plan and without credits, and you push them:
-  see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/). On the skill's **Tasks** tab,
+  see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/). On the skill's **Tasks** page,
   **Add tasks** shows the commands. On the Developer plan this is the way to get tasks: an eval of a skill without
   tasks does not start.
 - **Orcanaut generates them** in the cloud, on Team and Enterprise. It spends credits.
@@ -46,9 +46,9 @@ Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was mad
 
 On Team and Enterprise:
 
-- The skill's **first eval** makes the tasks when there are none, inside that eval's budget.
-- You can make them ahead of time to look at them: **Generate tasks** on the skill's page, or
-  `orcanaut tasks generate --skill <skill> --wait`.
+- **Generate tasks** on the skill's page, or `orcanaut tasks generate --skill <skill> --wait`, makes them so you can look at them first.
+- A **first eval** started from the CLI or the API makes the tasks when there are none, inside that eval's budget.
+  In Orcanaut Cloud, **Start eval** waits until the skill has tasks.
 - An eval never replaces tasks. **Regenerate** (`--regenerate`) makes new ones; the current
   tasks stay in use until the new ones are ready.
 
@@ -71,7 +71,7 @@ So after generating tasks, Orcanaut runs the agent **without the skill** on ever
 times by default, and replaces tasks where it keeps every checked rule in more than 80% of the runs. The others
 stay: that is where a skill can make a difference. A task that checks no rule is measured by whether the agent solves it.
 
-The **Tasks** tab then shows each task's rate **without the skill**, for example `67% (2 of 3)`, and
+The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`, and
 how the tasks were calibrated. Change it with the project setting `packs.calibration`, for example
 `{"runs": 3, "max": 70}` (the band in percent: `min` 20 and `max` 80 by default), or turn it off with `false`.
 

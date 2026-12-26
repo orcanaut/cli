@@ -12,22 +12,35 @@ The head has the latest version and the project the skill is evaluated on. **Set
 moves the skill to another; every skill is in one) and has the skill's own eval budget, limits and required rules, each
 with a line saying where the value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
 
-Then four tabs:
+The page is about the newest version, from top to bottom:
 
-- **Evals** of the skill, with **Start eval**: choose the version, the baseline (a version, the previous one or no
-  skill) and optionally a task limit for a trial. The dialog says the expected cost before you start.
-  **More options** has a budget and stricter limits for this eval.
-- **Rules**: each rule of the skill and how often the agent followed it, by version.
-- **Tasks**: the skill's current eval tasks on the project, their difficulty and, after calibration,
-  how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
-  writes tasks without credits. On Team and Enterprise, **Generate tasks** or **Regenerate** lets Orcanaut write them
-  and says the most it can cost first. Tasks being made show their progress. Under the tasks, **Rules the tasks check**
-  shows how many tasks check each rule of the skill, the least covered first: an eval can prove that a rule is followed
-  more or less often when 2 or more tasks check it.
-- **Versions**: each version with its **Last result** (the gate; it opens the eval with the numbers) and
-  when it was pushed and by whom.
-  Each opens its version page. While the newest version has no eval, **Eval v5** starts one. **Compare versions** shows
-  the diff of two versions.
+- **The newest version**: the [gate](/concepts/gate/) of its last eval and why it came out so, with **Open eval**. Before the first eval
+  it says what is missing. **Start eval** asks for the version, the baseline (a version, the previous one or no
+  skill) and optionally a task limit for a trial, and says the expected cost before you start.
+  **More options** has a budget and stricter limits for this eval. A skill without tasks shows **Needs tasks**: add them first.
+- **Rules**: each rule, how many tasks check it and its result in the last eval. Rules that got worse, are new or changed, or
+  have too few tasks come first. Open a rule to see its tasks and where the skill says it.
+
+  | Result | It means |
+  |---|---|
+  | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
+  | **No clear change** | The eval did not prove a change |
+  | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
+  | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
+
+- **Earlier versions**: what each one changed, its last result and who pushed it. **Compare versions** shows
+  the diff of two versions. **Previews** are below them.
+
+Four links lead further: **Files** to the version as it was pushed, **All tasks** to the skill's Tasks page,
+**Results by version** to how often the agent followed each rule in every version, and **All evals** to the
+**Evals** page, which you can filter by skill and version.
+
+### Tasks
+
+The Tasks page has the skill's current eval tasks on the project, their difficulty and, after calibration,
+how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
+writes tasks without credits. On Team and Enterprise, **Generate tasks** or **Regenerate** lets Orcanaut write them
+and says the most it can cost first. Tasks being made show their progress.
 
 ## Skill Registry
 
@@ -57,15 +70,12 @@ refused and nothing is stored.
 
 ## A plugin's page
 
-**Plugins** has the uploads of kind plugin. A plugin's page has these tabs:
+**Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
+newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
+**All tasks** has the tasks of every skill and the tasks across skills, where no skill or a different one should be used.
+**Contents** has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
 
-- **Skills**: the skills inside it, with what the last eval found in each, what the latest version changes and how many
-  tasks it has. Below them are the plugin's tasks and the tasks across skills, where no skill or a different one
-  should be used.
-- **Evals** and **Versions**, as on a skill's page.
-- **Contents**: shared files, hooks, MCP servers, commands and agents, and which skills use them.
-
-Click a skill to open its own page: its result in each of the plugin's evals, its rules and its tasks. A skill in a plugin
+Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin
 has no versions or evals of its own; they are the plugin's.
 
 Tasks are kept per skill. **Generate tasks** makes them for the skills without any and says the most it costs per skill

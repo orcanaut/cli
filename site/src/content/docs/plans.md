@@ -80,7 +80,7 @@ the CLI and CI:
 | `members` | 1 | 20 | No limit | Adding a member. Members who have not signed in yet (pending) count |
 | `historyDays` | 30 | All | All | Evals older than 30 days are left out of eval lists; opening one, its report, events or usage is refused; the statistics on Home cover at most 30 days |
 | `packsPerSkill` | 1 | No limit | No limit | Nothing: pushed tasks replace the current ones for new evals, once they are verified. Finished evals keep their results |
-| `packGeneration` | No | Yes | Yes | Generating or regenerating eval tasks, and an eval of a skill without tasks (a paid plan's first eval makes them). Let your own agent [write the tasks](/guides/write-a-pack-with-your-agent/) and push them. A pack generated earlier stays usable |
+| `packGeneration` | No | Yes | Yes | Generating or regenerating eval tasks, and an eval of a skill without tasks (a paid plan's first eval from the CLI or the API makes them). Let your own agent [write the tasks](/guides/write-a-pack-with-your-agent/) and push them. A pack generated earlier stays usable |
 | `packCalibration` | No | Yes | Yes | Saving project settings that add or change `packs.difficulty` or `packs.calibration` (also per skill). |
 | `runsPerTask` | 3 | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Developer eval always runs each task 3 times |
 | `runsAtOnce` | 4 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
