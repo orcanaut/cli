@@ -43,7 +43,7 @@ jobs:
           cd "$(mktemp -d)"
           npm install --engine-strict --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/orcanaut-cli-*.tgz
           node_modules/.bin/orcanaut --version
-          node_modules/.bin/orcanaut pack list --help
+          node_modules/.bin/orcanaut tasks list --help
 
   conventional-commits:
     if: github.event_name == 'pull_request'

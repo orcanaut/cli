@@ -30,10 +30,11 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-interface EvalOptions { pack?: string; confirm?: string; maxCost?: string; skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; gate?: string[]; json?: boolean }
+interface EvalOptions { tasks?: string; /** the old name of --tasks */ pack?: string | true; confirm?: string; maxCost?: string; skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; gate?: string[]; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
+  if (o.pack !== undefined) throw new ExitError(EXIT.config, "--pack is now --tasks. Use: orcanaut eval re-verify <eval-id> --tasks <id>");
   // Shell expansion can supply an empty value. Never fall back to another version, org or budget.
   for (const [key, value] of Object.entries({ ...o, org: ctx.global.org })) {
     if (typeof value === "string" && !value.trim()) {
@@ -56,7 +57,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
       throw error;
     }
   }
-  if (o.pack || o.confirm || o.maxCost) throw new ExitError(EXIT.config, "--pack, --confirm and --max-cost require eval re-verify <eval-id>");
+  if (o.tasks || o.confirm || o.maxCost) throw new ExitError(EXIT.config, "--tasks, --confirm and --max-cost require eval re-verify <eval-id>");
   if (skill === "cancel" && id) {
     if (Object.keys(o).some((key) => !["org", "json", "timeout"].includes(key)) || o.timeout !== "180") {
       throw new ExitError(EXIT.config, "eval cancel takes only an eval ID, --org and --json");
@@ -74,7 +75,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 
 /** Only a quote from a separate preview can authorize a charge. Never fall back to an agent run. */
 async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promise<number | void> {
-  if (!id || !o.pack || /^\.{1,2}$/.test(id)) throw new ExitError(EXIT.config, "Use orcanaut eval re-verify <eval-id> --pack <id> (see pack list --skill <name>)");
+  if (!id || !o.tasks || /^\.{1,2}$/.test(id)) throw new ExitError(EXIT.config, "Use orcanaut eval re-verify <eval-id> --tasks <id> (see orcanaut tasks list --skill <name>)");
   if (o.budget || Object.keys(START_ONLY).some(k => k in o)) throw new ExitError(EXIT.config, "Reverification keeps the archived runs and their settings");
   const maxCostUsd = Number(o.maxCost);
   if (o.confirm || o.maxCost) {
@@ -87,7 +88,7 @@ async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promi
   const path = `/v1/orgs/${seg(org)}/evals/${seg(id)}/reverify`;
   if (!o.confirm) {
     const preview = await ctx.api().request<{ reverify: Reverification; quote: string; estimateUsd: number }>("POST", path,
-      { body: { packId: o.pack, dryRun: true } });
+      { body: { packId: o.tasks, dryRun: true } });
     if (o.json) return ctx.json(preview);
     const r = preview.reverify;
     ctx.out(`Compatible: task set ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs on ${r.tasks} tasks. No agents will run.`);
@@ -97,7 +98,7 @@ async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promi
     return;
   }
   const e = await ctx.api().request<Eval>("POST", path, {
-    body: { packId: o.pack, confirm: true, quote: o.confirm, maxCostUsd },
+    body: { packId: o.tasks, confirm: true, quote: o.confirm, maxCostUsd },
     retry: true, headers: { "idempotency-key": randomUUID() },
   });
   const links = `Reverification ${e.id} (${e.status}) of ${id}. No new agents.\norcanaut status --eval ${e.id}\norcanaut report --eval ${e.id}${e.webUrl ? "\n" + e.webUrl : ""}`;

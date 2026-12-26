@@ -111,12 +111,12 @@ function verification(p: EvalPhase): string {
  * The words of today for a message of the cloud: evals from before 26 Dec 2026 stored "pack" for a skill's eval tasks,
  * and a reason starts with the machine's label `pack: `. The same as Orcanaut Cloud's web shows (its app/web/src/lib/format.ts).
  */
-const taskWords = (stored: string): string => stored
+export const taskWords = (stored: string): string => stored
   .replace(/^pack: /, "tasks: ").replace(/^((?:tasks: )?)pack (\d+): /, "$1task set $2: ")
   .replace(/^(reused|made|waiting for) pack (\d+)$/, "$1 task set $2").replace(/^pack (\d+) is ready$/, "task set $1 is ready")
   .replace(/ of pack \S+ (could not be checked|failed the check)/, " $1").replace(/^Pack (\d+) (was checked|failed its check)/, "Task set $1 $2")
   .replace(/changed since pack (\d+) was/, "changed since task set $1 was").replace(/changed since pack \S+ was made/, "changed since the tasks were made").replace("The pack was made", "The tasks were made")
-  .replace(/([Mm])ake the pack again/, "$1ake the tasks again").replace("runs the pack's hidden tests", "runs their hidden tests");
+  .replace(/\borcanaut pack (?=[a-z])/g, "orcanaut tasks ").replace(/([Mm])ake the pack again/, "$1ake the tasks again").replace("runs the pack's hidden tests", "runs their hidden tests");
 
 /**
  * One phase as a line: `[1/5] Tasks  reused task set 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
@@ -333,13 +333,13 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
     for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
-    out.push(`Start again from the original eval: orcanaut eval re-verify ${e.reverify.sourceEvalId} --pack ${e.reverify.packId}`);
+    out.push(`Start again from the original eval: orcanaut eval re-verify ${e.reverify.sourceEvalId} --tasks ${e.reverify.packId}`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
     const block = e.blockedByPack;
     if (block) {
       const org = e.webUrl?.split("/evals/")[0];
       if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/pack#pack-${block.packId}`);
-      const next = block.evalId ? `eval resume ${block.evalId}` : `pack resume ${block.packId}`;
+      const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.packId}`;
       out.push(`Waiting for tasks whose making is paused (${block.packId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
       out.push(`The eval paused. ${e.gateRules === false ? "The result is partial" : "The verdict is INCONCLUSIVE"} until it is resumed.`);

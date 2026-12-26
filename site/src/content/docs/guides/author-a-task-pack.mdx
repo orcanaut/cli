@@ -9,15 +9,15 @@ subscription, check them on your machine and push them. Writing them then uses n
 only checks them again in its sandbox, which costs a little sandbox time.
 
 ```sh
-orcanaut pack spec                                    # the format
-orcanaut pack validate ./ef-tasks                     # format + every task, in your checkout
-orcanaut pack push ./ef-tasks --skill ef-migrations --wait
+orcanaut tasks spec                                    # the format
+orcanaut tasks validate ./ef-tasks                     # format + every task, in your checkout
+orcanaut tasks push ./ef-tasks --skill ef-migrations --wait
 orcanaut eval ef-migrations --wait                    # runs the pushed tasks once they are verified
 ```
 
 ## The format
 
-The tasks are in one folder, and `pack.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut pack spec` prints it,
+The tasks are in one folder, and `pack.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut tasks spec` prints it,
 and its JSON Schema is at [`/schemas/task-pack-v1.json`](/schemas/task-pack-v1.json). Orcanaut stores the tasks it generates
 in the same format, so pushed tasks are stored and run exactly like generated ones.
 
@@ -50,7 +50,7 @@ author: { agent: claude-code }  # optional, for people
 
 To keep the rules extracted on push, omit `rules` from the manifest. If you already maintain an explicit
 list, keep it and [review its mapping](/guides/write-a-pack-with-your-agent/#a-new-version).
-Use `orcanaut pack instructions ef-migrations --kind skill` to see the list. Copy the checked rule's exact
+Use `orcanaut tasks instructions ef-migrations --kind skill` to see the list. Copy the checked rule's exact
 id and text into the task. This example assumes the index rule has id `R1`. Use the actual id in the
 test name and patch filename too.
 
@@ -102,7 +102,7 @@ with a migration the team can run on production.
   rule of the skill.
 
 The agent gets the file exactly as it is, the same with every version and without the skill. The task's own tests check what
-the description and the criteria say, and every name the tests need is in the text. `pack validate` and `pack push`
+the description and the criteria say, and every name the tests need is in the text. `tasks validate` and `tasks push`
 refuse a file with a broken part, for example criteria that are not a list. A file with neither a title nor
 criteria, from before this form, still works with a warning: its whole text is the description, and `title` in `task.yaml`
 names the task.
@@ -125,19 +125,19 @@ One way to make a task: check out the starting commit, write the change and its 
 
 ## Optional validation files
 
-Use `orcanaut pack spec` for the file layout. In a task folder, supply both `alternatives/<id>.patch`
+Use `orcanaut tasks spec` for the file layout. In a task folder, supply both `alternatives/<id>.patch`
 (one to three other correct solutions, with other file, type and function names wherever the instruction leaves them
 open) and `behavior-broken.patch` (a functional error that preserves the rules).
 Each patch starts from the task's base commit. An optional independent `review.json` contains
 `status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
 Leave it out if no review took place.
 
-Review code before local execution. For tasks with these files, [pack push](/reference/cli/#orcanaut-pack-push-dir)
+Review code before local execution. For tasks with these files, [tasks push](/reference/cli/#orcanaut-tasks-push-dir)
 requires `--confirm-validation` to approve additional sandbox time. See each task's result with
-`orcanaut pack show --skill <skill>` or open **Validation** on the skill's **Tasks** tab.
+`orcanaut tasks show --skill <skill>` or open **Validation** on the skill's **Tasks** tab.
 Without these files the extended checks are unverified: nothing shows that the tests accept a right solution with other names.
 
-With them, `pack validate` and Orcanaut check that:
+With them, `tasks validate` and Orcanaut check that:
 
 - **A right solution with other names passes.** When a rule's test refuses an alternative, the task is refused, and the
   message names the test and the names it depends on. Check what the rule asks, not how your solution does it. When one of
@@ -167,17 +167,17 @@ rules:
 - **`kind`** is `command` (a matching command was run), `notCommand` (none was) or `read` (a matching file was read).
   `pattern` is a regular expression, case ignored.
 - **`steps`** prove the check: at least two records that keep the rule in different ways, and one that breaks it.
-  `pack validate` tries them and refuses a check that reads one wrong.
+  `tasks validate` tries them and refuses a check that reads one wrong.
 - The rule then counts in **Rules followed** on every task of the skill. A run that changed no file has nothing to check.
 
 ## Validate on your machine
 
 ```sh
 cd ~/src/order-service            # your checkout of the project's repository
-orcanaut pack validate ../ef-tasks
+orcanaut tasks validate ../ef-tasks
 ```
 
-`pack validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
+`tasks validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
 worktree of your checkout at `baseCommit` (your working tree is never touched), runs the install command, copies the
 task's tests in, and checks that the tests fail, then that the whole suite passes with the reference solution, then,
 per rule, that the rule-broken answer fails only that rule's tests (one more test run per rule). It needs
@@ -189,19 +189,19 @@ Test command of project order-service (settings v3): dotnet test OrderHub.slnx
 PASS  add-index  41.2s  fails without the solution, passes with it; each rule-broken answer fails its rule's tests (R1: 12.0s)
 FAIL  rename-column  38.0s  the hidden tests pass without the solution: they must fail at the starting commit, see …/without.log
 Rule-broken answers (check V4): 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
-1 of 2 tasks failed the check; logs in /tmp/orcanaut-pack-logs-…
+1 of 2 tasks failed the check; logs in /tmp/orcanaut-tasks-logs-…
 ```
 
 Exit codes: 0 every task passes, 1 a task fails the check, 3 something to fix (the format, the repository, the
 commands). The commands come from the project's settings. The CLI shows them and asks before it runs them for the first
 time and after a change (in CI, pass `--accept-commands`). Without a signed-in CLI, or to try another command, pass
 `--test-command` (and `--install-command`). `--task <id>` checks one task, `--no-run` only the format. See
-[`orcanaut pack validate`](/reference/cli/#orcanaut-pack-validate-dir).
+[`orcanaut tasks validate`](/reference/cli/#orcanaut-tasks-validate-dir).
 
 ## Push
 
 ```sh
-orcanaut pack push ../ef-tasks --skill ef-migrations --wait
+orcanaut tasks push ../ef-tasks --skill ef-migrations --wait
 ```
 
 The pushed tasks become the skill's next set on its project and, once verified, replace the current ones for new evals. To
@@ -230,11 +230,11 @@ tasks stop working. The start of an eval warns about both, on the web and in the
 
 - **Verified**: the pushed tasks are the skill's current ones, and evals run them.
 - **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs unverified tasks.
-- **Verification failed**: `orcanaut pack show --skill ef-migrations` and the skill's page list every task's outcome and
+- **Verification failed**: `orcanaut tasks show --skill ef-migrations` and the skill's page list every task's outcome and
   why. Fix the tasks, validate again, and push again; the new set gets the next number.
 
 The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. The
-rule-broken answers add one test run per rule; `pack push --wait` and `pack show --json` (`verification.ruleBroken`)
+rule-broken answers add one test run per rule; `tasks push --wait` and `tasks show --json` (`verification.ruleBroken`)
 show their seconds and their share of the cost. Calibration (the
 agent without the skill runs every task to measure how it does there) is off for pushed tasks; `--calibrate` turns
 it on, which costs tokens, and keeps every task.
@@ -242,7 +242,7 @@ it on, which costs tokens, and keeps every task.
 ## Where it shows
 
 The skill's page and its eval pages show where the tasks come from (**pushed from the CLI** or **generated by
-Orcanaut**), when, the commit, and whether they are verified. In the CLI, `orcanaut pack list` and `orcanaut pack show` show
+Orcanaut**), when, the commit, and whether they are verified. In the CLI, `orcanaut tasks list` and `orcanaut tasks show` show
 the same.
 
 Your own agent can write the tasks for you: see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/).

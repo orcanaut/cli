@@ -1,4 +1,4 @@
-// pack pull: writes the current pack into the pack folder, never over local work and never outside the folder.
+// tasks pull: writes the current pack into the pack folder, never over local work and never outside the folder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -39,15 +39,15 @@ async function setup(run: (x: { api: FakeApi; repo: string; dir: string; pull: (
     const repo = realpathSync(tempDir());
     execFileSync("git", ["init", "-q"], { cwd: repo });
     const configDir = signedIn(api.url);
-        await run({ api, repo, dir: join(repo, ".orcanaut", "packs", "skill", "retries"), pull: (...args) => runCli(["pack", "pull", "retries", ...args], { api, configDir, deps: { cwd: repo } }) });
+        await run({ api, repo, dir: join(repo, ".orcanaut", "packs", "skill", "retries"), pull: (...args) => runCli(["tasks", "pull", "retries", ...args], { api, configDir, deps: { cwd: repo } }) });
   } finally { await api.stop(); }
 }
 
-test("pack pull writes the pack to the checkout's pack folder; a second pull has nothing to write; pack push sends the same files", () => setup(async ({ api, repo, dir, pull }) => {
+test("tasks pull writes the pack to the checkout's pack folder; a second pull has nothing to write; tasks push sends the same files", () => setup(async ({ api, repo, dir, pull }) => {
   const r = await pull();
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Task set 3 of retries, 1 task, is in .*\.orcanaut\/packs\/skill\/retries$/m);
-  assert.match(r.out, /orcanaut pack instructions retries --kind skill, then orcanaut pack push \.orcanaut\/packs\/skill\/retries/);
+  assert.match(r.out, /orcanaut tasks instructions retries --kind skill, then orcanaut tasks push \.orcanaut\/packs\/skill\/retries/);
   for (const f of FILES) assert.deepEqual(readFileSync(join(dir, f.path)), Buffer.from(f.content, f.encoding), f.path);
   assert.deepEqual(readdirSync(join(repo, ".orcanaut", "packs", "skill")), ["retries"]); // no temporary folder stays
 
@@ -64,13 +64,13 @@ test("pack pull writes the pack to the checkout's pack folder; a second pull has
   const configDir = signedIn(api.url);
     writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
   for (const wait of [[], ["--wait"]]) {
-    const p = await runCli(["pack", "push", dir, ...wait], { api, configDir });
+    const p = await runCli(["tasks", "push", dir, ...wait], { api, configDir });
     assert.equal(p.code, 0, p.err);
     assert.match(p.out, /^Nothing changed since task set 3 of retries: it stays/);
   }
 }));
 
-test("pack pull stops at local work; --replace takes a pack folder's place, and nothing else's", () => setup(async ({ repo, dir, pull }) => {
+test("tasks pull stops at local work; --replace takes a pack folder's place, and nothing else's", () => setup(async ({ repo, dir, pull }) => {
   mkdirSync(join(dir, "my-task"), { recursive: true });
   writeFileSync(join(dir, "pack.yaml"), "skill: retries\n");
   writeFileSync(join(dir, "my-task", "task.yaml"), "id: my-task\n");
@@ -100,7 +100,7 @@ test("pack pull stops at local work; --replace takes a pack folder's place, and 
   assert.equal(readFileSync(join(repo, "src", "a.ts"), "utf8"), "a");
 }));
 
-test("pack pull writes only inside the pack folder: paths that lead out and links are refused", () => setup(async ({ api, repo, dir, pull }) => {
+test("tasks pull writes only inside the pack folder: paths that lead out and links are refused", () => setup(async ({ api, repo, dir, pull }) => {
   for (const path of ["../evil", "a/../../evil", "/etc/evil", "a\\..\\evil", "C:/evil", "a//b", "./a", "", "t/.git/config", "t/.GIT/config", "a\0b"]) {
     assert.ok(badPath(path, dir), JSON.stringify(path));
     api.on(ROUTE, { json: answer({ files: [...FILES, text(path, "x")] }) });
@@ -128,11 +128,11 @@ test("pack pull writes only inside the pack folder: paths that lead out and link
   assert.match((await pull("--out", "copy", "--replace")).err, /x is a symbolic link/);
 }));
 
-test("pack pull without tasks says how to write them", () => setup(async ({ api, pull }) => {
+test("tasks pull without tasks says how to write them", () => setup(async ({ api, pull }) => {
   api.on(ROUTE, apiError(404, "not_found", "retries has no tasks yet on project shop, so there is no pack to pull"));
   const r = await pull();
   assert.equal(r.code, 3);
-  assert.match(r.err, /no pack to pull\. To write tasks: orcanaut pack instructions retries --kind/);
+  assert.match(r.err, /no pack to pull\. To write tasks: orcanaut tasks instructions retries --kind/);
 }));
 
 test("a failed install restores the original or reports and keeps its backup", () => {

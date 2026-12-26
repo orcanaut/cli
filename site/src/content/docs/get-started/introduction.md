@@ -15,7 +15,7 @@ You use Orcanaut in two places:
   create projects, start evals, read reports, and administer the organization (members, API
   tokens, connections, billing).
 - **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. Evals
-  run in Orcanaut Cloud, never on your machine; only `orcanaut pack validate` runs your project's tests locally.
+  run in Orcanaut Cloud, never on your machine; only `orcanaut tasks validate` runs your project's tests locally.
 
 ## The pieces
 

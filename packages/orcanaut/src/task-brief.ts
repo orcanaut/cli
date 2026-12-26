@@ -1,6 +1,6 @@
 // What a task asks for (<task>/instruction.md): a title, a description and, when they help, acceptance criteria. One file in
 // one fixed form, read and checked only here. A copy of Orcanaut Cloud's engine/packages/domain/src/task-brief.ts, so that
-// generation, the check of a push and `pack validate` say the same.
+// generation, the check of a push and `tasks validate` say the same.
 // The agent always gets the file as it is, the same for every version and without the skill; the parts are for people and checks.
 
 /** The form, as people and coding agents are shown it (PACK_LAYOUT). */
@@ -82,5 +82,5 @@ export function readTaskBrief(instruction: string): { brief: TaskBrief; problems
 export function taskBriefCheck(instruction: string): { errors: string[]; warnings: string[] } {
   const { problems, old } = readTaskBrief(instruction);
   if (!old) return { errors: problems, warnings: [] };
-  return { errors: [], warnings: ["has no title and is shown whole as the description. Write it as a title (# …), a description and optional acceptance criteria (orcanaut pack spec)"] };
+  return { errors: [], warnings: ["has no title and is shown whole as the description. Write it as a title (# …), a description and optional acceptance criteria (orcanaut tasks spec)"] };
 }

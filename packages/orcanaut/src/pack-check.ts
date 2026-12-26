@@ -1,5 +1,5 @@
-// A task pack on disk: its files (read and checked against the format), its tarball for `pack push`, and the local
-// check of `pack validate`: for each task, in a temporary git worktree of the user's checkout (their working tree is
+// A task pack on disk: its files (read and checked against the format), its tarball for `tasks push`, and the local
+// check of `tasks validate`: for each task, in a temporary git worktree of the user's checkout (their working tree is
 // never touched), the hidden tests must fail at the task's starting commit and pass, the whole suite, with the reference
 // solution, with the project's test command; and (check V4) for each rule the task checks, with the rule-broken answer
 // in place of the solution, one of the rule's tests must fail and every other hidden test pass. The same rules Orcanaut
@@ -74,7 +74,7 @@ function readLocalPack(dir: string, o: { skill?: string }): LocalPack {
   return { errors: check.errors, ...(check.manifest ? { manifest: check.manifest } : {}), kind: "skill", parts: [{ part: null, prefix: "", dir, check }], files };
 }
 
-/** The tarball `pack push` uploads (at most 10 MB). */
+/** The tarball `tasks push` uploads (at most 10 MB). */
 export function packTarball(files: SkillFile[]): Buffer {
   const gz = tarGz(files);
   if (gz.length > MAX_COMPRESSED) throw new ExitError(EXIT.config, `The tasks are ${(gz.length / 1024 / 1024).toFixed(1)} MB compressed; at most ${MAX_COMPRESSED / 1024 / 1024} MB`);

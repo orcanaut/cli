@@ -1,6 +1,6 @@
 // The public task pack format (formatVersion 1), as Orcanaut Cloud defines it (served by GET /v1/pack-format and
 // published at https://docs.orcanaut.com/schemas/task-pack-v1.json). The CLI keeps this copy to check a pack before it is pushed
-// (`pack validate`, `pack push`) and to print it (`pack spec`) without the API; the API checks every push again.
+// (`tasks validate`, `tasks push`) and to print it (`tasks spec`) without the API; the API checks every push again.
 // pack-format.test.ts pins it to the published schema file of the docs site.
 
 import { stepRuleShape } from "./step-rules.js";
@@ -12,7 +12,7 @@ export const PACK_FORMAT_VERSION = 1;
 /** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
 const NO_RULES = "rules: required: copy the exact id and text of each skill rule this task checks and add rule-broken/<id>.patch for each "
   + "(the reference solution with that one rule broken). A pack written before the per-rule check (V4) has none: regenerate it "
-  + "(orcanaut pack instructions) or add them by hand";
+  + "(orcanaut tasks instructions) or add them by hand";
 
 const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
 
@@ -46,7 +46,7 @@ export const PACK_SCHEMA = {
         kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's pack has one task set per skill of the plugin and boundary tasks (parts)" },
         skillVersion: {
           type: "integer", minimum: 1,
-          description: "The uploaded version the pack was last written against (orcanaut pack instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
+          description: "The uploaded version the pack was last written against (orcanaut tasks instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
         },
         parts: {
           type: "array", items: { type: "string", minLength: 1 },
@@ -69,7 +69,7 @@ export const PACK_SCHEMA = {
           properties: {
             instructions: { type: "string", pattern: "^[0-9]+$", description: "The instructions' version" },
             sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Their SHA-256, as served" },
-            where: { enum: ["local", "engine"], description: "local: written by the developer's own agent on their machine, following orcanaut pack instructions" },
+            where: { enum: ["local", "engine"], description: "local: written by the developer's own agent on their machine, following orcanaut tasks instructions" },
             agent: { type: "string", description: "The agent that wrote the tasks (e.g. claude)" },
             model: { type: "string" },
             cli: { type: "string", description: "The CLI's version" },
@@ -158,7 +158,7 @@ export const PACK_SCHEMA = {
   },
 } as const;
 
-/** The folder layout, for people (orcanaut pack spec prints it). */
+/** The folder layout, for people (orcanaut tasks spec prints it). */
 export const PACK_LAYOUT = `<pack>/
   pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
@@ -319,7 +319,7 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
 /**
  * Checks a pack's files against the format: pack.yaml and every task.yaml against the schema, the files each task needs,
  * folder names equal to ids, the solution a git diff. `files` maps paths relative to the pack folder (with /) to bytes.
- * Nothing is run here: that the tests fail and pass is checked in a sandbox (or by `orcanaut pack validate`).
+ * Nothing is run here: that the tests fail and pass is checked in a sandbox (or by `orcanaut tasks validate`).
  */
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
   const errors = o.manifest ? [] : yamlLimits(files);

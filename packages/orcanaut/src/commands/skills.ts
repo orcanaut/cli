@@ -179,7 +179,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     if (result.plugin) for (const l of changesLines(result.plugin, `v${v.version}`)) ctx.out(l);
     // every skill has tasks: what an eval would run and cost is the next question
     if (result.plugin && !result.plugin.noTasks.length) ctx.out(`Next: orcanaut eval ${s.name} --dry-run`);
-    else ctx.out(`Next: its task sets (orcanaut pack generate --skill ${s.name}, or write them: orcanaut pack instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
+    else ctx.out(`Next: its task sets (orcanaut tasks generate --skill ${s.name}, or write them: orcanaut tasks instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
   }
   ctx.out(`Project: ${skill.project}`);
   // a new skill nobody named a project for: say how to move it while that is still free
@@ -210,7 +210,7 @@ function analysisLines({ analysis: a, rules: r, url }: AnalysisAnswer, name: str
   if (a!.status !== "done") return [`warning: ${r.source === "estimate" ? "the rules are an estimate" : "the rules were not analyzed"}: ${a!.error ?? "the analysis failed."}`, `Analysis: ${url}`];
   const first = r.new === r.total;
   const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
-  return [`Analysis: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut pack instructions ${name} --kind ${kind} --version ${version}`] : [])];
+  return [`Analysis: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -345,13 +345,13 @@ function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
   if (r.extracted) {
     const source = r.status === "inherited" ? `inherited the extracted list${r.base == null ? "" : ` from v${r.base}`}` : "extracted from the uploaded files";
     const action = r.topUp ? "Top up tasks for new or changed rules with" : "Check task coverage with";
-    return [`Rules: ${source}. ${action} orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`];
+    return [`Rules: ${source}. ${action} orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`];
   }
   if (r.status === "inherited") return [`Rules: the rule files are v${r.base}'s, so v${r.base}'s rule list carries over (every rule the same); the task set needs no top-up.`];
   if (!r.topUp) return [];
   return [
     `The rules may have changed since v${r.base} (SKILL.md or a file it references differs), so the task set needs a top-up: tasks for new and changed rules.`,
-    `Give your coding agent the output of: orcanaut pack instructions ${name} --kind ${kind} --version ${v.version}`,
+    `Give your coding agent the output of: orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`,
     "If the rules turn out the same, pushing the tasks with every rule marked same clears this without new tasks.",
   ];
 }

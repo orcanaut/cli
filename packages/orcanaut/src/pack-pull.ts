@@ -1,4 +1,4 @@
-// orcanaut pack pull: the skill's or plugin's current pack from Orcanaut into the pack folder of the checkout, so the
+// orcanaut tasks pull: the skill's or plugin's current pack from Orcanaut into the pack folder of the checkout, so the
 // developer's agent can add tasks to it and push it again. It never writes over local work: a folder with other content
 // stops it (--replace takes the folder's place, only when it is a pack). Every file is written inside a new folder next
 // to the target, which then takes its place; a path that leads out of it, and a link on the way, are refused.
@@ -44,21 +44,21 @@ function linkOnTheWay(from: string, to: string): string | null {
   return null;
 }
 
-/** `orcanaut pack pull <skill>`: writes the current pack to its folder. */
+/** `orcanaut tasks pull <skill>`: writes the current pack to its folder. */
 export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise<void> {
   const org = await ctx.org();
   let pack: PulledPack;
   try {
     pack = await ctx.api().request<PulledPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/pack/files`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) throw new ExitError(EXIT.config, `${e.message}. To write tasks: orcanaut pack instructions ${skill} --kind <skill|plugin>`);
+    if (e instanceof ApiError && e.status === 404) throw new ExitError(EXIT.config, `${e.message}. To write tasks: orcanaut tasks instructions ${skill} --kind <skill|plugin>`);
     throw e;
   }
 
   // its name becomes a folder's name
   if (pack.skill !== skill || !/^[a-z0-9][a-z0-9-]*$/.test(pack.skill)) throw new ExitError(EXIT.infra, `The API answered with the tasks of ${JSON.stringify(pack.skill)}, not of ${skill}. Nothing was written`);
 
-  // where it goes: the pack folder of this checkout, as pack instructions writes it, or --out
+  // where it goes: the pack folder of this checkout, as tasks instructions writes it, or --out
   let dir: string;
   let link: string | null;
   if (o.out !== undefined) {
@@ -86,7 +86,7 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
   const done = (written: boolean) => {
     if (o.json) return ctx.json({ skill: pack.skill, kind: pack.kind, project: pack.project, packs: pack.packs, dir, files: files.size, tasks, written });
     ctx.out(written ? `${name}, ${plural(tasks, "task")}, is in ${dir}` : `${dir} already holds ${name.replace(/^T/, "t")}, ${plural(tasks, "task")}: nothing to write`);
-    ctx.out(`Add tasks: give your coding agent the output of orcanaut pack instructions ${pack.skill} --kind ${pack.kind}, then orcanaut pack push ${relative(ctx.deps.cwd, dir) || "."}`);
+    ctx.out(`Add tasks: give your coding agent the output of orcanaut tasks instructions ${pack.skill} --kind ${pack.kind}, then orcanaut tasks push ${relative(ctx.deps.cwd, dir) || "."}`);
   };
 
   const there = stat(dir);

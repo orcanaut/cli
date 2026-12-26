@@ -1,7 +1,7 @@
 // What the pack check reads from the four answers of a task with a second solution (pack-format.ts, alternatives/): the
 // project without a solution, the reference, the second correct solution (other names and files where the instruction
 // leaves them open) and the answers with one thing broken. Pure: over test reports and patch texts, so that Orcanaut's
-// sandbox and `pack validate` say the same. A copy of Orcanaut Cloud's engine/packages/domain/src/answer-check.ts.
+// sandbox and `tasks validate` say the same. A copy of Orcanaut Cloud's engine/packages/domain/src/answer-check.ts.
 import { casesByRule, unescapeXml, type ReportCase } from "./test-report.js";
 
 type Rule = { id: string; tests?: readonly string[] };

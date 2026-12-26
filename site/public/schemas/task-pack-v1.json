@@ -33,7 +33,7 @@
         "skillVersion": {
           "type": "integer",
           "minimum": 1,
-          "description": "The uploaded version the pack was last written against (orcanaut pack instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay"
+          "description": "The uploaded version the pack was last written against (orcanaut tasks instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay"
         },
         "parts": {
           "type": "array",
@@ -120,7 +120,7 @@
                 "local",
                 "engine"
               ],
-              "description": "local: written by the developer's own agent on their machine, following orcanaut pack instructions"
+              "description": "local: written by the developer's own agent on their machine, following orcanaut tasks instructions"
             },
             "agent": {
               "type": "string",
