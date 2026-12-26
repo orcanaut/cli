@@ -157,7 +157,7 @@ A skill or plugin can have its own eval budget and limits, under **Settings** on
   limits for that eval. A looser limit is refused, for admins too.
 - A plugin's settings apply to its evals. The skills inside it have none of their own.
 
-The result says where each value was set, under **Gate rules for this eval**. A later change never touches an eval that
+The result says where each value was set, under **Details** on the eval's page. A later change never touches an eval that
 already started. Once a skill has evals, only an admin moves it to another project.
 
 ### In a report

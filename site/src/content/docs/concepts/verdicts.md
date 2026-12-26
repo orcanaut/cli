@@ -25,7 +25,7 @@ partial and the exit code is 2, with or without gate rules.
 ## What to do next
 
 - **PASS**: ship the change.
-- **FAIL**: read which rule decided under the result and the **Scores**; fix the
+- **FAIL**: click the badge on the eval's page to see what decided, then fix the
   skill and push again. For a security finding, read the file and line it names first.
 - **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no tests for a required rule,
   or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
