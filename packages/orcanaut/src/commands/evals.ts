@@ -297,12 +297,11 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   const page = await api.request<{ items: Eval[] }>("GET", path, { query: { limit } });
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
-  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "RESULT", "VERDICT", "CREATED"],
+  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
     page.items.map((e) => {
       const live = !TERMINAL.includes(e.status) && !(e.resumes && e.status === "queued");
-      const result = e.status === "done" || e.status === "paused" ? e.summary?.conclusion?.word : null;
       return [e.reverify ? `${e.id} (reverified)` : e.id, e.skill, versionLabel(e), e.project, e.status, live ? currentPhase(e.phases) || progressText(e.progress) : "",
-        e.summary?.reliability ? `WARNING ${result ?? "-"}` : result ?? "-", verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
+        e.summary?.reliability ? `WARNING ${verdictWord(e.verdict)}` : verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
     })));
 }
 

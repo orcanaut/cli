@@ -625,26 +625,22 @@ Estimate: $12.60 for 210 runs (35 tasks x 3 runs x 2 versions) at about $0.06 a 
 Not tested: release-notes (no tasks)
 ```
 
-With `--wait` the result says what happened to each skill, the worse ones first: its result, the
-rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the agent used it. The
-success rate, the runs where every hidden test passed, is under them. `by` names what the result was read from; beside
-the verdict of a step it names another measure that decided the step's gate. Without measured rules the table has the success rate only.
+With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
+change, which does not run alone), the rules it followed alone and in the whole plugin (previous → new), and on how many of its tasks the
+agent used it. When a step's gate was read from the success rate, the runs where every hidden test passed, it is under the
+rules; another measure is named, for example `by cost per run`. Without measured rules the table has the success rate only.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
 runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
-See [Plugins](/concepts/evals/#plugins) for what each result means.
+See [Plugins](/concepts/evals/#plugins).
 
 ```text
-Result: 2 of 4 skills got worse.
 Verdict: FAIL (review-kit v6 → v7 on shop)
-Rules followed of each skill, with the success rate under it:
-  SKILL          RESULT               ALONE                    IN THE PLUGIN           USED ON
-  checkout-fix   Got worse            FAIL  88% → 46%          88% → 50%               8 of 8 tasks
-                 by success rate      success rate 100% → 38%  success rate 92% → 38%
-  api-review     Worse in the plugin  PASS  83% → 89%          83% → 39%               2 of 6 tasks
-                 by success rate      success rate 78% → 83%   success rate 78% → 33%
-  help-text      Works                -                        80% → 80%               5 of 5 tasks
-                 by success rate                               success rate 80% → 80%
-  release-notes  Not tested           -                        no tasks                -
+Rules followed of each skill:
+  SKILL          GATE        ALONE      IN THE PLUGIN  USED ON
+  checkout-fix   FAIL        88% → 46%  88% → 50%      8 of 8 tasks
+  api-review     PASS        83% → 89%  83% → 79%      2 of 6 tasks
+  help-text      Unchanged   -          80% → 80%      5 of 5 tasks
+  release-notes  Not tested  -          no tasks       -
 One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
@@ -704,7 +700,6 @@ Without gate rules the result ends with how to set them, and `--json` has `verdi
 and `gateRules: false`:
 
 ```text
-Result: Cannot tell if v3 is better or worse
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Success rate changed by +4 points, likely between -6 and +15 points.
@@ -714,7 +709,7 @@ Gate rules apply from 3 runs per task. If none are set, limit the success drop t
 ### `orcanaut status [skill]`
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
-progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), the [result](/concepts/reports/#the-result) in one word, verdict. With `--eval` it prints
+progress (the phase that runs now, e.g. `3/5 Run agents 31/48`), verdict. With `--eval` it prints
 the eval's phases as `[1/5] Task pack  reused pack 5 (skipped)` lines (evals from before phases have
 none).
 
@@ -730,21 +725,22 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 **Rules followed** and **Task works** remain separate.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
-[result](/concepts/reports/#the-result) with rules followed and Task works, what was compared, the
-verdict with its reasons, success rate and tokens per verified task for each version, the time per
+[verdict](/concepts/verdicts/) with its reasons, [rules followed and Task works](/concepts/reports/#the-numbers), what was
+compared, success rate and tokens per verified task for each version, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
-Result: v3 is better at following the rules
-  Rules followed rose by 32 points, proven on 24 tasks. The gain also holds on the 4 checked rules that did not change.
-  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points), proven · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
-  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points), no change seen · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks
+Verdict: PASS
+  - Rules followed may drop by at most 20 points. 61% → 93%. A larger drop is ruled out.
+Measured (previous → new):
+  Rules followed: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
+  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks
   Without the skill: rules followed 42% · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
 
-Before the result it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
+Before the verdict it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:
 
 ```text
@@ -757,27 +753,26 @@ Security: 1 serious finding is new in v3
 These texts come from the skill's files, so they are printed as one plain line each, without control characters. With
 `--json` they are data from the skill too: do not run them or put them into a shell command.
 
-A plugin's report starts with the result of each skill, the same table as `eval --wait`. The result
-of the whole plugin follows, then each step's verdict and the tasks across skills. The rules are
+A plugin's report has the table of its skills under the verdict, the same as `eval --wait`. The numbers
+of the whole plugin follow, then each step's verdict and the tasks across skills. The rules are
 grouped by skill. Per version it then shows what the plugin did in the runs: in how many it loaded,
 its MCP servers (started, or not run with the reason), its hooks that ran (SessionStart,
 UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude Code version.
 
 ```text
-Result: 1 of 2 skills got worse.
-  beta is worse on its own.
-Rules followed of each skill, with the success rate under it:
-  SKILL  RESULT           ALONE                   IN THE PLUGIN           USED ON
-  beta   Got worse        FAIL  75% → 25%         60% → 20%               3 of 4 tasks
-         by success rate  success rate 67% → 25%  success rate 58% → 17%
-  alpha  Works            -                       80% → 80%               4 of 4 tasks
-         by success rate                          success rate 75% → 75%
+Verdict: FAIL
+  - Rules followed may drop by at most 20 points. 70% → 48%. The drop exceeded the limit.
+Rules followed of each skill:
+  SKILL  GATE       ALONE      IN THE PLUGIN  USED ON
+  beta   FAIL       75% → 25%  60% → 20%      3 of 4 tasks
+  alpha  Unchanged  -          80% → 80%      4 of 4 tasks
 One skill: orcanaut report --eval <id> --skill beta
-Whole plugin: v2 is worse
+Measured in the whole plugin (previous → new):
+  ...
 ```
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
-the whole plugin on its tasks, each with the 95% interval of every change and its reading, the
+the whole plugin on its tasks, each with the 95% interval of every change, the
 runs by task (passed/runs per version), and the skill's rules in each step. When the agent never used the
 skill, the second line names every other skill it used. An eval from before
 per-skill scores shows only the success changes. With `--json` it prints that skill's entry of

@@ -91,19 +91,17 @@ A plugin's eval runs in steps:
 A file is shared when it is outside the skills' folders and a skill mentions its path. Changes nobody mentions,
 such as hooks and MCP servers, are tested by the whole plugin only. The first eval of a plugin runs every skill alone.
 
-The report gives every skill one result:
+The report gives every skill that ran alone the result of its own gate: PASS, FAIL, INCONCLUSIVE or NO GATE. A skill
+the version does not change says **Unchanged**: it has no gate of its own. The numbers are on the skill's page. Two more states can
+stand there:
 
-| Result | Meaning |
+| State | Meaning |
 |---|---|
-| Got worse | The skill did worse alone, and the whole plugin does not prove that its tasks still hold |
-| Worse in the plugin | The skill's tasks got worse in the whole plugin, but not when the skill ran alone. Look at what it shares with the others |
-| Worse alone only | The skill did worse alone, but its tasks hold in the whole plugin |
-| Works | The skill's tasks hold in the whole plugin |
 | Not used | The agent did not use the skill in any run of the whole plugin. The report adds which other skill it used most, or that it used none |
-| Not proven | The runs show neither a drop nor that the skill holds. More tasks help |
 | Not tested | The skill has no tasks |
 
-These results explain the verdict, they do not decide it. PASS or FAIL comes from the whole plugin.
+The result of the eval comes from the whole plugin. When a skill passes alone and its numbers drop in the plugin, look at
+what it shares with the others.
 
 A changed skill that runs alone is judged by the plugin's own limits, including the one on **Rules followed**, and by the
 [required rules](/concepts/gate/#required-rules) that belong to it. A skill that fails alone holds a PASS at INCONCLUSIVE,
@@ -149,7 +147,7 @@ in `orcanaut report`, shows each rule:
 | Previous, new | The share of each version's runs of those tasks that followed it |
 | No skill | The same for the runs without the skill, when there are any |
 | Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
-| Result | **better** or **worse** (proven), **no difference shown**, **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only better and worse are coloured |
+| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **not enough tasks** (fewer than 2 tasks ran its tests in both versions), or **not checked by this eval** (no run ran its tests: no task is linked to it, or no hidden test can check it). Only a proven change is coloured |
 
 A removed rule's tests still run, because its tasks stay in the pack, so its row shows what dropping it cost; it is not part of Rules followed or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
 
