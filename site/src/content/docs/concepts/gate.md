@@ -25,16 +25,16 @@ without the skill, so a first version can still be checked for a drop.
 Use **points** (0 to 100) for these drops. A change from 90% → 80% is a drop of 10 points.
 Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
 
-The gate uses the [interval around the paired change](/concepts/reports/#how-wide-the-interval-is)
-to account for uncertainty.
+The gate accounts for chance: it uses the [confidence interval](/concepts/reports/#when-a-change-is-proven) of the change,
+not only the measured value.
 
-- A drop fails when it exceeds the limit and the stricter interval lies entirely below zero.
-  The check passes when the lower end of the ordinary interval rules out a larger drop.
+- A drop fails when it is larger than the limit and the drop is proven.
+  The check passes when the runs rule out a drop larger than the limit.
   Rules followed and Task works need at least two tasks measured on both sides.
   When no rule was checked, or more than 10% of the rule checks did not run, the Rules followed check is inconclusive.
   Without separate task test results, the success rate cannot stand in for Task works.
-- Time and cost need at least five tasks measured on both sides. The check fails if
-  the whole interval is above the limit and passes if its upper end is at or below it.
+- Time and cost need at least five tasks measured on both sides. The check fails when the runs show
+  an increase above the limit and passes when they rule one out.
 - Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
 
 To require a minimum success rate regardless of the comparison, set `gate.floor.successRate`.
