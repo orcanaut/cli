@@ -16,8 +16,9 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 [phases](/cloud/evals/):
 
 - **Result**: the [gate](/concepts/gate/) is the badge beside the title (**PASS**, **FAIL**, **INCONCLUSIVE** or **NO GATE**).
-  Under it **Rules followed**, previous → new, with the change in points (66% → 72% is +6 points) and its interval, then
-  a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
+  Under it **Rules followed**, previous → new, with the change in points (66% → 72% is +6 points) and its interval.
+  It covers only the rules that were tested: how many stands under it, for example **8 of 10 rules tested**, and opens the list of rules.
+  Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
 - **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside Rules followed, on the row
   of cost or time, on a required rule or at the head of Runs by task. Click the badge to go there.
 - **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
