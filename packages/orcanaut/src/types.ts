@@ -206,6 +206,8 @@ export interface Eval {
   baseline: { kind: "version"; version: number } | { kind: "none" };
   commit?: string;
   status: EvalStatus;
+  /** queued until the analysis of the skill's rules is over (absent from an older API) */
+  waitsForAnalysis?: boolean;
   /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */
   gateRules?: boolean;
   progress?: Progress;

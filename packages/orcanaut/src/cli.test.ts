@@ -1080,6 +1080,26 @@ function sseEval(over: Record<string, unknown>) {
   return JSON.stringify({ ...EVAL, ...over });
 }
 
+test("eval: one started right after a push says that it waits for the analysis of the rules", () => withApi(async (api) => {
+  const waiting = { ...EVAL, waitsForAnalysis: true };
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: waiting })
+    .on("GET /v1/orgs/acme/evals/ev1", { json: waiting });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const started = await runCli(["eval", "db-migrations"], opts);
+  assert.match(started.out, /Eval ev1 queued: .*\nIt is waiting for the analysis of the rules, at most 10 minutes\.\n/);
+  const status = await runCli(["status", "--eval", "ev1"], opts);
+  assert.match(status.out, /Status: queued \(waiting for the analysis of the rules, at most 10 minutes\)/);
+  const done = { status: "done", verdict: "pass", waitsForAnalysis: false };
+  api.on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.write(`id: 1\nevent: status\ndata: ${sseEval({ waitsForAnalysis: true })}\n\n`);
+    res.write(`id: 2\nevent: status\ndata: ${sseEval({ status: "running", waitsForAnalysis: false })}\n\n`);
+    res.end(`id: 3\nevent: done\ndata: ${sseEval(done)}\n\n`);
+  }).on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, ...done } });
+  const waited = await runCli(["eval", "db-migrations", "--wait"], opts);
+  assert.match(waited.err, /status: queued, waiting for the analysis of the rules, at most 10 minutes\n(.*\n)*.*status: running/);
+}));
+
 test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the gate's code", () => withApi(async (api) => {
   let streams = 0;
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
