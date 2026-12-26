@@ -484,7 +484,8 @@ To inspect an unfamiliar pack without running its tests or contacting the API, u
 
 [Optional validation files](/guides/author-a-task-pack/#optional-validation-files) enable extra checks.
 These tasks use the full test command without `testArgs`. Local results include `tasks[].validation`.
-`behavior: unknown` means the cloud check is pending. A missing or uncertain review stays visible even when local tests pass.
+They follow the same rules as Orcanaut's check after a push. `off` lists the task's own tests that refuse a second correct
+solution and are switched off. A missing or uncertain review stays visible even when local tests pass.
 Basic tasks retain their existing checks.
 
 Check a pack on your machine, with no Docker. First the format (every problem named by file, exit

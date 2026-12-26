@@ -78,7 +78,7 @@ const TRX = `<?xml version="1.0" encoding="utf-8"?>
 
 test("TRX: each result a JUnit case with its full test name; failed, passed, not run; a data-driven parent left out", () => {
   const xml = trxToJunit(TRX);
-  assert.match(xml, /<testcase classname="Shop\.Tests\.OrderTests" name="Shop\.Tests\.OrderTests\.Convention_R1_keeps_data"><failure message="Failed"\/><\/testcase>/);
+  assert.match(xml, /<testcase classname="Shop\.Tests\.OrderTests" name="Shop\.Tests\.OrderTests\.Convention_R1_keeps_data"><failure message="Assert\.Equal\(\) Failure"\/><\/testcase>/);
   assert.match(xml, /<testcase classname="Shop\.Tests\.OrderTests" name="Shop\.Tests\.OrderTests\.Lists\(count: 2\)"\/>/);
   assert.match(xml, /name="Shop\.Tests\.OrderTests\.Later"><skipped\/>/);
   assert.match(xml, /name="Rows \(1\)"><failure/);
@@ -138,7 +138,7 @@ test("a JUnit attribute may hold \">\": node --test writes the failure message i
 </testsuite></testsuites>`;
   assert.deepEqual(reportCases(xml), [
     { name: "test > ok one", failed: false, ran: true },
-    { name: "test > Convention_R1_ hides the value", failed: true, ran: true },
+    { name: "test > Convention_R1_ hides the value", failed: true, ran: true, message: "option '--token <value>' argument" },
     { name: "test > ok two", failed: false, ran: true },
   ]);
   assert.equal(reportPassed(1, xml), false);

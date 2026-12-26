@@ -3,6 +3,7 @@
 // (`pack validate`, `pack push`) and to print it (`pack spec`) without the API; the API checks every push again.
 // pack-format.test.ts pins it to the published schema file of the docs site.
 
+import { stepRuleShape } from "./step-rules.js";
 import { evidence, type Validation } from "./validation.js";
 import { parse, stringify } from "yaml";
 
@@ -23,9 +24,6 @@ const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
 const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
 /** The folder of a task's rule-broken answers: rule-broken/<rule id>.patch. */
 export const RULE_BROKEN_DIR = "rule-broken";
-
-/** The text that marks a JUnit test case as one of a rule's tests when the rule lists none (the benchmark's naming). */
-export const ruleTestMarks = (rule: { id: string; tests?: readonly string[] }): string[] => (rule.tests?.length ? [...rule.tests] : [`Convention_${rule.id}_`]);
 
 /**
  * JSON Schema (draft 2020-12) of the pack's two YAML files: `pack.yaml` ($defs.manifest) and every `<task>/task.yaml`
@@ -81,7 +79,26 @@ export const PACK_SCHEMA = {
           items: {
             type: "object", required: ["id"],
             properties: {
-              id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" }, testable: { type: "string" },
+              id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" },
+              testable: { type: "string", description: "yes: a hidden test can check it; trajectory: only the agent's steps show it (give it a check); no: neither does" },
+              reason: { type: "string", description: "Why the rule cannot be checked" },
+              check: {
+                type: "object", required: ["kind", "pattern"],
+                description: "How the agent's steps show whether the rule was kept. Such a rule counts in Rules followed on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
+                properties: {
+                  kind: { enum: ["command", "notCommand", "read"], description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read" },
+                  pattern: { type: "string", minLength: 1, maxLength: 200, description: "A regular expression, case ignored. It must accept every right way to keep the rule" },
+                  afterLastEdit: { type: "boolean", description: "command: it counts only after the last change to a file" },
+                },
+              },
+              steps: {
+                type: "object", required: ["kept", "broken"],
+                description: "Records of steps that prove the check: each a list of \"run <command>\", \"edit <path>\" or \"read <path>\", in order. A check that reads any of them wrong is refused",
+                properties: {
+                  kept: { type: "array", minItems: 2, items: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } }, description: "Two or more ways to keep the rule, with different commands or files" },
+                  broken: { type: "array", minItems: 1, items: { type: "string", minLength: 1 }, description: "One way to break it" },
+                },
+              },
               skill: { type: "string", description: "A plugin's pack: the skill of the plugin the rule is from" },
               removed: { type: "boolean", description: "The rule is no longer in the version the pack was last written against; its tasks stay" },
               change: {
@@ -152,12 +169,16 @@ export const PACK_LAYOUT = `<pack>/
     tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
     rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
 
-    alternatives/<id>.patch   one to three distinct correct answers from baseCommit (id uses rule id syntax)
+    alternatives/<id>.patch   one to three distinct correct answers from baseCommit (id uses rule id syntax), with other
+                              names and files wherever the instruction leaves them open
     behavior-broken.patch     a compiling answer with one behavior broken and all rules satisfied
     review.json               optional local review with status, evidence, uncertainty and fix
 
 Without these three additions the task gets basic checks only. Adding any requires both the alternatives and the
 behavior-broken answer. Use executable behavior tests with JUnit or TRX results. A local review is advisory.
+Every rule's tests must pass on the alternatives: a rule test that depends on a name the instruction leaves open refuses
+the task. A task test that refuses one is switched off, and the task stays. No rule's tests may pass on the project
+without a solution.
 
 A task is valid when, at baseCommit with its tests/ copied in, the project's test command fails (with testArgs, when
 set), and passes, the whole suite, once solution.patch is applied. baseCommit must be pushed to the repository on
@@ -168,6 +189,20 @@ place of solution.patch, the hidden tests run once more (with testArgs, when set
 JUnit report to /logs/verifier/junit.xml: at least one of the rule's test cases must fail (the rule's tests can see
 the rule) and every other test case must pass (the task's tests do not secretly check the rule). A rule's test cases
 are those whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list.
+A rule's test that finds nothing to check (the run never reached the situation the rule is about) fails with a message
+that starts with "nothing to check": the run did not keep the rule, and the report says why.
+
+A rule about how the agent works (run the tests after the last change) has no hidden test. In pack.yaml give it a check
+(kind command, notCommand or read, and a pattern) and steps that prove it: two records that keep the rule in different
+ways and one that breaks it. It then counts on every task of the pack:
+  rules:
+    - id: R5
+      text: Run the tests after the last change
+      testable: trajectory
+      check: { kind: command, pattern: "npm (run )?test|vitest", afterLastEdit: true }
+      steps:
+        kept: [["edit src/a.ts", "run npm test"], ["edit lib/b.ts", "run npx vitest run lib"]]
+        broken: ["run npm test", "edit src/a.ts"]
 
 A plugin's pack (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
 tasks, which run only with the whole plugin; pack.yaml lists them in parts:
@@ -291,6 +326,9 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     if (m !== undefined) {
       errors.push(...schemaProblems(PACK_SCHEMA.$defs.manifest as unknown as Schema, m).map((p) => `${PACK_FILE}: ${p}`));
       if (m && typeof m === "object" && !Array.isArray(m)) manifest = m as Record<string, unknown>;
+      if (Array.isArray(manifest?.rules)) for (const r of manifest.rules) {
+        if (r && typeof r === "object") errors.push(...stepRuleShape(r as Record<string, unknown>).map((p) => `${PACK_FILE}: ${p}`));
+      }
     }
     if (manifest && o.skill && typeof manifest.skill === "string" && manifest.skill !== o.skill) {
       errors.push(`${PACK_FILE}: skill is ${manifest.skill}, but the pack is pushed for skill ${o.skill}`);

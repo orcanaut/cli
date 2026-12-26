@@ -1,6 +1,6 @@
 // Optional task evidence. Local files are data only. Project commands come from the normal validation workflow.
 import { hostile } from "./format.js";
-import type { ReportCase } from "./test-report.js";
+import { unescapeXml, type ReportCase } from "./test-report.js";
 
 type Alternative = { id: string; status: "not_run" | "passed" | "failed" | "infra_error" | "invalid_patch" | "duplicate" };
 export type Validation = {
@@ -11,6 +11,12 @@ export type Validation = {
   alternatives: Alternative[];
   review: { source: "none" | "local" | "cloud"; status: "not_run" | "passed" | "uncertain" | "contradiction" | "infra_error"; evidence?: string; uncertainty?: string; fix?: string };
   reason?: string;
+  /** the task's own tests that refused a second correct solution: switched off, in no result */
+  off?: string[];
+  /** true: none of the task's own tests is left that sees broken behavior, so all are off */
+  offAll?: true;
+  /** names the reference chose and the hidden tests use, which every second solution shares: not proven independent of them */
+  names?: string[];
 };
 
 export function describeValidation(t: Validation): string {
@@ -19,6 +25,8 @@ export function describeValidation(t: Validation): string {
   return [
     t.id + " · " + t.status + (t.reason ? " · " + t.reason : ""),
     "behavior " + t.behavior, "negative " + t.negative, "alternatives " + (alternatives || "not supplied"),
+    ...(t.offAll ? ["the task's own tests are off, its rules count"] : Array.isArray(t.off) && t.off.length ? ["tests off (they refuse a second correct solution): " + t.off.map(unescapeXml).join(", ")] : []),
+    ...(Array.isArray(t.names) && t.names.length ? ["not proven independent of the names " + t.names.join(", ")] : []),
     "review " + (review?.status ?? "not_run") + " (" + (review?.source ?? "none") + ")",
     ...(["evidence", "uncertainty", "fix"] as const).map(k => review?.[k] ? k + ": " + hostile(review[k], 500) : ""),
   ].filter(Boolean).map(line => hostile(line, 1000)).join(" · ");
