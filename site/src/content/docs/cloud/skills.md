@@ -79,7 +79,9 @@ the SHA-256, who pushed it and when, and its parent. **Compare with previous** o
 **Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
 The page follows it while it runs. When it could not run, the page says why, the rules are an estimate, and
 **Analyze again** starts it again. [What is sent to a model](/security/#analysis-after-a-push) and
-[what it costs](/plans/#what-a-push-costs). The analysis is being rolled out by organization.
+[what it costs](/plans/#what-a-push-costs).
+
+A version pushed before 27 December 2026 keeps its estimate until the next push or **Analyze again**.
 
 On the newest version you can correct the rules it found; the next analysis keeps your change:
 
