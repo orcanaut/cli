@@ -2921,7 +2921,7 @@ paths:
         - packs
       summary: One task in full, read from the pack's tarball
       description: |
-        The summary from the pack's `tasks`, what the agent is given (`instruction`, Markdown),
+        The summary from the pack's `tasks`, what the agent is given (`instruction`, Markdown, and its parts `title`, `description` and `acceptanceCriteria`),
         task.yaml's details, the hidden tests (the project's current `tests.command` with the
         task's arguments quoted for the shell; the Gherkin scenarios of what they check, one per test
         case, when the generator wrote them, else null; the test files at their repository paths, text
@@ -9843,6 +9843,8 @@ components:
             - type: object
               required:
                 - instruction
+                - description
+                - acceptanceCriteria
                 - score
                 - signals
                 - behaviours
@@ -9853,7 +9855,15 @@ components:
               properties:
                 instruction:
                   type: string
-                  description: What the agent is given (instruction.md, Markdown)
+                  description: "What the agent is given, all of it (instruction.md, Markdown): the title, the description and the acceptance criteria"
+                description:
+                  type: string
+                  description: What to do and why (Markdown). The whole instruction for a task written before tasks had a title, a description and acceptance criteria
+                acceptanceCriteria:
+                  type: array
+                  items:
+                    type: string
+                  description: The acceptance criteria, each as Markdown; empty when the task has none
                 score:
                   type:
                     - number
