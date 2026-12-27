@@ -82,6 +82,7 @@ export const PACK_SCHEMA = {
             type: "object", required: ["id"],
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" },
+              quote: { type: "string", minLength: 1, maxLength: 2000, description: "The skill's own words the rule comes from, copied from SKILL.md or a file it names. Required for a new or changed rule whose text is not in the skill word for word; Orcanaut checks it on push" },
               testable: { type: "string", description: "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does" },
               reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {

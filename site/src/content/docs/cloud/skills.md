@@ -96,11 +96,16 @@ The page follows it while it runs. When it could not run, the page says why, the
 
 A version pushed before 27 December 2026 keeps its estimate until the next push or **Analyze again**.
 
+Each rule links to the words of this version that say it, such as `SKILL.md:11–12`; the link opens the file with those lines
+marked. **NO SOURCE** means the skill has no words that match the rule, for example because an older `pack.yaml` words it differently. The
+rule still counts, and results do not change. To give it a place, add the skill's words as
+[`quote` in `pack.yaml`](/guides/write-a-pack-with-your-agent/#a-new-version).
+
 On the newest version you can correct the rules it found; the next analysis keeps your change:
 
 - **Edit** changes a rule's wording, until its sentence in the skill changes.
 - **Edit → Not a rule** takes it off the list. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
-- **Add rule** adds one that was missed. It has no task yet, so no eval checks it until you add one.
+- **Add rule** adds one that was missed. The skill must say it: when your wording differs, copy the skill's words into **Words in the skill**. It has no task yet, so no eval checks it until you add one.
 
 Rules from a `pack.yaml` are changed there.
 
