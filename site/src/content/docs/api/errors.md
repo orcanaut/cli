@@ -50,6 +50,7 @@ Every error has the same shape:
 | 409 | `pack_paused` | Making the skill's tasks paused when the budget ran out; continue it (or the eval that makes them, `details.evalId`) instead of starting another |
 | 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Developer 1, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
+| 410 | `gone` | This operation was removed. Nothing was started or charged; the message says what to use instead |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `pack_budget_too_small` | The budget for tasks is below the minimum ($1, or $2 for an eval that makes its tasks first); `details.minUsd` has it |

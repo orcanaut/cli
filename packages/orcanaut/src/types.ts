@@ -186,6 +186,7 @@ export interface EvalSummary {
   [k: string]: unknown;
 }
 export interface SkillStart { mode: "explicit" | "natural"; reason?: string }
+/** Only on results from before Re-verify was removed (27 Dec 2026). */
 export interface Reverification {
   sourceEvalId: string; previousPackNumber: number; packId: string; packNumber: number;
   changedTasks: string[]; tasks: number; runs: number; maxCostUsd: number;

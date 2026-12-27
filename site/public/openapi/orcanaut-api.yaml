@@ -3313,95 +3313,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /orgs/{org}/evals/{evalId}/reverify:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/evalId"
-    post:
-      tags:
-        - evals
-      summary: Re-verify archived skill runs with corrected tests
-      description: Requires evals:start. Preview first. Start requires the returned quote, the exact USD ceiling and Idempotency-Key. Plugins and previews are unsupported. Runs of the previous version that the eval reused from earlier evals are read from the eval that made them and verified again too. The estimate comes from how long the tests took in the original eval; the maximum is at most five times the estimate and at least $0.50, or the eval budget when that is lower. An eval budget below the estimate is refused with `402 budget_exceeded`. A Re-verify that reaches its maximum stops as `paused`, keeps the tasks checked so far and cannot be resumed; a new preview for the same pack is priced by the times it measured.
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          schema:
-            type: string
-            minLength: 8
-            maxLength: 200
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - type: object
-                  additionalProperties: false
-                  required:
-                    - packId
-                    - dryRun
-                  properties:
-                    packId:
-                      type: string
-                    dryRun:
-                      const: true
-                - type: object
-                  additionalProperties: false
-                  required:
-                    - packId
-                    - confirm
-                    - quote
-                    - maxCostUsd
-                  properties:
-                    packId:
-                      type: string
-                    confirm:
-                      const: true
-                    quote:
-                      type: string
-                    maxCostUsd:
-                      type: number
-      responses:
-        "200":
-          description: Checked archive and maximum price, no work queued
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - reverify
-                  - estimateUsd
-                  - quote
-                properties:
-                  reverify:
-                    $ref: "#/components/schemas/Reverify"
-                  estimateUsd:
-                    type: number
-                    description: The likely sandbox cost in USD. Approve `reverify.maxCostUsd`, not this
-                  quote:
-                    type: string
-        "202":
-          description: Queued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Eval"
-        "402":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          description: archive_unavailable (a saved run is missing or changed; the message and `details.evalId` name the eval that lacks it), incompatible_pack, reverify_unsupported, quote_changed, eval_not_finished or admission conflict
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/Error"
   /orgs/{org}/evals/{evalId}/resume:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -7341,6 +7252,7 @@ components:
           description: "verdict: the word once decided"
     Reverify:
       type: object
+      description: "Read only, in results from before 27 Dec 2026: archived runs of another eval were checked again with corrected tests. No new ones are made"
       required:
         - sourceEvalId
         - previousPackId
@@ -7642,6 +7554,7 @@ components:
           type: array
           items:
             type: string
+          description: "Read only: the evals that checked this one's archived runs again, from before 27 Dec 2026"
         id:
           type: string
         project:

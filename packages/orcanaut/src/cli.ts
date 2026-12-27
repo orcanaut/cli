@@ -1,7 +1,7 @@
 // The command line: commands, options and exit codes. `main` takes its dependencies (environment,
 // output, fetch, clock) so tests run it in-process against a fake API; `program` builds the command
 // tree (the docs test walks it).
-import { Command, CommanderError, Option } from "commander";
+import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packCancel, packResume, packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
@@ -166,11 +166,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
       const sub = args[0] !== undefined && pack.commands.some((c) => c.name() === args[0]) ? args[0] : "<command>";
       throw new ExitError(EXIT.config, `orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${sub}`);
     });
-  run(program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
-    .option("--tasks <id>", "eval re-verify <eval-id>: preview newer verified tasks (the ID of their set) on archived runs without starting agents")
-    .addOption(new Option("--pack [id]").hideHelp()) // the name until 0.28: evalCommand names the new one
-    .option("--confirm <quote>", "eval re-verify: approve the preview quote and bill sandbox time (requires --max-cost)")
-    .option("--max-cost <usd>", "eval re-verify: maximum approved cost from the preview")
+  const evalCmd = program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
@@ -183,7 +179,12 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. rulesScore=10 (%) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
     .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
     .option("--budget <usd>", "the most this eval may spend, in US dollars (default: the skill's eval budget, else the project's, else the plan's); eval resume: for the missing runs")
-    .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });
+    .option("--timeout <minutes>", "how long --wait waits", "180");
+  run(evalCmd, evalCommand, { json: true });
+  // removed in 0.33: an error in words, whatever follows it, never an eval of a skill with this name
+  evalCmd.helpCommand(false).usage("[options] <skill> [id]").command("re-verify [args...]", { hidden: true }).helpOption(false).allowUnknownOption().action(() => {
+    throw new ExitError(EXIT.config, "orcanaut eval re-verify was removed. Nothing was started or charged. Start a new eval with orcanaut eval <skill>: the agent runs again and it spends new credits, so its result is not the same measurement. Earlier results: orcanaut status --eval <id>");
+  });
   run(program.command("status [skill]").description("running and recent evals (of a skill, or of the organization)")
     .option("--eval <id>", "one eval")
     .option("--limit <n>", "how many evals", "10"), status, { json: true });

@@ -1655,7 +1655,7 @@ test("unknown command and --help", () => withApi(async (api) => {
   assert.match(h.out, /Docs: https:\/\/docs\.orcanaut\.com/);
 }));
 
-test("the old names say the new ones and run nothing: orcanaut pack …, eval re-verify --pack", () => withApi(async (api) => {
+test("the old names say the new ones and run nothing: orcanaut pack …", () => withApi(async (api) => {
   const opts = { api, configDir: signedIn().with(api.url) };
   for (const [args, use] of [
     [["pack"], "<command>"], [["pack", "--help"], "<command>"], [["pack", "nope"], "<command>"], [["pack", "list", "--skill", "x", "--json"], "list"],
@@ -1666,15 +1666,9 @@ test("the old names say the new ones and run nothing: orcanaut pack …, eval re
     assert.equal(r.err.trim(), `error: orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${use}`, args.join(" "));
     assert.equal(r.out, "");
   }
-  for (const old of [["--pack", "p2"], ["--pack=p2"], ["--pack"], ["--pack", ""]]) {
-    const r = await runCli(["eval", "re-verify", "source", ...old], opts);
-    assert.equal(r.code, 3, old.join(" "));
-    assert.equal(r.err.trim(), "error: --pack is now --tasks. Use: orcanaut eval re-verify <eval-id> --tasks <id>");
-  }
   assert.equal(api.requests.length, 0);
   // no help shows them
   assert.doesNotMatch((await runCli(["--help"], opts)).out, /^ +pack\b/m);
-  assert.doesNotMatch((await runCli(["eval", "--help"], opts)).out, /--pack\b/);
 }));
 
 test("organization administration is not in the CLI: members, GitHub connection, new projects", () => withApi(async (api) => {
@@ -2029,74 +2023,46 @@ test("push merges local and API findings once on unchanged, preview and validati
 }));
 
 const reverify = { sourceEvalId: "source", previousPackNumber: 1, packId: "p2", packNumber: 2, changedTasks: ["add"], tasks: 2, runs: 12, maxCostUsd: 0.54 };
-const quote = "a".repeat(64);
-const previewArgs = ["eval", "re-verify", "source", "--tasks", "p2"];
-const approve = ["--confirm", quote, "--max-cost", "0.54"];
-const previewPath = "POST /v1/orgs/acme/evals/source/reverify";
 const reliability = { status: "unreliable", headline: "Check tests first.", count: 1 };
 
-test("re-verify previews by default and fails closed before any ambiguous start", () => withApi(async api => {
+test("eval re-verify was removed: every old form is refused in words and sends nothing; no help or option is left", () => withApi(async api => {
   const opts = { api, configDir: signedIn().with(api.url) };
-  for (const args of [["eval", "re-verify"], ["eval", "shell", ...approve], [...previewArgs, "--wait"],
-    [...previewArgs, "--confirm", quote], [...previewArgs, ...approve, "--dry-run"], [...previewArgs, "--fresh"],
-    [...previewArgs, "--confirm", quote, "--max-cost", "NaN"]]) {
-    assert.equal((await runCli(args, opts)).code, 3, args.join(" "));
+  for (const rest of [[], ["source"], ["source", "--tasks", "p2"], ["source", "--pack", "p2"], ["--help"], ["source", "--tasks", "p2", "--json"],
+    ["source", "--tasks", "p2", "--confirm", "a".repeat(64), "--max-cost", "0.54", "--wait"], ["source", "--dry-run"]]) {
+    const r = await runCli(["eval", "re-verify", ...rest], opts);
+    assert.equal(r.code, 3, rest.join(" "));
+    assert.match(r.err, /eval re-verify was removed\. Nothing was started or charged\. Start a new eval .*spends new credits/);
+    assert.equal(r.out, "");
   }
+  for (const old of ["--tasks", "--confirm", "--max-cost", "--pack"]) assert.equal((await runCli(["eval", "shell", old, "1"], opts)).code, 3, old);
   assert.equal(api.requests.length, 0);
-  const preview = { quote, estimateUsd: 0.54, reverify };
-  api.on(previewPath, { json: preview });
-  const result = await runCli(previewArgs, opts);
-  assert.match(result.out, /1 → 2[\s\S]*12 archived runs[\s\S]*Changed tasks: add[\s\S]*maximum \$0.54[\s\S]*--confirm/);
-  assert.deepEqual(api.requests[0]?.json, { packId: "p2", dryRun: true });
-  assert.deepEqual(JSON.parse((await runCli([...previewArgs, "--json"], opts)).out), preview);
-  api.on(previewPath, apiError(409, "archive_unavailable", "The complete run archive is unavailable."));
-  const missing = await runCli(previewArgs, opts);
-  assert.equal(missing.code, 3);
-  assert.match(missing.err, /archive is unavailable/);
-  assert.equal(api.requests.length, 3);
-  api.on(previewPath, apiError(409, "conflict", "Already queued.", { evalId: "previous" }));
-  const conflict = await runCli([...previewArgs, ...approve], opts);
-  assert.equal(conflict.code, 3);
-  assert.match(conflict.err, /Existing result: orcanaut status --eval previous/);
-  const duplicate = await runCli([...previewArgs, ...approve, "--json"], opts);
-  assert.equal(duplicate.code, 3);
-  assert.equal(JSON.parse(duplicate.out).error.details.evalId, "previous");
+  const help = (await runCli(["eval", "--help"], opts)).out;
+  assert.match(help, /eval \[options\] <skill> \[id\]/);
+  assert.doesNotMatch(help, /verify|--tasks|--confirm|--max-cost|--pack\b|^Commands:/im);
 }));
 
-test("confirmed replay links original before result, preserves gate and warning with no agent start", () => withApi(async api => {
+test("status of an earlier re-verification still shows its original, spend, gate and warning; the original points back", () => withApi(async api => {
   const opts = { api, configDir: signedIn().with(api.url) };
   const final = { ...EVAL, reverify, status: "done", verdict: { verdict: "fail", reasons: [] }, summary: { reliability, conclusion: { headline: "New result" } } };
-  api.on(previewPath, { json: final })
-    .on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.21 } })
-    .on("GET /v1/orgs/acme/evals/source", { json: { ...final, reverify: undefined, id: "source", summary: { conclusion: { headline: "Old result" } } } })
+  api.on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.21 } })
+    .on("GET /v1/orgs/acme/evals/source", { json: { ...final, reverify: undefined, reverifiedBy: ["ev1"], id: "source" } })
     .on("GET /v1/orgs/acme/evals/ev1", { json: final });
-  const args = [...previewArgs, ...approve];
-  const started = await runCli(args, opts);
-  assert.match(started.out, /status --eval ev1[\s\S]*report --eval ev1/);
-  assert.ok(api.requests[0]?.headers["idempotency-key"]);
-  assert.deepEqual(api.requests[0]?.json, { packId: "p2", quote, confirm: true, maxCostUsd: 0.54 });
-  const result = await runCli([...args, "--wait"], opts);
-  assert.equal(result.code, 1, result.err);
-  assert.match(result.out, /Verdict: FAIL[\s\S]*WARNING: Check tests first[\s\S]*Verdict: FAIL/);
   const status = await runCli(["status", "--eval", "ev1"], opts);
   assert.match(status.out, /spent \$0.21/);
   assert.match(status.out, /Original:[\s\S]*Reverified:[\s\S]*WARNING/);
-  const json = await runCli([...args, "--wait", "--json"], opts);
-  assert.equal(json.code, 1);
-  assert.deepEqual(JSON.parse(json.out), final);
+  assert.match((await runCli(["status", "--eval", "source"], opts)).out, /Reverified by: orcanaut status --eval ev1/);
+  assert.deepEqual(JSON.parse((await runCli(["status", "--eval", "ev1", "--json"], opts)).out), final);
 }));
 
-test("a re-verification that stopped at its maximum says why, exits 2 and offers no resume", () => withApi(async api => {
+test("an earlier re-verification that stopped at its maximum says why and offers no way to go on", () => withApi(async api => {
   const why = "Re-verify stopped at its maximum cost of $0.54: 10 of 12 archived runs were checked.";
-  const final = { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null };
-  api.on(previewPath, { json: final }).on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
+  api.on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
     .on("GET /v1/orgs/acme/evals/source", { json: { ...EVAL, id: "source", status: "done" } })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: final });
-  const r = await runCli([...previewArgs, ...approve, "--wait"], { api, configDir: signedIn().with(api.url) });
-  assert.equal(r.code, 2, r.err);
+    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null } });
+  const r = await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) });
   assert.ok(r.out.includes(why), r.out);
-  assert.match(r.out, /eval re-verify source --tasks p2/);
-  assert.doesNotMatch(r.out, /eval resume|eval cancel|Continue/);
+  assert.match(r.out, /orcanaut report --eval source/);
+  assert.doesNotMatch(r.out, /re-verify source|eval resume|eval cancel|Continue/);
 }));
 
 test("report shows advisory findings before the comparison including plugin step, tasks and limits", () => withApi(async api => {
@@ -2112,25 +2078,4 @@ test("report shows advisory findings before the comparison including plugin step
     assert.match(r.out, /WARNING[\s\S]*whole · .*3\/6 → 0\/6[\s\S]*Tasks: add[\s\S]*May be difficult[\s\S]*Review tests/);
     assert.deepEqual(JSON.parse((await runCli([...a, "--json"], opts)).out).reliability, report.reliability);
   }
-}));
-
-test("re-verify retries retain one key, wait follows the new eval, warnings cannot change a pass", () => withApi(async api => {
-  const keys: string[] = [];
-  const final = { ...EVAL, reverify, status: "done", verdict: { verdict: "pass", reasons: [] }, summary: { reliability } };
-  api.on(previewPath, r => {
-    keys.push(String(r.headers["idempotency-key"]));
-    if (keys.length === 1) return apiError(503, "unavailable", "Try again");
-    return { status: 202, json: { ...EVAL, reverify } };
-  }).on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
-    res.writeHead(200, { "content-type": "text/event-stream" });
-    res.end("event: done\ndata: " + JSON.stringify(final) + "\n\n");
-  }).on("GET /v1/orgs/acme/evals/ev1", { json: final });
-  const result = await runCli([...previewArgs, ...approve, "--json", "--wait"], {
-    api, configDir: signedIn().with(api.url), deps: { sleep: async () => {} },
-  });
-  assert.equal(result.code, 0, result.err);
-  assert.deepEqual(JSON.parse(result.out), final);
-  assert.equal(keys.length, 2);
-  assert.equal(keys[0], keys[1]);
-  assert.match(keys[0]!, /^[a-f0-9-]{36}$/);
 }));
