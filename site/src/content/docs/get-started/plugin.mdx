@@ -32,7 +32,7 @@ orcanaut whoami
 
 ## Upload the plugin
 
-Cloud [rule analysis](/plans/#what-a-push-costs) typically costs $0.01–$0.06 per changed skill, at most $0.50.
+Cloud [rule analysis](/plans/#what-a-push-costs) reserves and uses credits for each changed skill.
 Check for `Project: default` and review the rules on the new version before continuing.
 
 ```sh
@@ -59,7 +59,7 @@ orcanaut tasks validate "$pack"
 
 ## Verify in Cloud
 
-Verification reserves up to $1 per changed part without calibration. Each skill counts separately, as does a boundary set.
+Verification reserves credits per changed part without calibration. Each skill counts separately, as does a boundary set.
 You pay for actual use. Verified Tasks replace the active set for future evals. Wait for verification to finish.
 
 ```sh
@@ -69,7 +69,7 @@ orcanaut tasks push "$pack" \
 
 ## Check the estimate
 
-A dry run starts no eval and reserves no credits. Check the baseline and [budget](/plans/#budgets). If the default $9 budget exceeds your remaining credits, [review reservations](/troubleshooting/#budget-and-budget_exceeded). If you choose a smaller budget, pass the same `--budget` value to both commands.
+A dry run starts no eval and reserves no credits. Check the baseline and [budget](/plans/#budgets). If the default budget exceeds your remaining credits, [review reservations](/troubleshooting/#budget-and-budget_exceeded). If you choose a smaller budget, pass the same `--budget` value to both commands.
 
 ```sh
 orcanaut eval review-kit --limit 3 --dry-run

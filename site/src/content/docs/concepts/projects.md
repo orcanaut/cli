@@ -29,8 +29,8 @@ connect your repository to it instead of adding a project.
 
 | Setting | What it is |
 |---|---|
-| Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies: $9 on Developer, $30 on Team and Enterprise. It applies to every skill and plugin of the project |
-| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Eval tasks need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
+| Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies. It applies to every skill and plugin of the project |
+| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Eval tasks need a per-test report (JUnit or TRX in `/logs/verifier`): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
 | `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the checks') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
@@ -67,8 +67,7 @@ by default, Developer **2 vCPU and 4 GB**; that is also the largest size each pl
 { "environment": { "resources": { "cpus": 2, "memory": 4 } } }
 ```
 
-A smaller size costs less per second (sandbox time is priced per vCPU-second and GiB-second), a
-larger one usually finishes builds and tests sooner. Saving settings that ask for more than the
+Saving settings that ask for more than the
 plan allows answers **HTTP 422** (`settings_invalid`) with the plan's largest size. An eval shows
 the size it ran on: `Sandbox: 8 vCPU · 8 GB` in `orcanaut status --eval` and `orcanaut report`,
 and on the eval's page.

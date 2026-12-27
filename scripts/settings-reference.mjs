@@ -10,6 +10,7 @@ function takes(s) {
     if (o.enum) return o.enum.map((e) => `\`${JSON.stringify(e)}\``).join(", ");
     const t = Array.isArray(o.type) ? o.type.join(" or ") : o.type ?? "any";
     if (t === "array") return `array of ${takes(o.items ?? {})}${o.maxItems !== undefined ? ` (at most ${o.maxItems})` : ""}`;
+    if (unitOf(o) === "USD") return t;
     const b = [o.minimum !== undefined && `≥ ${o.minimum}`, o.exclusiveMinimum !== undefined && `> ${o.exclusiveMinimum}`, o.maximum !== undefined && `≤ ${o.maximum}`,
       o.multipleOf !== undefined && `multiple of ${o.multipleOf}`, o.pattern && `pattern \`${o.pattern}\``].filter(Boolean);
     return `${t}${b.length ? ` (${b.join(", ")})` : ""}`;
@@ -79,8 +80,7 @@ JSON Schema aware editors), and check a file before saving it with
 
 This example uses Node tests and the default relative Rules score limit of 20%. Check structure with \`orcanaut project settings validate settings.json --offline\`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify the runner.
 
-**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
-(\`packs.budget: 3\` is $3), sandbox memory in GB (\`environment.resources.memory: 4\`), and every gate and analysis
+**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (\`environment.resources.memory: 4\`), and every gate and analysis
 rate in percent: \`gate.rulesFollowed.maxDrop: 20\` lets the kept, tested rules drop by at most 20 points,
 \`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
 calibration band (\`packs.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,

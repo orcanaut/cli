@@ -73,13 +73,19 @@ test("every `orcanaut <command>` in the docs exists", () => {
   }
 });
 
-test("all three pack budget defaults agree with the published schema", () => {
-  const schema = JSON.parse(read("site/public/schemas/project-settings-v1.json"));
-  const budget = schema.properties.packs.properties.budget.maximum;
-  const lines = cliMd.split("\n").filter(l =>
-    l.startsWith("| `packs.budget`") || l.startsWith("Generated tasks are calibrated") || l.includes("The most the tasks may cost"));
-  assert.equal(lines.length, 3);
-  for (const line of lines) assert.ok(line.includes("$" + budget), line);
+test("help and public guides explain credits without hard-coded prices", () => {
+  const price = /\$\s*\d|\bUSD\s+\d|\d+(?:\.\d+)? (?:USD|dollars|cents)\b|(?:markup|cost plus)\s+\d+%|budget\s+\d/i;
+  const checkHelp = (cmd: Command) => {
+    assert.doesNotMatch(cmd.helpInformation(), price, cmd.name());
+    for (const child of shown(cmd)) checkHelp(child);
+  };
+  checkHelp(tree);
+  for (const file of ["README.md", "packages/orcanaut/README.md", "packages/orcanaut/CHANGELOG.md"]) {
+    assert.doesNotMatch(read(file), price, file);
+  }
+  assert.doesNotMatch(cliMd, price);
+  assert.match(cliMd, /packs\.budget/);
+  assert.match(cliMd, /Verification reserves credits/);
 });
 
 test("CI example propagates every exit code and selects only this completed eval", () => {
@@ -123,7 +129,7 @@ test("Developer entry points agree on prerequisites and defaults", () => {
     assert.doesNotMatch(text, /--project shop/);
   }
   const help = tree.commands.find(c => c.name() === "eval")!.helpInformation().replace(/\s+/g, " ");
-  assert.match(help, /project budget.*\$9 on Developer.*\$30 on Team/);
+  assert.match(help, /project budget.*plan budget.*Monthly credits/);
   assert.match(help, /including coverage/);
   assert.doesNotMatch(help, /skill's eval budget/);
 });

@@ -35,8 +35,7 @@ as the description. For a plugin the task is found in any part.
 
 For a plugin, `tasks show` displays each part, including verification failures, and `tasks list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
 
-Generated tasks are calibrated in the cloud, within the budget for each part (default $30, reduced by any lower
-`packs.budget`, `evalBudget` or `--budget`). During calibration, the agent without the skill runs every task up to a few times (2 by default,
+Generated tasks are calibrated in the cloud, within the budget for each part. The lowest applicable limit from `packs.budget`, `evalBudget` and `--budget` applies. During calibration, the agent without the skill runs every task up to a few times (2 by default,
 stopping early once a task has failed), and tasks whose rules it keeps anyway (in more than 80% of the runs by default) are
 dropped and replaced, while the others stay: that is where the skill can help. For such tasks
 `tasks show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
@@ -82,7 +81,7 @@ tasks (where no skill, or another one, should be used) are not generated; write 
 |---|---|
 | `--skill <skill>` | The skill or plugin (required) |
 | `--regenerate` | Make new tasks although there are some; the current ones stay until the new ones are ready |
-| `--budget <usd>` | The most the tasks may cost (a plugin: the tasks of each skill). The default cap is the lowest of $30, the project's `packs.budget` and its eval budget. Generation needs at least $1 per part. When it runs out, making them pauses and keeps the finished tasks |
+| `--budget <usd>` | The most the tasks may cost (a plugin: the tasks of each skill). The generation limit, `packs.budget` and the project eval budget all apply. When it runs out, making them pauses and keeps the finished tasks |
 | `--wait` | Follow the progress; exit 0 when the tasks are ready, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 240) |
 
@@ -224,7 +223,7 @@ the line of a verified set also shows what the rule-broken answers took (rules, 
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--confirm-validation` | Approve the sandbox time of the check. Without it nothing is uploaded. Verification reserves $1 per changed part, or uses the budget for tasks up to $30 per part with `--calibrate`. Validation adds no model calls |
+| `--confirm-validation` | Approve the sandbox time of the check. Without it nothing is uploaded. Verification reserves credits per changed part, or uses the task budget with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |

@@ -3,9 +3,7 @@ title: Plans and limits
 description: Developer, Team and Enterprise; included credits, budgets and what happens when a budget runs out.
 ---
 
-Plans are per **organization**, not per member. Every plan includes **credits**, a dollar amount each month, that pays for evals, generated tasks and the [analysis after a push](#what-a-push-costs): the model tokens and the agent runs (their sandbox time, at the sandbox provider's
-price per vCPU-second and GiB-second), at what they cost in dollars. An eval's cost shows the two as separate lines. Credits
-are always a dollar amount, never a separate unit.
+Each organization has a plan. Check [Billing](/cloud/billing/) for available credits, current reservations and usage. Rule analysis, task verification, cloud generation and evals can spend credits. Use `orcanaut eval db-migrations --dry-run` for an estimate before starting an eval.
 
 **Orcanaut is open on the Developer plan.** Sign in with GitHub and you get a Developer organization.
 Team and Enterprise are **coming soon**: until then no organization can move to them.
@@ -14,14 +12,8 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 | What | Developer | Team | Enterprise |
 |---|---|---|---|
 | Availability | Available now | Coming soon | Coming soon |
-
-**Pricing: coming soon.**
-
-| What | Developer | Team | Enterprise |
-|---|---|---|---|
-| Price and included credits | Free, credits included | Pricing: coming soon | Pricing: coming soon |
 | How included credits work | Each month | Each month | By agreement |
-| Beyond the included credits | No extra credits: new evals and generated tasks wait for the next month, or move to Team | Buy extra credits, billed at model cost plus 6% | By agreement: extra credits at model cost plus 6%, your own model API key or your own sandbox infrastructure, set up with you |
+| Beyond the included credits | No extra credits: new evals and generated tasks wait for the next month, or move to Team | Extra credits by subscription | By agreement: extra credits, your own model API key or your own sandbox infrastructure, set up with you |
 | Your own model API key (BYOK) | No | No | On request, set up with you |
 | Projects | 1 | Unlimited | Unlimited |
 | Members, invitations included | 1 | Up to 20 | Unlimited |
@@ -39,21 +31,9 @@ For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterpr
 Included credits renew on the first day of each month (UTC); unused credits do not carry over. An eval or a set of generated tasks
 uses the credits of the month in which it starts; one you continue later uses that month's credits for the rest.
 
-**Extra credits are billed at model cost plus 6%.** Included credits are used at cost; only the
-spend beyond them is billed as extra credits, at what the runs cost plus 6%, up to the monthly
-budget an admin sets. Team buys them through its subscription; on Enterprise they are part of the
-agreement. With your own model API key (Enterprise), the model tokens go on your account and carry
-no markup. What an eval costs is always shown in dollars, at cost.
-
 ### What a push costs
 
-A push that changes a skill's rules starts an analysis, paid from the organization's credits like an eval, at what the model costs.
-
-- **Usually** $0.01 to $0.06 per changed skill, at most $0.50. A plugin pays for each of its skills whose rules changed.
-- **Nothing** when the rules did not change, or when the analysis fails because of us.
-- **Without enough credits** the push still works. The version keeps an estimate of its rules and says so; run **Analyze again** once there are credits.
-- While an analysis runs, it holds up to $0.50 of the month's credits per skill. The rest returns when it ends.
-- **It counts against the same credits as evals.** After several pushes, the credits left can be less than an eval's budget. Then lower the eval's budget to start it.
+When rules change, analysis reserves credits for each affected skill. Unused credits are released afterward. Without enough credits, the push still works. Run **Analyze again** when credits renew. Check remaining credits before you start an eval.
 
 **Developer credits belong to your GitHub account**, not to an organization: each month's credits
 are shared by every Developer organization you founded (deleted ones too), and a GitHub account can
@@ -150,7 +130,7 @@ Three limits keep spending predictable:
 |---|---|---|
 | **Included credits** | The plan | What the organization can spend each month (on Developer, shared by the founder's Developer organizations) |
 | **Budget** | Settings → Billing | An admin can set another monthly limit. Without extra credits it is never above the included credits; with them (Team, and Enterprise by agreement) it can be |
-| **Eval budget** | A project's settings (admins) | The most one eval may spend. Without one the plan's default applies: $9 on Developer, $30 on Team and Enterprise |
+| **Eval budget** | A project's settings (admins) | The most one eval may spend. Without one the plan's default applies |
 
 Before an eval starts or tasks are generated, Orcanaut checks that the budget fits into what is left of
 the month. Evals and task generation still running count with their whole budget until they finish; finished

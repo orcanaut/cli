@@ -82,9 +82,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project"), projectLink, { json: true });
   run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
-  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20%)")
+  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit (USD, GB, percent)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 4, gate.rulesScore.maxDrop 20")
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. environment.resources.memory 4, gate.rulesScore.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
@@ -92,7 +92,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project (without a file)")
     .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
-  run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Rule analysis costs up to $0.50 per changed skill. No eval starts")
+  run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Rule analysis uses credits for each changed skill. No eval starts")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
     .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")
@@ -120,7 +120,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, at most $30, the project's packs.budget or its eval budget, the lowest of them; to write them with your own agent, without credits: tasks instructions")
+  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, subject to the generation limit, packs.budget and the project eval budget; to write them with your own agent, without credits: tasks instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make new tasks even though there are some (the current ones stay until the new ones are ready)")
     .option("--budget <usd>", "the most the tasks may cost, lower than that (a plugin: each skill's tasks)")
@@ -158,7 +158,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
-    .option("--confirm-validation", "approve additional sandbox time for alternative checks ($1 reserved per changed part, or the budget for tasks, up to $30, with --calibrate)")
+    .option("--confirm-validation", "approve additional sandbox time for alternative checks (credits reserved per changed part, or the task budget with --calibrate)")
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the tasks are verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
@@ -180,7 +180,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
     .option("--gate <limit=value>", "tighten a limit for this eval. rulesScore=10 limits relative drop including coverage. Older rulesFollowed uses points on tested rules. Repeat for more", (v: string, all: string[] = []) => [...all, v])
     .option("--wait", "follow progress. Exit 0 includes PASS and NO GATE. Exit 2 includes INCONCLUSIVE and paused")
-    .option("--budget <usd>", "the most this eval may spend, in US dollars (overrides the project budget, which defaults to $9 on Developer or $30 on Team and Enterprise. Monthly credits are checked separately); eval resume: for the missing runs")
+    .option("--budget <usd>", "the most this eval may spend, in US dollars (overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately); eval resume: for the missing runs")
     .option("--timeout <minutes>", "how long --wait waits", "180");
   run(evalCmd, evalCommand, { json: true });
   // removed in 0.33: an error in words, whatever follows it, never an eval of a skill with this name

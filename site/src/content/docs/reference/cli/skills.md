@@ -35,7 +35,7 @@ waits because of credits. [What is sent](/security/#analysis-after-a-push) says 
 Push prints a link to the page where the analysis runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
 
 ```text
-Analysis: 17 rules, 1 new, 1 changed, 2 without a task ($0.01)
+Analysis: 17 rules, 1 new, 1 changed, 2 without a task
 ```
 
 An analysis that fails does not fail the push: the exit code stays 0, a warning says why, and the rules are an estimate. In `--json`,
@@ -122,7 +122,7 @@ Skills with their latest version, whether they are in the [Skill Registry](/clou
 ### `orcanaut skill assign <skill>`
 
 Move a skill or plugin to another project; its evals run there. Every skill is in a project, so it can be moved, not taken
-out. Earlier evals stay with the old project. Once it has evals, or a limit looser than its project's, only an admin moves it.
+out. Earlier evals stay with the old project. Once it has evals, only an admin can move it.
 
 | Option | Meaning |
 |---|---|
@@ -136,7 +136,6 @@ set. `--json` has the skill's own `settings`, what is `inherited` and what is `e
 
 ```text
 KEY                          VALUE     SET IN
-evalBudget                   $12.00    project
 gate.rulesScore.maxDrop      20%       project
 gate.costPerRun.maxIncrease  50%       organization
 gate.requiredRules           R1, R4    skill
