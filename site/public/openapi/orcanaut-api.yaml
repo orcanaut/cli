@@ -6012,10 +6012,16 @@ components:
         - version
         - identities
         - columns
+        - earlierEvals
         - changes
       properties:
         version:
           type: integer
+        earlierEvals:
+          type:
+            - boolean
+            - "null"
+          description: A version before the returned columns has a completed eval in the skill's project; null with a mode
         identities:
           type: array
           items:
