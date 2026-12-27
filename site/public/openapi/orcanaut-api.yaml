@@ -788,7 +788,7 @@ paths:
         `409 github_not_connected`. The name defaults to the repo name. A project with the same
         name, or one that already uses the repo, is `409 conflict` (`details.project`). A
         `ProjectCheck` is queued at once. The project's settings start with
-        `gate.rulesFollowed.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on the tested rules kept.
+        `gate.rulesScore.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on the rules.
       requestBody:
         required: true
         content:
@@ -1119,7 +1119,7 @@ paths:
     get:
       tags:
         - skills
-      summary: skill settings get <skill> — the skill's or plugin's own eval budget, limits and required rules, and what applies
+      summary: skill settings get <skill> — the skill's or plugin's required rules, and what its evals run with
       responses:
         "200":
           description: Settings; `version` 0 when it has none of its own
@@ -1139,10 +1139,9 @@ paths:
         - skills
       summary: skill settings set|unset — save the whole document as a new version (users only)
       description: |
-        `If-Match: <version>` as for the project's settings (`0` when there are none). Every member can set the budget,
-        the required rules and stricter limits. A limit looser than the project's is `403 forbidden` for a member
-        (`details`: `limit`, `value`, `applies`); saved by an admin it applies and `loosened` keeps who and when. A member may
-        keep it, make it stricter or leave it out. Running and paused evals keep what they started with.
+        `If-Match: <version>` as for the project's settings (`0` when there are none). Every member can set the
+        required rules. The eval budget and the gate's limits are the project's: `evalBudget` or a limit here is
+        `422 settings_invalid`, and one saved before 27 Dec 2026 is not used. Running and paused evals keep what they started with.
       parameters:
         - name: If-Match
           in: header
@@ -1221,7 +1220,7 @@ paths:
         A skill is always in exactly one project. Assigning it to another one moves it: evals already
         run stay with the project they ran on (an eval keeps its project); new evals run on the new
         project. A running eval is not affected. Idempotent: assigning the same project again returns 200.
-        Once the skill has an eval, or a limit an admin loosened, only admins move it (`403 forbidden`); the same holds for
+        Once the skill has an eval, only admins move it (`403 forbidden`); the same holds for
         `X-Assign-Project` of a push. An upload to the project the skill is in is not a move.
       requestBody:
         required: true
@@ -2894,7 +2893,7 @@ paths:
       summary: The current pack as a folder to work on (orcanaut tasks pull)
       description: |
         Every file of the pack new evals run, with its content, to write to a folder, extend and push again: the tasks
-        byte for byte as they are stored (instructions, hidden tests, reference solutions) and `pack.yaml` in the public
+        byte for byte as they are stored (instructions, rule checks, reference solutions) and `pack.yaml` in the public
         format, without what the generator noted for itself. A plugin's parts come together as one folder. The same
         permission as a task of the pack; a project's token reads only its project. Pushed again without a change, no new
         pack is made. `404` without verified tasks, `413 payload_too_large` over 20 MB.
@@ -3017,12 +3016,9 @@ paths:
       summary: One task in full, read from the pack's tarball
       description: |
         The summary from the pack's `tasks`, what the agent is given (`instruction`, Markdown, and its parts `title`, `description` and `acceptanceCriteria`),
-        task.yaml's details, the hidden tests (the project's current `tests.command` with the
-        task's arguments quoted for the shell; the Gherkin scenarios of what they check, one per test
-        case, when the generator wrote them, else null; the test files at their repository paths, text
-        omitted for binary files and files over 512 KB) and the paths the reference solution
-        changes (the patch itself is not returned). Members see the hidden tests; only the agent
-        never does. `404` for a task the pack does not list, or a pack without tasks yet.
+        task.yaml's details, `ruleChecks` (each rule the task checks, with the code of its checks) and the
+        paths the reference solution changes (the patch itself is not returned). Members see the rule checks; only
+        the agent never does. `404` for a task the pack does not list, or a pack without tasks yet.
       responses:
         "200":
           description: The task
@@ -4803,9 +4799,23 @@ components:
             - natural
         gate:
           title: Gate
-          description: "The gate's rules in percent, e.g. {\"rulesFollowed\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (Rules followed may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's."
+          description: "The gate's rules in percent, e.g. {\"rulesScore\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's."
           type: object
           properties:
+            rulesScore:
+              type: object
+              properties:
+                maxDrop:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  title: Largest drop (%)
+                  description: "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+              required:
+                - maxDrop
+              additionalProperties: false
+              title: Rules score
+              description: The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it.
             rulesFollowed:
               type: object
               properties:
@@ -4819,7 +4829,7 @@ components:
                 - maxDrop
               additionalProperties: false
               title: Kept, tested rules only
-              description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
+              description: "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
             timePerRun:
               type: object
               properties:
@@ -4876,6 +4886,20 @@ components:
             gate:
               type: object
               properties:
+                rulesScore:
+                  type: object
+                  properties:
+                    maxDrop:
+                      type: number
+                      minimum: 0
+                      maximum: 100
+                      title: Largest drop (%)
+                      description: "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                  required:
+                    - maxDrop
+                  additionalProperties: false
+                  title: Rules score
+                  description: The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it.
                 rulesFollowed:
                   type: object
                   properties:
@@ -4889,7 +4913,7 @@ components:
                     - maxDrop
                   additionalProperties: false
                   title: Kept, tested rules only
-                  description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
+                  description: "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
                 timePerRun:
                   type: object
                   properties:
@@ -4939,7 +4963,7 @@ components:
                   description: "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
               additionalProperties: false
               title: Gate rules
-              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesFollowed or a required rule: the other limits can only fail an eval."
+              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
             analysis:
               title: Analysis
               description: "Data-quality limits: when an eval's data is too thin or too broken to decide on."
@@ -5308,9 +5332,19 @@ components:
       additionalProperties: true
     SkillLimits:
       type: object
-      description: The limits a skill may have of its own and a start may tighten; units as in `GateRules` (points and percent).
+      description: The limits a skill may have of its own and a start may tighten; units as in `GateRules` (percent, and points for `rulesFollowed`).
       additionalProperties: false
       properties:
+        rulesScore:
+          type: object
+          additionalProperties: false
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
         rulesFollowed:
           type: object
           additionalProperties: false
@@ -5341,45 +5375,13 @@ components:
               exclusiveMinimum: 0
     SkillSettingsInput:
       type: object
-      description: A skill's or plugin's own settings. What is left out is the project's.
+      description: "A skill's or plugin's own settings: its required rules. The eval budget and the gate's limits are the project's."
       additionalProperties: false
       properties:
-        evalBudget:
-          type: number
-          minimum: 0.0001
-          description: The most one eval of this skill may spend, in USD; may be above the project's, at most the plan's included credits a month
         gate:
           type: object
           additionalProperties: false
           properties:
-            rulesFollowed:
-              type: object
-              additionalProperties: false
-              required:
-                - maxDrop
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-            costPerRun:
-              type: object
-              additionalProperties: false
-              required:
-                - maxIncrease
-              properties:
-                maxIncrease:
-                  type: number
-                  exclusiveMinimum: 0
-            timePerRun:
-              type: object
-              additionalProperties: false
-              required:
-                - maxIncrease
-              properties:
-                maxIncrease:
-                  type: number
-                  exclusiveMinimum: 0
             requiredRules:
               type: array
               items:
@@ -5390,7 +5392,6 @@ components:
       required:
         - version
         - settings
-        - loosened
         - createdAt
         - createdBy
       properties:
@@ -5399,20 +5400,6 @@ components:
           description: "0: the skill has no settings of its own"
         settings:
           $ref: "#/components/schemas/SkillSettingsInput"
-        loosened:
-          type: object
-          description: The limits an admin set looser than the project's, by limit
-          additionalProperties:
-            type: object
-            required:
-              - by
-              - at
-            properties:
-              by:
-                type: string
-              at:
-                type: string
-                format: date-time
         createdAt:
           type:
             - string
@@ -5474,16 +5461,13 @@ components:
                   - skill
                   - project
                   - organization
-              loosenedBy:
-                type: string
-                description: The admin who set it looser than the project's
     BudgetFrom:
       enum:
         - eval
         - skill
         - project
         - plan
-      description: "`plan`: nobody set a budget, so the plan's `evalBudgetUsd` applies"
+      description: "`skill`: only in evals from before 27 Dec 2026. `plan`: nobody set a budget, so the plan's `evalBudgetUsd` applies"
     GateRules:
       type: object
       description: |
@@ -5492,6 +5476,17 @@ components:
         Limits on the correctness of the work (`success`, `taskWorks`, `passHatK`, `floor`, `tokens`) were removed on
         26 Dec 2026: a new document with one is refused, a stored `success` or `taskWorks` is read as `rulesFollowed`.
       properties:
+        rulesScore:
+          type: object
+          required:
+            - maxDrop
+          properties:
+            maxDrop:
+              type: number
+              minimum: 0
+              maximum: 100
+              description: "Largest drop of the Rules score against the previous version, in percent of the previous score: with 20, 80% may drop to 64%. Rules without a task count in the score. A PASS needs a limit on the rules or a required rule"
+          additionalProperties: false
         rulesFollowed:
           type: object
           required:
@@ -5501,7 +5496,7 @@ components:
               type: number
               minimum: 0
               maximum: 100
-              description: Largest drop in how often the agent kept the tested rules, in points. A PASS needs this limit or a required rule
+              description: "The older limit: largest drop in how often the agent kept the tested rules, in points. It keeps its meaning and is never read as percent; with `rulesScore` too, both apply"
           additionalProperties: false
         timePerRun:
           type: object
@@ -5529,7 +5524,7 @@ components:
             - report
           description: "What a new serious finding of the security check does: `fail` fails the gate (also when the key is not set and the project has any other gate rule), `report` only shows it. `fail` can be the only rule"
       example:
-        rulesFollowed:
+        rulesScore:
           maxDrop: 20
         costPerRun:
           maxIncrease: 20
@@ -5537,9 +5532,9 @@ components:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`rulesFollowed.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`,
+        (`rulesScore.maxDrop`, `rulesFollowed.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`,
         `costPerRun.maxIncrease`, `minSkillUsageTasks`, `security`) and `analysis` (`minTasks`, `maxInfraErrorRate`, `maxArmImbalance`).
-        Every rate in percent (since 18 Dec 2026): `rulesFollowed.maxDrop: 5` is 5 points, `maxIncrease: 20` is +20%.
+        Every rate in percent (since 18 Dec 2026): `rulesScore.maxDrop: 20` and `maxIncrease: 20` are 20% of the previous version's number, `rulesFollowed.maxDrop: 5` is 5 points.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
         gate:
@@ -7113,7 +7108,7 @@ components:
           type: number
         gateWarning:
           type: string
-          description: "The gate cannot end in PASS (it has neither a limit on the tested rules nor a required rule), or allows so small a drop that this eval's tasks can hardly prove it: how many tasks it needs. A warning; the eval starts anyway"
+          description: "The gate cannot end in PASS (it has neither a limit on the rules nor a required rule), or allows so small a drop that this eval's tasks can hardly prove it: how many tasks it needs. A warning; the eval starts anyway"
         monthLeftUsd:
           type:
             - number
@@ -7476,9 +7471,11 @@ components:
                         enum:
                           - success
                           - rules
+                          - score
                           - tasks
                       maxDrop:
                         type: number
+                        description: "A share: with `score` of the previous score, otherwise in points"
                       holds:
                         type: boolean
         used:
@@ -7566,8 +7563,9 @@ components:
     RulesScore:
       type: object
       description: |
-        The Rules score: the part of the skill's rules that is tested and that the agent kept. For reading; the gate decides on
-        the tested rules only (`conclusion.rules`). Absent when no rule was checked.
+        The Rules score: the part of the skill's rules that is tested and that the agent kept. The gate's
+        `rulesScore` limit reads `change`; the older `rulesFollowed` limit reads the tested rules only (`conclusion.rules`).
+        Absent when no rule was checked.
       required:
         - of
         - new
@@ -7584,6 +7582,9 @@ components:
           description: Absent when there is nothing to compare with
         new:
           $ref: "#/components/schemas/RulesScoreSide"
+        change:
+          $ref: "#/components/schemas/Estimate"
+          description: The relative change of the unrounded score as a share (0.8 to 0.64 is -0.2). Absent when it cannot be computed, and in older reports
     RateChange:
       type: object
       description: The previous and the new version's rate (0 to 1) and their paired difference
@@ -7847,10 +7848,10 @@ components:
                       - organization
                   loosenedBy:
                     type: string
-                    description: The admin who set the skill's limit looser than the project's
+                    description: "Only in evals from before 27 Dec 2026: the admin who set the skill's own limit looser than the project's"
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesFollowed, timePerRun, costPerRun, requiredRules for this target, security fail, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, rulesFollowed, timePerRun, costPerRun, requiredRules for this target, security fail, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -9426,14 +9427,14 @@ components:
       description: "`generated` in Orcanaut Cloud (default), imported from a folder of the repo, or `pushed` from the CLI (written on the user's machine)"
     PackValidation:
       type: object
-      description: Optional validation evidence. Missing means basic checks only, with no evidence of an alternative. In format v1 add alternatives/<id>.patch (one to three) and behavior-broken.patch per task. Optional review.json supplies a local review. Push never calls a model for this check. Generation uses the existing pack budget.
+      description: "Optional validation evidence. Missing means basic checks only, with no evidence of an alternative. Every task has alternatives/<id>.patch (one to three): other correct solutions, built differently, that its rule checks must accept. Optional review.json supplies a local review. Push never calls a model for this check. Generation uses the existing pack budget."
       required:
         - version
         - summary
         - tasks
       properties:
         version:
-          const: 5
+          const: 6
         summary:
           type: object
           description: Task counts by validation status
@@ -9447,8 +9448,6 @@ components:
             required:
               - id
               - status
-              - behavior
-              - negative
               - alternatives
               - review
             properties:
@@ -9463,19 +9462,6 @@ components:
                   - failed
                   - infra_error
                   - uncertain
-                  - not_run
-              behavior:
-                enum:
-                  - executed
-                  - text_only
-                  - unknown
-                  - not_run
-                  - infra_error
-              negative:
-                enum:
-                  - passed
-                  - failed
-                  - infra_error
                   - not_run
               alternatives:
                 type: array
@@ -9495,19 +9481,11 @@ components:
                         - infra_error
                         - duplicate
                         - invalid_patch
-              off:
-                type: array
-                items:
-                  type: string
-                description: "The task's own tests that refused another correct solution. They are switched off: in no result"
-              offAll:
-                const: true
-                description: None of the task's own tests is left. Its rules still count
               names:
                 type: array
                 items:
                   type: string
-                description: "Names the tests use that the instruction leaves open and every solution shares: not proven independent of them"
+                description: "Names the rule checks use that the instruction leaves open and every solution shares: not proven independent of them"
               review:
                 type: object
                 description: Untrusted advisory text. A rejected alternative alone does not establish a contradiction.
@@ -9544,7 +9522,7 @@ components:
         - tasks
         - ruleBroken
         - sandbox
-      description: "Whether the pack's tasks were checked in Orcanaut's sandbox: they fail without the reference solution and pass with it, and each rule-broken answer fails its rule's tests (check V4)"
+      description: "Whether the pack's tasks were checked in Orcanaut's sandbox: their rule checks fail without the reference solution, pass with it and with other correct solutions, and each rule-broken answer fails its rule's checks (check V4)"
       properties:
         status:
           enum:
@@ -9880,28 +9858,6 @@ components:
                   - $ref: "#/components/schemas/TaskPack"
                   - type: "null"
                 description: A newer pack whose check failed
-    PackTestFile:
-      type: object
-      required:
-        - path
-        - size
-        - binary
-        - omitted
-        - content
-      properties:
-        path:
-          type: string
-          description: The file's repository path
-        size:
-          type: integer
-        binary:
-          type: boolean
-        omitted:
-          $ref: "#/components/schemas/Omitted"
-        content:
-          type:
-            - string
-            - "null"
     PackTask:
       type: object
       required:
@@ -9969,10 +9925,9 @@ components:
                 - acceptanceCriteria
                 - score
                 - signals
-                - behaviours
                 - sourceCommit
                 - why
-                - tests
+                - ruleChecks
                 - solution
               properties:
                 instruction:
@@ -9995,20 +9950,6 @@ components:
                     - object
                     - "null"
                   additionalProperties: true
-                behaviours:
-                  type: array
-                  items:
-                    type: object
-                    required:
-                      - behaviour
-                      - implicit
-                    properties:
-                      behaviour:
-                        type: string
-                      implicit:
-                        type: boolean
-                      from:
-                        type: string
                 sourceCommit:
                   type:
                     - string
@@ -10017,100 +9958,36 @@ components:
                   type:
                     - string
                     - "null"
-                tests:
-                  type: object
-                  required:
-                    - command
-                    - install
-                    - settingsVersion
-                    - args
-                    - scenarios
-                    - files
-                  properties:
-                    command:
-                      type:
-                        - string
-                        - "null"
-                      description: The project's current `tests.command` with the task's arguments quoted for a POSIX shell; null without one
-                    install:
-                      type:
-                        - string
-                        - "null"
-                      description: The project's `tests.install`
-                    settingsVersion:
-                      type: integer
-                    args:
-                      type: array
-                      items:
+                ruleChecks:
+                  type: array
+                  description: The rules the task checks, after the agent has finished
+                  items:
+                    type: object
+                    required:
+                      - rule
+                      - text
+                      - checks
+                    properties:
+                      rule:
                         type: string
-                      description: The task's `testArgs`
-                    scenarios:
-                      description: |
-                        What the hidden tests check, one Gherkin scenario per test case (the task's tests.feature, written
-                        by the generator). Documentation only: nothing executes it; the tests run in the project's own
-                        framework. Null for a task without one (imported, or generated before scenarios existed).
-                      oneOf:
-                        - type: "null"
-                        - type: object
+                        description: The rule's id
+                      text:
+                        type:
+                          - string
+                          - "null"
+                      checks:
+                        type: array
+                        description: "Its test cases: the file that holds each, and its code"
+                        items:
+                          type: object
                           required:
-                            - feature
-                            - scenarios
-                            - text
+                            - path
+                            - code
                           properties:
-                            feature:
-                              type:
-                                - string
-                                - "null"
-                              description: The Feature's name (the task's title)
-                            text:
+                            path:
                               type: string
-                              description: The tests.feature file as written
-                            scenarios:
-                              type: array
-                              items:
-                                type: object
-                                required:
-                                  - name
-                                  - test
-                                  - file
-                                  - steps
-                                properties:
-                                  name:
-                                    type: string
-                                  test:
-                                    type:
-                                      - string
-                                      - "null"
-                                    description: The test case it describes, by its name in the test code
-                                  file:
-                                    type:
-                                      - string
-                                      - "null"
-                                    description: The hidden test file that holds it
-                                  steps:
-                                    type: array
-                                    items:
-                                      type: object
-                                      required:
-                                        - keyword
-                                        - text
-                                      properties:
-                                        keyword:
-                                          type: string
-                                          enum:
-                                            - Given
-                                            - When
-                                            - Then
-                                            - And
-                                            - But
-                                            - "*"
-                                        text:
-                                          type: string
-                    files:
-                      type: array
-                      items:
-                        $ref: "#/components/schemas/PackTestFile"
-                      description: The hidden test files, by path
+                            code:
+                              type: string
                 solution:
                   type: object
                   required:
