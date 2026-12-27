@@ -39,7 +39,7 @@ adding up to 100) are percent too; a value between 0 and 1 there is refused as a
 A key with a unit in its name (`packs.budgetUsd`, `environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)
 is refused with the key to use. Pre-registered `questions` are not a setting: use the gate's limits.
 
-The eval budget is not a setting: it is a field of the project (on the web under Name and budget, or
+The eval budget is not a setting: it is a field of the project (on the web under Eval budget, or
 `orcanaut project settings set evalBudget <usd>`, in US dollars). Some values are also held to your plan (runs per task, the
 sandbox's size, difficulty and calibration): see [Plans and limits](/plans/). Stored settings with an unknown key run
 without it; the next save must remove it (the web's editor lists it).
