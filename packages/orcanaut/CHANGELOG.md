@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.34.2
+
+### Patch Changes
+
+- 45f943c: Explain when commands use or reserve credits and where to preview an eval with `--dry-run`.
+
 ## 0.34.1
 
 ### Patch Changes
