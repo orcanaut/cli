@@ -43,7 +43,7 @@ one line per change:
 | **1. Tasks** | The current tasks are reused (`skipped`), or the first ones are made |
 | **2. Prepare** | Clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
-| **4. Verify** | The rule checks and the task's own tests run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built), then the whole test suite |
+| **4. Verify** | The rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built) |
 | **5. Verdict** | The gate decides and the report is written |
 
 ```text

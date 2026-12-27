@@ -54,7 +54,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `packs.target` | How many tasks Orcanaut generates for a skill (default 20) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/task-packs/#calibration) |
-| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set drops in the kept, tested rules, Task works and Success in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set the drop in the kept, tested rules in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size

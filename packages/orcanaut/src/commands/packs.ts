@@ -301,8 +301,8 @@ async function validationCommands(ctx: Ctx, manifest: Record<string, unknown>, o
 
 async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
   const { say, repo, logDir } = options;
-  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the hidden tests must fail at the starting commit and pass with the reference solution, `
-    + "and with each rule-broken answer one of that rule's tests must fail and every other pass");
+  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the rule checks must accept the reference solution and every alternative, `
+    + "and refuse the project without a solution and each answer that breaks a rule");
   const results: TaskOutcome[] = [];
   const byPart = new Map<SelectedTask["part"], string[]>();
   for (const { part, id } of chosen) {
@@ -434,7 +434,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     throw new ExitError(EXIT.config, "Resolve the independent review contradiction before pushing: " + extended.filter(t => t.review.status === "contradiction").map(t => t.id).join(", "));
   }
   if (extended.length && !o.confirmValidation) {
-    throw new ExitError(EXIT.config, `Alternative checks use additional sandbox time. Per changed part, ${o.calibrate ? "calibration also uses model tokens within the budget for tasks (up to $30)" : "Orcanaut reserves $1 for verification, with no model calls"}. Review the cost and repeat with --confirm-validation to approve. Nothing uploaded.`);
+    throw new ExitError(EXIT.config, `Checking the tasks uses sandbox time. Per changed part, ${o.calibrate ? "calibration also uses model tokens within the budget for tasks (up to $30)" : "Orcanaut reserves $1 for verification, with no model calls"}. Review the cost and repeat with --confirm-validation to approve. Nothing uploaded.`);
   }
   const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();

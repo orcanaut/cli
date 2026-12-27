@@ -175,11 +175,6 @@ export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate"
 export interface Estimate { value: number; ciLow?: number; ciHigh?: number }
 export interface EvalSummary {
   compared?: string;
-  successRate?: Estimate | number | null;
-  baselineSuccessRate?: Estimate | number | null;
-  successDelta?: Estimate | number | null;
-  tokensPerVerifiedTask?: Estimate | number | null;
-  tokensIncreasePct?: Estimate | number | null;
   tasks?: number;
   runs?: number;
   /** The report's conclusion in a word; only --json shows it: the verdict is the only rating in the text. */
@@ -303,8 +298,8 @@ export interface Pack {
   sha256: string | null;
   taskCount: number | null;
   /**
-   * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that solved
-   * the task, solved those runs counted
+   * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that kept
+   * the task's rules, solved those runs counted
    */
   tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
   meta?: { dir?: string; calibration?: PackCalibration; rulesCheck?: PackRulesCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };

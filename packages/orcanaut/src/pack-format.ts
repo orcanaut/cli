@@ -1,7 +1,8 @@
 // The public task pack format (formatVersion 1), as Orcanaut Cloud defines it (served by GET /v1/pack-format and
 // published at https://docs.orcanaut.com/schemas/task-pack-v1.json). The CLI keeps this copy to check a pack before it is pushed
 // (`tasks validate`, `tasks push`) and to print it (`tasks spec`) without the API; the API checks every push again.
-// pack-format.test.ts pins it to the published schema file of the docs site.
+// pack-format.test.ts pins it to the published schema file of the docs site. A file of an older pack this format no longer
+// has (behavior-broken.patch, tests.feature) is ignored.
 
 import { stepRuleShape } from "./step-rules.js";
 import { TASK_BRIEF_FORM, taskBriefCheck } from "./task-brief.js";
@@ -81,11 +82,11 @@ export const PACK_SCHEMA = {
             type: "object", required: ["id"],
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" },
-              testable: { type: "string", description: "yes: a hidden test can check it; trajectory: only the agent's steps show it (give it a check); no: neither does" },
+              testable: { type: "string", description: "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does" },
               reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {
                 type: "object", required: ["kind", "pattern"],
-                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
+                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it in its own rule checks uses those. It needs steps",
                 properties: {
                   kind: { enum: ["command", "notCommand", "read"], description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read" },
                   pattern: { type: "string", minLength: 1, maxLength: 200, description: "A regular expression, case ignored. It must accept every right way to keep the rule" },
@@ -121,22 +122,18 @@ export const PACK_SCHEMA = {
         title: { type: "string", minLength: 1, maxLength: 200, description: "The title of a task whose instruction.md has none (written before the form of title, description and acceptance criteria). Otherwise leave it out: the title in instruction.md counts" },
         source: { enum: ["authored", "generated", "history"], description: "How the task was made" },
         difficulty: { enum: ["easy", "medium", "hard"] },
-        baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit, and the hidden tests must fail there" },
+        baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit, and the rule checks must fail there" },
         skillVersion: { type: "integer", minimum: 1, description: "The uploaded version of the skill this task was written against" },
         sourceCommit: COMMIT,
         testArgs: {
           type: "array", items: { type: "string", minLength: 1 },
-          description: "Arguments appended to the project's test command that run only this task's tests (the run without the solution uses them; the run with it runs the whole suite)",
+          description: "Arguments appended to the project's test command that run only this task's rule checks",
         },
         why: { type: "string", description: "Why the task exercises the skill" },
-        behaviours: {
-          type: "array", description: "What the hidden tests check",
-          items: { type: "object", required: ["behaviour"], properties: { behaviour: { type: "string", minLength: 1 }, implicit: { type: "boolean" }, from: { type: "string" } } },
-        },
         rules: {
           type: "array", minItems: 1,
           description: "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. "
-            + "With it applied, at least one of the rule's tests must fail and every other hidden test must pass. Read from the JUnit report of the test command",
+            + "With it applied, at least one of the rule's checks must fail and every other rule's checks must pass. Read from the JUnit report of the test command",
           items: {
             type: "object", required: ["id"],
             properties: {
@@ -145,7 +142,7 @@ export const PACK_SCHEMA = {
               skill: { type: "string", minLength: 1, description: "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)" },
               tests: {
                 type: "array", items: { type: "string", minLength: 1 },
-                description: "Which JUnit test cases are this rule's tests: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_",
+                description: "Which JUnit test cases are this rule's checks: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_",
               },
             },
           },
@@ -163,45 +160,42 @@ export const PACK_LAYOUT = `<pack>/
   pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
-    task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, behaviours, metadata
+    task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, metadata
     instruction.md     what the agent is asked to do, all of it (it never sees the rest of the folder), in the form below
-    tests/…            the hidden tests at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
+    tests/…            the rule checks, as test files at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
     solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
-    tests.feature      optional: one Gherkin scenario per hidden test case (documentation only)
     rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
+    alternatives/<id>.patch   one to three other correct solutions from baseCommit (id uses rule id syntax), built
+                              differently from the reference: other names, files and structure wherever the
+                              instruction leaves them open
+    review.json               optional local review with status, evidence, uncertainty and fix (advisory)
 
-    alternatives/<id>.patch   one to three distinct correct answers from baseCommit (id uses rule id syntax), with other
-                              names and files wherever the instruction leaves them open
-    behavior-broken.patch     a compiling answer with one behavior broken and all rules satisfied
-    review.json               optional local review with status, evidence, uncertainty and fix
-
-Without these three additions the task gets basic checks only. Adding any requires both the alternatives and the
-behavior-broken answer. Use executable behavior tests with JUnit or TRX results. A local review is advisory.
-Every rule's tests must pass on the alternatives: a rule test that depends on a name the instruction leaves open refuses
-the task. A task test that refuses one is switched off, and the task stays. No rule's tests may pass on the project
-without a solution.
+A rule check relies only on what the rule or the instruction itself prescribes: a file, a name, a command, a format, a
+change that is forbidden. It never relies on what the agent was free to choose (function names, structure, wording).
+Every rule check must pass on the reference and on every alternative. A rule that cannot be checked this way gets no
+task: mark it testable: no, with the reason.
 
 instruction.md has a title, a description and, where they help, acceptance criteria:
 ${TASK_BRIEF_FORM.split("\n").map((l) => (l ? `  ${l}` : l)).join("\n")}
 Title and description are required. The criteria are one list at the end of the file, under this heading in English: they make
 the description precise and add no work, and they never say how to do it or name a rule of the skill. The agent gets the file
-as it is, the same with every version and without the skill. The task's own tests check what the description and the
-criteria say, and every name they need is in the file. A text without a title and without the criteria heading, as tasks had before this form, still works:
+as it is, the same with every version and without the skill. A text without a title and without the criteria heading, as tasks had before this form, still works:
 it is shown whole as the description, with a warning.
 
-A task is valid when, at baseCommit with its tests/ copied in, the project's test command fails (with testArgs, when
-set), and passes, the whole suite, once solution.patch is applied. baseCommit must be pushed to the repository on
-GitHub: Orcanaut checks every task again in its sandbox before an eval may use the pack.
-
-Every task checks at least one rule of the skill (check V4). For each rule, with rule-broken/<rule>.patch applied in
-place of solution.patch, the hidden tests run once more (with testArgs, when set), and the test command must write a
-JUnit report to /logs/verifier/junit.xml: at least one of the rule's test cases must fail (the rule's tests can see
-the rule) and every other test case must pass (the task's tests do not secretly check the rule). A rule's test cases
-are those whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list.
-A rule's test that finds nothing to check (the run never reached the situation the rule is about) fails with a message
+A task checks at least one rule of the skill. It is valid when, at baseCommit with its tests/ copied in:
+- without a solution, the project's test command fails and no rule's checks pass;
+- with solution.patch applied, the whole suite passes;
+- with an alternative in its place, every rule's checks pass;
+- with rule-broken/<rule>.patch in its place, at least one check of that rule fails, and every other rule's checks pass.
+The test command must write a JUnit report to /logs/verifier/junit.xml (or TRX). A rule's checks are the test cases
+whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list; other test cases are
+ignored. baseCommit must be pushed to the repository on GitHub: Orcanaut checks every task again in its sandbox before
+an eval may use it.
+A check that finds nothing to check (the run never reached the situation the rule is about) fails with a message
 that starts with "nothing to check": the run did not keep the rule, and the report says why.
+A run without any change must never pass a rule check.
 
-A rule about how the agent works (run the tests after the last change) has no hidden test. In pack.yaml give it a check
+A rule about how the agent works (run the tests after the last change) has no such check. In pack.yaml give it a check
 (kind command, notCommand or read, and a pattern) and steps that prove it: two records that keep the rule in different
 ways and one that breaks it. It then counts on every task of the pack:
   rules:
@@ -319,7 +313,7 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
 /**
  * Checks a pack's files against the format: pack.yaml and every task.yaml against the schema, the files each task needs,
  * folder names equal to ids, the solution a git diff. `files` maps paths relative to the pack folder (with /) to bytes.
- * Nothing is run here: that the tests fail and pass is checked in a sandbox (or by `orcanaut tasks validate`).
+ * Nothing is run here: what the rule checks say is checked in a sandbox (or by `orcanaut tasks validate`).
  */
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
   const errors = o.manifest ? [] : yamlLimits(files);
@@ -377,15 +371,15 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     if (patch === undefined) errors.push(`${id}/solution.patch: missing`);
     else if (!/^diff --git a\/\S/m.test(patch)) errors.push(`${id}/solution.patch: not a git diff (make it with git diff at the starting commit)`);
     const testFiles = [...files.keys()].filter((p) => p.startsWith(`${id}/${TASK_FILES.tests}`));
-    if (!testFiles.length) errors.push(`${id}/tests/: no hidden test files`);
+    if (!testFiles.length) errors.push(`${id}/tests/: no rule checks`);
     const touchesTests = (file: string, body: string, what: string) => {
       const changed = new Set([...body.matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]!));
       for (const f of testFiles) {
         const repoPath = f.slice(`${id}/${TASK_FILES.tests}`.length);
-        if (changed.has(repoPath)) errors.push(`${id}/${file}: changes ${repoPath}, a hidden test file (${what} changes production code only)`);
+        if (changed.has(repoPath)) errors.push(`${id}/${file}: changes ${repoPath}, a file of the rule checks (${what} changes production code only)`);
       }
     };
-    validation[id] = evidence(id, files, errors, touchesTests);
+    validation[id] = evidence(id, files, errors, touchesTests, Array.isArray(specs[id]?.rules) && specs[id].rules.length > 0);
     if (patch) touchesTests(TASK_FILES.solution, patch, "the solution");
     errors.push(...ruleProblems(id, specs[id]?.rules, files, patch, touchesTests));
   }

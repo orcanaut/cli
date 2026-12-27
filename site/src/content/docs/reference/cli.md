@@ -113,10 +113,10 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `evalBudget` | The project's eval budget (at least $0.0001, or `null` to clear it, so the plan's default applies) |
 | `packs.target`, `packs.<skill>.target` | How many tasks Orcanaut generates for a skill (default 20) |
 | `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of generated tasks, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that pass without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
+| `packs.calibration`, `packs.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that keep the rules without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
-| `gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop`, `gate.success.maxDrop` | Maximum drop in points for the checks of current rules, the task's own tests, or both together |
+| `gate.rulesFollowed.maxDrop` | Maximum drop in points for the checks of current rules |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
 | `packs.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
 | `runs` | Runs of each task per version |
@@ -307,7 +307,7 @@ who loosened it. With a key, only that value; exit 3 when it is not set. `--json
 ```text
 KEY                          VALUE      SET IN
 evalBudget                   $12.00     skill
-gate.taskWorks.maxDrop       10 points  skill
+gate.rulesFollowed.maxDrop   10 points  skill
 gate.costPerRun.maxIncrease  50%        skill, loosened by ana
 gate.requiredRules           R1, R4     skill
 ```
@@ -315,8 +315,7 @@ gate.requiredRules           R1, R4     skill
 ### `orcanaut skill settings set <skill> <key> <value>`
 
 Set one key of the skill's own settings and save them as a new version. Keys: `evalBudget` (USD), the limits
-`gate.rulesFollowed.maxDrop`, `gate.taskWorks.maxDrop`, `gate.success.maxDrop`, `gate.passHatK.maxDrop` (points),
-`gate.costPerRun.maxIncrease`, `gate.timePerRun.maxIncrease`, `gate.tokens.maxIncrease`, `gate.floor.successRate` (percent),
+`gate.rulesFollowed.maxDrop` (points), `gate.costPerRun.maxIncrease` and `gate.timePerRun.maxIncrease` (percent),
 and `gate.requiredRules` (rule IDs, `R1,R4`). A limit looser than the project's needs an admin (exit 3). API tokens cannot
 change these settings.
 
@@ -503,12 +502,6 @@ Print the format of eval tasks (version 1): the folder layout and the JSON Schem
 Use only trusted repositories and tasks. A temporary worktree runs code on your machine.
 To inspect unfamiliar tasks without running their tests or contacting the API, use `--no-run --no-rules-check`.
 
-[Optional validation files](/guides/author-a-task-pack/#optional-validation-files) enable extra checks.
-These tasks use the full test command without `testArgs`. Local results include `tasks[].validation`.
-They follow the same rules as Orcanaut's check after a push. `off` lists the task's own tests that refuse a second correct
-solution and are switched off. A missing or uncertain review stays visible even when local tests pass.
-Basic tasks retain their existing checks.
-
 Check eval tasks on your machine, with no Docker. First the format (every problem named by file, exit
 3; an `instruction.md` without a title is only a warning, also in `warnings` of `--json`). Then every task's instruction is matched against the text of the uploaded skill (its names,
 distinctive tokens, formats and rule phrases; a token or format your repository already has at the
@@ -518,13 +511,12 @@ warning that names it, since the task may well ask to build exactly that. This
 match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
 Orcanaut runs it again on push. A request rejected for an invalid `kind` or missing version exits with code 3.
 The CLI checks YAML sizes before parsing (256 KiB for `pack.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
-touched): the install command, the task's hidden tests copied in, the test command (with the task's
-`testArgs`) must **fail** at `baseCommit`; then `solution.patch` is applied and the whole suite must
-**pass**; then, for each rule in the task's `rules` (check V4), the worktree is reset, the tests copied
-in again and `rule-broken/<rule>.patch` applied: the test command (with `testArgs`) must write a test
+touched): the install command, the task's rule checks copied in, then the project's test command, which must write a test
 report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is added to `dotnet test`, `pytest`,
-`vitest` and `node --test`, right after the runner) in which at least one of the rule's tests fails and every other passes. A task without rules
-fails. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
+`vitest` and `node --test`, right after the runner). It must **fail** at `baseCommit`, where no rule may read as kept, and
+**pass** with `solution.patch` and with every patch in `alternatives/`; with each `rule-broken/<rule>.patch` a check of that rule must
+fail and the checks of the other rules pass. A task without rules
+fails. A missing or uncertain review stays visible even when everything passes. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
 commands come from the project's settings (`tests.command`, `tests.install`; the project of
 `pack.yaml`'s `repo`), or from `--test-command`.
 
@@ -561,9 +553,8 @@ its `repo` is the skill's project, and matches every instruction against the ski
 `tasks validate` does. A plugin's tasks are stored as one set per part (each skill, and `boundary`);
 a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks
 without a change stay too, and nothing is checked again (with `--calibrate` it is). Otherwise the tasks become the skill's
-next set, **unverified**: Orcanaut checks every task again in the project's sandbox (fails without
-the reference solution, passes with it, each rule-broken answer fails only its rule's tests; tests
-without network). Then it replaces the current one for new evals. While it is checked, evals of the skill
+next set, **unverified**: Orcanaut checks every task again in the project's sandbox (the same checks as
+`tasks validate`, without network). Then it replaces the current one for new evals. While it is checked, evals of the skill
 refuse to start (`pack_unverified`). When it fails, `tasks show` lists every task's outcome, evals go on using the set
 before it, and you push the fixed tasks again. The check bills sandbox time only, no model tokens; with `--wait`
 the line of a verified set also shows what the rule-broken answers took (rules, seconds, dollars).
@@ -572,7 +563,7 @@ the line of a verified set also shows what the rule-broken answers took (rules, 
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--confirm-validation` | Required for tasks with optional validation files. Approve additional sandbox time. Verification reserves $1 per changed part, or uses the budget for tasks up to $30 per part with `--calibrate`. Validation adds no model calls |
+| `--confirm-validation` | Approve the sandbox time of the check. Without it nothing is uploaded. Verification reserves $1 per changed part, or uses the budget for tasks up to $30 per part with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
@@ -644,8 +635,8 @@ Not tested: release-notes (no tasks)
 
 With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
 change, which does not run alone), its [Rules score](/concepts/reports/#the-rules-score) alone and in the whole plugin (previous → new), and on how many of its tasks the
-agent used it. When a step's gate was read from the success rate, the runs that passed the rule checks and the task's own tests, it is under the
-rules; another measure is named, for example `by cost per run`. Without measured rules the table has the success rate only.
+agent used it. When a step's gate was read from another measure, it is named, for example `by cost per run`. A skill without measured rules
+says `no rules measured`.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
 runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
 See [Plugins](/concepts/evals/#plugins).
@@ -710,7 +701,7 @@ versions the same way.
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
 | `--budget <usd>` | The most this eval may spend, at least $0.0001 (default: the skill's eval budget, else the project's, else the plan's). With `eval resume`, the new budget for the missing runs |
-| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate taskWorks=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesFollowed`, `taskWorks`, `success`, `passHatK` (points), `costPerRun`, `timePerRun`, `tokens`, `floor` (percent). A looser one is refused (exit 3) |
+| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate rulesFollowed=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesFollowed` (points), `costPerRun`, `timePerRun` (percent). A looser one is refused (exit 3) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 
 Without gate rules the result ends with how to set them, and `--json` has `verdict.verdict: "no_gate"`
@@ -719,7 +710,7 @@ and `gateRules: false`:
 ```text
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
-  - Success rate changed by +4 points, likely between -6 and +15 points.
+  - Kept, tested rules changed by +4 points, likely between -6 and +15 points.
 Gate rules apply from 3 runs per task. If none are set, limit the drop in kept, tested rules to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
@@ -739,11 +730,10 @@ none).
 
 A comparison warning calls for checking the evidence before relying on a result. It leaves the gate and exit code unchanged.
 Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing warning, including on earlier reports, does not establish reliability.
-The **Rules score** and **Task works** remain separate.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
-[verdict](/concepts/verdicts/) with its reasons, [the Rules score, the number the gate reads and Task works](/concepts/reports/#the-rules-score), what was
-compared, success rate and tokens per verified task for each version, the time per
+[verdict](/concepts/verdicts/) with its reasons, [the Rules score and the number the gate reads](/concepts/reports/#the-rules-score), what was
+compared, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
@@ -754,7 +744,6 @@ Verdict: PASS
 Measured (previous → new):
   Rules score: 41% → 62% · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
   Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
-  Task works: 54% → 54%, 0 points (95% CI −26 points to +26 points) · the task's own tests passed, rule tests left out, for information, does not decide · 24 tasks
   Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
 
@@ -790,10 +779,9 @@ Measured in the whole plugin (previous → new):
 ```
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
-the whole plugin on its tasks, each with the 95% interval of every change, the
-runs by task (passed/runs per version), and the skill's rules in each step. When the agent never used the
+the whole plugin on its tasks, each with the 95% interval of every change, and the skill's rules in each step. When the agent never used the
 skill, the second line names every other skill it used. An eval from before
-per-skill scores shows only the success changes. With `--json` it prints that skill's entry of
+per-skill scores shows only the change in kept rules. With `--json` it prints that skill's entry of
 `plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).
 
 | Option | Meaning |

@@ -13,7 +13,7 @@ const shown = (key: string, v: Json) => (key === "evalBudget" ? usd(v as number)
 
 function pathOf(key: string): string[] {
   refuseRenamed(key);
-  if (key !== "evalBudget" && !/^gate\../.test(key)) throw new ExitError(EXIT.config, `"${key}" is not a skill's setting: use evalBudget or a key of gate, e.g. gate.taskWorks.maxDrop, gate.requiredRules`);
+  if (key !== "evalBudget" && !/^gate\../.test(key)) throw new ExitError(EXIT.config, `"${key}" is not a skill's setting: use evalBudget or a key of gate, e.g. gate.rulesFollowed.maxDrop, gate.requiredRules`);
   return keyPath(key);
 }
 
@@ -65,7 +65,7 @@ async function change(ctx: Ctx, skill: string, key: string, value: Json | undefi
     return ctx.out(`${key} is not set on ${skill}; nothing changed.`);
   }
   setAt(doc, path, value);
-  // a limit without its number is no limit: `unset gate.taskWorks.maxDrop` leaves no empty object behind
+  // a limit without its number is no limit: `unset gate.rulesFollowed.maxDrop` leaves no empty object behind
   for (let i = path.length - 1; i > 0; i--) {
     const at = getAt(doc, path.slice(0, i));
     if (at && typeof at === "object" && !Object.keys(at).length) setAt(doc, path.slice(0, i), undefined);

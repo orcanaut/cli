@@ -1,4 +1,4 @@
-// Rules about how the agent works ("run the tests after the last edit"): no hidden test can see them, the run's steps
+// Rules about how the agent works ("run the tests after the last edit"): no rule check over the files can see them, the run's steps
 // can. pack.yaml gives such a rule a check and three short records of steps that prove it. The shape and the proof as
 // Orcanaut Cloud checks them (its engine/packages/domain/src/step-rules.ts). No I/O.
 

@@ -27,9 +27,8 @@ curl -s https://api.orcanaut.com/v1/orgs/acme/evals?limit=5 \
 
 ## Reading results
 
-`LastResult`, `LatestEval` and `ValidationSummary` can include two optional fields.
-`rulesFollowed` summarizes adherence to measured rules. Its scores are shares from 0 to 1.
-`taskWorksChange` reports the paired change in task success. A change of 0.05 means five
+`LastResult`, `LatestEval` and `ValidationSummary` can include `rulesFollowed`, how well the agent kept the
+measured rules. Its scores are shares from 0 to 1: a change of 0.05 means five
 percentage points. Treat missing or null values as unavailable.
 
 ## Versions

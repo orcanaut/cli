@@ -153,7 +153,7 @@
               },
               "testable": {
                 "type": "string",
-                "description": "yes: a hidden test can check it; trajectory: only the agent's steps show it (give it a check); no: neither does"
+                "description": "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does"
               },
               "reason": {
                 "type": "string",
@@ -165,7 +165,7 @@
                   "kind",
                   "pattern"
                 ],
-                "description": "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it by its own tests uses those. It needs steps",
+                "description": "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it in its own rule checks uses those. It needs steps",
                 "properties": {
                   "kind": {
                     "enum": [
@@ -283,7 +283,7 @@
         "baseCommit": {
           "type": "string",
           "pattern": "^[0-9a-f]{40}$",
-          "description": "The starting state: the agent starts from this commit, and the hidden tests must fail there"
+          "description": "The starting state: the agent starts from this commit, and the rule checks must fail there"
         },
         "skillVersion": {
           "type": "integer",
@@ -301,38 +301,16 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Arguments appended to the project's test command that run only this task's tests (the run without the solution uses them; the run with it runs the whole suite)"
+          "description": "Arguments appended to the project's test command that run only this task's rule checks"
         },
         "why": {
           "type": "string",
           "description": "Why the task exercises the skill"
         },
-        "behaviours": {
-          "type": "array",
-          "description": "What the hidden tests check",
-          "items": {
-            "type": "object",
-            "required": [
-              "behaviour"
-            ],
-            "properties": {
-              "behaviour": {
-                "type": "string",
-                "minLength": 1
-              },
-              "implicit": {
-                "type": "boolean"
-              },
-              "from": {
-                "type": "string"
-              }
-            }
-          }
-        },
         "rules": {
           "type": "array",
           "minItems": 1,
-          "description": "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. With it applied, at least one of the rule's tests must fail and every other hidden test must pass. Read from the JUnit report of the test command",
+          "description": "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. With it applied, at least one of the rule's checks must fail and every other rule's checks must pass. Read from the JUnit report of the test command",
           "items": {
             "type": "object",
             "required": [
@@ -360,7 +338,7 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "description": "Which JUnit test cases are this rule's tests: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_"
+                "description": "Which JUnit test cases are this rule's checks: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_"
               }
             }
           }

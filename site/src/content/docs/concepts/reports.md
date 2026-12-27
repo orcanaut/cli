@@ -20,12 +20,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   list of its rules.
   Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
 - **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside **Kept, tested rules only**, on the row
-  of cost or time, on a required rule or at the head of Runs by task. Click the badge to go there.
+  of cost or time or on a required rule. Click the badge to go there.
 - **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
-- **Runs by task**: per task how many runs passed the task's own tests (**Task works**) and how many rule checks they kept.
-  The total of Task works is in the head of the section. Open a task to see each run.
+- **Runs by task**: per task how many rule checks its runs kept. Open a task to see each run.
 - **Details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
   and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
   tool time (the commands the agent ran, such as a build or the tests) and the checks.
@@ -41,8 +40,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   off with `review: false` in the project settings. When an eval has no AI review, the section says
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
-- **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, and the success rate when it did and when
-  it did not, per version.
+- **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, per version.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
 ## The Rules score
@@ -75,20 +73,15 @@ change paired by task.
   gate reads, with its change and interval. It stands at the top of the list of rules, and under the score when its limit
   decided. All current rules count; the report says how many are the same as before, changed and new, and whether a gain also
   holds on the ones that did not change.
-- **Task works**: the share of runs where the task's own tests passed, without the rule checks. When no
-  rule was checked it is the same as the success rate. You read it in **Runs by task**: a skill is judged by its rules. Set
-  `gate.taskWorks` when a drop must fail your gate.
 - **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
 - **Nothing to check**: rule checks where the run never got as far as the rule. In the score they
   have a row of their own. The gate counts them as not kept.
 
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
-The [gate](/concepts/gate/) can check the tested rules, Task works, success rate (including rule tests),
-time, cost and individual required rules.
+The [gate](/concepts/gate/) can check the tested rules, time, cost and individual required rules.
 
-When an older report is opened and its test results are no longer
-there, **Runs by task** shows whether all tests passed, rule tests included, instead of task works, and says so.
+An eval from before 27 December 2026 that checked no rule shows no Rules score. Its gate stays as it was.
 
 ### When a change is proven
 
@@ -116,7 +109,7 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The text form starts with the [security check](/security/#the-security-check), then the verdict with its reasons and the two numbers, then the success rate, tokens and where the runs' time went (per
+The text form starts with the [security check](/security/#the-security-check), then the verdict with its reasons and the two numbers, then where the runs' time went (per
 version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
 Cloud draws; the two numbers are in `conclusion`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 

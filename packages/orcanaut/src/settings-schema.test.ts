@@ -95,13 +95,13 @@ test("offline gate settings use points and percent, and required rules are a ski
     writeFileSync(file, JSON.stringify({ gate }));
     return runCli(["project", "settings", "validate", file, "--offline"], { api, configDir });
   };
-  const ok = await check({ rulesFollowed: { maxDrop: 10 }, taskWorks: { maxDrop: 0 },
+  const ok = await check({ rulesFollowed: { maxDrop: 10 },
     timePerRun: { maxIncrease: 30 } });
   assert.equal(ok.code, 0, ok.out);
-  const bad = await check({ rulesFollowed: { maxDrop: 101 }, taskWorks: { maxDrop: -1 },
+  const bad = await check({ rulesFollowed: { maxDrop: 101 }, costPerRun: { maxIncrease: -1 },
     timePerRun: { maxIncreasePct: 30 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] });
   assert.equal(bad.code, 3, bad.out);
-  for (const key of ["rulesFollowed.maxDrop", "taskWorks.maxDrop", "timePerRun.maxIncreasePct", "requiredRules"]) {
+  for (const key of ["rulesFollowed.maxDrop", "costPerRun.maxIncrease", "timePerRun.maxIncreasePct", "requiredRules"]) {
     assert.ok(bad.out.includes(`gate.${key}`), bad.out);
   }
   assert.equal(api.find("GET /v1/schemas/project-settings").length, 0);
