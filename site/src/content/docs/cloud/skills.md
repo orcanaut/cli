@@ -27,7 +27,7 @@ The page is about the newest version, from top to bottom:
   | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
   | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
 
-- **Tasks**: how many there are, whether they passed their check, and the keys that add them. When new tasks fail their check, evals stay
+- **Tasks**: how many there are, and **Add tasks**. When new tasks fail their check, evals stay
   on the current ones.
 - **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. **Compare
   versions** shows the diff of two versions. **Previews** are below them.
@@ -40,8 +40,8 @@ Four links lead further: **Files** to the version as it was pushed, **All tasks*
 
 The Tasks page has the skill's current eval tasks on the project, their difficulty and, after calibration,
 how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
-writes tasks without credits. On Team and Enterprise, **Generate tasks** or **Regenerate** lets Orcanaut write them
-and says the most it can cost first. Tasks being made show their progress.
+writes tasks without credits, and the command that pushes them. When new tasks fail their check, the page says why for
+each task and which set evals stay on.
 
 ## Skill Registry
 
@@ -79,8 +79,7 @@ newest version changes in each skill, its tasks, how many of its rules were test
 Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin
 has no versions or evals of its own; they are the plugin's.
 
-Tasks are kept per skill. **Generate tasks** makes them for the skills without any and says the most it costs per skill
-and in all; the others keep theirs. A changed skill needs tasks of its own before an eval of the plugin starts.
+Tasks are kept per skill. A changed skill needs tasks of its own before an eval of the plugin starts.
 
 ## A version
 
