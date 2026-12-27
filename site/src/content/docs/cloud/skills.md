@@ -8,23 +8,26 @@ are in view. Choose the projects in the [top bar](/cloud/projects/) and filter b
 
 ## A skill's page
 
-The head has the latest version and the project the skill is evaluated on. **Settings** changes the project (**change**
+The head has the latest version, who pushed it and when, **Changes since** the version before it and **Files**. The
+project is in the bar above. **Settings** changes the project (**change**
 moves the skill to another; every skill is in one) and has the skill's
 [required rules](/concepts/gate/#required-rules). The eval budget and the limits are the project's. A plugin has the same.
 
 The page is about the newest version, from top to bottom:
 
-- **The newest version**: the [gate](/concepts/gate/) of its last eval. Click it to open the eval, which says why. **NOT TESTED**
-  leads to **Evals**, where you [start one](/cloud/evals/#start-an-eval). A highlighted button is the next step.
+- **Latest eval**: the two versions compared, the older first, and the [gate](/concepts/gate/). Click the gate to open the
+  eval, which says why. While an eval waits or runs, or when it failed, **Last completed** leads to the last finished one, with
+  its own versions. **All evals** opens the skill's history. With no eval yet, **Go to Evals** is where you
+  [start one](/cloud/evals/#start-an-eval). A highlighted button is the next step.
 - **Rules**: each rule, how many tasks check it and its result in the last eval. Rules that got worse, are new or changed, or
-  have too few tasks come first. Open a rule to see its tasks and where the skill says it.
+  have too few tasks come first. Open a rule to see its ID, its tasks and where the skill says it.
 
   | Result | It means |
   |---|---|
   | **Broken** | A required rule was not kept in every run |
   | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
   | **No clear change** | The eval did not prove a change |
-  | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
+  | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
   | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
 
 - **Tasks**: how many there are, and **Add tasks**. When new tasks fail their check, evals stay
@@ -32,9 +35,8 @@ The page is about the newest version, from top to bottom:
 - **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. **Compare
   versions** shows the diff of two versions. **Previews** are below them.
 
-Four links lead further: **Files** to the version as it was pushed, **All tasks** to the skill's Tasks page,
-**Results by version** to how often the agent followed each rule in every version, and **All evals** to the
-**Evals** page, which you can filter by skill and version.
+**All tasks** leads to the skill's Tasks page, and **Results by version** to how often the agent followed each rule in
+every version.
 
 ### Tasks
 
@@ -84,7 +86,7 @@ Tasks are kept per skill. A changed skill needs tasks of its own before an eval 
 ## A version
 
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
-the SHA-256, who pushed it and when, and its parent. **What changed since v1** opens the diff,
+the SHA-256, who pushed it and when, and its parent. **Changes since v1** opens the diff,
 and a changed rule shows its wording before.
 
 **Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
