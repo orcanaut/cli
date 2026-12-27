@@ -55,9 +55,27 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"rulesFollowed\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (Rules followed may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"rulesScore\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
+        "rulesScore": {
+          "type": "object",
+          "properties": {
+            "maxDrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest drop (%)",
+              "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+            }
+          },
+          "required": [
+            "maxDrop"
+          ],
+          "additionalProperties": false,
+          "title": "Rules score",
+          "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
+        },
         "rulesFollowed": {
           "type": "object",
           "properties": {
@@ -74,7 +92,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           ],
           "additionalProperties": false,
           "title": "Kept, tested rules only",
-          "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
+          "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
         },
         "timePerRun": {
           "type": "object",
@@ -147,6 +165,24 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         "gate": {
           "type": "object",
           "properties": {
+            "rulesScore": {
+              "type": "object",
+              "properties": {
+                "maxDrop": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "title": "Largest drop (%)",
+                  "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                }
+              },
+              "required": [
+                "maxDrop"
+              ],
+              "additionalProperties": false,
+              "title": "Rules score",
+              "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
+            },
             "rulesFollowed": {
               "type": "object",
               "properties": {
@@ -163,7 +199,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               ],
               "additionalProperties": false,
               "title": "Kept, tested rules only",
-              "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
+              "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
             },
             "timePerRun": {
               "type": "object",
@@ -228,7 +264,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           },
           "additionalProperties": false,
           "title": "Gate rules",
-          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesFollowed or a required rule: the other limits can only fail an eval."
+          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
         },
         "analysis": {
           "title": "Analysis",

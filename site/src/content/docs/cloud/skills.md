@@ -9,8 +9,8 @@ are in view. Choose the projects in the [top bar](/cloud/projects/) and filter b
 ## A skill's page
 
 The head has the latest version and the project the skill is evaluated on. **Settings** changes the project (**change**
-moves the skill to another; every skill is in one) and has the skill's own eval budget, limits and required rules, each
-with a line saying where the value comes from; see [Limits of one skill](/concepts/gate/#limits-of-one-skill). A plugin has the same.
+moves the skill to another; every skill is in one) and has the skill's
+[required rules](/concepts/gate/#required-rules). The eval budget and the limits are the project's. A plugin has the same.
 
 The page is about the newest version, from top to bottom:
 

@@ -14,8 +14,8 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   decide. Fewer than 3 runs is only allowed for a trial on a few tasks (`--limit`), which checks the
   setup, not whether the change is better.
 - **The commit**: the head of the repository's default branch when the eval starts.
-- **The budget**: the most the eval may spend: what you give at the start, else the skill's eval budget, else the
-  project's, else the plan's default. **Estimate** (or
+- **The budget**: the most the eval may spend: what you give at the start, else the
+  project's eval budget, else the plan's default. **Estimate** (or
   `--dry-run`) shows the expected cost first, as a range: the runs (tasks × runs × 2 versions) at
   the price of a run, plus the tasks when the eval makes them and the AI review (also for a
   first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the tasks'
@@ -103,7 +103,7 @@ stand there:
 The result of the eval comes from the whole plugin. When a skill passes alone and its numbers drop in the plugin, look at
 what it shares with the others.
 
-A changed skill that runs alone is judged by the plugin's own limits, including the one on the tested rules, and by the
+A changed skill that runs alone is judged by the project's limits, including the one on the Rules score, and by the
 [required rules](/concepts/gate/#required-rules) that belong to it. A skill that fails alone holds a PASS at INCONCLUSIVE,
 unless the whole plugin proves its tasks still hold within every limit you set. The reasons name the skill and the limit.
 
@@ -132,7 +132,7 @@ They are information only: they never change the result, the gate or the exit co
 Orcanaut extracts rules from a skill on push. A rule can appear in the report even when no task checks it.
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
 between versions unknown. With a complete rule list, checks that cannot be matched to a definition
-still count toward the number the gate reads. Coverage counts only matched definitions, so you can see a measured
+still count toward the share of kept rules. Coverage counts only matched definitions, so you can see a measured
 rate even when coverage is zero. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
 cases pass. A rule about how the agent works, such as running the tests before it ends, can be checked by the agent's
 steps instead. Open a task under **Runs by task** to see what each run did with each rule: kept, broken, nothing to
@@ -178,7 +178,7 @@ When the eval's LLM budget runs out while the agents run, the eval does not fail
 - A paused eval holds nothing of the month's budget; it counts what it spent.
 
 **Continue** on the eval's page (or `orcanaut eval resume <id> [--budget <usd>]`) continues it with
-a new budget, the skill's or the project's eval budget unless you give one. Only the missing runs run, on the same
+a new budget, the project's eval budget unless you give one. Only the missing runs run, on the same
 commit and tasks; the phases say `resumed` and their time and cost count every attempt. As
 for a start, Orcanaut first checks the plan and that the new budget fits into the month. What the eval
 spends from then on counts in the month you continue it, not in the month it started.

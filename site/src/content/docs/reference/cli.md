@@ -116,7 +116,8 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `packs.calibration`, `packs.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that keep the rules without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
 | `packs.budget` | Generation and calibration per part (default $30), capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
-| `gate.rulesFollowed.maxDrop` | Maximum drop in points for the checks of current rules |
+| `gate.rulesScore.maxDrop` | Maximum drop of the Rules score, in percent of the previous version's |
+| `gate.rulesFollowed.maxDrop` | The older limit: maximum drop of the kept, tested rules, in points |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
 | `packs.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
 | `runs` | Runs of each task per version |
@@ -300,28 +301,26 @@ out. Earlier evals stay with the old project. Once it has evals, or a limit loos
 ### `orcanaut skill settings get <skill> [key]`
 
 What evals of a skill or plugin run with: the eval budget, every gate limit and the required rules, each with where it was
-set (the skill, the project, the organization or the plan's default) and, for a limit looser than the project's, the admin
-who loosened it. With a key, only that value; exit 3 when it is not set. `--json` has the skill's own `settings`, what is
-`inherited` and what is `effective`. See [Limits of one skill](/concepts/gate/#limits-of-one-skill).
+set (the skill, the project, the organization or the plan's default). With a key, only that value; exit 3 when it is not
+set. `--json` has the skill's own `settings`, what is `inherited` and what is `effective`.
 
 ```text
-KEY                          VALUE      SET IN
-evalBudget                   $12.00     skill
-gate.rulesFollowed.maxDrop   10 points  skill
-gate.costPerRun.maxIncrease  50%        skill, loosened by ana
-gate.requiredRules           R1, R4     skill
+KEY                          VALUE     SET IN
+evalBudget                   $12.00    project
+gate.rulesScore.maxDrop      20%       project
+gate.costPerRun.maxIncrease  50%       organization
+gate.requiredRules           R1, R4    skill
 ```
 
 ### `orcanaut skill settings set <skill> <key> <value>`
 
-Set one key of the skill's own settings and save them as a new version. Keys: `evalBudget` (USD), the limits
-`gate.rulesFollowed.maxDrop` (points), `gate.costPerRun.maxIncrease` and `gate.timePerRun.maxIncrease` (percent),
-and `gate.requiredRules` (rule IDs, `R1,R4`). A limit looser than the project's needs an admin (exit 3). API tokens cannot
+Set the skill's [required rules](/concepts/gate/#required-rules) (`gate.requiredRules R1,R4`) and save a new version. It is the only setting of a skill or
+plugin: the eval budget and the limits are set with [`orcanaut project settings set`](#orcanaut-project-settings-set-key-value), and setting them here ends with exit 3. API tokens cannot
 change these settings.
 
 ### `orcanaut skill settings unset <skill> <key>`
 
-Remove one key, so the project's value applies again, and save a new version. Nothing is saved when it is not set.
+Remove the required rules (`gate.requiredRules`) and save a new version. Nothing is saved when none are set.
 
 ### `orcanaut skill show <skill>`
 
@@ -656,7 +655,7 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the valid 
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
-at least $0.0001, defaulting to the skill's or the project's eval budget). Only the missing runs run, on the same commit and tasks.
+at least $0.0001, defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
 A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <packId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires at least $1 per part after the project's caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
@@ -700,8 +699,8 @@ versions the same way.
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
-| `--budget <usd>` | The most this eval may spend, at least $0.0001 (default: the skill's eval budget, else the project's, else the plan's). With `eval resume`, the new budget for the missing runs |
-| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate rulesFollowed=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesFollowed` (points), `costPerRun`, `timePerRun` (percent). A looser one is refused (exit 3) |
+| `--budget <usd>` | The most this eval may spend, at least $0.0001 (default: the project's eval budget, else the plan's). With `eval resume`, the new budget for the missing runs |
+| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate rulesScore=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesScore`, `costPerRun`, `timePerRun` (percent), `rulesFollowed` (points). A looser one is refused (exit 3) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 
 Without gate rules the result ends with how to set them, and `--json` has `verdict.verdict: "no_gate"`
@@ -711,7 +710,7 @@ and `gateRules: false`:
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Kept, tested rules changed by +4 points, likely between -6 and +15 points.
-Gate rules apply from 3 runs per task. If none are set, limit the drop in kept, tested rules to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
+Gate rules apply from 3 runs per task. If none are set, limit the drop of the Rules score to 20% with: orcanaut project settings set gate.rulesScore.maxDrop 20 --project shop (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`
@@ -732,7 +731,7 @@ A comparison warning calls for checking the evidence before relying on a result.
 Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing warning, including on earlier reports, does not establish reliability.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
-[verdict](/concepts/verdicts/) with its reasons, [the Rules score and the number the gate reads](/concepts/reports/#the-rules-score), what was
+[verdict](/concepts/verdicts/) with its reasons, [the Rules score](/concepts/reports/#the-rules-score), what was
 compared, the time per
 run, the AI review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
@@ -740,9 +739,9 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 ```text
 Verdict: PASS
-  - Kept, tested rules only: may drop by at most 20 points. 61% → 93%. A larger drop is ruled out.
+  - Rules score may drop by at most 20%. 41% → 62% (+51.22%). A larger drop is ruled out.
 Measured (previous → new):
-  Rules score: 41% → 62% · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
+  Rules score: 41% → 62%, +51% (95% CI +12% to +95%) · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
   Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
   Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
@@ -768,7 +767,7 @@ UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Cla
 
 ```text
 Verdict: FAIL
-  - Kept, tested rules only: may drop by at most 20 points. 70% → 48%. The drop exceeded the limit.
+  - Rules score may drop by at most 20%. 70% → 48% (-31.43%). The drop exceeded the limit.
 Rules score of each skill:
   SKILL  GATE       ALONE      IN THE PLUGIN  USED ON
   beta   FAIL       75% → 25%  60% → 20%      3 of 4 tasks

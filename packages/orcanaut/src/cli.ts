@@ -82,7 +82,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
   run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20%)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.rulesFollowed.maxDrop 20")
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.rulesScore.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
@@ -106,10 +106,10 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN>", "version (default: latest)")
     .option("--file <path>", "this file instead of SKILL.md (path inside the skill folder)")
     .option("--files", "list the version's files instead"), skillShow, { json: true });
-  const skillSettings = skill.command("settings").description("a skill's or plugin's own eval budget (evalBudget, USD), gate limits and required rules; what it leaves out is the project's");
-  run(skillSettings.command("get <skill> [key]").description("print what the skill's evals run with and where each value was set, or one key (e.g. gate.rulesFollowed.maxDrop)"), skillSettingsGet, { json: true });
-  run(skillSettings.command("set <skill> <key> <value>").description("set one key and save a new version, e.g. evalBudget 12, gate.rulesFollowed.maxDrop 10, gate.requiredRules R1,R4 (a limit looser than the project's needs an admin)"), skillSettingsSet, { json: true });
-  run(skillSettings.command("unset <skill> <key>").description("remove one key, so the project's value applies, and save a new version"), skillSettingsUnset, { json: true });
+  const skillSettings = skill.command("settings").description("a skill's or plugin's required rules; its eval budget and gate limits are the project's");
+  run(skillSettings.command("get <skill> [key]").description("print what the skill's evals run with and where each value was set, or one key (e.g. gate.rulesScore.maxDrop)"), skillSettingsGet, { json: true });
+  run(skillSettings.command("set <skill> <key> <value>").description("set the required rules and save a new version: gate.requiredRules R1,R4"), skillSettingsSet, { json: true });
+  run(skillSettings.command("unset <skill> <key>").description("remove the required rules (gate.requiredRules) and save a new version"), skillSettingsUnset, { json: true });
   run(skill.command("diff <skill> <vA> <vB>").description("unified diff of a skill from version vA to version vB"), skillDiff, { json: true });
 
   const pack = program.command("tasks").description("eval tasks: the tasks an eval runs, stored per project and skill in the cloud in numbered sets");
@@ -180,7 +180,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--fresh", "run both versions on every task; reuse none of the previous version's runs from earlier evals")
     .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
-    .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. rulesFollowed=10 (points) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
+    .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. rulesScore=10 (%) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
     .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
     .option("--budget <usd>", "the most this eval may spend, in US dollars (default: the skill's eval budget, else the project's, else the plan's); eval resume: for the missing runs")
     .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });

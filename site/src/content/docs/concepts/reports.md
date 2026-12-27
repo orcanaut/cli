@@ -19,7 +19,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   Under it the [**Rules score**](#the-rules-score) of both versions, the previous first: a bar each and a table of its parts. A row opens the
   list of its rules.
   Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
-- **What decided**: marked where it stands, for example **gate limit −20 points · broken** beside **Kept, tested rules only**, on the row
+- **What decided**: marked where it stands, for example **gate limit −20% · broken** beside **Rules score**, on the row
   of cost or time or on a required rule. Click the badge to go there.
 - **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
   or ended with an infrastructure error.
@@ -62,16 +62,15 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 - When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
 - For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
 
-It does not decide: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
+The gate reads its change against the previous version, in percent: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
 
 ## The numbers
 
 The [gate](/concepts/gate/) is the only rating of an eval. The numbers behind it are means over the tasks, with the
 change paired by task.
 
-- **Kept, tested rules only**: of all checks of the new version's rules, the share its runs passed. This is the number the
-  gate reads, with its change and interval. It stands at the top of the list of rules, and under the score when its limit
-  decided. All current rules count; the report says how many are the same as before, changed and new, and whether a gain also
+- **Kept, tested rules only**: of all checks of the new version's rules, the share its runs passed. It stands
+  at the top of the list of rules. Only the [older limit in points](/concepts/gate/#the-older-limit-in-points) reads it. All current rules count; the report says how many are the same as before, changed and new, and whether a gain also
   holds on the ones that did not change.
 - **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.

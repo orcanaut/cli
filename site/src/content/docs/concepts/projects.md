@@ -19,8 +19,8 @@ Admins create projects in Orcanaut Cloud: **Add project** in the [project switch
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
-Every new project, the `default` one too, starts with a [gate](/concepts/gate/): the share of tested rules the agent keeps may drop by at most 20 points.
-An admin can change or remove the limit. When the organization has its own limit for the tested rules, the project uses that one.
+Every new project, the `default` one too, starts with a [gate](/concepts/gate/): the Rules score may drop by at most 20%.
+An admin can change or remove the limit. When the organization has its own limit on the rules, the project uses that one.
 
 The `default` project counts towards the plan's projects. On Developer (1 project) it is the only one:
 connect your repository to it instead of adding a project.
@@ -29,7 +29,7 @@ connect your repository to it instead of adding a project.
 
 | Setting | What it is |
 |---|---|
-| Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies: $9 on Developer, $30 on Team and Enterprise. A [skill can have its own](/concepts/gate/#limits-of-one-skill) |
+| Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies: $9 on Developer, $30 on Team and Enterprise. It applies to every skill and plugin of the project |
 | `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Eval tasks need a per-test report (JUnit or TRX in `/logs/verifier`, check V4): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
 | `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the checks') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
@@ -54,7 +54,7 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `packs.target` | How many tasks Orcanaut generates for a skill (default 20) |
 | `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
 | `packs.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/task-packs/#calibration) |
-| `gate` | A new project starts with `rulesFollowed.maxDrop: 20`. Set the drop in the kept, tested rules in points, and increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | A new project starts with `rulesScore.maxDrop: 20`. Set the drop of the Rules score and the increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size
