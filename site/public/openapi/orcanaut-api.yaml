@@ -1872,7 +1872,7 @@ paths:
       description: |
         Body is the gzipped tar of the skill folder, sent directly, at most 10 MB
         compressed and 50 MB unpacked, otherwise `413 payload_too_large`. The server unpacks it, recomputes the
-        SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). Creates the skill
+        SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). A rule list that cannot be verified against this upload returns `422 rule_without_source`. Creates the skill
         on first push (the name comes from the path, which the CLI takes from the frontmatter `name`,
         a plugin manifest's `name`, or `--name`). Same content as an existing version → `200 unchanged`.
         For a selected skill, the organization policy determines what agents get. Replays refresh registry fields. A version they
@@ -2234,7 +2234,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "`rule_without_source`: the words of quote, or of an added rule, are not in the skill's files"
+          description: "`rule_without_source`: an added or edited rule has no verified words in the skill's files"
           content:
             application/json:
               schema:
@@ -2624,7 +2624,7 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`pack_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: pack.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: a new or changed rule is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`)"
+          description: "`pack_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: pack.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`)"
           content:
             application/json:
               schema:
