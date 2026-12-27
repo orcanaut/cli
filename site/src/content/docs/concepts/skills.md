@@ -44,6 +44,6 @@ evals run there:
 - `orcanaut push <folder> --kind skill --project <name>` puts it there in the same step. Without `--project` a new skill goes to
   the [default project](/concepts/projects/#the-default-project), and push says which one that is; later pushes leave it where it is.
 - `orcanaut skill assign <skill> --project <name>` moves it; earlier evals stay with the
-  old project. A skill with evals, or with a limit looser than its project's, is moved only by an admin.
+  old project. Only an admin can move a skill after its first eval.
 
 The skill's page in Orcanaut Cloud does the same: **Settings**, then **change** under Project.

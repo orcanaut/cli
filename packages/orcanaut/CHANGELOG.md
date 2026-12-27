@@ -220,7 +220,7 @@
 
 ### Minor Changes
 
-- 6f7fe5b: Packs aim for 20 tasks by default (`pack instructions`, and packs generated in the cloud), enough for a gate of 20 points. `orcanaut pack generate --budget <usd>` sets the most a generated pack may cost; without it the limit is now $30, within the project's eval budget.
+- 6f7fe5b: Packs aim for 20 tasks by default (`pack instructions`, and packs generated in the cloud), enough for a gate of 20 points. `orcanaut pack generate --budget <usd>` sets the most a generated pack may cost, within the project's eval budget.
 - 6f7fe5b: `orcanaut pack instructions` says before your agent starts what every task would fail on: it stops when the commit has no `AGENTS.md` or `CLAUDE.md`, and warns when the commit is not pushed or when the test command seems to write no test report. `--json` has the warnings in `warnings`.
 - d1011d8: `orcanaut pack pull <skill>` writes the current task pack to your checkout, so your agent can add tasks to it. `orcanaut pack push` says when nothing changed.
 - 9b85a4d: Skills are published to the Skill Registry instead of offering one version. While a skill is published, connected agents always get its latest version, so `orcanaut push` says which version they get now. `orcanaut skill list` shows the column SKILL REGISTRY instead of OFFERED; in `--json`, a skill has `published` instead of `offer`, and a push has `registry`.
@@ -263,7 +263,7 @@
 
 ### Patch Changes
 
-- 70d3db9: `eval --wait`, `status` and `report` name the versions as the web does (v3 and v4, preview, or without skill) instead of new and previous; progress counts runs as runs ("2 of 5 runs"), the last line of `eval --wait` is `status: done, 12 of 12 runs, $1.32 spent`, and a finished phase is not printed again after a dropped stream. The AI review without a summary says why in plain words, and how many pairs were compared when the budget ran out.
+- 70d3db9: `eval --wait`, `status` and `report` name the versions as the web does (v3 and v4, preview, or without skill) instead of new and previous; progress counts runs as runs ("2 of 5 runs"), the last line of `eval --wait` shows status, completed runs and usage, and a finished phase is not printed again after a dropped stream. The AI review without a summary says why in plain words, and how many pairs were compared when the budget ran out.
 - b7a819c: `pack show`: a pack written with retired, changed or unknown generation instructions now gives the command that writes it again (`orcanaut pack instructions <name> --kind <kind>`, then `orcanaut pack push`). Nothing is written again or spent by itself.
 
 ## 0.12.3
@@ -407,7 +407,7 @@
 
 ### Minor Changes
 
-- 01383c0: Project settings keys were renamed so that no key carries a unit in its name: `orcanaut project settings set evalBudget 5` (was `evalBudgetUsd`), `packs.budget` and `review.budget` (USD, were `budgetUsd`), `environment.resources.memory` in GB (was `memoryMb`), and every gate rule in percent (`gate.success.maxDrop 5` for 5 points, `gate.costPerRun.maxIncrease 20` for +20 %, was `maxIncreasePct`). `settings get` prints numbers with their unit ($5, 8 GB, 20 %, 5 points). Unknown keys are rejected, and an old key is refused with the new key named, offline in `settings validate` too. `orcanaut eval resume --budget` sends `budget`. The bundled schema is https://docs.orcanaut.com/schemas/project-settings-v1.json.
+- 01383c0: Project settings keys were renamed so that no key carries a unit in its name: `orcanaut project settings set evalBudget <usd>` (was `evalBudgetUsd`), `packs.budget` and `review.budget` (USD, were `budgetUsd`), `environment.resources.memory` in GB (was `memoryMb`), and every gate rule in percent (`gate.success.maxDrop 5` for 5 points, `gate.costPerRun.maxIncrease 20` for +20 %, was `maxIncreasePct`). `settings get` prints numbers with their unit (USD, GB, percent, points). Unknown keys are rejected, and an old key is refused with the new key named, offline in `settings validate` too. `orcanaut eval resume --budget` sends `budget`. The bundled schema is https://docs.orcanaut.com/schemas/project-settings-v1.json.
 
 ### Patch Changes
 
@@ -423,7 +423,7 @@
 
 - e886547: First public release. `orcanaut` is the command line client of Orcanaut Cloud: push agent skills, run evals of coding agents in the cloud, and read verdicts and reports. The docs are at https://docs.orcanaut.com.
   
-  - **Sign-in and projects.** `login` signs in with GitHub (device flow); `whoami` shows who you are and, with an API token, checks the token. `org use|list` chooses the organization (the first sign-in makes one). `project list|check|link` lists projects and links one to a repository; `project use <name>` chooses the project for later project commands, per organization, and without it commands use the organization's default project. `project settings get|set|unset` shows and changes a project's settings (the eval budget, and keys of the settings document such as `packs.target`, `packs.<skill>.difficulty`, `packs.calibration` and `packs.budgetUsd`, a pack's cap, $5 by default); each change saves a new settings version.
+  - **Sign-in and projects.** `login` signs in with GitHub (device flow); `whoami` shows who you are and, with an API token, checks the token. `org use|list` chooses the organization (the first sign-in makes one). `project list|check|link` lists projects and links one to a repository; `project use <name>` chooses the project for later project commands, per organization, and without it commands use the organization's default project. `project settings get|set|unset` shows and changes a project's settings (the eval budget, and keys of the settings document such as `packs.target`, `packs.<skill>.difficulty`, `packs.calibration` and `packs.budgetUsd`, a generation cap); each change saves a new settings version.
   - **Settings validation.** `project settings validate [file]` checks a settings file (or the project's current settings) against the project settings JSON Schema v1: the API's, or the one bundled with the CLI offline. Unknown keys are errors with the closest valid key. `project settings get` names the schema (`"$schema"`).
   - **Skills.** `push` uploads a skill version. It leaves out `.git/`, `node_modules/`, OS files, `.env` and key files, and what `.gitignore` and `.orcanautignore` leave out, and says what it left out. `skill show|diff` reads skill versions; `skill assign|unassign|list` assigns skills.
   - **Task packs.** `pack list|show|generate` manages task packs. `pack show` says where a pack comes from, whether it is verified, how it was calibrated (the agent without the skill runs each task, 2 runs by default; only tasks it always solves are dropped, tasks it fails stay) and each task's solve rate without the skill, e.g. `67% (2/3)`; for a generated pack it says that the skill's rules were kept hidden from the tasks.

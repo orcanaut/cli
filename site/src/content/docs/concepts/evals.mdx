@@ -13,16 +13,7 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
 - **Runs**: every task runs 3 times per version by default, so one lucky or unlucky run does not
   decide. Developer requires exactly 3. Plugins require at least 3. On flexible plans, a skill trial with `--limit` and fewer than 3 runs ends with NO GATE when complete.
 - **The commit**: the head of the repository's default branch when the eval starts.
-- **The budget**: the most the eval may spend: what you give at the start, else the
-  project's eval budget, else the plan's default. **Estimate** (or
-  `--dry-run`) shows the expected cost first, as a range: the runs (tasks × runs × 2 versions) at
-  the price of a run, plus the tasks when the eval makes them and the AI review (also for a
-  first version, compared with no skill) unless it is turned off. The price of a run comes from the project's earlier runs, else the tasks'
-  calibration runs, else the organization's, else a default for the agent's model; the less it
-  knows, the wider the range. A run's price is its model tokens plus its agent run (sandbox time),
-  shown as separate lines. It warns when the estimate is above the eval's budget or what is left of
-  the month, with how many tasks likely fit, and when each version's half of the budget is too
-  tight for its runs to finish (a run starts only when its worst case fits), with the budget it needs.
+- **The budget** limits what an eval can spend. A budget set at the start overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. Review **Estimate** in Cloud or use `--dry-run` before starting. Reduce the task limit if the estimate exceeds available credits.
 - **Runs at once**: runs go in parallel (`run.concurrency` in the project settings, default 6),
   the two versions interleaved.
 - **Sandbox size**: every run gets the same sandbox, 8 vCPU and 8 GB on paid plans and 2 vCPU and
@@ -48,7 +39,7 @@ one line per change:
 ```text
 [1/5] Tasks  reused task set 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
-[3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
+[3/5] Run agents  31/48 (v2 15/24, v3 16/24)
 [4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
 [5/5] Verdict  PASS (done)
 ```
@@ -120,7 +111,7 @@ previous version's runs**). **Run again** always runs both versions fresh.
 
 An eval of two versions also runs the agent **without the skill** on the same tasks, so the report can say which rules
 the agent keeps anyway. This happens once for a set of tasks, model and agent version. Later evals reuse the runs, whatever
-versions they compare. The estimate names these runs and their price before you start, and they are paid from the eval's
+versions they compare. The estimate names these runs and their estimated usage before you start, and they are paid from the eval's
 budget. When the budget does not cover them, they are left out.
 
 They are information only: they never change the result, the gate or the exit code. A plugin's eval, a trial (fewer than

@@ -29,8 +29,7 @@ JSON Schema aware editors), and check a file before saving it with
 
 This example uses Node tests and the default relative Rules score limit of 20%. Check structure with `orcanaut project settings validate settings.json --offline`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify the runner.
 
-**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
-(`packs.budget: 3` is $3), sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
+**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
 rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
 `gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
 calibration band (`packs.calibration.min: 20`) and the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`,
@@ -99,7 +98,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `run` | object |  | How an eval's runs are scheduled. |
 | `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies. |
 | `packs` | object |  | How eval tasks are made: for every skill, and per skill under the skill's name. |
-| `packs.budget` | number (≥ 1, ≤ 30) | USD | The most generating and calibrating one skill's tasks may spend, in USD, from 1 to 30 (default 30). |
+| `packs.budget` | number | USD | Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies. |
 | `packs.target` | integer (≥ 1) |  | How many tasks Orcanaut generates for a skill (default 20). |
 | `packs.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `packs.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
@@ -127,7 +126,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `review.pairwise` | boolean |  | The blind comparison of the two versions' changes (default true). |
 | `review.conformance` | boolean |  | Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
-| `review.budget` | number (≥ 0) | USD | The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20% of the eval's budget; 0 turns it off. |
+| `review.budget` | number | USD | Review budget in USD, subject to the eval budget. Set to zero to disable review. |
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |

@@ -151,8 +151,7 @@ An eval keeps the settings version it ran with.
 The eval budget and the limits are the project's; every skill and plugin in it uses them. A skill or plugin has only its own
 [required rules](#required-rules). A budget or a limit saved on a skill before 27 December 2026 no longer applies.
 
-For **one eval**, **Start eval → More options** or `orcanaut eval --budget 12 --gate rulesScore=5` sets a budget and stricter
-limits. A looser limit is refused, for admins too.
+To tighten a limit for **one eval**, choose **Start eval → More options**. In the CLI, preview it with `orcanaut eval db-migrations --gate rulesScore=5 --dry-run`. Use `--budget` to override the budget. A looser limit is refused, for admins too.
 
 **Details** on the eval's page says which limits it ran with. A later change never touches an eval that
 already started. Once a skill has evals, only an admin moves it to another project.

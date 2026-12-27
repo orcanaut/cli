@@ -57,17 +57,21 @@ function curl(source, page) {
 }
 
 for (const path of paths) {
-  const anchors = new Set(), snippets = [];
+  const anchors = new Set(), snippets = [], content = [];
   ids.set(path, anchors);
   const html = load(path + 'index.html');
   function visit(node) {
     const a = Object.fromEntries((node.attrs ?? []).map(({name,value}) => [name, value]));
+    if (node.tagName === 'script' || node.tagName === 'style') return;
+    if (node.nodeName === '#text') content.push(node.value);
     if (a.id) anchors.add(a.id);
     if (node.tagName === 'a' && a.href) links.push([path, new URL(a.href, host + path)]);
     if (a['data-code']) snippets.push(a['data-code'].replaceAll('\x7f', '\n'));
     for (const child of node.childNodes ?? []) visit(child);
   }
   visit(parse(html));
+  const text = [content.join(''), ...snippets].join('\n');
+  assert.doesNotMatch(text, /\$\s*\d|\bUSD\s+\d|\d+(?:\.\d+)? (?:USD|dollars|cents)\b|(?:markup|cost plus)\s+\d+%|(?:budget|\w+Usd)["']?\s*[:= ]\s*\d|\d+ for Sonnet|from \d+ to \d+ \(default \d+\)/i, path);
   if (path === '/api/') curl(snippets[0], path);
   if (path.endsWith('orgsorgskillsskillversionsversionrule-summary/')) assert.match(html, /firstVersion/);
   if (path.startsWith('/api/reference/')) {

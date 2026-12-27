@@ -52,7 +52,7 @@ function example(path, method, op, spec) {
   if (path.endsWith('/file')) url += '?path=SKILL.md';
   if (path.endsWith('/packs/push')) {
     url += '?confirmValidation=true';
-    notes.push('This approves verification (up to $1 reserved per changed part) and replaces active Tasks on verification.');
+    notes.push('This approves verification (credits reserved per changed part) and replaces active Tasks on verification.');
   }
   if (url.startsWith('/orgs/')) {
     prefix.push('org="$base/orgs/${ORCANAUT_ORG:?}"');
@@ -90,8 +90,21 @@ function example(path, method, op, spec) {
   op['x-codeSamples'] = [{ lang: 'sh', label: 'cURL', source }];
 }
 
+// Keep numeric validation bounds in the machine-readable contract. Readers should
+// check their own estimate instead of treating input bounds as published prices.
+function omitBudgetBounds(node) {
+  if (!node || typeof node !== 'object') return;
+  for (const key of ['budget', 'evalBudget', 'monthlyBudget']) {
+    const field = node.properties?.[key];
+    if (!field) continue;
+    for (const bound of ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum']) delete field[bound];
+  }
+  for (const child of Object.values(node)) omitBudgetBounds(child);
+}
+
 export function reference() {
   const spec = YAML.parse(readFileSync('./public/openapi/orcanaut-api.yaml', 'utf8'));
+  omitBudgetBounds(spec);
   for (const [path, item] of Object.entries(spec.paths)) {
     for (const [method, op] of Object.entries(item)) {
       if (method !== 'parameters') example(path, method, op, spec);

@@ -9,7 +9,7 @@ verifies it again in its sandbox; writing the tasks costs no credits.
 
 ## Before you start
 
-[Connect a trusted repository and install the CLI](/get-started/quickstart/). Review local commands before execution. Rule analysis costs up to $0.50 per changed skill. [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verification reserves up to $1 per changed part without calibration, including a separate boundary set for plugins. You pay actual usage. Verified Tasks replace the active set for new evals.
+[Connect a trusted repository and install the CLI](/get-started/quickstart/). Review local commands before execution. Rule analysis uses credits per changed skill. [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verification reserves credits per changed part without calibration, including a separate boundary set for plugins. You pay actual usage. Verified Tasks replace the active set for new evals.
 
 - **`AGENTS.md` or `CLAUDE.md`** is at the top of the repository and committed: the agent reads it during an eval.
   Without one, `orcanaut tasks instructions` stops.

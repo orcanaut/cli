@@ -51,9 +51,7 @@ On Team and Enterprise:
 
 Orcanaut aims for 20 tasks, about what a [gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20%
 needs (`packs.target` sets another number). Generating them on their own counts toward the organization's monthly budget
-and costs at most $30, and never more than the project's eval budget (`packs.budget`, in USD, can lower that, to no less than $1; a smaller budget is refused up front
-with `pack_budget_too_small`, which names the minimum). An eval that makes its tasks first spends part
-of its budget on them, so such an eval needs at least $2. When the budget runs out before all the tasks are there, generating
+and respects the project eval budget. Use `packs.budget` (USD) to lower the generation budget. A `pack_budget_too_small` error names the applicable minimum. An eval that makes its own Tasks uses its eval budget. When the budget runs out before all the tasks are there, generating
 **pauses** and keeps the tasks it made (the message says what was spent, what was held for
 calls still running, and how much budget the rest needs); continuing generates only the missing ones (see
 [Paused evals](/concepts/evals/#paused-evals)). While a skill's tasks are paused, a new eval or

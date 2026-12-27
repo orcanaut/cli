@@ -428,7 +428,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "budget": {
           "title": "Budget for generating tasks (USD)",
-          "description": "The most generating and calibrating one skill's tasks may spend, in USD, from 1 to 30 (default 30).",
+          "description": "Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies.",
           "type": "number",
           "minimum": 1,
           "maximum": 30
@@ -669,7 +669,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             },
             "budget": {
               "title": "Budget (USD)",
-              "description": "The most the review may spend, in USD (default: what maxTokens costs at the reviewer's prices, 4 for Sonnet 5.5), at most 20% of the eval's budget; 0 turns it off.",
+              "description": "Review budget in USD, subject to the eval budget. Set to zero to disable review.",
               "type": "number",
               "minimum": 0
             },

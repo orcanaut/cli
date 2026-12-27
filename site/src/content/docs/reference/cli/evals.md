@@ -21,14 +21,10 @@ it is NO GATE, with the measured result. Without tasks the eval makes them first
 Developer plan it does not start, and the message says how your own agent writes the tasks. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
-The estimate counts the runs (tasks × runs × 2 versions) at the price of a run, taken from earlier
-runs of the skill on the project (else of the organization, else a cautious default), plus the
-tasks when the eval makes them first. When it is above the eval's budget or what is left of the
-month, it prints a warning with how many tasks likely fit; use `--limit` for fewer.
+Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.
 
-```text
-Estimate: $7.20 for 48 runs (8 tasks x 3 runs x 2 versions) at about $0.15 a run (from earlier runs of this skill on this project); budget $5.00
-Warning: The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget.
+```sh
+orcanaut eval db-migrations --dry-run
 ```
 
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
@@ -36,19 +32,15 @@ plugin on every skill's tasks and the boundary tasks; on the first eval every sk
 tasks come from the plugin's own, one part per skill (pushed, or generated with `tasks generate`). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
 `--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
-start, `--dry-run` lists every step with its tasks, its part of the price and why it runs, and the
+start, `--dry-run` lists every step with its tasks, its estimate and why it runs, and the
 skills without tasks. An eval whose estimate
 does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
 how many tasks per skill would fit. The whole plugin decides the verdict; a skill that fails alone
 holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks for
 every limit you set, and the reasons name the skill and the limit it missed.
 
-```text
-  checkout-fix alone   8 tasks  $2.88  changed
-  api-review alone     6 tasks  $2.16  uses shared/style.md, which changed
-  whole plugin        21 tasks  $7.56  decides the result
-Estimate: $12.60 for 210 runs (35 tasks x 3 runs x 2 versions) at about $0.06 a run (from earlier runs of this skill on this project); budget $20.00
-Not tested: release-notes (no tasks)
+```sh
+orcanaut eval review-kit --dry-run
 ```
 
 With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
@@ -74,8 +66,8 @@ If the LLM budget runs out while the agents run, the eval **pauses**: the valid 
 the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
-at least $0.0001, defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <packId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires at least $1 per part after the project's caps apply. A lower amount returns `422 pack_budget_too_small`.
+defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <packId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires a minimum budget per part after the project's caps apply. A lower amount returns `422 pack_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
@@ -84,7 +76,7 @@ likely finishes them. The options that choose what a new eval runs (`--version`,
 refused with exit 3: the eval goes on as it was started.
 
 ```sh
-orcanaut eval resume 4f1c2d9e --budget 3 --wait
+orcanaut eval resume "${EVAL_ID:?}" --dry-run
 ```
 
 With `--wait` it prints the eval's five phases to stderr as they change, one line each:
@@ -92,7 +84,7 @@ With `--wait` it prints the eval's five phases to stderr as they change, one lin
 ```text
 [1/5] Tasks  reused task set 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
-[3/5] Run agents  31/48 (v2 15/24, v3 16/24, $1.20)
+[3/5] Run agents  31/48 (v2 15/24, v3 16/24)
 [4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
 [5/5] Verdict  PASS (done)
 ```
@@ -103,7 +95,7 @@ templates (`cached` when they were reused). Run agents counts the runs per versi
 (`v2` and `v3`, `preview`, or `without skill`), and their cost so far, Verify the runs that were checked
 and how many passed everything, Verdict the gate and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
-the eval spent: `status: done, 12 of 12 runs, $1.32 spent`. The report text (`orcanaut report`) names the
+the eval spent. The report text (`orcanaut report`) names the
 versions the same way.
 
 | Option | Meaning |
@@ -118,7 +110,7 @@ versions the same way.
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
-| `--budget <usd>` | The most this eval may spend, at least $0.0001 (default: the project's eval budget, else $9 on Developer or $30 on Team and Enterprise. Monthly credits are checked separately). With `eval resume`, the new budget for the missing runs |
+| `--budget <usd>` | The most this eval may spend in USD. Overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. With `eval resume`, the new budget for the missing runs |
 | `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate rulesScore=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesScore`, `costPerRun`, `timePerRun` (percent), `rulesFollowed` (points). A looser one is refused (exit 3) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 

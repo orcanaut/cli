@@ -28,7 +28,7 @@ orcanaut project settings get tests.command
 
 ## Skills
 
-To upload to an existing project named `shop`, allow up to $0.50 per changed skill for analysis.
+To upload to an existing project named `shop`, allow for rule analysis, which uses credits per changed skill.
 
 ```sh
 orcanaut push ./skills/db-migrations \
