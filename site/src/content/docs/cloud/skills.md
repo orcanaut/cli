@@ -27,6 +27,8 @@ The page is about the newest version, from top to bottom:
   | **Needs 1 more task**, **No task, needs 2** | A rule needs at least 2 tasks to get a result |
   | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
 
+- **Tasks**: how many there are, whether they passed their check, and the keys that add them. When new tasks fail their check, evals stay
+  on the current ones.
 - **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. **Compare
   versions** shows the diff of two versions. **Previews** are below them.
 
@@ -71,8 +73,7 @@ refused and nothing is stored.
 
 **Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
 newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
-Under **Tasks** is the number of all its tasks, which counts the tasks across skills, where no skill or a different one should be used,
-and **Add tasks** and **Generate tasks**. **Versions** has the history and **Compare versions**.
+**Tasks** is the same as on a skill and also counts the tasks across skills, where no skill or a different one should be used. **Versions** has the history and **Compare versions**.
 **Contents**, beside **Skills**, has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
 
 Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin
