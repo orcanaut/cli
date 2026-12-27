@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { seg } from "../api.js";
 import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
-import { ApiError, EXIT, ExitError } from "../errors.js";
+import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, usd, verdictWord, versionLabel, versionNames } from "../format.js";
-import { TERMINAL, type Eval, type Reverification, type Verdict } from "../types.js";
+import { TERMINAL, type Eval, type Verdict } from "../types.js";
 
 /** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
  * paused (with or without gate rules: it did not finish measuring); 4 for error or cancel. */
@@ -30,11 +30,10 @@ export function verdictExit(v: Verdict | null): number {
   return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
 }
 
-interface EvalOptions { tasks?: string; /** the old name of --tasks */ pack?: string | true; confirm?: string; maxCost?: string; skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; gate?: string[]; json?: boolean }
+interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; gate?: string[]; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
-  if (o.pack !== undefined) throw new ExitError(EXIT.config, "--pack is now --tasks. Use: orcanaut eval re-verify <eval-id> --tasks <id>");
   // Shell expansion can supply an empty value. Never fall back to another version, org or budget.
   for (const [key, value] of Object.entries({ ...o, org: ctx.global.org })) {
     if (typeof value === "string" && !value.trim()) {
@@ -42,22 +41,6 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     }
   }
   if (!skill.trim() || (id !== undefined && !id.trim())) throw new ExitError(EXIT.config, "The skill or eval ID must not be empty");
-  if (skill === "re-verify") {
-    try {
-      return await reverify(ctx, id, o);
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      const existing = error.status === 409 && error.apiCode === "conflict" ? error.details?.evalId : undefined;
-      const evalId = typeof existing === "string" && /^[A-Za-z0-9_-]+$/.test(existing) ? existing : undefined;
-      if (o.json) {
-        ctx.json({ error: { code: error.apiCode, message: error.message, ...(evalId ? { details: { evalId } } : {}) } });
-        return error.code;
-      }
-      if (evalId) throw new ExitError(error.code, `${error.message}\nExisting result: orcanaut status --eval ${evalId}`);
-      throw error;
-    }
-  }
-  if (o.tasks || o.confirm || o.maxCost) throw new ExitError(EXIT.config, "--tasks, --confirm and --max-cost require eval re-verify <eval-id>");
   if (skill === "cancel" && id) {
     if (Object.keys(o).some((key) => !["org", "json", "timeout"].includes(key)) || o.timeout !== "180") {
       throw new ExitError(EXIT.config, "eval cancel takes only an eval ID, --org and --json");
@@ -71,40 +54,6 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
   if (skill === "resume" && id) return resumeEval(ctx, id, o);
   if (id) throw new ExitError(EXIT.config, `Unexpected argument ${id}: start an eval with orcanaut eval <skill>, or continue one that paused or that an infrastructure error ended with orcanaut eval resume <id>`);
   return startEval(ctx, skill, o);
-}
-
-/** Only a quote from a separate preview can authorize a charge. Never fall back to an agent run. */
-async function reverify(ctx: Ctx, id: string | undefined, o: EvalOptions): Promise<number | void> {
-  if (!id || !o.tasks || /^\.{1,2}$/.test(id)) throw new ExitError(EXIT.config, "Use orcanaut eval re-verify <eval-id> --tasks <id> (see orcanaut tasks list --skill <name>)");
-  if (o.budget || Object.keys(START_ONLY).some(k => k in o)) throw new ExitError(EXIT.config, "Reverification keeps the archived runs and their settings");
-  const maxCostUsd = Number(o.maxCost);
-  if (o.confirm || o.maxCost) {
-    if (o.dryRun || !o.confirm || !/^[a-f0-9]{64}$/.test(o.confirm) || !o.maxCost || !/^\d+(?:\.\d+)?$/.test(o.maxCost) || !Number.isFinite(maxCostUsd)) {
-      throw new ExitError(EXIT.config, "Starting requires --confirm <quote> and --max-cost <usd> from the preview, without --dry-run");
-    }
-  } else if (o.wait) throw new ExitError(EXIT.config, "--wait requires a confirmed start");
-  const timeoutMs = minutes(o.timeout, 180) * 60_000;
-  const org = await ctx.org();
-  const path = `/v1/orgs/${seg(org)}/evals/${seg(id)}/reverify`;
-  if (!o.confirm) {
-    const preview = await ctx.api().request<{ reverify: Reverification; quote: string; estimateUsd: number }>("POST", path,
-      { body: { packId: o.tasks, dryRun: true } });
-    if (o.json) return ctx.json(preview);
-    const r = preview.reverify;
-    ctx.out(`Compatible: task set ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs on ${r.tasks} tasks. No agents will run.`);
-    ctx.out(`Changed tasks: ${r.changedTasks.join(", ") || "none"}`);
-    ctx.out(`Sandbox estimate $${preview.estimateUsd}, maximum $${r.maxCostUsd}. Nothing started.`);
-    ctx.out(`To approve, repeat with --confirm ${preview.quote} --max-cost ${r.maxCostUsd} [--wait]`);
-    return;
-  }
-  const e = await ctx.api().request<Eval>("POST", path, {
-    body: { packId: o.tasks, confirm: true, quote: o.confirm, maxCostUsd },
-    retry: true, headers: { "idempotency-key": randomUUID() },
-  });
-  const links = `Reverification ${e.id} (${e.status}) of ${id}. No new agents.\norcanaut status --eval ${e.id}\norcanaut report --eval ${e.id}${e.webUrl ? "\n" + e.webUrl : ""}`;
-  if (!o.wait) return o.json ? ctx.json(e) : ctx.out(links);
-  ctx.info(links);
-  return waitEval(ctx, org, e, timeoutMs, o.json);
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
@@ -242,13 +191,12 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
     path: `/v1/orgs/${seg(org)}/evals/${seg(e.id)}`,
     terminal: TERMINAL,
     timeoutMs,
-    onTimeout: e.reverify ? `check orcanaut status --eval ${e.id}` : `the eval goes on in the cloud: orcanaut status ${e.skill}`,
+    onTimeout: `the eval goes on in the cloud: orcanaut status ${e.skill}`,
     statusLine: (s) => (TERMINAL.includes(s.status) ? endedText(s.status, s.progress) : waits(s) ? `status: ${s.status}, ${WAITS}` : `status: ${s.status}${s.progress ? ` ${progressText(s.progress)}` : ""}`.trim()),
     names: versionNames(e),
   });
   if (json) ctx.json(final);
   else {
-    await provenance(ctx, org, final);
     // a plugin's result per skill is in the report; without it the result is still complete
     const report = final.status === "done" && final.summary?.skills
       ? await ctx.api().request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(final.id)}/report`).catch(() => undefined) : undefined;
@@ -257,7 +205,7 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
   return evalExitCode(final);
 }
 
-/** A missing source must never hide the new result or change its exit code. */
+/** A Re-verify (removed in 0.33) from before and its original eval point at each other. A missing source must never hide the result. */
 async function provenance(ctx: Ctx, org: string, e: Eval) {
   if (Array.isArray(e.reverifiedBy)) for (const id of e.reverifiedBy) ctx.out(`Reverified by: orcanaut status --eval ${id}`);
   const r = e.reverify;

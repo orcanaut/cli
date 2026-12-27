@@ -342,7 +342,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
     for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
-    out.push(`Start again from the original eval: orcanaut eval re-verify ${e.reverify.sourceEvalId} --tasks ${e.reverify.packId}`);
+    out.push(`Original eval: orcanaut report --eval ${e.reverify.sourceEvalId}`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
     const block = e.blockedByPack;
     if (block) {

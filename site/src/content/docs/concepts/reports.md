@@ -7,8 +7,7 @@ Every finished eval has a report. It answers three questions: what was compared,
 is and why, and where the difference comes from.
 
 A warning means the comparison may be unreliable. Open **Evidence** to see affected tasks and limitations.
-The gate stays unchanged. After a test correction, [Re-verify](/reference/cli/#orcanaut-eval-skill-id)
-can check eligible archived runs for a separate result. Review and approve the sandbox cost before starting.
+The gate stays unchanged. After you correct the tasks, start a new eval. It runs the agent again and spends new credits.
 
 ## In Orcanaut Cloud
 

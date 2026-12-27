@@ -18,13 +18,13 @@ const tree = program({ env: {}, cwd: ROOT, version: "0.0.0", io: { out: () => {}
 
 interface Leaf { path: string; usage: string; options: string[] }
 
-/** The commands a user sees: a hidden one only says its new name. */
+/** The commands a user sees: a hidden one only says its new name, or that it was removed. */
 const shown = (c: Command) => c.createHelp().visibleCommands(c).filter((s) => s.name() !== "help");
 
 function leaves(c: Command, prefix: string[] = []): Leaf[] {
   return shown(c).flatMap((sub) => {
     const path = [...prefix, sub.name()];
-    if (sub.commands.length) return leaves(sub, path);
+    if (shown(sub).length) return leaves(sub, path);
     const args = sub.registeredArguments.map((a) => (a.required ? `<${a.name()}>` : `[${a.name()}]`));
     const options = sub.options.filter((o) => !o.hidden).map((o) => o.long!).filter((l) => l !== "--org" && l !== "--json");
     return [{ path: path.join(" "), usage: ["orcanaut", ...path, ...args].join(" "), options }];
@@ -65,8 +65,8 @@ test("every `orcanaut <command>` in the docs exists", () => {
     for (const m of read(f).matchAll(/\borcanaut ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/g)) {
       const c = top.get(m[1]!);
       assert.ok(c, `${f}: "orcanaut ${m[1]}" is not a command`);
-      if (c.commands.length) {
-        assert.ok(m[2] && c.commands.some((s) => s.name() === m[2]), `${f}: "${m[0]}" is not a command`);
+      if (shown(c).length) {
+        assert.ok(m[2] && shown(c).some((s) => s.name() === m[2]), `${f}: "${m[0]}" is not a command`);
       }
     }
   }
