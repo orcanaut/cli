@@ -6737,10 +6737,13 @@ components:
                   - $ref: "#/components/schemas/SkillVersion"
                   - type: object
                     required:
+                      - contents
                       - latestEval
                       - evals
                       - analysis
                     properties:
+                      contents:
+                        $ref: "#/components/schemas/SkillContentsOrNull"
                       latestEval:
                         $ref: "#/components/schemas/LatestEval"
                       evals:

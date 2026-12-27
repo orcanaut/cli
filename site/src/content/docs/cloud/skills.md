@@ -71,8 +71,9 @@ refused and nothing is stored.
 
 **Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
 newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
-**All tasks** has the tasks of every skill and the tasks across skills, where no skill or a different one should be used.
-**Contents** has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
+Under **Tasks** is the number of all its tasks, which counts the tasks across skills, where no skill or a different one should be used,
+and **Add tasks** and **Generate tasks**. **Versions** has the history and **Compare versions**.
+**Contents**, beside **Skills**, has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
 
 Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin
 has no versions or evals of its own; they are the plugin's.
