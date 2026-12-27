@@ -12,9 +12,9 @@ INCONCLUSIVE. A new project starts with one limit: the Rules score may drop by a
 You use Orcanaut in two places:
 
 - **Orcanaut Cloud** at [cloud.orcanaut.com](https://cloud.orcanaut.com/): sign in, connect GitHub,
-  create projects, start evals, read reports, and administer the organization (members, API
+  set up the default project, start evals, read reports, and administer the organization (members, API
   tokens, connections, billing).
-- **The CLI** (`orcanaut`): push skills, start and follow evals, and gate pull requests in CI. Evals
+- **The CLI** (`orcanaut`): push skills, write and verify Tasks, start and follow evals, and gate pull requests in CI. Evals
   run in Orcanaut Cloud, never on your machine; only `orcanaut tasks validate` runs your project's tests locally.
 
 ## The pieces

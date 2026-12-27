@@ -31,17 +31,7 @@ One page, top to bottom:
 - **When it did not finish**: an eval that failed says why in one line and gives the next step, for example the setting
   to change; the full error is folded under it. When the cause was ours, it says so. A paused eval (its LLM budget ran
   out) says how many runs are done, which are kept and paid for, and has **Continue** with the budget for the rest.
-- **Result**: the [gate](/concepts/gate/) is the badge beside the title: **PASS**, **FAIL**, **INCONCLUSIVE**, or **NO GATE**
-  when the project has no gate rules, with a link to set them. What decided is marked at its number, rule or finding;
-  click the badge to go there. Then the [**Rules score**](/concepts/reports/#the-rules-score) of both versions, the previous first, with a bar
-  and a table of its parts, and cost, time and steps per run (see [The numbers](/concepts/reports/#the-numbers)). Color only marks a
-  proven change or what decided the gate. The last row is what the
-  [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
-  result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,
-  what was checked and what the skill's scripts did in the recorded runs.
-- **Rules**, **Runs by task**, **AI review** (it does not
-  change the gate), **Skill usage** and, last, **What changed in the skill**.
-  See [Reports](/concepts/reports/).
+- **Result**. Open the gate badge for its reason. For a skill, open a rule and expand a task under **Runs where the agent followed the rule** when evidence is available. For a plugin, open the skill breakdown and compare the skill alone with the whole plugin. See [Read a result](/concepts/reports/#in-orcanaut-cloud).
 
 A section without data is left out, so a running eval shows the header and phases only.
 

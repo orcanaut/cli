@@ -6,13 +6,20 @@
 
 `orcanaut` is the command line client for Orcanaut Cloud: push a new version of a skill, run an
 eval against the previous one and gate pull requests on the verdict. Evals run in Orcanaut Cloud;
-the CLI only talks to the Orcanaut API.
+local task validation runs your project code.
+
+Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
+Start from the pushed default branch with tests, a test runner configured in Cloud, a tracked root `AGENTS.md` or `CLAUDE.md` and `skills/db-migrations/SKILL.md`.
 
 ```sh
-npm install -g @orcanaut/cli    # then: orcanaut <command>
-npx @orcanaut/cli <command>     # or one-off, without installing
+npm install -g @orcanaut/cli
 orcanaut login
+orcanaut whoami
 ```
+
+Check the organization. On Developer, push the skill, write Tasks with your own agent, validate locally, then push and verify Tasks before estimating or starting an eval. Follow the [first skill eval](https://docs.orcanaut.com/get-started/quickstart/) for commands and costs.
+
+For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. Exit 0 includes NO GATE. Require a completed PASS to approve a change.
 
 ## Documentation
 

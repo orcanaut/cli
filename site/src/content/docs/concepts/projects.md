@@ -64,7 +64,7 @@ their checks, the task checks and the calibration runs. Paid plans run **8 vCPU 
 by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
 ```json
-"environment": { "resources": { "cpus": 4, "memory": 8 } }
+{ "environment": { "resources": { "cpus": 2, "memory": 4 } } }
 ```
 
 A smaller size costs less per second (sandbox time is priced per vCPU-second and GiB-second), a

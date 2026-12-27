@@ -17,9 +17,9 @@ counts toward the organization's credits and limits, such as evals at a time.
 
    | Permission | Allows |
    |---|---|
-   | `skills:push` | Push skill versions |
-   | `evals:start` | Start evals |
-   | `evals:read` | Follow evals and read reports |
+   | `skills:push` | Upload versions and previews, edit rules and start analysis |
+   | `evals:start` | Start and read evals and Tasks |
+   | `evals:read` | Read evals, Tasks, statistics and reports |
 
 3. Copy the token (`orc_…`). **It is shown once.** Store it as a secret in your CI.
 

@@ -14,18 +14,23 @@ start evals from your own tooling, export reports or build dashboards.
   (`/v1/orgs/acme/projects/shop`); evals, packs (sets of eval tasks), checks and tokens by id.
 - **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`. Use an integer for `limit` to avoid `400 validation_failed`.
 - **Project updates**: sending `{}` to `PATCH /v1/orgs/{org}/projects/{project}` returns the project unchanged. To clear its budget, send `{"evalBudget": null}`.
-- **Idempotency**: send `Idempotency-Key` when you upload a version or start an eval; a retry with
+- **Idempotency**: use a fresh `Idempotency-Key` for each logical request when you upload a version or start an eval; a retry with
   the same key and body returns the first answer for 24 hours. An eval keeps that protection
   longer while it is queued, building, running or paused.
 - **Client header**: the CLI sends `Orcanaut-Client: cli/<version>` and
   `User-Agent: orcanaut-cli/<version>`.
 
+Start with a read-only request. Set `ORCANAUT_ORG` to your organization and supply `ORCANAUT_TOKEN` securely with `evals:read`. [Estimate an eval](/api/reference/operations/orgsorgskillsskillevals/post/) only after verifying Tasks.
+
 ```sh
-curl -s https://api.orcanaut.com/v1/orgs/acme/evals?limit=5 \
-  -H "Authorization: Bearer $ORCANAUT_TOKEN"
+base=https://api.orcanaut.com/v1
+curl -fsS -X GET "$base/orgs/${ORCANAUT_ORG:?}/evals?limit=5" \
+  -H "Authorization: Bearer ${ORCANAUT_TOKEN:?}"
 ```
 
 ## Reading results
+
+The [Rules score](/concepts/reports/#the-rules-score) includes coverage when measured over all rules. Keeping 90% of checks with 10 of 12 rules tested gives 75%, versus 90% with 10 of 10. The gate also considers uncertainty. Older `rulesFollowed` limits use percentage points for tested rules only.
 
 `LastResult`, `LatestEval` and `ValidationSummary` can include `rulesFollowed`, how well the agent kept the
 measured rules. Its scores are shares from 0 to 1: a change of 0.05 means five

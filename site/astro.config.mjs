@@ -1,4 +1,5 @@
 // @ts-check
+import { reference } from './scripts/reference.mjs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -11,12 +12,15 @@ export default defineConfig({
 	site: 'https://docs.orcanaut.com',
 	integrations: [
 		starlight({
+			routeMiddleware: './src/route-data.ts',
+			components: { MarkdownContent: './src/Content.astro' },
 			plugins: [
 				// The API reference, generated from public/openapi/orcanaut-api.yaml (npm run openapi:sync).
 				starlightOpenAPI([
 					{
 						base: 'api/reference',
-						schema: './public/openapi/orcanaut-api.yaml',
+						schema: reference(),
+						snippets: { operation: false, requestBody: false, response: false },
 						sidebar: { label: 'API reference', collapsed: true, operations: { badges: true } },
 					},
 				]),
@@ -42,7 +46,18 @@ export default defineConfig({
 					// a table wider than the page scrolls sideways: reachable by keyboard then, and only then
 					tag: 'script',
 					content: `addEventListener('DOMContentLoaded', () => {
-	const f = () => document.querySelectorAll('.sl-markdown-content table').forEach((t) => t.scrollWidth > t.clientWidth ? t.setAttribute('tabindex', '0') : t.removeAttribute('tabindex'));
+	const target = () => {
+		if (location.pathname === '/reference/cli/' && location.hash) {
+			const link = document.getElementById(location.hash.slice(1));
+			if (link instanceof HTMLAnchorElement) location.replace(link.href);
+		}
+	};
+	target();
+	addEventListener('hashchange', target);
+	document.querySelector('site-search dialog')?.addEventListener('close', () => {
+		if (document.activeElement === document.body) document.querySelector('site-search button')?.focus();
+	});
+	const f = () => document.querySelectorAll('.sl-markdown-content table, main pre').forEach((t) => t.scrollWidth > t.clientWidth ? t.setAttribute('tabindex', '0') : t.removeAttribute('tabindex'));
 	f();
 	addEventListener('load', f);
 	addEventListener('resize', f);
@@ -61,69 +76,43 @@ export default defineConfig({
 			},
 			sidebar: [
 				{ label: 'Docs home', link: '/' },
-				{
-					label: 'Get started',
-					items: [
-						{ label: 'How Orcanaut works', slug: 'get-started/introduction' },
-						{ label: 'Quickstart', slug: 'get-started/quickstart' },
-					],
-				},
-				{
-					label: 'Concepts',
-					items: [
-						{ label: 'Organizations', slug: 'concepts/organizations' },
-						{ label: 'Projects', slug: 'concepts/projects' },
-						{ label: 'Skills and versions', slug: 'concepts/skills' },
-						{ label: 'Eval tasks', slug: 'concepts/task-packs' },
-						{ label: 'Evals', slug: 'concepts/evals' },
-						{ label: 'Verdicts', slug: 'concepts/verdicts' },
-						{ label: 'The gate', slug: 'concepts/gate' },
-						{ label: 'Reports', slug: 'concepts/reports' },
-					],
-				},
-				{
-					label: 'Cloud',
-					items: [
-						{ label: 'Overview', slug: 'cloud' },
-						{ label: 'Projects', slug: 'cloud/projects' },
-						{ label: 'Skills', slug: 'cloud/skills' },
-						{ label: 'Evals', slug: 'cloud/evals' },
-						{ label: 'Project settings reference', slug: 'reference/project-settings' },
-						{ label: 'Organization settings', slug: 'cloud/settings' },
-						{ label: 'Members', slug: 'cloud/members' },
-						{ label: 'Connections', slug: 'cloud/connections' },
-						{ label: 'API tokens', slug: 'cloud/api-tokens' },
-						{ label: 'Billing', slug: 'cloud/billing' },
-					],
-				},
-				{
-					label: 'CLI',
-					items: [
-						{ label: 'Overview', slug: 'cli' },
-						{ label: 'Installation', slug: 'get-started/installation' },
-						{ label: 'Sign in', slug: 'cli/sign-in' },
-						{ label: 'Command reference', slug: 'reference/cli' },
-						{ label: 'Examples', slug: 'cli/examples' },
-						{ label: 'Exit codes', link: '/reference/cli/#exit-codes' },
-						{ label: 'Configuration', link: '/reference/cli/#configuration' },
-						{ label: 'CI and GitHub Actions', slug: 'guides/ci' },
-						{ label: 'Test a skill change', slug: 'guides/test-a-skill' },
-						{ label: 'Write eval tasks with your agent', slug: 'guides/write-a-pack-with-your-agent' },
-						{ label: 'Eval task format', slug: 'guides/author-a-task-pack' },
-					],
-				},
-				{ label: 'Plans and limits', slug: 'plans' },
-				{
-					label: 'API',
-					items: [
-						{ label: 'Overview', slug: 'api' },
-						{ label: 'Authentication', slug: 'api/authentication' },
-						{ label: 'Errors', slug: 'api/errors' },
-						...openAPISidebarGroups,
-					],
-				},
-				{ label: 'Security and data', slug: 'security' },
-				{ label: 'Changelog', slug: 'changelog' },
+				{ label: 'Start here', items: [
+					'get-started/quickstart', 'get-started/plugin', 'get-started/installation',
+				] },
+				{ label: 'Workflows', items: [
+					{ label: 'Connect a repository', slug: 'cloud/projects' },
+					{ label: 'Change a skill', slug: 'guides/test-a-skill' },
+					{ label: 'Write & verify Tasks', slug: 'guides/write-a-pack-with-your-agent' },
+					{ label: 'Read a result', slug: 'concepts/reports' },
+					{ label: 'Gate a pull request', slug: 'guides/ci' },
+					'guides/mcp',
+				] },
+				{ label: 'Troubleshooting', items: [
+					'troubleshooting',
+					{ label: 'No verified Tasks', link: '/troubleshooting/#no-verified-tasks' },
+					{ label: 'Rule without source', link: '/troubleshooting/#rule_without_source' },
+					{ label: 'Budget', link: '/troubleshooting/#budget-and-budget_exceeded' },
+					{ label: 'Paused vs failed', link: '/troubleshooting/#paused-vs-failed' },
+					{ label: 'Re-verify migration', link: '/troubleshooting/#re-verify-migration' },
+				] },
+				{ label: 'Reference', items: [
+					{ label: 'CLI', collapsed: true, items: [
+						'cli', 'cli/sign-in', 'reference/cli', 'reference/cli/account', 'reference/cli/projects',
+						'reference/cli/skills', 'reference/cli/tasks', 'reference/cli/evals', 'cli/examples',
+					] },
+					{ label: 'API', collapsed: true, items: ['api', 'api/authentication', 'api/errors', ...openAPISidebarGroups] },
+					'reference/schemas', 'guides/author-a-task-pack', 'reference/project-settings', 'plans',
+				] },
+				{ label: 'How it works', collapsed: true, items: [
+					'get-started/introduction', 'concepts/organizations', 'concepts/projects', 'concepts/skills',
+					'concepts/task-packs', 'concepts/evals', 'concepts/verdicts',
+					{ label: 'Rules score', link: '/concepts/reports/#the-rules-score' }, 'concepts/gate', 'security',
+				] },
+				{ label: 'Cloud & admin', collapsed: true, items: [
+					'cloud', { label: 'Projects', link: '/cloud/projects/' }, 'cloud/skills', 'cloud/evals',
+					'cloud/settings', 'cloud/members', 'cloud/connections', 'cloud/api-tokens', 'cloud/billing',
+				] },
+				{ label: 'Releases', items: ['changelog'] },
 			],
 		}),
 	],

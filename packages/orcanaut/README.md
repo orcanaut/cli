@@ -1,53 +1,23 @@
 # @orcanaut/cli
 
-The command line client of [Orcanaut Cloud](https://docs.orcanaut.com): evals for coding agents on
+The command line client of [Orcanaut Cloud](https://cloud.orcanaut.com/): evals for coding agents on
 your own repository. Push a new version of a skill, run an eval against the previous one in the
 cloud and gate pull requests on the verdict. Measure before you merge.
 
-The CLI only talks to the Orcanaut API (`api.orcanaut.com`). Evals run in Orcanaut Cloud: you need
-no Docker, Python or model keys on your machine.
+Cloud runs the evals. Local task validation runs your project’s install and test commands. Review them first.
 
-## Install
-
-Node.js 22 or later:
+Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
+Start from the pushed default branch with tests, a test runner configured in Cloud, a tracked root `AGENTS.md` or `CLAUDE.md` and `skills/db-migrations/SKILL.md`.
 
 ```sh
 npm install -g @orcanaut/cli
-orcanaut --version
-```
-
-The command is `orcanaut`. Or without installing: `npx @orcanaut/cli <command>`.
-
-## Sign in
-
-```sh
-orcanaut login      # GitHub device flow; the first sign-in creates your organization
+orcanaut login
 orcanaut whoami
 ```
 
-In CI, set `ORCANAUT_TOKEN` to an API token (`orc_…`) from your organization's settings in
-Orcanaut Cloud instead.
+Check the organization. On Developer, push the skill, write Tasks with your own agent, validate locally, then push and verify Tasks before estimating or starting an eval. Follow the [first skill eval](https://docs.orcanaut.com/get-started/quickstart/) for commands and costs.
 
-## Push a skill
-
-```sh
-orcanaut push ./skills/db-migrations --kind skill --project shop
-orcanaut skill list
-```
-
-`push` uploads the folder (with its `SKILL.md`) as a new version. It never starts an eval.
-
-## Run an eval
-
-```sh
-orcanaut eval db-migrations --wait   # the new version against the previous one: v2 → v3
-orcanaut report db-migrations
-```
-
-With `--wait` the exit code is the verdict: 0 pass, 1 fail, 2 inconclusive or paused, 3 fix
-something on your side, 4 infrastructure. That makes `orcanaut eval --wait` a gate in CI. A project
-without [gate rules](https://docs.orcanaut.com/concepts/gate/) has no gate: the eval prints NO GATE
-with the measured result and exits 0.
+For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. Exit 0 includes NO GATE. Require a completed PASS to approve a change.
 
 ## Docs
 

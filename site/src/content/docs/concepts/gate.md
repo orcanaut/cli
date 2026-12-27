@@ -40,7 +40,7 @@ not only the measured value.
   an increase above the limit and passes when they rule one out.
 - Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
 
-**PASS needs a limit on the Rules score or a [required rule](#required-rules).** Limits on time, cost and security alone can only fail an eval.
+**PASS needs a Rules score limit, an older `rulesFollowed` limit or a [required rule](#required-rules).** Limits on time, cost and security alone can only fail an eval.
 
 ### How many tasks a limit needs
 
@@ -75,7 +75,7 @@ Plugin evals have no AI review.
 Require a rule when even one verified violation must fail the check. Required rules belong to one
 skill or plugin: open its page, choose **Settings** and **Add rule**, or run
 `orcanaut skill settings set db-migrations gate.requiredRules R1,R4`. Every member can change them, and the
-history stays. Use the exact rule ID from the skill's report; for a plugin, from the whole plugin's report.
+saved versions remain available through the API. Use the exact rule ID from the skill's report; for a plugin, from the whole plugin's report.
 If two rows share an ID, that ID is ambiguous. The check looks at the new
 version alone, so a violation can fail it even if the previous version did worse.
 
@@ -176,7 +176,7 @@ when present. A 20% drop appears as a share (`maxDrop: 0.2`), and a 20% time lim
 as `timePerRun.maxIncreasePct: 20`. In **settings**, write `maxDrop: 20` and
 `timePerRun.maxIncrease: 20`.
 
-A limited trial (`--limit` with `--runs 1` or `--runs 2`) checks the setup.
+On plans with flexible runs, a skill trial (`--limit` with `--runs 1` or `--runs 2`) checks the setup.
 A completed trial returns **NO GATE** even with configured rules. Pauses and
 infrastructure failures keep their usual exit codes.
 

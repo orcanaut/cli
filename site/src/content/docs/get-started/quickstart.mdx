@@ -1,79 +1,94 @@
 ---
-title: Quickstart
-description: Sign in with GitHub, connect a repository, create a project and run your first eval.
+title: First skill eval
+description: Run your first skill eval on Developer, from a clean checkout to a report.
+next:
+  label: Read a result
+  link: /concepts/reports/
 ---
 
-import { Steps, Aside } from '@astrojs/starlight/components';
+## Connect the repository
 
-This takes about ten minutes plus the eval itself. You need a GitHub account, a repository with
-tests, and a skill folder (`SKILL.md` at the top) you want to measure.
+You need Node.js 22+, GitHub, your own coding agent and a trusted repository with working tests.
+Use a clean clone of the pushed default branch with a committed `AGENTS.md` or `CLAUDE.md` at the root.
+Start with `skills/db-migrations/SKILL.md`. Each skill needs YAML frontmatter with `name` and `description`, followed by instructions. Substitute your names throughout.
 
-<Steps>
+Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub.
+A new Developer organization includes **default**. If you joined someone else's organization, ask an admin to set up the project.
+Choose **Connect GitHub** and grant access to this repository. Open the gear beside **default** and connect it under **Repository**.
 
-1. **Sign in with GitHub.** Open [cloud.orcanaut.com](https://cloud.orcanaut.com/) and choose
-   **Sign in with GitHub**. There is no separate account or password.
+Save a test runner that produces a report, for example `node --test` for Node tests. Set `tests.install` if dependencies need installing.
+Choose **Check again** and fix any [repository issues](/cloud/projects/) before you continue.
 
-2. **Your organization is ready.** The first sign-in creates an organization named after your
-   GitHub login, with you as its admin and an empty project called `default`. Someone who added
-   you by GitHub login before your first sign-in puts you in their organization instead. See
-   [Organizations](/concepts/organizations/).
+## Install and sign in
 
-3. **Connect a repository.** On **Home**, choose **Connect GitHub**. GitHub asks where to
-   install the Orcanaut GitHub App; pick the repositories Orcanaut may read. Back in the app, open the
-   settings of the `default` project (the gear at the project in the top bar) and connect one of them under **Repository**. You can manage this later in **Organization settings → Connections**.
+From the repository root, [install the CLI](/get-started/installation/), approve the device code and check that the organization matches Cloud.
 
-4. **Or create a project.** To keep several repositories apart, choose **Add project…** in the
-   project switcher in the top bar and pick a repository. A project is one repository; see
-   [Projects](/concepts/projects/). The Developer plan has one project, the `default` one, so on Developer
-   use step 3.
+```sh
+npm install -g @orcanaut/cli
+orcanaut --version
+orcanaut login
+orcanaut whoami
+```
 
-5. **Set the test command.** Open the project's settings:
-   - **Test command**: the command that runs your repository's tests, for example `npx vitest run` or `node --test`.
-     Name the test runner itself: behind a script such as `npm test` Orcanaut cannot add the test report it needs
-     to see which tests ran. When dependencies need installing first, add `tests.install` in the JSON under it.
-   - **Eval budget** is optional: the most one eval may spend. Empty means your plan's default
-     (see [Plans and limits](/plans/)).
-   - **Gate**: the **Rules score** may drop by at most 20%. The limit is already set; an admin changes it here. See [The gate](/concepts/gate/).
+## Upload the skill
 
-   After **Save**, **Repository** on the same page lists what is still missing, with **Check again** beside it.
+Cloud [rule analysis](/plans/#what-a-push-costs) typically costs $0.01–$0.06 per changed skill, at most $0.50.
+Check for `Project: default` and review the rules on the new version before continuing.
 
-6. **Push your skill.** With the [CLI](/cli/), from a clone of the repository:
+```sh
+orcanaut push ./skills/db-migrations \
+  --kind skill --project default --wait
+```
 
-   ```sh
-   orcanaut login
-   orcanaut push ./skills/db-migrations --kind skill --project shop
-   ```
+## Write and check Tasks
 
-   Push it again after you change it: each push of new content is a new version.
+If you already have Tasks, [pull them first](/guides/write-a-pack-with-your-agent/).
+Give the output below to your coding agent. Ask it to write three tasks, then stop before upload. Local writing uses your agent subscription.
 
-7. **Add tasks.** An eval runs [tasks](/concepts/task-packs/) that check the skill's rules. Your own coding agent writes them on your
-   machine, without credits. In your clone of the repository, give your agent the output of the first command; when it
-   is done, push the tasks:
+```sh
+orcanaut tasks instructions db-migrations \
+  --kind skill --target 3
+```
 
-   ```sh
-   orcanaut tasks instructions db-migrations --kind skill --target 20
-   orcanaut tasks push .orcanaut/packs/skill/db-migrations --confirm-validation --wait
-   ```
+Review the generated files and commands. Validation contacts the API and runs project code locally. Approve only trusted commands and fix failures before uploading. Keep using the same shell.
 
-   On Team and Enterprise Orcanaut can write them instead, with credits: run
-   `orcanaut tasks generate --skill db-migrations --wait`, or skip this step and start the first eval from the CLI, which then makes them.
+```sh
+pack=.orcanaut/packs/skill/db-migrations
+orcanaut tasks validate "$pack"
+```
 
-8. **Run the first eval.** In Orcanaut Cloud open **Evals** and choose **Start eval** (the
-   dialog says the expected cost before you start), or from the CLI:
+## Verify in Cloud
 
-   ```sh
-   orcanaut eval db-migrations --wait
-   ```
+Verification reserves up to $1 per changed part without calibration. One skill counts as one part.
+You pay for actual use. Verified Tasks replace the active set for future evals. Wait for verification to finish.
 
-   For a cheap first trial that only checks the setup, run `orcanaut eval db-migrations --limit 3 --wait`. Three tasks are
-   too few for the limit, so expect **INCONCLUSIVE** (exit code `2`).
+```sh
+orcanaut tasks push "$pack" \
+  --confirm-validation --wait
+```
 
-9. **Read the verdict.** The eval page shows the five [phases](/concepts/evals/#phases) live, then
-   the verdict and the [report](/concepts/reports/). In the terminal: `orcanaut report db-migrations`.
+## Check the estimate
 
-</Steps>
+A dry run starts no eval and reserves no credits. Check the baseline and [budget](/plans/#budgets). If the default $9 budget exceeds your remaining credits, [review reservations](/troubleshooting/#budget-and-budget_exceeded). If you choose a smaller budget, pass the same `--budget` value to both commands.
 
-<Aside>With only one version of a skill, the eval compares it with the agent working without the
-skill. From the second version on, the default baseline is the previous version.</Aside>
+```sh
+orcanaut eval db-migrations --limit 3 --dry-run
+```
 
-Next: put the same eval in your pull requests with [CI and GitHub Actions](/guides/ci/).
+## Run and read the result
+
+Continue only if you accept the cost. Version 1 runs against the same agent without the skill. Later versions normally run against the previous version.
+Developer runs each task three times per version.
+
+```sh
+orcanaut eval db-migrations --limit 3 --wait
+```
+
+Open the eval link and read the gate reason. Three tasks check the setup. **INCONCLUSIVE** is common, but a verified required rule violation can still fail a valid eval.
+If paused, check `orcanaut status db-migrations` and the remaining cost first.
+
+```sh
+orcanaut report db-migrations
+```
+
+[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-a-pack-with-your-agent/) for a stronger comparison.

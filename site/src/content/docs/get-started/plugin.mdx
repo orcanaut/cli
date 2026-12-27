@@ -1,0 +1,96 @@
+---
+title: First plugin eval
+description: Run your first plugin eval on Developer, from a clean checkout to a report.
+next:
+  label: Read a result
+  link: /concepts/reports/
+---
+
+## Connect the repository
+
+You need Node.js 22+, GitHub, your own coding agent and a trusted repository with working tests.
+Use a clean clone of the pushed default branch with a committed `AGENTS.md` or `CLAUDE.md` at the root.
+Use a [plugin manifest](/concepts/skills/#plugins) such as `plugins/review-kit/.claude-plugin/plugin.json` and at least one skill, for example `plugins/review-kit/skills/db-migrations/SKILL.md`. Each skill needs YAML frontmatter with `name` and `description`, followed by instructions. Substitute your names throughout.
+
+Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub.
+A new Developer organization includes **default**. If you joined someone else's organization, ask an admin to set up the project.
+Choose **Connect GitHub** and grant access to this repository. Open the gear beside **default** and connect it under **Repository**.
+
+Save a test runner that produces a report, for example `node --test` for Node tests. Set `tests.install` if dependencies need installing.
+Choose **Check again** and fix any [repository issues](/cloud/projects/) before you continue.
+
+## Install and sign in
+
+From the repository root, [install the CLI](/get-started/installation/), approve the device code and check that the organization matches Cloud.
+
+```sh
+npm install -g @orcanaut/cli
+orcanaut --version
+orcanaut login
+orcanaut whoami
+```
+
+## Upload the plugin
+
+Cloud [rule analysis](/plans/#what-a-push-costs) typically costs $0.01–$0.06 per changed skill, at most $0.50.
+Check for `Project: default` and review the rules on the new version before continuing.
+
+```sh
+orcanaut push ./plugins/review-kit \
+  --kind plugin --project default --wait
+```
+
+## Write and check Tasks
+
+If you already have Tasks, [pull them first](/guides/write-a-pack-with-your-agent/).
+Give the output below to your coding agent. Ask it to write three tasks per skill and add boundary tasks for overlapping requests, then stop before upload. Local writing uses your agent subscription.
+
+```sh
+orcanaut tasks instructions review-kit \
+  --kind plugin --target 3
+```
+
+Review the generated files and commands. Validation contacts the API and runs project code locally. Approve only trusted commands and fix failures before uploading. Keep using the same shell.
+
+```sh
+pack=.orcanaut/packs/plugin/review-kit
+orcanaut tasks validate "$pack"
+```
+
+## Verify in Cloud
+
+Verification reserves up to $1 per changed part without calibration. Each skill counts separately, as does a boundary set.
+You pay for actual use. Verified Tasks replace the active set for future evals. Wait for verification to finish.
+
+```sh
+orcanaut tasks push "$pack" \
+  --confirm-validation --wait
+```
+
+## Check the estimate
+
+A dry run starts no eval and reserves no credits. Check the baseline and [budget](/plans/#budgets). If the default $9 budget exceeds your remaining credits, [review reservations](/troubleshooting/#budget-and-budget_exceeded). If you choose a smaller budget, pass the same `--budget` value to both commands.
+
+```sh
+orcanaut eval review-kit --limit 3 --dry-run
+```
+
+## Run and read the result
+
+Continue only if you accept the cost. The first eval tests each skill alone and then the whole plugin. Later evals test changed skills separately. Read the [plugin verdict](/concepts/evals/#plugins) alongside the solo results. Developer allows up to four tasks per skill per step.
+Developer runs each task three times per version.
+
+```sh
+orcanaut eval review-kit --limit 3 --wait
+```
+
+Open the eval link and read the gate reason. Three tasks check the setup. **INCONCLUSIVE** is common, but a verified required rule violation can still fail a valid eval.
+If paused, check `orcanaut status review-kit` and the remaining cost first.
+For a finished eval, set `EVAL_ID` to its ID and use a skill in this plugin. Compare its solo result with how often the agent selected it in the whole plugin.
+
+```sh
+orcanaut report --eval "$EVAL_ID" \
+  --skill db-migrations
+```
+
+[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-a-pack-with-your-agent/) for a stronger comparison.

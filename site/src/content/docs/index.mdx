@@ -5,7 +5,7 @@ hero:
   title: Measure before you merge.
   tagline: Push a new version of a skill; Orcanaut Cloud runs your coding agent with it and with the previous version on tasks from your repository, checks whether the agent used the skill and followed its rules, and tells you whether the change is better, worse or not yet clear.
   actions:
-    - text: Quickstart
+    - text: First skill eval
       link: /get-started/quickstart/
       icon: right-arrow
     - text: Open Orcanaut Cloud
@@ -19,7 +19,12 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 <p class="oa-eyebrow">Start here</p>
 
 <CardGrid>
-	<LinkCard title="Quickstart" description="Sign in with GitHub, connect a repository, create a project and run your first eval." href="/get-started/quickstart/" />
+	<LinkCard title="First skill eval" description="Connect the default project, verify Tasks and read your result." href="/get-started/quickstart/" />
+	<LinkCard title="First plugin eval" description="Check skills alone and together." href="/get-started/plugin/" />
+	<LinkCard title="Install &amp; sign in" description="Install the CLI and check your organization." href="/get-started/installation/" />
+	<LinkCard title="Troubleshooting" description="Find an error, fix Tasks or inspect a pause." href="/troubleshooting/" />
+	<LinkCard title="Gate a pull request" description="Require PASS in CI." href="/guides/ci/" />
+	<LinkCard title="Connect an agent" description="Use Skill Registry over MCP." href="/guides/mcp/" />
 	<LinkCard title="How Orcanaut works" description="Organizations, projects, skills, eval tasks, evals, verdicts and reports." href="/get-started/introduction/" />
 	<LinkCard title="Orcanaut Cloud" description="What each page of cloud.orcanaut.com shows and what you can do there." href="/cloud/" />
 	<LinkCard title="CLI" description="Install, sign in, every command, exit codes and CI." href="/cli/" />

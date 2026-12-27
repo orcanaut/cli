@@ -1,0 +1,171 @@
+---
+title: CLI · Skills
+---
+
+## Skills
+
+A skill is a folder with `SKILL.md` at the top (the Agent Skills format: `name` and `description`
+in the YAML frontmatter). Each new content is a new version with the previous one as its parent.
+
+### `orcanaut push <folder>`
+
+Check the folder, hash it and upload it as a new version (with `--preview`, as a [preview](/reference/cli/skills/#previews)). `--kind` is required: say whether the folder
+is a skill or a plugin (without it, push stops before any request). A skill (`--kind skill`) needs
+`SKILL.md` at the top. A plugin (`--kind plugin`) needs a manifest (`.claude-plugin/plugin.json`, or `.codex-plugin/`,
+`.cursor-plugin/` or a root `plugin.json`) and at least one skill (`skills/<name>/SKILL.md`), each with a
+`name` and `description`. The plugin name comes from the manifest. Orcanaut checks the folder against the kind again
+before storing it and refuses one that is the other kind; for a plugin the CLI then lists what
+Orcanaut found: its skills, agents, commands, hooks, MCP servers, other parts and the files its skills share, what changed since
+the version it is compared with, and the skills no task tests yet. A name keeps its kind: a
+skill cannot get a plugin version. Identical content reuses the version (`unchanged`). With `--project` the archive is still sent. Without it, a matching precheck can skip the transfer. Symbolic links and special files are refused; at most 20,000 files, 50 MiB
+unpacked and 10 MiB compressed. The same upload limits apply to eval tasks.
+
+Push leaves out what does not belong in a skill and says what it left out: `.git/`, `node_modules/`
+and other dependency folders, OS files (`.DS_Store`), secrets (`.env`, `.env.*` except
+`.env.example`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys), and everything the folder's
+`.gitignore` files (at any level) and an `.orcanautignore` at the top leave out (gitignore syntax;
+`!pattern` brings a file back). `SKILL.md` at the top, and a plugin's manifest, are always uploaded. Without `--project` a new skill goes to the organization's default
+project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a terminal the CLI offers the project of this folder's git remote instead. Push says which project the skill is in. Push never
+starts an eval.
+
+Push does not wait for the skill's rules, unless you add `--wait`. Orcanaut finds them in the background after the push: it sends `SKILL.md` and the text
+files it names to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
+waits because of credits. [What is sent](/security/#analysis-after-a-push) says exactly which files and when none.
+
+Push prints a link to the page where the analysis runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
+
+```text
+Analysis: 17 rules, 1 new, 1 changed, 2 without a task ($0.01)
+```
+
+An analysis that fails does not fail the push: the exit code stays 0, a warning says why, and the rules are an estimate. In `--json`,
+`analysis` has `status` (`queued`, `running`, `done`, `failed` or `skipped`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
+`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`). It is `null` when no analysis was needed.
+
+When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks instructions <name> --kind <kind> --version <n>` to check
+which rules still need tasks. Push flags new or revised rules that need tasks. If only an earlier list
+is available, push can ask you to update the mapping.
+
+Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
+stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.
+
+For a skill selected for the Skill Registry, push reports what MCP offers or why publication is on hold.
+An unchanged push can match an older version. Check `registryStatus.publishedVersion` in `--json` for the
+version offered at push time (`null` if none). Older clients may call an older passing version the latest.
+Upgrade the CLI or check **Published version** on the skill page.
+Such a push is refused, and nothing is stored, when a file likely holds a secret or when agents could not load the skill.
+
+| Option | Meaning |
+|---|---|
+| `--kind <kind>` | Required: `skill` or `plugin` |
+| `--name <name>` | Orcanaut name, up to 63 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
+| `--project <name>` | Put the skill in this project in the same request |
+| `--preview` | Push a preview, not a version (see below) |
+| `--wait` | Wait until the skill's rules are found, at most about 10 minutes; the exit code stays that of the push |
+
+#### Skill lint
+
+Before sign-in or any network request, push checks the files left after ignore rules.
+This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
+each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
+or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
+MCP checks, the Rules score and the eval gate.
+
+**Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
+two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
+
+- `name` must be a string of 1–64 lowercase letters (a–z) or digits, with single hyphens
+  allowed between groups. For a 64-character name, pass a shorter Orcanaut name with
+  `--name`. The name in the file must still be valid.
+- `description` must be a nonblank string of up to 1,024 characters.
+- Optional `metadata` must map strings to strings. Quote numbers and booleans.
+- Optional `compatibility` must be a nonblank string of up to 500 characters.
+
+**Warnings allow the push.** Match the folder to the skill name and keep the file
+within 500 lines. Check local Markdown links and script paths such as `python scripts/run.py`
+against the files included in the upload. Lint also flags these exact descriptions after
+trimming spaces, ignoring case and an optional final period — “a skill”, “this is a skill”,
+“test”, “test skill”, “example skill”, “does things” and “helps with tasks”.
+
+`orcanaut push ./tools --kind plugin --preview --json` returns `lint.checked` (skills
+checked) and up to 100 entries in `lint.issues`, errors first. Each has a severity,
+code, upload-relative path, optional line (starting at 1) and a suggested fix.
+On a lint failure stdout includes `ok: false`, `errors` and `lint`. The top-level result
+includes local checks. A missing or null result on a stored version or preview means
+no result is available.
+
+#### Previews
+
+`--preview` pushes the folder as a preview for a pull request: it never gets a version number and never
+becomes the latest version, so a pull request can be evaluated before it is merged. Its label is
+`preview-pr<number>-<first 7 characters of the content's SHA-256>` (`preview-<12 characters>`
+outside a pull request; a few more characters if two previews would share one). In a GitHub Actions
+`pull_request` job push takes the pull request's number and head commit from the job; elsewhere it
+works without them. Pushing the same content again in the same pull request is the same preview, with
+the newest head commit. Evaluate it with `orcanaut eval <skill> --version <label>`: it is compared with
+the latest version when the eval starts (`--against` is refused). A preview is deleted 30 days
+after its last push or eval; the reports of its evals stay. `--json` prints the label (`preview.label`).
+
+In a `pull_request` job without `--preview`, push warns that it makes a new version from the pull request.
+When a later normal push uploads the same content as an evaluated preview, push shows that eval's
+verdict, its date and settings version, and whether it holds for the new version: only when it ran on
+the skill's project and was compared with the new version's parent.
+
+### `orcanaut skill list`
+
+Skills with their latest version, whether they are in the [Skill Registry](/cloud/skills/#skill-registry), and project.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | Only this project's skills |
+
+### `orcanaut skill assign <skill>`
+
+Move a skill or plugin to another project; its evals run there. Every skill is in a project, so it can be moved, not taken
+out. Earlier evals stay with the old project. Once it has evals, or a limit looser than its project's, only an admin moves it.
+
+| Option | Meaning |
+|---|---|
+| `--project <name>` | The project (required) |
+
+### `orcanaut skill settings get <skill> [key]`
+
+What evals of a skill or plugin run with: the eval budget, every gate limit and the required rules, each with where it was
+set (the skill, the project, the organization or the plan's default). With a key, only that value; exit 3 when it is not
+set. `--json` has the skill's own `settings`, what is `inherited` and what is `effective`.
+
+```text
+KEY                          VALUE     SET IN
+evalBudget                   $12.00    project
+gate.rulesScore.maxDrop      20%       project
+gate.costPerRun.maxIncrease  50%       organization
+gate.requiredRules           R1, R4    skill
+```
+
+### `orcanaut skill settings set <skill> <key> <value>`
+
+Set the skill's [required rules](/concepts/gate/#required-rules) (`gate.requiredRules R1,R4`) and save a new version. It is the only setting of a skill or
+plugin: the eval budget and the limits are set with [`orcanaut project settings set`](/reference/cli/projects/#orcanaut-project-settings-set-key-value), and setting them here ends with exit 3. API tokens cannot
+change these settings.
+
+### `orcanaut skill settings unset <skill> <key>`
+
+Remove the required rules (`gate.requiredRules`) and save a new version. Nothing is saved when none are set.
+
+### `orcanaut skill show <skill>`
+
+A version as it was pushed: prints `SKILL.md`, or another file, or the list of files. The text
+goes to stdout and the version line to stderr, so it pipes cleanly. Binary files and files over
+512 KB are not printed (exit 3).
+
+| Option | Meaning |
+|---|---|
+| `--version <vN>` | The version (`v3`, `3` or `latest`; default `latest`) |
+| `--file <path>` | This file instead of `SKILL.md` (a path inside the skill folder) |
+| `--files` | List the version's files with their size |
+
+### `orcanaut skill diff <skill> <vA> <vB>`
+
+Unified diff of every changed file from version `vA` to `vB` (`v3`, `3` or `latest`). A binary
+or too large file is named without a diff; the summary (files changed, lines added and removed)
+goes to stderr.

@@ -17,20 +17,20 @@ against the [project settings JSON Schema v1](https://docs.orcanaut.com/schemas/
 
 Add `"$schema"` to a settings file to get completion, hover help and errors in your editor (VS Code and other
 JSON Schema aware editors), and check a file before saving it with
-[`orcanaut project settings validate`](/reference/cli/#orcanaut-project-settings-validate-file):
+[`orcanaut project settings validate`](/reference/cli/projects/#orcanaut-project-settings-validate-file):
 
 ```json
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json",
-  "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" },
-  "tests": { "command": "npm test" },
-  "environment": { "resources": { "memory": 8 } },
-  "gate": { "rulesFollowed": { "maxDrop": 20 }, "costPerRun": { "maxIncrease": 20 } }
+  "tests": { "command": "node --test" },
+  "gate": { "rulesScore": { "maxDrop": 20 } }
 }
 ```
 
+This example uses Node tests and the default relative Rules score limit of 20%. Check structure with `orcanaut project settings validate settings.json --offline`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify the runner.
+
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
-(`packs.budget: 3` is $3), sandbox memory in GB (`environment.resources.memory: 8`), and every gate and analysis
+(`packs.budget: 3` is $3), sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
 rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
 `gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
 calibration band (`packs.calibration.min: 20`) and the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`,

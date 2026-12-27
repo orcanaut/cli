@@ -8,12 +8,18 @@ evals, follow them and read reports, from a terminal or in CI. Evals run in Orca
 needs no Docker, no Python and no model keys, only Node.js 22 or later. The one command that runs your project's
 code on your machine is `orcanaut tasks validate`, which runs the tests of eval tasks you wrote. The [npm package `@orcanaut/cli`](https://www.npmjs.com/package/@orcanaut/cli) is MIT licensed.
 
+Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
+Start from the pushed default branch with tests, a test runner configured in Cloud, a tracked root `AGENTS.md` or `CLAUDE.md` and `skills/db-migrations/SKILL.md`.
+
 ```sh
-orcanaut login                                   # sign in with GitHub
-orcanaut push ./skills/db-migrations --kind skill --project shop
-orcanaut eval db-migrations --wait               # exit 0 pass or no gate, 1 fail, 2 inconclusive
-orcanaut report db-migrations
+npm install -g @orcanaut/cli
+orcanaut login
+orcanaut whoami
 ```
+
+Check the organization. On Developer, push the skill, write Tasks with your own agent, validate locally, then push and verify Tasks before estimating or starting an eval. Follow the [first skill eval](https://docs.orcanaut.com/get-started/quickstart/) for commands and costs.
+
+For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. Exit 0 includes NO GATE. Require a completed PASS to approve a change.
 
 | Page | What is there |
 |---|---|

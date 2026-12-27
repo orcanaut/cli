@@ -33,7 +33,8 @@ function leaves(c: Command, prefix: string[] = []): Leaf[] {
 
 const commands = leaves(tree);
 const REFERENCE = "site/src/content/docs/reference/cli.md";
-const cliMd = read(REFERENCE);
+const commandsDir = "site/src/content/docs/reference/cli";
+const cliMd = [read(REFERENCE), ...readdirSync(join(ROOT, commandsDir)).map(file => read(join(commandsDir, file)))].join("\n## End\n") + "\n## End\n";
 
 /** The `### \`orcanaut …\`` sections of the CLI reference: usage → text up to the next heading. */
 const sections = new Map<string, string>();
@@ -75,7 +76,7 @@ test("every `orcanaut <command>` in the docs exists", () => {
 test("all three pack budget defaults agree with the published schema", () => {
   const schema = JSON.parse(read("site/public/schemas/project-settings-v1.json"));
   const budget = schema.properties.packs.properties.budget.maximum;
-  const lines = read("site/src/content/docs/reference/cli.md").split("\n").filter(l =>
+  const lines = cliMd.split("\n").filter(l =>
     l.startsWith("| `packs.budget`") || l.startsWith("Generated tasks are calibrated") || l.includes("The most the tasks may cost"));
   assert.equal(lines.length, 3);
   for (const line of lines) assert.ok(line.includes("$" + budget), line);
@@ -85,23 +86,26 @@ test("CI example propagates every exit code and selects only this completed eval
   const guide = read("site/src/content/docs/guides/ci.mdx");
   const script = guide.slice(guide.indexOf("set -o pipefail"), guide.indexOf("      - if: always()"));
   assert.match(guide, /report --eval "\$EVAL_ID"/);
-  assert.doesNotMatch(guide, /continue-on-error/);
+  assert.doesNotMatch(guide, /continue-on-error|npx @orcanaut\/cli(?!@\d+\.\d+\.\d+)/);
   const mock = `npx() {
     if [ "$2" = push ]; then echo '{"preview":{"label":"same"}}'; return; fi
     echo "$RESULT"
     return "$CODE"
   }
   `;
-  for (const code of [0, 1, 2, 3, 4]) {
-    const status = code < 3 ? "done" : "paused";
+  for (const [code, status, verdict, expected] of [
+    [0, "done", "pass", 0], [1, "done", "fail", 1], [2, "done", "inconclusive", 2],
+    [2, "paused", "inconclusive", 2], [3, "", "", 3], [4, "", "", 4],
+    [0, "done", "no_gate", 1], [0, "paused", "pass", 1], [0, "", "", 1],
+  ] as const) {
     const dir = tempDir();
     const output = join(dir, "output");
     writeFileSync(output, "");
     const run = spawnSync("bash", ["-e", "-c", mock + script], { encoding: "utf8", env: {
-      ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, CODE: String(code), RESULT: JSON.stringify({ status, id: "run" + code }),
+      ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, CODE: String(code), RESULT: status ? JSON.stringify({ status, id: "run" + code, verdict: { verdict } }) : "",
     } });
-    assert.equal(run.status, code, run.stderr);
-    assert.equal(readFileSync(output, "utf8").trim(), code < 3 ? "id=run" + code : "");
+    assert.equal(run.status, expected, run.stderr);
+    assert.equal(readFileSync(output, "utf8").trim(), status === "done" ? "id=run" + code : "");
   }
 });
 
@@ -110,4 +114,16 @@ test("percent has no space before it (20%) in the CLI's source, its docs and the
     readdirSync(join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|mdx?|json|yaml)$/.test(f) && !f.endsWith("changelog.md") && !f.endsWith(".d.ts")).map((f) => `${d}/${f}`));
   assert.ok(files.length > 50);
   assert.deepEqual(files.flatMap((f) => read(f).split("\n").flatMap((line, i) => (/[0-9}][ \u00a0\u202f]%(?!\s*\d)/.test(line) ? [`${f}:${i + 1}`] : []))), []);
+});
+
+test("Developer entry points agree on prerequisites and defaults", () => {
+  for (const file of ["README.md", "packages/orcanaut/README.md", "site/src/content/docs/cli/index.md"]) {
+    const text = read(file);
+    for (const term of ["Node.js 22", "default", "AGENTS.md", "ORCANAUT_ORG", "ORCANAUT_TOKEN", "get-started/quickstart/"]) assert.ok(text.includes(term), file + ": " + term);
+    assert.doesNotMatch(text, /--project shop/);
+  }
+  const help = tree.commands.find(c => c.name() === "eval")!.helpInformation().replace(/\s+/g, " ");
+  assert.match(help, /project budget.*\$9 on Developer.*\$30 on Team/);
+  assert.match(help, /including coverage/);
+  assert.doesNotMatch(help, /skill's eval budget/);
 });

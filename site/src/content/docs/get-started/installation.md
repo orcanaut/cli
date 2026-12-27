@@ -1,5 +1,5 @@
 ---
-title: Installation
+title: Install & sign in
 description: Install the Orcanaut CLI from npm, sign in, pin and update its version.
 ---
 
@@ -23,7 +23,7 @@ Or run it without installing; `npx` downloads the package on first use:
 
 ```sh
 npx @orcanaut/cli --help
-npx @orcanaut/cli push ./skills/db-migrations --kind skill
+npx @orcanaut/cli --version
 ```
 
 pnpm, Yarn and Bun work too: `pnpm add -g @orcanaut/cli`, `yarn global add @orcanaut/cli`,
@@ -48,7 +48,7 @@ the [changelog](/changelog/).
 
 - `orcanaut --version` prints the installed version.
 - `npm view @orcanaut/cli@latest version` prints the latest published one.
-- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@<version> eval db-migrations --wait`,
+- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@0.34.0 --version`,
   or an exact version in your `devDependencies`.
 
 ## Updating
