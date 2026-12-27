@@ -32,11 +32,11 @@ export interface Project {
 }
 
 /** GET/PUT …/projects/:project/settings: the settings document (free-form keys) with its version. */
-/** A skill's or plugin's own settings, and what applies to its evals with where each value was set. */
+/** A skill's or plugin's own settings (its required rules), and what applies to its evals with where each value was set. */
 export interface SkillSettings {
   version: number;
-  settings: { evalBudget?: number; gate?: Record<string, unknown> };
-  effective: { evalBudget: { value: number; from: string }; gate: Record<string, { value: unknown; from: string; loosenedBy?: string }> };
+  settings: { gate?: { requiredRules?: string[] } };
+  effective: { evalBudget: { value: number; from: string }; gate: Record<string, { value: unknown; from: string }> };
 }
 export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
 

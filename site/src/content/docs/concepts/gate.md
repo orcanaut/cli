@@ -8,9 +8,9 @@ verdict and the reasons that led to it. `orcanaut report` shows those reasons ag
 The web app, the CLI and the API use the same words: **PASS**, **FAIL** and **INCONCLUSIVE**.
 When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
-**A new project starts with one limit**: the share of tested rules the agent keeps may drop by at most 20 points. With it, a new serious
+**A new project starts with one limit**: the Rules score may drop by at most 20% of the previous version's. With it, a new serious
 [security finding](#a-new-serious-security-finding) fails the eval too. An admin can [change or remove it](#set-it).
-Projects created before 26 December 2026 keep the settings they had.
+Projects created before 27 December 2026 keep the settings they had.
 
 ## Limits on changes
 
@@ -20,33 +20,34 @@ without the skill, so a first version can still be checked for a drop.
 
 | Measure | Setting | What it checks |
 |---|---|---|
-| Kept, tested rules only | `gate.rulesFollowed.maxDrop` | Passed checks of the skill's current rules. Not the [Rules score](#the-rules-score-and-the-gate). Start with this one |
+| Rules score | `gate.rulesScore.maxDrop` | The share of the skill's rules that is tested and that the agent kept. Start with this one |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
 | Cost per run | `gate.costPerRun.maxIncrease` | How much more a run's model calls may cost at Orcanaut's LLM proxy |
 
-Use **points** (0 to 100) for the drop. A change from 90% → 80% is a drop of 10 points.
-Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
+Every limit is in **percent of the previous version's value**. With `20`, a score of 80% may drop to 64%; exactly 64% is still allowed.
+A change from 50 seconds → 60 seconds is a 20% increase.
 
 The gate accounts for chance: it uses the [confidence interval](/concepts/reports/#when-a-change-is-proven) of the change,
 not only the measured value.
 
 - A drop fails when it is larger than the limit and the drop is proven.
   The check passes when the runs rule out a drop larger than the limit.
-  The tested rules need at least two tasks measured on both sides.
+  The score needs at least two tasks measured on both sides.
+  It is inconclusive when the previous score is 0%, or when the full rule list of either version is not known.
   When no rule was checked in both versions, that check is inconclusive: add a task that checks one of the rules.
   It is also inconclusive when more than 10% of the rule checks did not run.
 - Time and cost need at least five tasks measured on both sides. The check fails when the runs show
   an increase above the limit and passes when they rule one out.
 - Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
 
-**PASS needs a limit on the tested rules or a [required rule](#required-rules).** Limits on time, cost and security alone can only fail an eval.
+**PASS needs a limit on the Rules score or a [required rule](#required-rules).** Limits on time, cost and security alone can only fail an eval.
 
 ### How many tasks a limit needs
 
-A small limit needs many tasks. These numbers are for the best case, when both versions pass every check; when some
-fail you need more:
+A small limit needs many tasks. These numbers are for the best case, when both versions keep every rule; when some
+are broken you need more:
 
-| `gate.rulesFollowed.maxDrop` | Tasks needed |
+| `gate.rulesScore.maxDrop` | Tasks needed |
 |---|---|
 | `5` | about 75 |
 | `10` | 38 |
@@ -55,19 +56,16 @@ fail you need more:
 Start with `20`: Orcanaut aims for 20 tasks when it generates them. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
 
 With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
-start of an eval, for example "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6." It is a
+start of an eval, for example "A 5% limit needs about 75 tasks even when every run keeps every rule. This eval has 6." It is a
 warning: the eval starts and the gate decides as before. Add tasks (`packs.target`) or allow a larger drop.
 
 ## The Rules score and the gate
 
-An eval leads with the [Rules score](/concepts/reports/#the-rules-score): the part of the skill's rules that is tested and that the
-agent kept. The gate reads another number, **Kept, tested rules only**, so the two can move apart:
-
-- **PASS with a lower score**: a new rule has no task yet. The agent kept the tested rules as before.
-- **FAIL with a higher score**: more rules have tasks, but the agent keeps the tested ones less often.
+The gate reads the [Rules score](/concepts/reports/#the-rules-score), the number at the top of an eval. A rule no task tests lowers it,
+so the score can drop although the agent kept every tested rule.
 
 Example: a skill has 10 rules, all tested, and the agent keeps 90% of the checks: the score is 90%. The next version adds 2 rules
-without a task and is kept as before: the score is 75% (10 of 12 rules tested × 90%), the gate reads 90% → 90% and passes.
+without a task and is kept as before: the score is 75% (10 of 12 rules tested × 90%), a drop of 17%. Add tasks for the new rules to bring it back.
 
 The AI review never decides. With `review.conformance: true` it also reads the rules nothing else can check, for information.
 Plugin evals have no AI review.
@@ -124,10 +122,9 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for the tested rules
-and cost, and choose how to handle security findings.
-Expand **Advanced limits** for time. Clear a limit
-to inherit the value shown below it. A limit you clear does not come back by itself.
+An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Switch on a limit for the
+Rules score, cost per run or time per run and set its percent, and choose how to handle security findings. A limit of the
+organization is on already; the project can set its own number over it.
 
 You can also edit the settings as JSON or use
 [`orcanaut project settings`](/reference/cli/). For example, to hold the rules and
@@ -136,7 +133,7 @@ limit slowdowns:
 ```json
 {
   "gate": {
-    "rulesFollowed": { "maxDrop": 20 },
+    "rulesScore": { "maxDrop": 20 },
     "timePerRun": { "maxIncrease": 20 }
   }
 }
@@ -149,26 +146,34 @@ which overrides the organization's settings. Omitted entries inherit their value
 `gate.maxInfraErrorRate` alone only sets the limit for an invalid eval.
 An eval keeps the settings version it ran with.
 
-### Limits of one skill
+### One place for the limits
 
-A skill or plugin can have its own eval budget and limits, under **Settings** on its page or with
-[`orcanaut skill settings`](/reference/cli/#orcanaut-skill-settings-set-skill-key-value). What it leaves out is the project's.
+The eval budget and the limits are the project's; every skill and plugin in it uses them. A skill or plugin has only its own
+[required rules](#required-rules). A budget or a limit saved on a skill before 27 December 2026 no longer applies.
 
-- **Limits**: every member can make a limit stricter than the project's. Only an admin can make it looser; their name then
-  shows on the skill and in the result. When the project's limit becomes the stricter one, it applies.
-- **Eval budget**: every member can set it, also above the project's.
-- **One eval**: **Start eval → More options**, or `orcanaut eval --budget 12 --gate rulesFollowed=5`, sets a budget and stricter
-  limits for that eval. A looser limit is refused, for admins too.
-- A plugin's settings apply to its evals. The skills inside it have none of their own.
+For **one eval**, **Start eval → More options** or `orcanaut eval --budget 12 --gate rulesScore=5` sets a budget and stricter
+limits. A looser limit is refused, for admins too.
 
-The result says where each value was set, under **Details** on the eval's page. A later change never touches an eval that
+**Details** on the eval's page says which limits it ran with. A later change never touches an eval that
 already started. Once a skill has evals, only an admin moves it to another project.
+
+### The older limit in points
+
+`gate.rulesFollowed.maxDrop` limits the drop in **Kept, tested rules only**, in points, and ignores rules without a task. A project that has it keeps it:
+its number is never turned into percent. To switch, choose **Use Rules score instead** in the project's settings and save, or run:
+
+```sh
+orcanaut project settings set gate.rulesScore.maxDrop 20
+orcanaut project settings unset gate.rulesFollowed.maxDrop
+```
+
+With both set, both apply.
 
 ### In a report
 
 `orcanaut report --json` returns the recorded thresholds under `verdict.thresholds.values.gate`
-when present. A 10 point drop appears as a share (`maxDrop: 0.1`), and a 20% time limit
-as `timePerRun.maxIncreasePct: 20`. In **settings**, write `maxDrop: 10` and
+when present. A 20% drop appears as a share (`maxDrop: 0.2`), and a 20% time limit
+as `timePerRun.maxIncreasePct: 20`. In **settings**, write `maxDrop: 20` and
 `timePerRun.maxIncrease: 20`.
 
 A limited trial (`--limit` with `--runs 1` or `--runs 2`) checks the setup.

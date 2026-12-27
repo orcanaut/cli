@@ -979,12 +979,12 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
   assert.match(bad.err, /claude-code or codex/);
 }));
 
-test("skill settings get/set/unset: what applies and where it was set; only the skill's own document is saved; a member's looser limit is exit 3", () => withApi(async (api) => {
+test("skill settings: get says what applies and where it was set; only the required rules are set on a skill, the rest on the project", () => withApi(async (api) => {
   const path = "/v1/orgs/acme/skills/db-migrations/settings";
   let version = 1;
-  let settings: Record<string, unknown> = { evalBudget: 12, gate: { rulesFollowed: { maxDrop: 10 } } };
-  const effective = { evalBudget: { value: 12, from: "skill" }, gate: { rulesFollowed: { value: { maxDrop: 10 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "skill", loosenedBy: "ana" }, requiredRules: { value: ["R1", "R4"], from: "skill" } } };
-  const view = () => ({ version, settings, inherited: { evalBudget: { value: 30, from: "plan" }, gate: {} }, effective });
+  let settings: Record<string, unknown> = {};
+  const effective = { evalBudget: { value: 12, from: "project" }, gate: { rulesScore: { value: { maxDrop: 20 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "organization" }, requiredRules: { value: [{ skill: "db-migrations", ruleId: "R1" }, { skill: "db-migrations", ruleId: "R4" }], from: "skill" } } };
+  const view = () => ({ version, settings, inherited: { evalBudget: { value: 12, from: "project" }, gate: {} }, effective });
   api.on(`GET ${path}`, () => ({ json: view(), headers: { etag: `"${version}"` } }))
     .on(`PUT ${path}`, (r) => {
       assert.equal(r.headers["if-match"], `"${version}"`);
@@ -996,44 +996,42 @@ test("skill settings get/set/unset: what applies and where it was set; only the 
   const cmd = (...a: string[]) => runCli(["skill", "settings", ...a], opts);
   const all = await cmd("get", "db-migrations");
   assert.equal(all.code, 0, all.err);
-  assert.match(all.out, /evalBudget\s+\$12\.00\s+skill/);
-  assert.match(all.out, /gate\.rulesFollowed\.maxDrop\s+10 points\s+project/);
-  assert.match(all.out, /gate\.costPerRun\.maxIncrease\s+50%\s+skill, loosened by ana/);
+  assert.match(all.out, /evalBudget\s+\$12\.00\s+project/);
+  assert.match(all.out, /gate\.rulesScore\.maxDrop\s+20%\s+project/);
+  assert.match(all.out, /gate\.costPerRun\.maxIncrease\s+50%\s+organization/);
   assert.match(all.out, /gate\.requiredRules\s+R1, R4\s+skill/);
   assert.equal((await cmd("get", "db-migrations", "gate.costPerRun.maxIncrease")).out, "50%");
+  assert.equal((await cmd("get", "db-migrations", "evalBudget")).out, "$12.00");
   assert.equal((await cmd("get", "db-migrations", "gate.timePerRun.maxIncrease")).code, 3);
   assert.deepEqual(JSON.parse((await cmd("get", "db-migrations", "--json")).out), view());
 
   assert.match((await cmd("set", "db-migrations", "gate.requiredRules", "R1, R4")).out, /Set gate\.requiredRules = R1, R4 in the settings of db-migrations \(version 2\)/);
-  assert.deepEqual(settings, { evalBudget: 12, gate: { rulesFollowed: { maxDrop: 10 }, requiredRules: ["R1", "R4"] } });
-  await cmd("unset", "db-migrations", "gate.rulesFollowed.maxDrop");
-  assert.deepEqual(settings, { evalBudget: 12, gate: { requiredRules: ["R1", "R4"] } });
+  assert.deepEqual(settings, { gate: { requiredRules: ["R1", "R4"] } });
   await cmd("unset", "db-migrations", "gate.requiredRules");
-  assert.deepEqual(settings, { evalBudget: 12 });
+  assert.deepEqual(settings, {});
   const saves = version;
-  assert.match((await cmd("unset", "db-migrations", "gate.timePerRun.maxIncrease")).out, /nothing changed/);
+  assert.match((await cmd("unset", "db-migrations", "gate.requiredRules")).out, /nothing changed/);
   assert.equal((await cmd("set", "db-migrations", "packs.target", "5")).code, 3);
-  assert.equal((await cmd("set", "db-migrations", "evalBudget", "0")).code, 3);
+  for (const args of [["set", "db-migrations", "evalBudget", "12"], ["set", "db-migrations", "gate.rulesScore.maxDrop", "10"], ["set", "db-migrations", "gate.costPerRun.maxIncrease", "20"], ["unset", "db-migrations", "gate.rulesFollowed.maxDrop"]]) {
+    const no = await cmd(...args);
+    assert.equal(no.code, 3);
+    assert.match(no.err, /is set on the project, not on a skill or plugin: orcanaut project settings/);
+  }
   assert.equal(version, saves);
-
-  api.on(`PUT ${path}`, apiError(403, "forbidden", "Only an admin can set Kept, tested rules looser than the project's 10 points."));
-  const looser = await cmd("set", "db-migrations", "gate.rulesFollowed.maxDrop", "20");
-  assert.equal(looser.code, 3);
-  assert.match(looser.err, /Only an admin/);
 }));
 
 test("eval --budget and --gate: the start carries them; a wrong limit starts nothing", () => withApi(async (api) => {
   const bodies: unknown[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Kept, tested rules is 10 points here; this eval can only be stricter."); });
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Rules score is 10% here; this eval can only be stricter."); });
   const opts = { api, configDir: signedIn().with(api.url) };
-  const r = await runCli(["eval", "--gate", "rulesFollowed=12", "--gate", "costPerRun=80.5", "--budget", "7", "db-migrations"], opts);
+  const r = await runCli(["eval", "--gate", "rulesScore=12", "--gate", "costPerRun=80.5", "--budget", "7", "db-migrations"], opts);
   assert.equal(r.code, 3);
   assert.match(r.err, /can only be stricter/);
-  assert.deepEqual(bodies, [{ budget: 7, gate: { rulesFollowed: { maxDrop: 12 }, costPerRun: { maxIncrease: 80.5 } } }]);
+  assert.deepEqual(bodies, [{ budget: 7, gate: { rulesScore: { maxDrop: 12 }, costPerRun: { maxIncrease: 80.5 } } }]);
   for (const bad of ["rulesFollowed", "rulesFollowed=x", "taskWorks=5", "success=5", "nope=5", "toString=5"]) {
     const w = await runCli(["eval", "db-migrations", "--gate", bad], opts);
     assert.equal(w.code, 3, bad);
-    assert.match(w.err, /rulesFollowed=10/);
+    assert.match(w.err, /rulesScore=10/);
   }
   assert.equal((await runCli(["eval", "db-migrations", "--budget", "0"], opts)).code, 3);
   assert.equal((await runCli(["eval", "resume", "e1", "--gate", "rulesFollowed=5"], opts)).code, 3);
@@ -1352,7 +1350,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Verdict: NO GATE \(/m);
   assert.match(r.out, /Kept, tested rules -12\.5 points/);
-  assert.match(r.out, /orcanaut project settings set gate\.rulesFollowed\.maxDrop 20 --project \S+/);
+  assert.match(r.out, /orcanaut project settings set gate\.rulesScore\.maxDrop 20 --project \S+/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
   const j = await runCli(["eval", "db-migrations", "--wait", "--json"], { api, configDir: dir });

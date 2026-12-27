@@ -1,4 +1,4 @@
-// skill settings get | set | unset: a skill's or plugin's own eval budget, gate limits and required rules.
+// skill settings get | set | unset: a skill's or plugin's required rules; its eval budget and gate limits are the project's.
 import { seg } from "../api.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
@@ -8,13 +8,23 @@ import { flatten, getAt, keyPath, parseValue, refuseRenamed, setAt, showAt, type
 
 /** The API's names of where a value was set, for people. */
 const FROM: Record<string, string> = { plan: "plan default" };
-const setIn = (x: { from: string; loosenedBy?: string }) => (FROM[x.from] ?? x.from) + (x.loosenedBy ? `, loosened by ${x.loosenedBy}` : "");
-const shown = (key: string, v: Json) => (key === "evalBudget" ? usd(v as number) : Array.isArray(v) ? v.join(", ") || "none" : showAt(key, v));
+const setIn = (x: { from: string }) => FROM[x.from] ?? x.from;
+/** A rule as the API sends it: its ID, or the ID with the skill it belongs to. */
+const ruleName = (x: Json) => (x && typeof x === "object" && !Array.isArray(x) ? String(x.ruleId) : String(x));
+const shown = (key: string, v: Json) => (key === "evalBudget" ? usd(v as number) : Array.isArray(v) ? v.map(ruleName).join(", ") || "none" : showAt(key, v));
 
 function pathOf(key: string): string[] {
   refuseRenamed(key);
-  if (key !== "evalBudget" && !/^gate\../.test(key)) throw new ExitError(EXIT.config, `"${key}" is not a skill's setting: use evalBudget or a key of gate, e.g. gate.rulesFollowed.maxDrop, gate.requiredRules`);
+  if (key !== "evalBudget" && !/^gate\../.test(key)) throw new ExitError(EXIT.config, `"${key}" is not a skill's setting: use gate.requiredRules`);
   return keyPath(key);
+}
+
+/** The only key a skill or plugin sets itself. */
+const OWN = "gate.requiredRules";
+function ownPath(key: string): string[] {
+  const path = pathOf(key);
+  if (key !== OWN) throw new ExitError(EXIT.config, `${key} is set on the project, not on a skill or plugin: orcanaut project settings set ${key} <value> --project <name>. A skill has only ${OWN}`);
+  return path;
 }
 
 async function read(ctx: Ctx, org: string, skill: string) {
@@ -47,7 +57,7 @@ export async function skillSettingsGet(ctx: Ctx, skill: string, key: string | un
 export async function skillSettingsSet(ctx: Ctx, skill: string, key: string, raw: string, o: { json?: boolean }) {
   const value = parseValue(raw);
   // rule IDs may be typed as text: R1,R4
-  return change(ctx, skill, key, key === "gate.requiredRules" && typeof value === "string" ? value.split(",").map((x) => x.trim()).filter(Boolean) : value, o);
+  return change(ctx, skill, key, typeof value === "string" ? value.split(",").map((x) => x.trim()).filter(Boolean) : value, o);
 }
 
 export async function skillSettingsUnset(ctx: Ctx, skill: string, key: string, o: { json?: boolean }) {
@@ -55,8 +65,7 @@ export async function skillSettingsUnset(ctx: Ctx, skill: string, key: string, o
 }
 
 async function change(ctx: Ctx, skill: string, key: string, value: Json | undefined, o: { json?: boolean }) {
-  const path = pathOf(key);
-  if (key === "evalBudget" && value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.0001)) throw new ExitError(EXIT.config, `${key}: at least 0.0001 US dollars`);
+  const path = ownPath(key);
   const org = await ctx.org();
   const s = await read(ctx, org, skill);
   const doc = s.settings as Doc;
@@ -65,7 +74,7 @@ async function change(ctx: Ctx, skill: string, key: string, value: Json | undefi
     return ctx.out(`${key} is not set on ${skill}; nothing changed.`);
   }
   setAt(doc, path, value);
-  // a limit without its number is no limit: `unset gate.rulesFollowed.maxDrop` leaves no empty object behind
+  // `unset` leaves no empty object behind
   for (let i = path.length - 1; i > 0; i--) {
     const at = getAt(doc, path.slice(0, i));
     if (at && typeof at === "object" && !Object.keys(at).length) setAt(doc, path.slice(0, i), undefined);

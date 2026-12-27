@@ -266,24 +266,26 @@ function notUsedWhy(skills: Json[]): string[] {
   return [...by].map(([why, names]) => `Not used: ${names.join(", ")}. ${hostile(why, 500)}`);
 }
 
-/** What the gate's limit on rules reads, as the web names it: not the Rules score, which counts the rules no task tests too. */
+/** What the older limit in points reads, as the web names it: not the Rules score, which counts the rules no task tests too. */
 const KEPT_TESTED = "Kept, tested rules only";
 type Percent = Partial<Record<"kept" | "broken" | "nothing" | "notTested", number>>;
 /** The Rules score of a report or of a skill's step (rulesScore, score): whole percents, the previous version null without one. */
-function scoreOf(x: unknown): { tested: boolean; previous: Percent | null; now: Percent } | undefined {
+function scoreOf(x: unknown): { tested: boolean; previous: Percent | null; now: Percent; change?: Est } | undefined {
   const s = obj(x), now = obj(obj(s?.new)?.percent) as Percent | undefined;
-  return s && typeof now?.kept === "number" ? { tested: s.of === "tested-rules", previous: (obj(obj(s.previous)?.percent) as Percent | undefined) ?? null, now } : undefined;
+  return s && typeof now?.kept === "number" ? { tested: s.of === "tested-rules", previous: (obj(obj(s.previous)?.percent) as Percent | undefined) ?? null, now, ...(obj(s.change) ? { change: s.change as Est } : {}) } : undefined;
 }
 const scorePair = (s: NonNullable<ReturnType<typeof scoreOf>>, k: keyof Percent = "kept") => `${s.previous ? `${s.previous[k] ?? 0}% → ` : ""}${s.now[k] ?? 0}%`;
+/** The relative change of the score, as the gate reads it: ", +31% (95% CI +10% to +60%)"; "" from an older API or without one. */
+const scoreChange = ({ change: e }: NonNullable<ReturnType<typeof scoreOf>>) => (e ? `, ${signedPct(100 * e.value)} (95% CI ${signedPct(100 * e.ciLow)} to ${signedPct(100 * e.ciHigh)})` : "");
 /** "72% → 81% · agent broke the rule 28% → 5% · no task tests the rule 0% → 14%"; what never happened is left out. */
-const scoreText = (s: NonNullable<ReturnType<typeof scoreOf>>) => [scorePair(s),
+const scoreText = (s: NonNullable<ReturnType<typeof scoreOf>>) => [scorePair(s) + scoreChange(s),
   `agent broke the rule ${scorePair(s, "broken")}`,
   ...(s.now.nothing || s.previous?.nothing ? [`nothing to check ${scorePair(s, "nothing")}`] : []),
   s.tested ? "of the tested rules, not every rule is known" : `no task tests the rule ${scorePair(s, "notTested")}`].join(" · ");
 
 /** What a gate stands on when no rate of the row shows it: "by cost per run"; "" for a pass and the rules. */
 const otherMeasure = (verdict: unknown, by: unknown) =>
-  (typeof by === "string" && by && (verdict === "fail" || verdict === "inconclusive") && !/rules followed/.test(by) ? `by ${hostile(by)}` : "");
+  (typeof by === "string" && by && (verdict === "fail" || verdict === "inconclusive") && !/rules (followed|score)/.test(by) ? `by ${hostile(by)}` : "");
 /** What stands instead of a gate: the agent did not use the skill, or no task tested it. */
 const skillState = (kind: unknown) => (kind === "not-used" ? "Not used" : kind === "not-tested" ? "Not tested" : "");
 
@@ -335,7 +337,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     const states = (Array.isArray(e.summary?.skills?.results) ? e.summary.skills.results : []).filter((x) => skillState(x.kind));
     if (!skills.length && states.length) out.push(`Skills: ${states.map((x) => `${hostile(x.skill)} ${skillState(x.kind).toLowerCase()}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop in kept, tested rules to 20 points with: orcanaut project settings set gate.rulesFollowed.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop of the Rules score to 20% with: orcanaut project settings set gate.rulesScore.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");

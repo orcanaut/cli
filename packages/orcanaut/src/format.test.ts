@@ -318,13 +318,16 @@ test("report text: the verdict first, never the conclusion's word, then the kept
   assert.ok(!evalResult(e).some((x) => x.includes("v3 is worse")));
 });
 
-test("report text: the Rules score leads with its parts, the previous version first; the number the gate reads is its own line", () => {
+test("report text: the Rules score leads with its parts, the previous version first; the kept, tested rules are their own line", () => {
   const part = (kept: number, broken: number, nothing: number, notTested: number) => ({ percent: { kept, broken, nothing, notTested } });
   const rules = { previous: 0.72, new: 0.94, change: null, reading: "no-change-seen", tasks: 24, checked: 6, total: 7, same: 6 };
   const line = (rulesScore: unknown) => reportText({ versions: { compared: "v3 vs v2" }, verdict: { decision: { verdict: "pass", reasons: [] } }, conclusion: { kind: "not-worse", lead: "rules", rules }, rulesScore });
   const all = line({ of: "all-rules", previous: part(72, 28, 0, 0), new: part(81, 5, 0, 14) });
   assert.equal(all[2], "  Rules score: 72% → 81% · agent broke the rule 28% → 5% · no task tests the rule 0% → 14%");
   assert.match(all[3]!, /^  Kept, tested rules only: 72% → 94%/);
+  // its relative change, as the gate's limit reads it
+  assert.equal(line({ of: "all-rules", previous: part(80, 20, 0, 0), new: part(64, 36, 0, 0), change: { value: -0.2, ciLow: -0.31, ciHigh: -0.08, n: 24 } })[2],
+    "  Rules score: 80% → 64%, −20% (95% CI −31% to −8%) · agent broke the rule 20% → 36% · no task tests the rule 0% → 0%");
   // nothing to check only when it happened; one version alone; a rule list that is not known gives no share of untested rules
   assert.equal(line({ of: "all-rules", new: part(60, 20, 10, 10) })[2], "  Rules score: 60% · agent broke the rule 20% · nothing to check 10% · no task tests the rule 10%");
   assert.equal(line({ of: "tested-rules", previous: null, new: part(94, 6, 0, 0) })[2], "  Rules score: 94% · agent broke the rule 6% · of the tested rules, not every rule is known");

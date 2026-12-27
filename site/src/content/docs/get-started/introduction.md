@@ -7,7 +7,7 @@ Orcanaut tells you whether a change to your coding agent made it better or worse
 repository**. You change a skill (the instructions and files your agent reads), push the new
 version, and Orcanaut Cloud runs the agent with the new version and with the previous one on the
 same tasks. Every run is checked for the rules of the skill, and a gate turns the numbers into a verdict: PASS, FAIL or
-INCONCLUSIVE. A new project starts with one limit: the share of tested rules the agent keeps may drop by at most 20 points.
+INCONCLUSIVE. A new project starts with one limit: the Rules score may drop by at most 20%.
 
 You use Orcanaut in two places:
 

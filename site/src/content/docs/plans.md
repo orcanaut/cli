@@ -148,7 +148,7 @@ Three limits keep spending predictable:
 |---|---|---|
 | **Included credits** | The plan | What the organization can spend each month (on Developer, shared by the founder's Developer organizations) |
 | **Budget** | Settings → Billing | An admin can set another monthly limit. Without extra credits it is never above the included credits; with them (Team, and Enterprise by agreement) it can be |
-| **Eval budget** | A project's settings (admins), or a skill's (members) | The most one eval may spend. Without one the plan's default applies: $9 on Developer, $30 on Team and Enterprise |
+| **Eval budget** | A project's settings (admins) | The most one eval may spend. Without one the plan's default applies: $9 on Developer, $30 on Team and Enterprise |
 
 Before an eval starts or tasks are generated, Orcanaut checks that the budget fits into what is left of
 the month. Evals and task generation still running count with their whole budget until they finish; finished
