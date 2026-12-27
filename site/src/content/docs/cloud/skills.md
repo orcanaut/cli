@@ -4,7 +4,7 @@ description: Skills, their versions, rules and eval tasks.
 ---
 
 **Skills** lists the skills with the mark **In Skill Registry** and the latest version, and with their project when several
-are in view. Choose the projects in the [top bar](/cloud/projects/) and filter by **Skill Registry**.
+are in view. Choose the projects in the [top bar](/cloud/projects/) to narrow the list. **In Skill Registry** marks published skills.
 
 ## A skill's page
 
@@ -32,17 +32,15 @@ The page is about the newest version, from top to bottom:
 
 - **Tasks**: how many there are, and **Add tasks**. When new tasks fail their check, evals stay
   on the current ones.
-- **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. **Compare
-  versions** shows the diff of two versions. **Previews** are below them.
+- **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. With more than three versions, **Compare versions** opens the diff of two versions. **Previews** are below them.
 
-**All tasks** leads to the skill's Tasks page, and **Results by version** to how often the agent followed each rule in
-every version.
+Under **Tasks**, open the task count (for example **All 3 tasks**) when available. From version 2, **Results by version** appears when rule history exists or may be available.
 
 ### Tasks
 
 The Tasks page has the skill's current eval tasks on the project, their difficulty and, after calibration,
-how the agent does on each task without the skill. **Add tasks** shows the commands for your own coding agent, which
-writes tasks without credits, and the command that pushes them. When new tasks fail their check, the page says why for
+how the agent does on each task without the skill. With a connected repository, **Add tasks** shows the CLI commands for your own coding agent, which
+writes tasks locally on your subscription, and the command that pushes them. When new tasks fail their check, the page says why for
 each task and which set evals stay on.
 
 ## Skill Registry
@@ -75,7 +73,7 @@ refused and nothing is stored.
 
 **Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
 newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
-**Tasks** is the same as on a skill and also counts the tasks across skills, where no skill or a different one should be used. **Versions** has the history and **Compare versions**.
+**Tasks** is the same as on a skill and also counts the tasks across skills, where no skill or a different one should be used. **Versions** lists previous uploads. With more than three versions, use **Compare versions**. **Add tasks** shows CLI commands for the entire plugin, including its boundary tasks.
 **Contents**, beside **Skills**, has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
 
 Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin

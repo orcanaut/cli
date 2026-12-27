@@ -19,7 +19,7 @@ type Action = (ctx: Ctx, ...args: never[]) => Promise<number | void>;
 const HELP_AFTER = `
 Environment:
   ORCANAUT_TOKEN     API token for CI (orc_…); wins over \`orcanaut login\`
-  ORCANAUT_ORG       organization (like --org)
+  ORCANAUT_ORG       organization (required with an API token unless --org is set)
   ORCANAUT_PROJECT   project for project commands (like --project; wins over \`project use\`)
   ORCANAUT_API_URL   API address (default https://api.orcanaut.com)
 
@@ -28,6 +28,8 @@ the web: https://cloud.orcanaut.com/<org>/settings
 
 Exit codes: 0 pass/ok/no gate, 1 fail, 2 inconclusive or paused, 3 fix something on your side, 4 infrastructure
 
+First eval on Developer: use project default. After push, use tasks instructions, tasks validate and
+tasks push before eval --dry-run. See https://docs.orcanaut.com/get-started/quickstart/
 Docs: https://docs.orcanaut.com`;
 
 /**
@@ -52,7 +54,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   };
 
   program
-    .description("Client for Orcanaut Cloud: push skills, run evals in the cloud, read verdicts and reports")
+    .description("Client for Orcanaut Cloud: push a skill or plugin, verify Tasks, then estimate and run cloud evals")
     .version(deps.version, "-V, --version")
     .option("--org <org>", "organization to use (default: `orcanaut org use`, ORCANAUT_ORG)")
     .enablePositionalOptions() // `eval --version` is the skill version, `orcanaut --version` the CLI's
@@ -82,7 +84,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
   run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit ($5, 8 GB, 20%)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 8, gate.rulesScore.maxDrop 20")
+  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. evalBudget 5, packs.budget 3, environment.resources.memory 4, gate.rulesScore.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
   run(settings.command("unset <key>").description("remove one key and save a new settings version")
     .option("--project <name>", "project"), settingsUnset, { json: true });
@@ -90,7 +92,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project (without a file)")
     .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
-  run(program.command("push <folder>").description("upload a skill or plugin folder as a new version (never starts an eval)")
+  run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Rule analysis costs up to $0.50 per changed skill. No eval starts")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
     .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")
@@ -148,7 +150,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--accept-commands", "run the project's commands without asking, this once (CI)")
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
-    .option("--no-run", "check the format and the instructions only; run no tests")
+    .option("--no-run", "skip tests. Add --no-rules-check for offline format validation")
     .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
   run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
   run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
@@ -170,15 +172,15 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
-    .option("--runs <n>", "runs of each task per version (default 3; fewer only with --limit)")
+    .option("--runs <n>", "runs of each task per version (Developer: exactly 3. Other plans: default 3, fewer only for skills with --limit, giving NO GATE)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--fresh", "run both versions on every task; reuse none of the previous version's runs from earlier evals")
     .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
-    .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. rulesScore=10 (%) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
-    .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
-    .option("--budget <usd>", "the most this eval may spend, in US dollars (default: the skill's eval budget, else the project's, else the plan's); eval resume: for the missing runs")
+    .option("--gate <limit=value>", "tighten a limit for this eval. rulesScore=10 limits relative drop including coverage. Older rulesFollowed uses points on tested rules. Repeat for more", (v: string, all: string[] = []) => [...all, v])
+    .option("--wait", "follow progress. Exit 0 includes PASS and NO GATE. Exit 2 includes INCONCLUSIVE and paused")
+    .option("--budget <usd>", "the most this eval may spend, in US dollars (overrides the project budget, which defaults to $9 on Developer or $30 on Team and Enterprise. Monthly credits are checked separately); eval resume: for the missing runs")
     .option("--timeout <minutes>", "how long --wait waits", "180");
   run(evalCmd, evalCommand, { json: true });
   // removed in 0.33: an error in words, whatever follows it, never an eval of a skill with this name

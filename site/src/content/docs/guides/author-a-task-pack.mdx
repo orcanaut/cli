@@ -8,11 +8,12 @@ cloud, which spends credits. On every plan you can write them yourself, by hand 
 subscription, check them on your machine and push them. Writing them then uses no credits. Orcanaut
 only checks them again in its sandbox, which costs a little sandbox time.
 
+[Check the prerequisites](/guides/write-a-pack-with-your-agent/#before-you-start) first. Use both flags for an offline format check. This skips tests and the API check of instructions against rules.
+
 ```sh
-orcanaut tasks spec                                    # the format
-orcanaut tasks validate ./ef-tasks                     # format + every task, in your checkout
-orcanaut tasks push ./ef-tasks --skill ef-migrations --confirm-validation --wait
-orcanaut eval ef-migrations --wait                    # runs the pushed tasks once they are verified
+orcanaut tasks spec
+orcanaut tasks validate ./ef-tasks \
+  --no-run --no-rules-check
 ```
 
 ## The format
@@ -45,7 +46,8 @@ ef-tasks/
 formatVersion: 1
 skill: ef-migrations            # the skill's name in Orcanaut
 repo: acme/order-service        # the project's GitHub repository
-commit: 3f1c…                   # the full commit id the tasks were written at
+commit: 3f1cabcdefabcdefabcdefabcdefabcdefabcdef                   # the full commit id the tasks were written at
+skillVersion: 1
 source: authored
 author: { agent: claude-code }  # optional, for people
 ```
@@ -56,12 +58,24 @@ Use `orcanaut tasks instructions ef-migrations --kind skill` to see the list. Co
 id and text into the task. This example assumes the index rule has id `R1`. Use the actual id in the
 test name and patch filename too.
 
+For an explicit list, append this fragment to `pack.yaml` for a new rule. Use the actual version number in `skillVersion`. Copy the exact quote from that version’s SKILL.md or a file it references. Check the source of every active rule, even `same`. Never reuse an ID for a different meaning.
+
+```yaml
+rules:
+  - id: R1
+    change: new
+    text: Every foreign key gets an index in the same migration
+    quote: Always add an index for a foreign key in the same migration.
+```
+
+For `422 rule_without_source`, [correct the source](/troubleshooting/#rule_without_source).
+
 `<task>/task.yaml`:
 
 ```yaml
 id: add-index                   # the same as the folder name
 difficulty: medium              # easy | medium | hard
-baseCommit: 3f1c…               # the starting commit: the agent starts here
+baseCommit: 3f1cabcdefabcdefabcdefabcdefabcdefabcdef               # the starting commit: the agent starts here
 testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's rule checks
 why: The skill says every foreign key gets an index in the same migration
 rules:                          # the skill's rules this task checks: at least one
@@ -164,6 +178,8 @@ rules:
 
 ## Validate on your machine
 
+Review the files first. This contacts the API for rule checks and runs install and test commands on your machine. Keep `ef-tasks` beside your checkout for the following commands.
+
 ```sh
 cd ~/src/order-service            # your checkout of the project's repository
 orcanaut tasks validate ../ef-tasks
@@ -180,20 +196,24 @@ Format: ok (formatVersion 1, skill ef-migrations, 2 tasks)
 Test command of project order-service (settings v3): dotnet test OrderHub.slnx
 PASS  add-index  41.2s  fails without the solution, passes with it and with every other solution; each rule-broken answer fails its rule's checks (R1: 12.0s)
 FAIL  rename-column  38.0s  rule R1: its tests pass on the project without a solution, so a run that did nothing would count as keeping the rule. …
-Rule-broken answers (check V4): 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
+Rule-broken answers: 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
 1 of 2 tasks failed the check; logs in /tmp/orcanaut-tasks-logs-…
 ```
 
 Exit codes: 0 every task passes, 1 a task fails the check, 3 something to fix (the format, the repository, the
 commands). The commands come from the project's settings. The CLI shows them and asks before it runs them for the first
 time and after a change (in CI, pass `--accept-commands`). Without a signed-in CLI, or to try another command, pass
-`--test-command` (and `--install-command`). `--task <id>` checks one task, `--no-run` only the format. See
-[`orcanaut tasks validate`](/reference/cli/#orcanaut-tasks-validate-dir).
+`--test-command` (and `--install-command`). `--task <id>` checks one task, `--no-run` skips tests but still attempts the API rules check. Add `--no-rules-check` for offline format validation. Neither shortcut proves that tasks work. See
+[`orcanaut tasks validate`](/reference/cli/tasks/#orcanaut-tasks-validate-dir).
 
 ## Push
 
+[Pull existing Tasks first](/guides/write-a-pack-with-your-agent/#add-tasks-to-the-ones-you-have). Verification reserves up to $1 per changed part without calibration. Only actual use is charged. Verified Tasks replace the active set for new evals.
+
 ```sh
-orcanaut tasks push ../ef-tasks --skill ef-migrations --confirm-validation --wait
+orcanaut tasks push ../ef-tasks \
+  --skill ef-migrations \
+  --confirm-validation --wait
 ```
 
 `--confirm-validation` approves the sandbox time of the check.

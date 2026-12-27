@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "npm run changelog && astro dev",
     "start": "npm run changelog && astro dev",
-    "build": "npm run changelog && astro build",
+    "build": "npm run changelog && astro build && node scripts/check-rendered.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "check": "node scripts/check-copy.mjs && node scripts/sync-openapi.mjs check",
@@ -22,6 +22,8 @@
   },
   "private": true,
   "devDependencies": {
+    "ajv": "^8.21.0",
+    "parse5": "^8.1.1",
     "wrangler": "4.176.0"
   }
 }

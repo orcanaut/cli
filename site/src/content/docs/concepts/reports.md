@@ -1,5 +1,11 @@
 ---
-title: Reports
+title: Read a result in Reports
+prev:
+  label: First skill eval
+  link: /get-started/quickstart/
+next:
+  label: Gate a pull request
+  link: /guides/ci/
 description: What an eval's report shows, in Orcanaut Cloud, the terminal and as JSON.
 ---
 
@@ -23,7 +29,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
-- **Runs by task**: per task how many rule checks its runs kept. Open a task to see each run.
+- **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
+- **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. Open **What loaded in the runs** when available to inspect skill selection. Read the plugin verdict. A solo regression can block PASS unless the full plugin rules out a regression on those tasks.
 - **Details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
   and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
   tool time (the commands the agent ran, such as a build or the tests) and the checks.
@@ -41,6 +48,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   eval is paused, or the review failed (with its error).
 - **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, per version.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
+
+<a id="the-result"></a>
 
 ## The Rules score
 

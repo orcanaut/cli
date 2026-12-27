@@ -17,10 +17,10 @@ skills/db-migrations/
 
 ## Versions
 
-`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. The CLI first [checks the skill locally](/reference/cli/#skill-lint), even for a preview. Orcanaut hashes its content:
+`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. The CLI first [checks the skill locally](/reference/cli/skills/#skill-lint), even for a preview. Orcanaut hashes its content:
 
 - **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
-- **The same content** is the same version; nothing is uploaded and the CLI says `unchanged`.
+- **The same content** reuses the version (`unchanged`). With `--project`, the CLI still sends the archive. Without it, a matching precheck can skip the transfer.
 
 Versions never change. In Orcanaut Cloud a version page shows `SKILL.md`, every file, who pushed it
 and when; **Compare versions** shows a file-by-file diff (`orcanaut skill diff` in the terminal).
@@ -32,7 +32,7 @@ A push never starts an eval. The [Skill Registry](/cloud/skills/#skill-registry)
 
 A **plugin** bundles several skills, and can also carry subagents, commands, hooks and MCP servers.
 Push one with `orcanaut push <folder> --kind plugin`: the folder needs a manifest
-(`.claude-plugin/plugin.json`) and at least one skill under `skills/<name>/SKILL.md`. Orcanaut checks
+at `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json` or `plugin.json` in the root and at least one skill under `skills/<name>/SKILL.md`. Orcanaut checks
 the folder against the kind you declared before storing it, refuses one that is the other kind, and
 lists what it found. A name keeps its kind. A plugin is evaluated in steps: each changed skill alone, then the whole plugin. The report has the gate and the numbers of each skill (see [Plugins](/concepts/evals/#plugins)).
 

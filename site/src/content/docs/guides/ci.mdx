@@ -3,8 +3,10 @@ title: CI and GitHub Actions
 description: Run an eval on every pull request that changes a skill, and fail the check when the change makes your agent worse.
 ---
 
-In CI the CLI signs in with an API token instead of `orcanaut login`, and `orcanaut eval --wait`
-exits with the verdict, so the job fails on a regression.
+Use a trusted repository with [verified Tasks](/get-started/quickstart/), a regular version of the skill and enough credits. This workflow starts paid evals. Check the estimate with `--dry-run` before enabling it. Replace `acme` with your organization.
+
+Run only for trusted changes with access to the secret. Fork PRs normally lack it. Never expose it to untrusted code or switch to `pull_request_target` to bypass that restriction.
+The PR check requires **PASS**. The separate push on main publishes the version and can incur analysis charges.
 
 ## 1. Create an API token
 
@@ -22,7 +24,7 @@ give it `skills:push`, `evals:start` and `evals:read`. Copy the value: it is sho
 
 ## 3. GitHub Actions
 
-A pull request is pushed as a [preview](/reference/cli/#previews): it is evaluated against the latest
+A pull request is pushed as a [preview](/reference/cli/skills/#previews): it is evaluated against the latest
 version without becoming a version itself. The version comes when the change is merged.
 
 ```yaml title=".github/workflows/skill-eval.yml"
@@ -37,32 +39,54 @@ jobs:
   skill-eval:
     runs-on: ubuntu-latest
     timeout-minutes: 200
+    permissions:
+      contents: read
     env:
-      ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
       ORCANAUT_ORG: acme
-      ORCANAUT_PROJECT: shop
+      ORCANAUT_PROJECT: default
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - if: github.event_name == 'pull_request'
         id: preview
+        env:
+          ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
         run: |
           set -o pipefail
-          label=$(npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop --preview --json | jq -er '.preview.label | select(type == "string" and length > 0)')
+          label=$(npx @orcanaut/cli@0.34.0 push \
+            ./skills/db-migrations --kind skill \
+            --project default --preview --json |
+            jq -er '.preview.label |
+              select(type == "string" and length > 0)')
           code=0
           result="$RUNNER_TEMP/eval.json"
-          npx @orcanaut/cli eval db-migrations --version "$label" --wait --json > "$result" || code=$?
-          if id=$(jq -er 'select(.status == "done") | .id | select(type == "string" and length > 0)' "$result"); then
+          npx @orcanaut/cli@0.34.0 eval db-migrations \
+            --version "$label" --wait --json \
+            > "$result" || code=$?
+          if id=$(jq -ser 'select(length == 1) | .[0] |
+            select(.status == "done") |
+            .id | select(type == "string" and length > 0)' "$result")
+          then
             echo "id=$id" >> "$GITHUB_OUTPUT"
           fi
-          exit "$code"
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          jq -se 'length == 1 and
+            (.[0] | .status == "done" and
+              .verdict.verdict == "pass" and
+              (.id | type == "string" and length > 0))' "$result"
       - if: always() && steps.preview.outputs.id
         env:
+          ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
           EVAL_ID: ${{ steps.preview.outputs.id }}
-        run: npx @orcanaut/cli report --eval "$EVAL_ID"
+        run: npx @orcanaut/cli@0.34.0 report --eval "$EVAL_ID"
       - if: github.event_name == 'push'
-        run: npx @orcanaut/cli push ./skills/db-migrations --kind skill --project shop
+        env:
+          ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
+        run: |
+          npx @orcanaut/cli@0.34.0 push ./skills/db-migrations \
+            --kind skill --project default
 ```
 
 In the pull request, `push --preview` uploads the pull request's skill and takes the pull request's
@@ -80,45 +104,17 @@ A plain `push` in a `pull_request` job warns: it would make a version from an un
 
 ## Plugins
 
-The workflow is the same for a plugin. Push it with `--kind plugin` and watch the plugin's whole folder,
-because a shared file or a hook can change how its skills work:
-
-```yaml
-on:
-  pull_request:
-    paths: ["plugins/review-kit/**"]
-```
-
-```sh
-label=$(npx @orcanaut/cli push ./plugins/review-kit --kind plugin --project shop --preview --json | jq -er '.preview.label')
-npx @orcanaut/cli eval review-kit --version "$label" --wait
-```
-
-One verdict covers the whole plugin and decides the exit code. The job's log also shows the gate and the numbers
-of each skill, what failed first:
-
-```text
-Verdict: FAIL (review-kit v6 → preview-pr12-3f9a1c2 on shop)
-Rules score of each skill:
-  SKILL         GATE       ALONE      IN THE PLUGIN  USED ON
-  api-review    FAIL       83% → 39%  83% → 39%      2 of 6 tasks
-  checkout-fix  PASS       88% → 92%  88% → 92%      8 of 8 tasks
-  help-text     Unchanged  -          80% → 80%      5 of 5 tasks
-One skill: orcanaut report --eval <id> --skill api-review
-```
-
-A skill without tasks shows `Not tested`. [Add tasks](/concepts/task-packs/) for it before you rely on the check. To see
-the price first, run `orcanaut eval review-kit --version <label> --dry-run`.
+Set both path filters to `plugins/review-kit/**` and both upload paths to `./plugins/review-kit`. Push with `--kind plugin` on both events and eval `review-kit`. Keep the preview label, JSON check and report ID. The whole plugin decides the gate. Check coverage for each included skill before relying on it.
 
 ## Exit codes
 
 | Code | Verdict or problem | The job |
 |---|---|---|
-| 0 | PASS or NO GATE (no applicable rules or a completed trial with fewer than 3 runs per task) | Passes |
+| 0 | PASS or NO GATE (no applicable rules or a completed trial with fewer than 3 runs per task) | Only completed PASS with a report ID passes. Missing output and NO GATE fail |
 | 1 | FAIL, including a [required rule](/concepts/gate/#required-rules) violation or a new serious [security finding](/concepts/gate/#a-new-serious-security-finding) | Fails |
-| 2 | INCONCLUSIVE, missing evidence or a paused eval | Fails by default. To allow only this code, add `if [ "$code" -eq 2 ]; then exit 0; fi` before `exit "$code"` |
+| 2 | INCONCLUSIVE, missing evidence or a paused eval | Fails. Check status before continuing a pause |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
-| 4 | Infrastructure: the API, the eval or a timeout | Fails; rerun the job |
+| 4 | Infrastructure: the API, the eval or a timeout | Fails. Inspect status before retrying |
 
 `--timeout <minutes>` (default 180) is how long `--wait` waits; the eval goes on in the cloud
 either way. A new project already has a limit, so the job can fail from the first eval; an older project may need

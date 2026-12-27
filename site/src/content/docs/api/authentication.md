@@ -14,7 +14,7 @@ Authorization: Bearer orc_…
 | **User token** | `orc_u_` | `orcanaut login` (GitHub device flow) | You, in every organization you belong to |
 | **API token** | `orc_` | Orcanaut Cloud, [Settings → API tokens](/cloud/api-tokens/) | Itself: one organization, one project or all, only its permissions |
 
-Orcanaut Cloud uses a session cookie instead, set by the GitHub sign-in.
+Keep browser sessions in Cloud. Never copy a session cookie into scripts. In examples, supply the indicated Bearer token securely and use URL-encoded path values.
 
 ## Permissions of API tokens
 
@@ -22,9 +22,11 @@ An API token can call only endpoints that accept one of its permissions; elsewhe
 
 | Permission | Endpoints |
 |---|---|
-| `skills:push` | Uploading skill versions |
-| `evals:start` | Starting evals |
-| `evals:read` | Reading evals, their events, reports and usage |
+| `skills:push` | Uploading versions and previews, editing rules and starting analysis |
+| `evals:start` | Starting, resuming and canceling evals and Tasks, plus read access to both |
+| `evals:read` | Reading evals, their events, reports, per-eval usage, Tasks and statistics |
+
+Any of the three permissions allows basic project and skill reads. Some details, including settings, require a user token. Connected agents require the Cloud browser session.
 
 A token scoped to a project sees only that project's evals. Administration (members, tokens,
 connections, organization settings) is never open to API tokens.

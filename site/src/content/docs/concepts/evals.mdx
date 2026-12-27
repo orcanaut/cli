@@ -11,8 +11,7 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
 - **The baseline**: the previous version by default. You can pick any older version, or **no
   skill** at all. The first version of a skill is compared with no skill.
 - **Runs**: every task runs 3 times per version by default, so one lucky or unlucky run does not
-  decide. Fewer than 3 runs is only allowed for a trial on a few tasks (`--limit`), which checks the
-  setup, not whether the change is better.
+  decide. Developer requires exactly 3. Plugins require at least 3. On flexible plans, a skill trial with `--limit` and fewer than 3 runs ends with NO GATE when complete.
 - **The commit**: the head of the repository's default branch when the eval starts.
 - **The budget**: the most the eval may spend: what you give at the start, else the
   project's eval budget, else the plan's default. **Estimate** (or

@@ -18,7 +18,7 @@ and to the permissions they need, and can be revoked at once. See [API tokens](/
 ## The sandboxes
 
 Every run of the agent happens in its own isolated sandbox with a copy of the repository at the
-pinned commit. Nothing runs on your machines.
+pinned commit. Cloud evals run there. Your coding agent and `orcanaut tasks validate` can run install and test commands on your machine. Review them first. Use `--no-run --no-rules-check` for offline format checks only.
 
 | While | The sandbox can reach |
 |---|---|
@@ -50,7 +50,7 @@ what does not belong in a skill and lists what it left out:
 
 `.orcanautignore` uses the gitignore syntax; a later rule wins, and `!pattern` brings a file back:
 
-```gitignore title=".orcanautignore"
+```text title=".orcanautignore"
 fixtures/large/
 *.log
 !keep.log
@@ -76,7 +76,7 @@ Right after a push, Orcanaut sends the text of the skill to a model, which finds
 - **When nothing is sent:** the rule files did not change, the version has its own rule list from `pack.yaml`, a file likely
   holds a secret, or the organization does not have enough credits.
 - **Secrets:** Orcanaut recognizes known key formats only. A password written in a sentence is not recognized, so do not put one in a skill.
-- **Previews:** `push --preview` sends nothing. Starting an eval of a preview with changed rules does.
+- **Previews:** `push --preview` uploads the archive without sending it to a model. Starting an eval of a preview with changed rules does.
 
 It is paid from the organization's [credits](/plans/#what-a-push-costs).
 

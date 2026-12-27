@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -430,15 +430,16 @@ const INSTRUCTIONS = {
     vars: ["kind", "name", "skillVersion", "skillDir", "skills", "parts", "existing", "repo", "head", "install", "test", "target", "packDir"] } },
 };
 
-function skillApi(api: FakeApi, o: { kind: "skill" | "plugin" }) {
-  const name = o.kind === "plugin" ? "toolbox" : "shell-math";
+function skillApi(api: FakeApi, o: { name?: string; project?: string; kind: "skill" | "plugin" }) {
+  const name = o.name ?? (o.kind === "plugin" ? "toolbox" : "shell-math");
+  const project = o.project ?? "math";
   const base = `/v1/orgs/acme/skills/${name}`;
   const files = o.kind === "plugin" ? { "plugin.json": "{}", "skills/adder/SKILL.md": "# Adder\nSay NaN_WORD for a word.\n", "skills/muler/SKILL.md": "# Muler\n" } : { "SKILL.md": "# Shell math\nSay NaN for a word.\n", "logo.png": null };
-  api.on(`GET ${base}`, { json: { name, kind: o.kind, project: "math", latestVersion: { skill: name, version: 2 } } })
+  api.on(`GET ${base}`, { json: { name, kind: o.kind, project, latestVersion: { skill: name, version: 2 } } })
     .on(`GET ${base}/versions/latest`, { json: { skill: name, version: 2, sha256: "a".repeat(64), contents: o.kind === "plugin" ? { kind: "plugin", skills: [{ name: "adder", path: "skills/adder" }, { name: null, path: "skills/muler" }] } : null } })
     .on(`GET ${base}/versions/2/files`, { json: { skill: name, version: 2, files: Object.entries(files).map(([path, c]) => ({ path, size: 10, binary: c === null })) } })
     .on(`GET ${base}/versions/2/file`, (r) => ({ json: { path: r.query.get("path"), content: (files as unknown as Record<string, string | null>)[r.query.get("path")!] ?? null, omitted: null } }))
-    .on("GET /v1/orgs/acme/projects/math/settings", { json: { version: 4, tests: { command: TEST }, packs: { target: 3 } } })
+    .on(`GET /v1/orgs/acme/projects/${project}/settings`, { json: { version: 4, tests: { command: TEST }, packs: { target: 3 } } })
     .on("GET /v1/generation-instructions", { json: INSTRUCTIONS });
   return name;
 }
@@ -995,5 +996,77 @@ test("a rule checked by the agent's steps: tasks validate tries its check on its
     const one = await run("npm test");
     assert.equal(one.code, 3);
     assert.match(one.out, /pack\.yaml: rules: R5: steps\.kept 2 comes out broken, not kept/);
+  } finally { await api.stop(); }
+});
+
+test("first skill eval: run the documented Developer commands on the default project", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo, pack, base } = fixture();
+    const configDir = tempDir();
+    const docs = readFileSync(join(import.meta.dirname, "../../../site/src/content/docs/get-started/quickstart.mdx"), "utf8");
+    const me = { user: { githubLogin: "ana" }, orgs: [{ name: "acme", role: "admin" }] };
+    const skill = "db-migrations";
+    const dir = join(repo, "skills", skill);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), "---\nname: db-migrations\ndescription: Migrations\n---\nCheck the input.\n");
+    const root = "/v1/orgs/acme";
+    const path = root + "/skills/" + skill;
+    const project = "default";
+    const ready = { id: "pk", project, number: 1, skill, taskCount: 3, status: "ready", verification: { status: "verified", tasks: [] }, sha256: "a".repeat(64), commit: base };
+    const done = { id: "ev", project, skill, candidate: { version: 1 }, baseline: { kind: "none" }, status: "done",
+      verdict: { verdict: "pass", reasons: [], exitCode: 0 }, commit: base, budgetUsd: 9 };
+    api.on("POST /v1/auth/device", { json: { deviceCode: "device", userCode: "CODE", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
+      .on("POST /v1/auth/device/token", { json: { token: "orc_u_fixture", user: me.user } })
+      .on("GET /v1/me", { json: me })
+      .on("GET " + root + "/projects", { json: { items: [{ name: project, repo: "acme/math" }] } })
+      .on("POST " + path + "/versions", r => {
+        assert.equal(r.headers["x-assign-project"], project);
+        assert.ok(r.body.length);
+        return { json: { status: "created", version: { skill, version: 1, sha256: ready.sha256 } } };
+      })
+      .on("POST " + path + "/rules-check", { json: { tasks: {} } })
+      .on("POST " + path + "/packs/push", r => {
+        assert.equal(r.query.get("confirmValidation"), "true");
+        return { json: ready };
+      })
+      .on("GET " + root + "/packs/pk", { json: ready })
+      .on("POST " + path + "/evals", r => {
+        assert.equal(api.find("POST " + path + "/packs/push").length, 1);
+        const body = r.json as { limit: number; runs?: number; dryRun?: boolean };
+        assert.equal(body.limit, 3);
+        assert.equal(body.runs ?? 3, 3);
+        assert.equal(Boolean(body.dryRun), api.find("POST " + path + "/evals").length === 1);
+        return { json: { ...done, id: body.dryRun ? "" : "ev" } };
+      })
+      .on("GET " + path + "/evals", { json: { items: [done] } })
+      .on("GET " + root + "/evals/ev", { json: done })
+      .on("GET " + root + "/evals/ev/report", { json: done });
+    skillApi(api, { kind: "skill", name: skill, project });
+    const commands = [...docs.matchAll(/```sh\n([\s\S]*?)\n```/g)].flatMap(m => m[1]!.replace(/\\\n +/g, " ").split("\n"));
+    assert.equal(commands.shift(), "npm install -g @orcanaut/cli");
+    let folder = "";
+    for (const command of commands) {
+      if (command.startsWith("pack=")) {
+        folder = command.slice(5);
+        assert.equal(folder, ".orcanaut/packs/skill/db-migrations");
+        const target = join(repo, folder);
+        // Stand in for the author's three local tasks using the tested patch fixture.
+        for (const id of ["one", "two", "three"]) {
+          cpSync(join(pack, "add-fix"), join(target, id), { recursive: true });
+          const file = join(target, id, "task.yaml");
+          writeFileSync(file, readFileSync(file, "utf8").replaceAll("add-fix", id));
+        }
+        continue;
+      }
+      const [bin, ...args] = command.replace('"$pack"', folder).split(/ +/);
+      assert.equal(bin, "orcanaut");
+      const result = await runCli(args, { api, configDir, deps: {
+        cwd: repo, gitRepo: () => "acme/math", interactive: true, ask: async () => "yes",
+      } });
+      assert.equal(result.code, 0, command + "\n" + result.err + result.out);
+    }
+    assert.equal(api.find("POST " + path + "/evals").length, 2);
+    assert.ok(api.find("GET " + root + "/evals/ev/report").length);
   } finally { await api.stop(); }
 });

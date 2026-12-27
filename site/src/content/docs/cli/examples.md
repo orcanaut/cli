@@ -3,71 +3,64 @@ title: Examples
 description: Every CLI command in use, task by task.
 ---
 
-Every option is in the [command reference](/reference/cli/). All commands accept `--org <org>`;
-most accept `--json` for scripts.
+These are separate recipes. [Install and sign in](/get-started/installation/) first. Examples using `shop` assume an existing project of that name. On Developer use `default`. Before running an eval, [verify Tasks](/get-started/quickstart/) and check the cost with `--dry-run`. Upload analysis and evals can spend credits.
+
+[All commands and options](/reference/cli/) are grouped by command.
 
 ## Sign-in and organizations
 
+Check your account before switching to an organization you belong to.
+
 ```sh
-orcanaut login                    # GitHub device flow; selects your organization
-orcanaut login --no-browser       # print the link instead of opening it
-orcanaut whoami                   # who you are and the organization in use
-orcanaut org list                 # your organizations and roles
-orcanaut org use acme             # use acme for later commands
-orcanaut logout                   # revoke and delete the stored token
+orcanaut whoami
+orcanaut org list
 ```
 
 ## Projects
 
+Check the connected repository. Only an admin can change project settings.
+
 ```sh
-orcanaut project list                          # projects, repositories, latest checks
-orcanaut project use shop                      # use shop for later project commands
-orcanaut project check --wait                  # check this folder's project; exit 3 if something is missing
-orcanaut project link acme/shop --project default   # link the default project to a repository
-orcanaut project settings get                  # every setting as key = value
-orcanaut project settings get packs.target     # one value
-orcanaut project settings set evalBudget 5  # the eval budget, in USD
-orcanaut project settings set tests.command "npx vitest run"
-orcanaut project settings set packs.calibration '{"runs":3,"max":70}'
-orcanaut project settings unset packs.target   # back to the default
+orcanaut project list
+orcanaut project check --wait
+orcanaut project settings get tests.command
 ```
 
 ## Skills
 
+To upload to an existing project named `shop`, allow up to $0.50 per changed skill for analysis.
+
 ```sh
-orcanaut push ./skills/db-migrations --kind skill    # new version (or "unchanged")
-orcanaut push ./skills/db-migrations --kind skill --project shop  # in the project shop
-orcanaut skill list --project shop                   # skills of one project
-orcanaut skill assign db-migrations --project shop   # move it to shop
-orcanaut skill show db-migrations                    # SKILL.md of the latest version
-orcanaut skill show db-migrations --version v2 --files
-orcanaut skill show db-migrations --file scripts/check.sh
-orcanaut skill diff db-migrations v2 v3              # unified diff of every changed file
+orcanaut push ./skills/db-migrations \
+  --kind skill --project shop --wait
+```
+
+Compare two versions that already exist.
+
+```sh
+orcanaut skill diff db-migrations v2 v3
 ```
 
 ## Eval tasks
 
+[Review the prerequisites](/guides/write-a-pack-with-your-agent/#before-you-start) before adding Tasks. Pull the current files to keep existing checks.
+
 ```sh
-orcanaut tasks instructions db-migrations --kind skill        # what your own agent follows to write tasks, no credits
-orcanaut tasks push .orcanaut/packs/skill/db-migrations --confirm-validation  # send them; new evals use them once verified
-orcanaut tasks pull db-migrations                             # the current tasks into your checkout, to add more
-orcanaut tasks generate --skill db-migrations --wait          # let Orcanaut write them (Team and Enterprise)
-orcanaut tasks show --skill db-migrations                     # its tasks and rates without the skill
-orcanaut tasks list --skill db-migrations                     # every set of tasks, the current one marked
-orcanaut tasks generate --skill db-migrations --regenerate    # new tasks; the old ones stay until they are ready
+orcanaut tasks show --skill db-migrations
+orcanaut tasks pull db-migrations
 ```
 
 ## Evals and reports
 
+Estimate the cost for three tasks. On Developer each runs three times per version.
+
 ```sh
-orcanaut eval db-migrations --dry-run              # estimate only
-orcanaut eval db-migrations --wait                 # latest vs previous; exit code = verdict
-orcanaut eval db-migrations --version v3 --against v1 --wait
-orcanaut eval db-migrations --against none --wait  # against no skill at all
-orcanaut eval db-migrations --runs 5 --wait        # more runs per task, narrower intervals from 10 tasks on (Team and Enterprise)
-orcanaut eval db-migrations --limit 3 --wait       # a cheap trial of the setup
-orcanaut status                                    # running and recent evals
-orcanaut status --eval <id>                        # one eval with its phases
-orcanaut report db-migrations                      # the latest finished eval
-orcanaut report --eval <id> --json > report.json   # the whole report
+orcanaut eval db-migrations --limit 3 --dry-run
+```
+
+[Start the eval](/guides/test-a-skill/) if the cost fits. To save one report, set `EVAL_ID` to the finished eval’s ID. This overwrites `report.json`.
+
+```sh
+orcanaut report --eval "${EVAL_ID:?}" \
+  --json > report.json
 ```

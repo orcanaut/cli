@@ -3,11 +3,22 @@ title: Test a skill change
 description: Is the new version of a skill better than the previous one?
 ---
 
+Start with [verified Tasks](/get-started/quickstart/) and a changed skill, here v2 becoming v3. Analysis costs up to $0.50 per changed skill.
+
 ```sh
-orcanaut push ./skills/db-migrations --kind skill  # v3, parent v2
-orcanaut skill diff db-migrations v2 v3       # what changed
-orcanaut eval db-migrations --wait            # v2 → v3 on the skill's project
+orcanaut push ./skills/db-migrations \
+  --kind skill --wait
+orcanaut skill diff db-migrations v2 v3
+orcanaut eval db-migrations --limit 3 --dry-run
+```
+
+Check the estimate. The baseline defaults to the previous version. Use `--against v1` for an older version or `--against none` for no skill. To accept the cost and compare v2 with v3, run
+
+```sh
+orcanaut eval db-migrations --limit 3 --wait
 orcanaut report db-migrations v3
 ```
 
-The baseline is the previous version of the skill in the registry. Compare with an older one with `--against v1`, or with no skill at all with `--against none`. Each task runs 3 times per version (`--runs 5` for more). `--limit 3 --runs 1` runs a cheap trial on three tasks; it checks that everything works, not whether the change is better. Both versions run the same [eval tasks](/concepts/task-packs/); the full report is in Orcanaut Cloud, linked from `orcanaut report`.
+`--limit 3` selects three tasks. Developer runs each three times per version, so gate rules still apply. The result may be inconclusive. For more evidence, add tasks and remove the limit.
+
+On plans with flexible runs, a skill trial with a limit and one or two runs per task ends with NO GATE on completion. Plugins always require at least three runs.

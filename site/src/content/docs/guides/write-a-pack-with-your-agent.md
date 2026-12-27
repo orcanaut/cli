@@ -7,18 +7,9 @@ Your own coding agent (Claude Code, Codex or another) can write the [eval tasks]
 plugin on your machine, on your own subscription. Orcanaut gives the agent its instructions, checks the result and
 verifies it again in its sandbox; writing the tasks costs no credits.
 
-```sh
-orcanaut push ./skills/ef-migrations --kind skill            # 1. upload the skill (or --kind plugin)
-orcanaut tasks instructions ef-migrations --kind skill        # 2. the document your agent follows
-# 3. your agent writes the tasks, then runs:
-orcanaut tasks validate .orcanaut/packs/skill/ef-migrations --json
-orcanaut tasks push .orcanaut/packs/skill/ef-migrations --confirm-validation
-```
-
-This works on every plan. [`--confirm-validation`](/reference/cli/#orcanaut-tasks-push-dir) approves the sandbox time of the
-check. Only run code you trust.
-
 ## Before you start
+
+[Connect a trusted repository and install the CLI](/get-started/quickstart/). Review local commands before execution. Rule analysis costs up to $0.50 per changed skill. [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verification reserves up to $1 per changed part without calibration, including a separate boundary set for plugins. You pay actual usage. Verified Tasks replace the active set for new evals.
 
 - **`AGENTS.md` or `CLAUDE.md`** is at the top of the repository and committed: the agent reads it during an eval.
   Without one, `orcanaut tasks instructions` stops.
@@ -42,7 +33,7 @@ check. Only run code you trust.
    (no tokens), and runs every task here: its rule checks accept every correct solution and refuse each
    rule-broken answer. The agent fixes what fails. The first time, and when the project's test or
    install command has changed, it stops and shows the commands: run the same command once in your terminal and accept them.
-5. **`orcanaut tasks push <folder>`** uploads the tasks. Orcanaut checks every one again in its sandbox before an eval
+5. **`orcanaut tasks push <folder> --confirm-validation --wait`** uploads the tasks. Orcanaut checks every one again in its sandbox before an eval
    may use it; that check bills sandbox time only.
 
 The agent runs commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
@@ -53,10 +44,23 @@ A push replaces all the skill's tasks for new evals. To keep the tasks you have,
 on your machine, or Orcanaut generated them, get them first:
 
 ```sh
-orcanaut tasks pull ef-migrations                                        # 1. the current tasks into your checkout
-orcanaut tasks instructions ef-migrations --kind skill --target 20       # 2. your agent adds the missing tasks
-orcanaut tasks validate .orcanaut/packs/skill/ef-migrations              # 3. every task, on your machine
-orcanaut tasks push .orcanaut/packs/skill/ef-migrations --confirm-validation  # 4. replaces the current tasks once verified
+orcanaut tasks pull ef-migrations
+orcanaut tasks instructions ef-migrations \
+  --kind skill --target 20
+```
+
+Ask your agent to add the missing cases. Review changes, then validate locally.
+
+```sh
+dir=.orcanaut/packs/skill/ef-migrations
+orcanaut tasks validate "$dir"
+```
+
+After validation passes, approve the verification cost and replacement.
+
+```sh
+orcanaut tasks push "$dir" \
+  --confirm-validation --wait
 ```
 
 `tasks pull` never overwrites your work: when the folder has other content, it names the files and writes nothing.
@@ -120,5 +124,5 @@ orcanaut tasks instructions --bootstrap codex >> ~/.codex/AGENTS.md             
 
 Keep these in your user folder, as above, not in a repository you evaluate on: an agent under test would read them.
 
-See the [CLI reference](/reference/cli/#orcanaut-tasks-instructions-name) for every option, and
+See the [CLI reference](/reference/cli/tasks/#orcanaut-tasks-instructions-name) for every option, and
 [Eval task format](/guides/author-a-task-pack/) for the files.

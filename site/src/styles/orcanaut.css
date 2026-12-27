@@ -281,3 +281,36 @@ h1#_top {
 	width: 0.9rem !important;
 	height: 0.9rem !important;
 }
+
+/* Keep the copy control in its own row, including API snippets and narrow screens. */
+main .expressive-code .frame:has(.copy) {
+  display: flex;
+  flex-direction: column;
+}
+main .expressive-code .frame .copy {
+  position: static;
+  align-self: flex-end;
+  order: -1;
+  margin: 0 0 .25rem;
+  height: 2rem;
+  width: 2rem;
+}
+main .expressive-code .frame .copy button[data-code] {
+  position: relative;
+  inset: auto;
+  opacity: 1;
+}
+main .expressive-code pre:focus-visible,
+main .expressive-code button:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+main .expressive-code .frame pre {
+  max-width: 100%;
+}
+@media (max-width: 50rem) {
+  main .expressive-code .frame pre .ec-line .code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

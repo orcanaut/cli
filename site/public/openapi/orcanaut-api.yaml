@@ -474,7 +474,7 @@ paths:
       tags:
         - orgs
       summary: Update name, display name, monthly budget, default thresholds and default project (admins)
-      description: "Default thresholds are merged with project thresholds by `mergeThresholds` (kept from today's API). A new `name` keeps the old one as an alias that still leads to the organization and that no other organization can take (`409 conflict` when the name is in use). `defaultProject` names the project a skill goes to when pushed without a project (`404` if there is no such project). `monthlyBudget` (USD; was `monthlyBudgetUsd`, now refused with a 422 naming the new key) can lower the monthly budget, never raise it above the credits the plan includes (`422 validation_failed`); `null` is the plan's quota. The monthly budget always applies. Only the Developer plan (`free`) is open until billing is on for the organization; Team and Enterprise are coming soon. A `plan` other than the current one is always refused with `403 plan_not_available` (`details`: `plan`, `requested`, `docsUrl`): with billing on the plan changes through Stripe (`billing` endpoints). The current plan is a no-op. An organization already on a paid plan keeps it. With a subscription that bills extra credits, or on Enterprise with extra credits switched on by contract, `monthlyBudget` may be above the plan's quota (up to 10000); extra credits are billed at model cost plus 6%."
+      description: "Project thresholds override organization defaults individually. A new `name` keeps the old one as an alias that still leads to the organization and that no other organization can take (`409 conflict` when the name is in use). `defaultProject` names the project a skill goes to when pushed without a project (`404` if there is no such project). `monthlyBudget` (USD; was `monthlyBudgetUsd`, now refused with a 422 naming the new key) can lower the monthly budget, never raise it above the credits the plan includes (`422 validation_failed`); `null` is the plan's quota. The monthly budget always applies. Only the Developer plan (`free`) is open until billing is on for the organization; Team and Enterprise are coming soon. A `plan` other than the current one is always refused with `403 plan_not_available` (`details`: `plan`, `requested`, `docsUrl`): with billing on the plan changes through Stripe (`billing` endpoints). The current plan is a no-op. An organization already on a paid plan keeps it. With a subscription that bills extra credits, or on Enterprise with extra credits switched on by contract, `monthlyBudget` may be above the plan's quota (up to 10000); extra credits are billed at model cost plus 6%."
       requestBody:
         required: true
         content:
@@ -1369,7 +1369,7 @@ paths:
                   type: number
                   minimum: 0.0001
                   maximum: 100000
-                  description: "The most this eval may spend, in USD. Default: the skill's budget, else the project's, else the plan's `evalBudgetUsd`"
+                  description: The most this eval may spend, in USD. An explicit budget overrides the project budget. Otherwise the project defaults to the plan’s `evalBudgetUsd` ($9 Developer, $30 Team or Enterprise). Monthly credits are checked separately.
                 gate:
                   $ref: "#/components/schemas/SkillLimits"
                   description: Stricter limits for this eval only. Looser than what applies, or a limit that does not apply, is `422 limit_not_stricter`, for admins and on a dry run too
@@ -3333,7 +3333,7 @@ paths:
       description: |
         An eval whose LLM budget ran out mid-run is `paused` (`pauseReason: budget`): its finished runs are kept and
         its report covers the tasks with all their runs (verdict `inconclusive` while paused). This queues it again
-        with a new budget (`budget`, USD, default the skill's eval budget, else the project's, else the plan's) on the same commit and tasks; only the
+        with a new budget (`budget`, USD, default the project's budget, then the plan's) on the same commit and tasks; only the
         missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a pack the eval was making and that paused is continued with it.
@@ -4054,7 +4054,7 @@ components:
               description: "What to offer for a first eval: its tasks, and the eval budget (USD) for a project that has none, enough for those tasks (paid plans: with the pack the eval makes; Developer: on a pushed pack). Not limits"
             evalBudgetUsd:
               type: number
-              description: The most one eval may spend (USD) when neither its start, its skill nor its project sets a budget
+              description: The most one eval may spend (USD) when neither its start nor its project sets a budget
             quotaPeriod:
               enum:
                 - month
@@ -5252,7 +5252,7 @@ components:
       additionalProperties: true
     SkillLimits:
       type: object
-      description: The limits a skill may have of its own and a start may tighten; units as in `GateRules` (percent, and points for `rulesFollowed`).
+      description: Limits a start may tighten relative to the project; units as in `GateRules` (percent, and points for `rulesFollowed`).
       additionalProperties: false
       properties:
         rulesScore:
@@ -5926,6 +5926,9 @@ components:
           type: string
         text:
           type: string
+        firstVersion:
+          type: integer
+          description: Only in identities. Earliest recorded version containing this ID in the selected skill.
     SkillRuleSummary:
       type: object
       required:
@@ -8145,7 +8148,7 @@ components:
             - object
             - "null"
           description: |
-            The report's result, by Rules followed: better, worse, not worse or cannot tell. Not the verdict and not part of the exit code. See https://docs.orcanaut.com/concepts/reports/#the-result.
+            Read `kind` for the comparison and `verdict` for the gate decision. The Rules score accounts for coverage when measured over all rules. Rules followed counts only tested rules. See https://docs.orcanaut.com/concepts/reports/#the-rules-score.
           properties:
             kind:
               type: string
