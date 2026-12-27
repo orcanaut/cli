@@ -93,6 +93,17 @@ extraction. If only an earlier list is available, use it as the base. Mark each 
 - `change: new`: a new rule, with a new id and tasks.
 - `{ id: R5, removed: true }`: a rule of the base the new version no longer has. Its tasks stay.
 
+A new or changed rule must stand in the skill. When `text` words it differently, add `quote` with the skill's own words, from
+`SKILL.md` or a file it names:
+
+```yaml
+rules:
+  - id: R6
+    change: new
+    text: Every foreign key gets an index
+    quote: Always add an index for a foreign key in the same migration.
+```
+
 Keep each id tied to its rule. Review the mapping before `orcanaut tasks push`. Orcanaut checks that
 you account for each base rule once and that you never assign an old id to a different rule.
 

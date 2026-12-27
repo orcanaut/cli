@@ -2213,6 +2213,11 @@ paths:
                   minLength: 1
                   maxLength: 1000
                   description: "text and add: the rule's words"
+                quote:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                  description: "text and add: the skill's own words that say the rule, when text has other words"
       responses:
         "200":
           description: The version's rules
@@ -2229,7 +2234,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          $ref: "#/components/responses/Error"
+          description: "`rule_without_source`: the words of quote, or of an added rule, are not in the skill's files"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /orgs/{org}/skills/{skill}/versions/{version}/analysis:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -2615,7 +2624,7 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`pack_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: pack.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version. On success the version's rule list is stored (`VersionRules`)"
+          description: "`pack_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: pack.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: a new or changed rule is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`)"
           content:
             application/json:
               schema:
@@ -6097,6 +6106,8 @@ components:
       required:
         - id
         - change
+        - quotes
+        - noSource
       properties:
         id:
           type: string
@@ -6113,15 +6124,28 @@ components:
             required:
               - file
               - line
+              - endLine
               - quote
             properties:
               file:
                 type: string
               line:
                 type: integer
+                description: The first line
+              endLine:
+                type: integer
+                description: The last line
               quote:
                 type: string
-          description: Where the skill says it, word for word; only for a rule an analysis found
+                description: The words as they stand in the file, with its line breaks
+          description: Where this version of the skill says the rule, read from its files; every place, at most 10. Empty when noSource says why
+        noSource:
+          enum:
+            - gone
+            - reworded
+            - unreadable
+            - null
+          description: "null: quotes has the places. gone: the words it was read from are not in this version. reworded: the skill has no words that match the rule. unreadable: the version's files could not be read"
         by:
           enum:
             - person
