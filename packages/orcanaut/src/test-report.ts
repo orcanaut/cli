@@ -132,7 +132,7 @@ export const REPORT_HOW_TO = `run dotnet test, pytest, vitest or node --test dir
  * --test-name-pattern filtered out, which cannot be told apart (such a run without the change then passes: the task
  * is invalid, never wrongly valid).
  */
-export interface ReportCase { name: string; failed: boolean; ran: boolean; failureBody?: string;
+export interface ReportCase { name: string; failed: boolean; ran: boolean;
   /** a test that says the situation it checks did not occur (NOTHING_TO_CHECK in its message); it failed or was skipped */
   nothing?: true;
   /** the first line of a failed case's message, or of a skipped one's when it is `nothing` */
@@ -166,14 +166,14 @@ const saysNothing = (message: string | undefined) => !!message && message.toLowe
 const JUNIT_TESTCASE = /<testcase\b((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g;
 
 /** The test cases of a JUnit report, in order. */
-export function reportCases(junit: string | null, withFailureBody = false): ReportCase[] {
+export function reportCases(junit: string | null): ReportCase[] {
   if (!junit) return [];
   return [...junit.matchAll(JUNIT_TESTCASE)].map((m) => {
     const name = attr(m[1]!, "name") ?? "";
     const failed = /<(failure|error)[ />]/.test(m[2] ?? "");
     const ran = failed || !/<skipped[ />]/.test(m[2] ?? "");
     const message = failed || !ran ? messageOf(m[2] ?? "") : undefined, nothing = saysNothing(message);
-    return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran, ...(withFailureBody && failed ? { failureBody: m[2]! } : {}),
+    return { name: [attr(m[1]!, "classname"), name].filter(Boolean).join(" > "), failed, ran, 
       ...(nothing ? { nothing: true as const } : {}), ...(message && (failed || nothing) ? { message } : {}) };
   });
 }
@@ -257,37 +257,6 @@ export function casesByRule<T extends { name: string }>(cases: readonly T[], rul
   return { rules: by, own };
 }
 
-/** A hidden test file of a task: its path in the repository and its text. */
-export interface TaskTestFile { path: string; text?: string }
-
-/** Match a direct title or method declaration, including qualified TRX names. */
-export function hiddenCaseName(name: string, f: TaskTestFile): string | undefined {
-  const title = unescapeXml(name).split(" > ").at(-1)?.trim();
-  if (!title || !f.text) return;
-  // A computed title needs a unique literal anchor in a test declaration.
-  // Never evaluate expressions in untrusted test files.
-  const dynamic: string[] = [];
-  for (const match of f.text.matchAll(/\b(?:it|test)\s*\(\s*(?:(["'])([^"'\n]+)\1\s*\+|`([^`$\n]+)\$\{)/g)) {
-    const prefix = match[2] ?? match[3]!;
-    if (prefix.trim() && title.startsWith(prefix) && title.length > prefix.length) dynamic.push(prefix);
-  }
-  if (dynamic.length) return dynamic.length === 1 ? dynamic[0] : undefined;
-  if (JS.test(f.path)) return declares(f, title) ? title : undefined;
-  const method = title.replace(/[[(].*$/, "").split(".").at(-1)?.trim();
-  return method && declares(f, title) ? method : undefined;
-}
-
-const JS = /\.[cm]?[jt]sx?$/i;
 /** A name or message as written in a report, for a person to read. */
 export const unescapeXml = (s: string) => s.replace(/&(?:#(\d+)|#x([\da-f]+)|(lt|gt|quot|apos|amp));/gi, (_, d?: string, h?: string, n?: string) =>
   n ? { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[n.toLowerCase()]! : String.fromCodePoint(Math.min(parseInt(d ?? h!, d ? 10 : 16), 0x10ffff)));
-const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Whether the file has a test of this name: a quoted title (JavaScript), or a function or method. */
-function declares(f: TaskTestFile, name: string): boolean {
-  if (f.text === undefined || !name) return false;
-  // vitest joins suites and the title with " > ", and a title may hold it too
-  if (JS.test(f.path)) return name.split(" > ").some((_, i, all) => [`'`, `"`, "`"].some((q) => f.text!.includes(q + all.slice(i).join(" > ") + q)));
-  const method = /([^\W\d]\w*)$/.exec(name.replace(/[[(].*$/s, "").trim())?.[1];
-  return !!method && new RegExp(`(?<!\\w)${literal(method)}\\s*(?:<[^>()]*>)?\\s*\\(`).test(f.text);
-}

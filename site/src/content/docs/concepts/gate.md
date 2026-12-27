@@ -23,10 +23,8 @@ without the skill, so a first version can still be checked for a drop.
 | Kept, tested rules only | `gate.rulesFollowed.maxDrop` | Passed checks of the skill's current rules. Not the [Rules score](#the-rules-score-and-the-gate). Start with this one |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take |
 | Cost per run | `gate.costPerRun.maxIncrease` | How much more a run's model calls may cost at Orcanaut's LLM proxy |
-| Task works | `gate.taskWorks.maxDrop` | Runs passing the task's own tests, without the rule checks. For information unless you set it |
-| Success rate | `gate.success.maxDrop` | Runs passing both the rule checks and the task's own tests |
 
-Use **points** (0 to 100) for these drops. A change from 90% → 80% is a drop of 10 points.
+Use **points** (0 to 100) for the drop. A change from 90% → 80% is a drop of 10 points.
 Use a positive **percent** for increases. A change from 50 seconds → 60 seconds is a 20% increase.
 
 The gate accounts for chance: it uses the [confidence interval](/concepts/reports/#when-a-change-is-proven) of the change,
@@ -34,15 +32,14 @@ not only the measured value.
 
 - A drop fails when it is larger than the limit and the drop is proven.
   The check passes when the runs rule out a drop larger than the limit.
-  The tested rules and Task works need at least two tasks measured on both sides.
+  The tested rules need at least two tasks measured on both sides.
   When no rule was checked in both versions, that check is inconclusive: add a task that checks one of the rules.
   It is also inconclusive when more than 10% of the rule checks did not run.
-  Without separate task test results, the success rate cannot stand in for Task works.
 - Time and cost need at least five tasks measured on both sides. The check fails when the runs show
   an increase above the limit and passes when they rule one out.
 - Otherwise the check is inconclusive. The reasons say what could not be measured or ruled out.
 
-To require a minimum success rate regardless of the comparison, set `gate.floor.successRate`.
+**PASS needs a limit on the tested rules or a [required rule](#required-rules).** Limits on time, cost and security alone can only fail an eval.
 
 ### How many tasks a limit needs
 
@@ -72,8 +69,6 @@ agent kept. The gate reads another number, **Kept, tested rules only**, so the t
 Example: a skill has 10 rules, all tested, and the agent keeps 90% of the checks: the score is 90%. The next version adds 2 rules
 without a task and is kept as before: the score is 75% (10 of 12 rules tested × 90%), the gate reads 90% → 90% and passes.
 
-A run that finishes the task and breaks a rule lowers both;
-**Task works** counts it as working and does not decide unless you limit it.
 The AI review never decides. With `review.conformance: true` it also reads the rules nothing else can check, for information.
 Plugin evals have no AI review.
 
@@ -129,9 +124,9 @@ Two more limits are checked only when you set them, under `thresholds.analysis`:
 
 ## Set it
 
-An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for the tested rules,
-Task works and cost, and choose how to handle security findings.
-Expand **Advanced limits** for time, success rate, reliability and tokens. Clear a limit
+An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Set limits for the tested rules
+and cost, and choose how to handle security findings.
+Expand **Advanced limits** for time. Clear a limit
 to inherit the value shown below it. A limit you clear does not come back by itself.
 
 You can also edit the settings as JSON or use
@@ -162,7 +157,7 @@ A skill or plugin can have its own eval budget and limits, under **Settings** on
 - **Limits**: every member can make a limit stricter than the project's. Only an admin can make it looser; their name then
   shows on the skill and in the result. When the project's limit becomes the stricter one, it applies.
 - **Eval budget**: every member can set it, also above the project's.
-- **One eval**: **Start eval → More options**, or `orcanaut eval --budget 12 --gate taskWorks=5`, sets a budget and stricter
+- **One eval**: **Start eval → More options**, or `orcanaut eval --budget 12 --gate rulesFollowed=5`, sets a budget and stricter
   limits for that eval. A looser limit is refused, for admins too.
 - A plugin's settings apply to its evals. The skills inside it have none of their own.
 

@@ -19,6 +19,7 @@ const FILES = [
   text("retry-fetch/instruction.md", "Retry é.\r\n"),
   text("retry-fetch/solution.patch", `${DIFF}+b\n`),
   text("retry-fetch/rule-broken/R1.patch", `${DIFF}+c\n`),
+  text("retry-fetch/alternatives/other.patch", `${DIFF}+d\n`),
   { path: "retry-fetch/tests/data.bin", encoding: "base64" as const, content: Buffer.from([0, 255, 1]).toString("base64") },
 ];
 const answer = (o: object = {}) => ({ skill: "retries", kind: "skill", project: "shop", sha256: "f".repeat(64), packs: [{ id: "pk3", number: 3, part: null, source: "pushed", taskCount: 1, sha256: "e".repeat(64) }], files: FILES, ...o });
@@ -64,7 +65,7 @@ test("tasks pull writes the pack to the checkout's pack folder; a second pull ha
   const configDir = signedIn(api.url);
     writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
   for (const wait of [[], ["--wait"]]) {
-    const p = await runCli(["tasks", "push", dir, ...wait], { api, configDir });
+    const p = await runCli(["tasks", "push", dir, "--confirm-validation", ...wait], { api, configDir });
     assert.equal(p.code, 0, p.err);
     assert.match(p.out, /^Nothing changed since task set 3 of retries: it stays/);
   }
@@ -76,7 +77,7 @@ test("tasks pull stops at local work; --replace takes a pack folder's place, and
   writeFileSync(join(dir, "my-task", "task.yaml"), "id: my-task\n");
   const stop = await pull();
   assert.equal(stop.code, 3);
-  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, pack\.yaml, .* and 2 more\. Nothing was written\./);
+  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, pack\.yaml, .* and 3 more\. Nothing was written\./);
   assert.match(stop.err, /--out <dir>.*--replace/);
   assert.equal(readFileSync(join(dir, "my-task", "task.yaml"), "utf8"), "id: my-task\n");
   assert.ok(!existsSync(join(dir, "retry-fetch")));

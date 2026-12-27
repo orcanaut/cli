@@ -55,7 +55,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
+      "description": "The gate's rules in percent, e.g. {\"rulesFollowed\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (Rules followed may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "rulesFollowed": {
@@ -75,24 +75,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "additionalProperties": false,
           "title": "Kept, tested rules only",
           "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
-        },
-        "taskWorks": {
-          "type": "object",
-          "properties": {
-            "maxDrop": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 100,
-              "title": "Largest drop (points)",
-              "description": "Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20)."
-            }
-          },
-          "required": [
-            "maxDrop"
-          ],
-          "additionalProperties": false,
-          "title": "Task works",
-          "description": "Task tests alone, excluding rule tests."
         },
         "timePerRun": {
           "type": "object",
@@ -117,93 +99,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "maximum": 100,
           "title": "Most infrastructure errors (%)",
           "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
-        },
-        "floor": {
-          "type": "object",
-          "properties": {
-            "successRate": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 100,
-              "title": "Least success rate (%)",
-              "description": "In percent (0 to 100, e.g. 50)."
-            }
-          },
-          "required": [
-            "successRate"
-          ],
-          "additionalProperties": false,
-          "title": "Floor",
-          "description": "The least success rate the new version must reach, whatever the old one did."
-        },
-        "success": {
-          "type": "object",
-          "properties": {
-            "maxDrop": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 100,
-              "title": "Largest drop (points)",
-              "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
-            }
-          },
-          "required": [
-            "maxDrop"
-          ],
-          "additionalProperties": false,
-          "title": "Success",
-          "description": "How far the success rate may drop against the previous version."
-        },
-        "passHatK": {
-          "type": "object",
-          "properties": {
-            "maxDrop": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 100,
-              "title": "Largest drop (points)",
-              "description": "In percentage points (0 to 100), e.g. 10."
-            }
-          },
-          "required": [
-            "maxDrop"
-          ],
-          "additionalProperties": false,
-          "title": "pass^k",
-          "description": "How far the share of tasks that pass in every run may drop."
-        },
-        "tokens": {
-          "type": "object",
-          "properties": {
-            "maxIncrease": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "title": "Largest increase (%)",
-              "description": "Allowed increase in tokens per verified task, in percent (e.g. 25)."
-            },
-            "count": {
-              "title": "Token types",
-              "description": "Token types summed (default input and output).",
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": [
-                  "input",
-                  "output",
-                  "reasoning",
-                  "cacheRead",
-                  "cacheWrite"
-                ]
-              }
-            }
-          },
-          "required": [
-            "maxIncrease"
-          ],
-          "additionalProperties": false,
-          "title": "Tokens",
-          "description": "Allowed increase in tokens per verified task."
         },
         "costPerRun": {
           "type": "object",
@@ -239,7 +134,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             "report"
           ],
           "title": "Security",
-          "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. \"fail\" can be the only rule."
+          "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
         }
       },
       "additionalProperties": false
@@ -270,24 +165,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "title": "Kept, tested rules only",
               "description": "How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score."
             },
-            "taskWorks": {
-              "type": "object",
-              "properties": {
-                "maxDrop": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Largest drop (points)",
-                  "description": "Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20)."
-                }
-              },
-              "required": [
-                "maxDrop"
-              ],
-              "additionalProperties": false,
-              "title": "Task works",
-              "description": "Task tests alone, excluding rule tests."
-            },
             "timePerRun": {
               "type": "object",
               "properties": {
@@ -311,93 +188,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "maximum": 100,
               "title": "Most infrastructure errors (%)",
               "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
-            },
-            "floor": {
-              "type": "object",
-              "properties": {
-                "successRate": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Least success rate (%)",
-                  "description": "In percent (0 to 100, e.g. 50)."
-                }
-              },
-              "required": [
-                "successRate"
-              ],
-              "additionalProperties": false,
-              "title": "Floor",
-              "description": "The least success rate the new version must reach, whatever the old one did."
-            },
-            "success": {
-              "type": "object",
-              "properties": {
-                "maxDrop": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Largest drop (points)",
-                  "description": "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
-                }
-              },
-              "required": [
-                "maxDrop"
-              ],
-              "additionalProperties": false,
-              "title": "Success",
-              "description": "How far the success rate may drop against the previous version."
-            },
-            "passHatK": {
-              "type": "object",
-              "properties": {
-                "maxDrop": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Largest drop (points)",
-                  "description": "In percentage points (0 to 100), e.g. 10."
-                }
-              },
-              "required": [
-                "maxDrop"
-              ],
-              "additionalProperties": false,
-              "title": "pass^k",
-              "description": "How far the share of tasks that pass in every run may drop."
-            },
-            "tokens": {
-              "type": "object",
-              "properties": {
-                "maxIncrease": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "title": "Largest increase (%)",
-                  "description": "Allowed increase in tokens per verified task, in percent (e.g. 25)."
-                },
-                "count": {
-                  "title": "Token types",
-                  "description": "Token types summed (default input and output).",
-                  "minItems": 1,
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "input",
-                      "output",
-                      "reasoning",
-                      "cacheRead",
-                      "cacheWrite"
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "maxIncrease"
-              ],
-              "additionalProperties": false,
-              "title": "Tokens",
-              "description": "Allowed increase in tokens per verified task."
             },
             "costPerRun": {
               "type": "object",
@@ -433,12 +223,12 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                 "report"
               ],
               "title": "Security",
-              "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. \"fail\" can be the only rule."
+              "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
             }
           },
           "additionalProperties": false,
           "title": "Gate rules",
-          "description": "Rules that decide pass or fail; a rule left out is not checked."
+          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesFollowed or a required rule: the other limits can only fail an eval."
         },
         "analysis": {
           "title": "Analysis",
@@ -476,13 +266,13 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "command": {
           "title": "Test command",
-          "description": "Runs the repository's tests. Eval tasks need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval can run or tasks can be made.",
+          "description": "Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test.",
           "type": "string",
           "minLength": 1
         },
         "install": {
           "title": "Install command",
-          "description": "Installs the dependencies, once per sandbox before the tests.",
+          "description": "Installs the dependencies, once per sandbox before the checks.",
           "type": "string",
           "minLength": 1
         },
@@ -494,8 +284,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         }
       },
       "additionalProperties": false,
-      "title": "Tests",
-      "description": "How the rule checks and the task's own tests run."
+      "title": "Commands",
+      "description": "How the repository is installed and built, and how the rule checks run."
     },
     "environment": {
       "type": "object",
@@ -541,7 +331,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       },
       "additionalProperties": false,
       "title": "Environment",
-      "description": "The sandbox the agent and the tests run in."
+      "description": "The sandbox the agent and the rule checks run in."
     },
     "sandbox": {
       "type": "object",

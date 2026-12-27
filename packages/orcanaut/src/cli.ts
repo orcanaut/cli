@@ -107,8 +107,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--file <path>", "this file instead of SKILL.md (path inside the skill folder)")
     .option("--files", "list the version's files instead"), skillShow, { json: true });
   const skillSettings = skill.command("settings").description("a skill's or plugin's own eval budget (evalBudget, USD), gate limits and required rules; what it leaves out is the project's");
-  run(skillSettings.command("get <skill> [key]").description("print what the skill's evals run with and where each value was set, or one key (e.g. gate.taskWorks.maxDrop)"), skillSettingsGet, { json: true });
-  run(skillSettings.command("set <skill> <key> <value>").description("set one key and save a new version, e.g. evalBudget 12, gate.taskWorks.maxDrop 10, gate.requiredRules R1,R4 (a limit looser than the project's needs an admin)"), skillSettingsSet, { json: true });
+  run(skillSettings.command("get <skill> [key]").description("print what the skill's evals run with and where each value was set, or one key (e.g. gate.rulesFollowed.maxDrop)"), skillSettingsGet, { json: true });
+  run(skillSettings.command("set <skill> <key> <value>").description("set one key and save a new version, e.g. evalBudget 12, gate.rulesFollowed.maxDrop 10, gate.requiredRules R1,R4 (a limit looser than the project's needs an admin)"), skillSettingsSet, { json: true });
   run(skillSettings.command("unset <skill> <key>").description("remove one key, so the project's value applies, and save a new version"), skillSettingsUnset, { json: true });
   run(skill.command("diff <skill> <vA> <vB>").description("unified diff of a skill from version vA to version vB"), skillDiff, { json: true });
 
@@ -139,7 +139,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
   run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task including any alternatives and negative controls in a temporary worktree of your checkout (fails without the solution, passes with it)")
+  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task's rule checks in a temporary worktree of your checkout (they accept every correct solution and refuse each broken rule)")
     .option("--skill <skill>", "the skill the tasks are for (checked against pack.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
@@ -180,7 +180,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--fresh", "run both versions on every task; reuse none of the previous version's runs from earlier evals")
     .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
-    .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. taskWorks=10 (points) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
+    .option("--gate <limit=value>", "a stricter gate limit for this eval, e.g. rulesFollowed=10 (points) or costPerRun=20 (%); never looser than what applies; repeat for more", (v: string, all: string[] = []) => [...all, v])
     .option("--wait", "follow progress and exit with the gate's code (0 without gate rules)")
     .option("--budget <usd>", "the most this eval may spend, in US dollars (default: the skill's eval budget, else the project's, else the plan's); eval resume: for the missing runs")
     .option("--timeout <minutes>", "how long --wait waits", "180"), evalCommand, { json: true });

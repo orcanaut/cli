@@ -11,7 +11,7 @@ only checks them again in its sandbox, which costs a little sandbox time.
 ```sh
 orcanaut tasks spec                                    # the format
 orcanaut tasks validate ./ef-tasks                     # format + every task, in your checkout
-orcanaut tasks push ./ef-tasks --skill ef-migrations --wait
+orcanaut tasks push ./ef-tasks --skill ef-migrations --confirm-validation --wait
 orcanaut eval ef-migrations --wait                    # runs the pushed tasks once they are verified
 ```
 
@@ -28,11 +28,13 @@ ef-tasks/
   add-index/           one folder per task, named after its id
     task.yaml
     instruction.md     what the agent is asked to do: a title, a description, optional acceptance criteria
-    tests/…            the hidden tests at their repository paths
-    solution.patch     the reference solution (a git diff)
+    tests/…            the rule checks: test files at their repository paths
+    solution.patch     the reference solution: does the work and keeps the rules (a git diff)
+    alternatives/
+      other.patch      another correct solution, built differently (one to three)
     rule-broken/
       R1.patch         the reference solution with rule R1 broken, the work still done
-    tests.feature      optional: one Gherkin scenario per hidden test case
+    review.json        optional: an independent review
   rename-column/
     …
 ```
@@ -60,7 +62,7 @@ test name and patch filename too.
 id: add-index                   # the same as the folder name
 difficulty: medium              # easy | medium | hard
 baseCommit: 3f1c…               # the starting commit: the agent starts here
-testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's tests
+testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's rule checks
 why: The skill says every foreign key gets an index in the same migration
 rules:                          # the skill's rules this task checks: at least one
   - id: R1
@@ -69,13 +71,14 @@ rules:                          # the skill's rules this task checks: at least o
 ```
 
 - **`instruction.md`** is all the agent sees, in the [form below](#instructionmd).
-- **`tests/`** holds the hidden test files at the paths they have in the repository:
+- **`tests/`** holds the rule checks, test files at the paths they have in the repository:
   `tests/test/OrderHub.Tests/AddIndexTests.cs` is copied to `test/OrderHub.Tests/AddIndexTests.cs`. The agent never sees
   them.
-- **`solution.patch`** is a `git diff` that applies at `baseCommit`. It changes production code only, never a hidden
-  test file.
-- **`rules`** lists the skill's rules the task checks, and each rule's tests are named after it
-  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. The other hidden tests check the work itself; they give **Task works**, which is information.
+- **`solution.patch`** is a `git diff` that applies at `baseCommit`. It changes production code only, never a rule check.
+- **`rules`** lists the skill's rules the task checks, and each rule's test cases are named after it
+  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. Test cases of no rule are not read.
+- **`alternatives/<id>.patch`**, one to three, are other correct solutions that keep every rule, with other file, type and
+  function names wherever the instruction leaves them open.
 - **`rule-broken/<rule>.patch`**, one per rule, is the reference solution with that one rule broken and the work still
   done: the answer an agent that does not know the rule would most likely give.
 
@@ -101,56 +104,45 @@ with a migration the team can run on production.
   points that can be checked. They make the description precise and add no work, and they never say how to do it or name a
   rule of the skill.
 
-The agent gets the file exactly as it is, the same with every version and without the skill. The task's own tests check what
-the description and the criteria say, and every name the tests need is in the text. `tasks validate` and `tasks push`
+The agent gets the file exactly as it is, the same with every version and without the skill. Every name a rule check needs is
+in the text, in the rule or in the repository. `tasks validate` and `tasks push`
 refuse a file with a broken part, for example criteria that are not a list. A file with neither a title nor
 criteria, from before this form, still works with a warning: its whole text is the description, and `title` in `task.yaml`
 names the task.
 
-A task is **valid** when, at `baseCommit` with its tests copied in, the project's test command fails (with `testArgs`
-when set), and the whole suite passes once `solution.patch` is applied. The test command is the project's
-`tests.command` ([project settings](/cloud/settings/)). And for each rule, with `rule-broken/<rule>.patch` applied in
-place of the solution, the hidden tests run once more: at least one of the rule's tests must fail (they can see the
-rule) and every other one pass (the work's tests do not secretly check the rule). This is read from
-the test report: JUnit (`junit.xml`) or TRX (`*.trx`) in `/logs/verifier`. Orcanaut adds the reporter itself when
+### Rule checks
+
+A rule check looks only at what the rule or the instruction asks for: a file, a name, a command, a format, a change that is not
+allowed. The agent is free to choose everything else, such as function names and structure, so a check must not depend on it.
+A rule that cannot be checked this way is marked `testable: "no"` in `pack.yaml`.
+
+`tasks validate` and Orcanaut run the project's test command (`tests.command` in the [project settings](/cloud/settings/)) with the checks copied in at
+`baseCommit`. A task is **valid** when its rule checks:
+
+- **accept the reference solution and every alternative.** The message names the check that refuses one and the names it depends on.
+- **refuse each rule-broken answer.** At least one check of the broken rule fails, and the checks of the other rules pass.
+- **do not pass without a solution.** Check first that the work is there, and fail with a message that starts with
+  `nothing to check` when it is not. The report then says that the run did not get to the rule.
+
+The results are read from a test report: JUnit (`junit.xml`) or TRX (`*.trx`) in `/logs/verifier`. Orcanaut adds the reporter itself when
 `tests.command` runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly; for any other command
 (`npm test`, a script) make it write one there. A .NET repository on Microsoft.Testing.Platform (`test.runner` in
 `global.json`) adds its framework's TRX option itself, for example `--report-xunit-trx --results-directory /logs/verifier`
-(xUnit v3). Without a report every rule fails the check: the exit code alone
-cannot tell the rule's tests from the others. A starting commit must be pushed to GitHub and have `AGENTS.md`
+(xUnit v3). Without a report no task passes the check. A starting commit must be pushed to GitHub and have `AGENTS.md`
 or `CLAUDE.md` at the top, which the agent reads.
 
-One way to make a task: check out the starting commit, write the change and its tests, then keep the tests in
+One way to make a task: check out the starting commit, write the change and the rule checks, then keep the checks in
 `tests/`, run `git diff -- <production files> > solution.patch`, and reset your checkout.
 
-## Optional validation files
+### review.json
 
-Use `orcanaut tasks spec` for the file layout. In a task folder, supply both `alternatives/<id>.patch`
-(one to three other correct solutions, with other file, type and function names wherever the instruction leaves them
-open) and `behavior-broken.patch` (a functional error that preserves the rules).
-Each patch starts from the task's base commit. An optional independent `review.json` contains
+An optional independent review of the task. It contains
 `status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
-Leave it out if no review took place.
-
-Review code before local execution. For tasks with these files, [tasks push](/reference/cli/#orcanaut-tasks-push-dir)
-requires `--confirm-validation` to approve additional sandbox time. See each task's result with
-`orcanaut tasks show --skill <skill>` or open **Validation** on the skill's **Tasks** page.
-Without these files the extended checks are unverified: nothing shows that the tests accept a right solution with other names.
-
-With them, `tasks validate` and Orcanaut check that:
-
-- **A right solution with other names passes.** When a rule's test refuses an alternative, the task is refused, and the
-  message names the test and the names it depends on. Check what the rule asks, not how your solution does it. When one of
-  the task's own tests refuses an alternative, only that test is switched off, for every version.
-- **Doing nothing keeps no rule.** A rule's test must not pass on the project without a solution. Check first that the
-  work is there, and fail with a message that starts with `nothing to check` when it is not. The report then says that
-  the run did not get to the rule.
-- **The tests see broken behavior** by running the code and comparing what it returns. A test that only reads the source
-  is refused. The message says whether the run broke or the check did not recognise the assertion.
+Leave it out if no review took place. A `contradiction` stops the push.
 
 ## Rules about how the agent works
 
-No hidden test can see a rule such as "run the tests after the last change". Give it a `check` in `pack.yaml`, and Orcanaut
+A check of the finished work cannot see a rule such as "run the tests after the last change". Give it a `check` in `pack.yaml`, and Orcanaut
 reads it from the agent's steps:
 
 ```yaml
@@ -179,15 +171,15 @@ orcanaut tasks validate ../ef-tasks
 
 `tasks validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
 worktree of your checkout at `baseCommit` (your working tree is never touched), runs the install command, copies the
-task's tests in, and checks that the tests fail, then that the whole suite passes with the reference solution, then,
-per rule, that the rule-broken answer fails only that rule's tests (one more test run per rule). It needs
+rule checks in and runs them without a solution, with the reference solution, with each rule-broken answer and with each
+alternative. It needs
 no Docker: the commands run on your machine, so you need the project's toolchain (the .NET SDK, Node, …).
 
 ```text
 Format: ok (formatVersion 1, skill ef-migrations, 2 tasks)
 Test command of project order-service (settings v3): dotnet test OrderHub.slnx
-PASS  add-index  41.2s  fails without the solution, passes with it; each rule-broken answer fails its rule's tests (R1: 12.0s)
-FAIL  rename-column  38.0s  the hidden tests pass without the solution: they must fail at the starting commit, see …/without.log
+PASS  add-index  41.2s  fails without the solution, passes with it and with every other solution; each rule-broken answer fails its rule's checks (R1: 12.0s)
+FAIL  rename-column  38.0s  rule R1: its tests pass on the project without a solution, so a run that did nothing would count as keeping the rule. …
 Rule-broken answers (check V4): 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
 1 of 2 tasks failed the check; logs in /tmp/orcanaut-tasks-logs-…
 ```
@@ -201,13 +193,14 @@ time and after a change (in CI, pass `--accept-commands`). Without a signed-in C
 ## Push
 
 ```sh
-orcanaut tasks push ../ef-tasks --skill ef-migrations --wait
+orcanaut tasks push ../ef-tasks --skill ef-migrations --confirm-validation --wait
 ```
+
+`--confirm-validation` approves the sandbox time of the check.
 
 The pushed tasks become the skill's next set on its project and, once verified, replace the current ones for new evals. To
 add to the current tasks instead, [pull them first](/guides/write-a-pack-with-your-agent/#add-tasks-to-the-ones-you-have). They are **unverified** at first: Orcanaut checks every task again in the
-project's sandbox, from the same image an eval uses, with the hidden tests run **without network**: they must fail
-without the reference solution and pass with it, and each rule-broken answer must fail its rule's tests only. Tasks are checked at the same time, each in its own sandbox, as many
+project's sandbox, from the same image an eval uses, with the rule checks run **without network**. Tasks are checked at the same time, each in its own sandbox, as many
 at once as an eval's runs (the project's `run.concurrency` within your plan).
 
 ### Tests run without root
@@ -234,7 +227,7 @@ tasks stop working. The start of an eval warns about both, on the web and in the
   why. Fix the tasks, validate again, and push again; the new set gets the next number.
 
 The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. The
-rule-broken answers add one test run per rule; `tasks push --wait` and `tasks show --json` (`verification.ruleBroken`)
+rule-broken answers take one test run per rule; `tasks push --wait` and `tasks show --json` (`verification.ruleBroken`)
 show their seconds and their share of the cost. Calibration (the
 agent without the skill runs every task to measure how it does there) is off for pushed tasks; `--calibrate` turns
 it on, which costs tokens, and keeps every task.

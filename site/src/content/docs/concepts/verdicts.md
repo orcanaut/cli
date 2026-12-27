@@ -10,7 +10,7 @@ limits (the **gate**), first of all on how well the agent follows the skill's ru
 
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
-| **PASS** | Every rule you set was measured and proven: the data rules out a change larger than it allows (and the success rate meets the floor, if you set one) | 0 |
+| **PASS** | Every rule you set was measured and proven: the data rules out a change larger than it allows | 0 |
 | **FAIL** | The new version clearly exceeds a limit, breaks a [required rule](/concepts/gate/#required-rules), changes protected files or fails the [security check](/concepts/gate/#a-new-serious-security-finding) | 1 |
 | **INCONCLUSIVE** | Neither: at least one rule is not proven, or could not be measured. The reasons say which and why | 2 |
 | **NO GATE** | No rules apply, including on a limited trial with fewer than 3 runs per task | 0 |

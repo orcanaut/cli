@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternativeResult, chosenNames, introducedNames, negativeRunProblem, sharedNames, unsolvedProblem } from "./answer-check.js";
+import { alternativeProblem, chosenNames, introducedNames, sharedNames, unsolvedProblem } from "./answer-check.js";
 import { reportCases } from "./test-report.js";
 
 const rules = [{ id: "R1" }];
@@ -25,24 +25,13 @@ test("names a solution introduces: files and exported or public declarations, no
   for (const tests of ["import x from '@/items/holds'", "vi.mock('../src/holds')", "readFileSync('src/holds.ts')", "await import(`../src/holds.js`)"]) assert.deepEqual(chosenNames({ solution, tests, instruction: "", inProject: () => false }), ["holds.ts"], tests);
 });
 
-test("a second correct solution: a rule's test that refuses it refuses the task and says what it depends on; a task's own test is switched off", () => {
-  const run = (c: Record<string, string | null>, o: object = {}) => alternativeResult({ file: "alternatives/b.patch", ok: Object.values(c).every((x) => x === null), cases: cases(c), sameCases: true, rules, missing: [], log: "x.log", ...o });
-  assert.deepEqual(run({ Convention_R1_a: null, works: null }), { off: [] });
-  assert.deepEqual(run({ Convention_R1_a: null, works: "expected items.x", other: null }), { off: ["works"] });
-  const refused = run({ Convention_R1_a: "expected items.unavailable", works: null }, { missing: ["placeHold"] });
-  assert.match(refused.problem!, /rule R1: Convention_R1_a refuses alternatives\/b\.patch.*\("expected items\.unavailable"\)\. The tests use "placeHold", which only the reference solution has and the instruction does not name/);
-  assert.match(run({ Convention_R1_a: "nothing to check: no hold" }).problem!, /rule R1/);
-  assert.match(run({ x: null }, { sameCases: false, missing: ["holds"] }).problem!, /other test cases ran.*"holds"/);
-  assert.match(run({}).problem!, /no test ran/);
-  assert.match(run({ works: null }, { ok: false }).problem!, /failed although no test did/);
-});
-
-test("the broken behavior: a run error, a broken rule and tests that do not see it are told apart", () => {
-  const run = (c: Record<string, string | null>, o: object = {}) => negativeRunProblem({ file: "behavior-broken.patch", ok: false, cases: cases(c), sameCases: true, rules, off: [], log: "x.log", ...o });
-  assert.equal(run({ Convention_R1_a: null, works: "1 != 2" }), null);
-  assert.match(run({})!.problem, /no test ran/);
-  assert.match(run({ works: "x" }, { sameCases: false })!.problem, /other test cases ran/);
-  assert.match(run({ Convention_R1_a: "x", works: "x" })!.problem, /breaks a rule too: Convention_R1_a/);
-  assert.equal(run({ Convention_R1_a: null, works: null })!.unseen, true);
-  assert.equal(run({ Convention_R1_a: null, works: "x" }, { off: ["works"] })!.unseen, true);
+test("a second correct solution: a rule check that refuses it refuses the task and says what it depends on; a case of no rule is not read", () => {
+  const run = (c: Record<string, string | null>, o: object = {}) => alternativeProblem({ file: "alternatives/b.patch", ok: Object.values(c).every((x) => x === null), cases: cases(c), sameCases: true, rules, missing: [], log: "x.log", ...o });
+  assert.equal(run({ Convention_R1_a: null }), null);
+  assert.equal(run({ Convention_R1_a: null, works: "expected items.x" }), null);
+  assert.match(run({ Convention_R1_a: "expected items.unavailable" }, { missing: ["placeHold"] })!, /rule R1: Convention_R1_a refuses alternatives\/b\.patch.*\("expected items\.unavailable"\)\. The checks use "placeHold", which only the reference solution has and the instruction does not name/);
+  assert.match(run({ Convention_R1_a: "nothing to check: no hold" })!, /rule R1/);
+  assert.match(run({ x: null }, { sameCases: false, missing: ["holds"] })!, /other rule checks ran.*"holds"/);
+  assert.match(run({})!, /no check ran/);
+  assert.match(run({ Convention_R1_a: null }, { ok: false })!, /failed although no test did/);
 });

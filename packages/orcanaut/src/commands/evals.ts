@@ -117,17 +117,16 @@ function budgetOf(raw: string): number {
 }
 
 /** The number of each gate limit an eval may make stricter. */
-const LIMIT_FIELDS: Record<string, "maxDrop" | "maxIncrease" | "successRate"> = {
-  rulesFollowed: "maxDrop", taskWorks: "maxDrop", costPerRun: "maxIncrease", timePerRun: "maxIncrease",
-  success: "maxDrop", floor: "successRate", passHatK: "maxDrop", tokens: "maxIncrease",
+const LIMIT_FIELDS: Record<string, "maxDrop" | "maxIncrease"> = {
+  rulesFollowed: "maxDrop", costPerRun: "maxIncrease", timePerRun: "maxIncrease",
 };
 
-/** `--gate taskWorks=10 --gate costPerRun=20`: stricter limits for this eval; the API refuses a looser one. */
+/** `--gate rulesFollowed=10 --gate costPerRun=20`: stricter limits for this eval; the API refuses a looser one. */
 function limitsOf(list: string[]) {
   return Object.fromEntries(list.map((raw) => {
     const [, name, value] = /^(\w+)=(\d+(?:\.\d+)?)$/.exec(raw.trim()) ?? [];
     const field = name && Object.hasOwn(LIMIT_FIELDS, name) ? LIMIT_FIELDS[name] : undefined;
-    if (!name || !field) throw new ExitError(EXIT.config, `--gate ${raw}: a limit and its number, e.g. taskWorks=10; limits: ${Object.keys(LIMIT_FIELDS).join(", ")}`);
+    if (!name || !field) throw new ExitError(EXIT.config, `--gate ${raw}: a limit and its number, e.g. rulesFollowed=10; limits: ${Object.keys(LIMIT_FIELDS).join(", ")}`);
     return [name, { [field]: Number(value) }];
   }));
 }

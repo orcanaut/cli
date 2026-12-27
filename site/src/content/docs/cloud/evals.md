@@ -39,7 +39,7 @@ One page, top to bottom:
   [security check](/security/#the-security-check) found in the files. A new serious finding is a red block above the
   result instead, with the file and line. Both lead to the **Security** page with every finding, which version has it,
   what was checked and what the skill's scripts did in the recorded runs.
-- **Rules**, **Runs by task** (with **Task works**: whether the task's own tests passed), **AI review** (it does not
+- **Rules**, **Runs by task**, **AI review** (it does not
   change the gate), **Skill usage** and, last, **What changed in the skill**.
   See [Reports](/concepts/reports/).
 

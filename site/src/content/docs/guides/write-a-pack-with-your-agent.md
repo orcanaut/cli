@@ -12,12 +12,11 @@ orcanaut push ./skills/ef-migrations --kind skill            # 1. upload the ski
 orcanaut tasks instructions ef-migrations --kind skill        # 2. the document your agent follows
 # 3. your agent writes the tasks, then runs:
 orcanaut tasks validate .orcanaut/packs/skill/ef-migrations --json
-orcanaut tasks push .orcanaut/packs/skill/ef-migrations
+orcanaut tasks push .orcanaut/packs/skill/ef-migrations --confirm-validation
 ```
 
-On Developer too, `tasks instructions` supports [optional validation files](/guides/author-a-task-pack/#optional-validation-files)
-with your own solver and reviewer. Local authoring uses your subscription. Uploading these files requires
-[`--confirm-validation`](/reference/cli/#orcanaut-tasks-push-dir) to approve sandbox charges. Only run code you trust.
+This works on every plan. [`--confirm-validation`](/reference/cli/#orcanaut-tasks-push-dir) approves the sandbox time of the
+check. Only run code you trust.
 
 ## Before you start
 
@@ -37,11 +36,11 @@ with your own solver and reviewer. Local authoring uses your subscription. Uploa
    command, how many tasks to aim for, their folder (`.orcanaut/packs/<kind>/<name>`, where it creates
    `pack.yaml` if missing) and the tasks that are already there.
 3. **The agent writes the tasks.** It reads the skill's rules, plans tasks where the rules matter, and builds each one
-   in a temporary git worktree (your working tree is never touched): hidden tests, a reference solution, one
-   rule-broken answer per rule and an instruction that does not give the rules away.
+   in a temporary git worktree (your working tree is never touched): checks of the rules, a reference solution, another
+   correct solution built differently, one rule-broken answer per rule and an instruction that does not give the rules away.
 4. **`orcanaut tasks validate <folder> --json`** checks the format, matches every instruction against the skill's text
-   (no tokens), and runs every task here: its tests fail without the solution, pass with it, and each rule-broken
-   answer fails only its rule's tests. The agent fixes what fails. The first time, and when the project's test or
+   (no tokens), and runs every task here: its rule checks accept every correct solution and refuse each
+   rule-broken answer. The agent fixes what fails. The first time, and when the project's test or
    install command has changed, it stops and shows the commands: run the same command once in your terminal and accept them.
 5. **`orcanaut tasks push <folder>`** uploads the tasks. Orcanaut checks every one again in its sandbox before an eval
    may use it; that check bills sandbox time only.
@@ -57,11 +56,11 @@ on your machine, or Orcanaut generated them, get them first:
 orcanaut tasks pull ef-migrations                                        # 1. the current tasks into your checkout
 orcanaut tasks instructions ef-migrations --kind skill --target 20       # 2. your agent adds the missing tasks
 orcanaut tasks validate .orcanaut/packs/skill/ef-migrations              # 3. every task, on your machine
-orcanaut tasks push .orcanaut/packs/skill/ef-migrations                  # 4. replaces the current tasks once verified
+orcanaut tasks push .orcanaut/packs/skill/ef-migrations --confirm-validation  # 4. replaces the current tasks once verified
 ```
 
 `tasks pull` never overwrites your work: when the folder has other content, it names the files and writes nothing.
-Pull into another folder with `--out`, or take the current tasks instead of the folder's content with `--replace`. Finished
+Tasks from before 27 December 2026 have no `alternatives/`; your agent adds them before you push. Pull into another folder with `--out`, or take the current tasks instead of the folder's content with `--replace`. Finished
 evals keep their results, and an eval that is running or paused stays on the tasks it started with.
 
 **From 3 tasks to 20.** Three tasks show that everything works, and only a very large difference is proven with them.

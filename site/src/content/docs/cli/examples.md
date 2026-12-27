@@ -49,7 +49,7 @@ orcanaut skill diff db-migrations v2 v3              # unified diff of every cha
 
 ```sh
 orcanaut tasks instructions db-migrations --kind skill        # what your own agent follows to write tasks, no credits
-orcanaut tasks push .orcanaut/packs/skill/db-migrations       # send them; new evals use them once verified
+orcanaut tasks push .orcanaut/packs/skill/db-migrations --confirm-validation  # send them; new evals use them once verified
 orcanaut tasks pull db-migrations                             # the current tasks into your checkout, to add more
 orcanaut tasks generate --skill db-migrations --wait          # let Orcanaut write them (Team and Enterprise)
 orcanaut tasks show --skill db-migrations                     # its tasks and rates without the skill

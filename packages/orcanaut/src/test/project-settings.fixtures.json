@@ -1,8 +1,8 @@
 {
   "$comment": "Fixtures of project settings v1. valid and invalid: the zod schema and the published JSON Schema agree. zodOnly: JSON Schema accepts them, the API refuses them (checks JSON Schema cannot express). Used by @orcanaut/core's tests and by the orcanaut CLI's validator.",
   "valid": [
-    { "gate": { "rulesFollowed": { "maxDrop": 20 }, "taskWorks": { "maxDrop": 0 }, "timePerRun": { "maxIncrease": 30 } } },
-    { "thresholds": { "gate": { "taskWorks": { "maxDrop": 100 } } } },
+    { "gate": { "rulesFollowed": { "maxDrop": 20 }, "timePerRun": { "maxIncrease": 30 } } },
+    { "thresholds": { "gate": { "rulesFollowed": { "maxDrop": 100 } } } },
     {},
     {
       "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"
@@ -65,7 +65,7 @@
     },
     {
       "gate": {
-        "success": {
+        "rulesFollowed": {
           "maxDrop": 5
         },
         "costPerRun": {
@@ -76,11 +76,8 @@
     {
       "gate": {
         "maxInfraErrorRate": 10,
-        "floor": {
-          "successRate": 50
-        },
-        "passHatK": {
-          "maxDrop": 15
+        "rulesFollowed": {
+          "maxDrop": 0
         },
         "minSkillUsageTasks": 3
       }
@@ -89,12 +86,8 @@
       "thresholds": {
         "gate": {
           "maxInfraErrorRate": 10,
-          "tokens": {
-            "maxIncrease": 30,
-            "count": [
-              "input",
-              "output"
-            ]
+          "timePerRun": {
+            "maxIncrease": 30
           }
         },
         "analysis": {
@@ -170,8 +163,13 @@
     }
   ],
   "invalid": [
+    { "gate": { "taskWorks": { "maxDrop": 5 } } },
+    { "gate": { "success": { "maxDrop": 5 } } },
+    { "gate": { "passHatK": { "maxDrop": 5 } } },
+    { "gate": { "floor": { "successRate": 50 } } },
+    { "thresholds": { "gate": { "tokens": { "maxIncrease": 30 } } } },
     { "gate": { "rulesFollowed": { "maxDrop": 101 } } },
-    { "gate": { "taskWorks": { "maxDrop": -1 } } },
+    { "gate": { "rulesFollowed": { "maxDrop": -1 } } },
     { "gate": { "timePerRun": { "maxIncrease": 0 } } },
     { "gate": { "requiredRules": [{ "skill": "my-plugin", "ruleId": "R1" }] } },
     { "thresholds": { "gate": { "requiredRules": [] } } },
@@ -356,7 +354,7 @@
     },
     {
       "gate": {
-        "success": {
+        "rulesFollowed": {
           "maxDrop": 101
         }
       }
@@ -371,7 +369,7 @@
     {
       "thresholds": {
         "gate": {
-          "tokens": {
+          "timePerRun": {
             "maxIncreasePct": 30
           }
         }

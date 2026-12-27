@@ -989,7 +989,7 @@ paths:
         `If-Match: <version>` (quoted or not, `W/` ignored) guards against overwriting a newer
         version: missing is `428 precondition_required`, stale is `412 precondition_failed` with
         `details.latestVersion`. A saved version checks the repository again (when the project has
-        one), so the project's `latestCheck` reads the new `tests.command`. The body is checked against the project settings schema v1
+        one), so the project's `latestCheck` follows the new settings. The body is checked against the project settings schema v1
         (`ProjectSettingsInput`): an unknown key or a wrong value is `422 settings_invalid`; the message names the
         first problem (`tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one
         (`{ path, message, suggestion? }`) and `details.schema` is the schema's URL. Whether the agent's model exists
@@ -4409,7 +4409,7 @@ components:
           description: Runs of one eval or pack calibration at once, both arms together; settings `run.concurrency` above it is lowered to it (Developer 4, Team and Enterprise 8)
         sandboxDefault:
           $ref: "#/components/schemas/SandboxSize"
-          description: The size of every sandbox (agent runs, hidden tests, task checks, calibration) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
+          description: The size of every sandbox (agent runs, rule checks, task checks, calibration) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
         sandboxMax:
           $ref: "#/components/schemas/SandboxSize"
           description: "The largest size settings `environment.resources` may ask for; a larger new or changed value is refused with `422 settings_invalid` (`details.limit: sandboxMax`). Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB"
@@ -4751,6 +4751,7 @@ components:
           type: array
           items:
             type: string
+          description: "Always empty since 27 Dec 2026: no setting is required. Without `tests.command` Orcanaut finds the test runner in the repository; checks from before may hold `tests.command`"
         testsPassed:
           type:
             - integer
@@ -4802,7 +4803,7 @@ components:
             - natural
         gate:
           title: Gate
-          description: "The gate's rules in percent, e.g. {\"success\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the success rate may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's."
+          description: "The gate's rules in percent, e.g. {\"rulesFollowed\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (Rules followed may drop by at most 20 points, cost per run grow by at most 20%); over thresholds.gate and the organization's."
           type: object
           properties:
             rulesFollowed:
@@ -4819,20 +4820,6 @@ components:
               additionalProperties: false
               title: Kept, tested rules only
               description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
-            taskWorks:
-              type: object
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Largest drop (points)
-                  description: Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20).
-              required:
-                - maxDrop
-              additionalProperties: false
-              title: Task works
-              description: Task tests alone, excluding rule tests.
             timePerRun:
               type: object
               properties:
@@ -4852,74 +4839,6 @@ components:
               maximum: 100
               title: Most infrastructure errors (%)
               description: The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10.
-            floor:
-              type: object
-              properties:
-                successRate:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Least success rate (%)
-                  description: In percent (0 to 100, e.g. 50).
-              required:
-                - successRate
-              additionalProperties: false
-              title: Floor
-              description: The least success rate the new version must reach, whatever the old one did.
-            success:
-              type: object
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Largest drop (points)
-                  description: "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
-              required:
-                - maxDrop
-              additionalProperties: false
-              title: Success
-              description: How far the success rate may drop against the previous version.
-            passHatK:
-              type: object
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Largest drop (points)
-                  description: In percentage points (0 to 100), e.g. 10.
-              required:
-                - maxDrop
-              additionalProperties: false
-              title: pass^k
-              description: How far the share of tasks that pass in every run may drop.
-            tokens:
-              type: object
-              properties:
-                maxIncrease:
-                  type: number
-                  exclusiveMinimum: 0
-                  title: Largest increase (%)
-                  description: Allowed increase in tokens per verified task, in percent (e.g. 25).
-                count:
-                  title: Token types
-                  description: Token types summed (default input and output).
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                    enum:
-                      - input
-                      - output
-                      - reasoning
-                      - cacheRead
-                      - cacheWrite
-              required:
-                - maxIncrease
-              additionalProperties: false
-              title: Tokens
-              description: Allowed increase in tokens per verified task.
             costPerRun:
               type: object
               properties:
@@ -4947,7 +4866,7 @@ components:
                 - fail
                 - report
               title: Security
-              description: 'What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule.'
+              description: "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
           additionalProperties: false
         thresholds:
           title: Thresholds
@@ -4971,20 +4890,6 @@ components:
                   additionalProperties: false
                   title: Kept, tested rules only
                   description: How often the agent kept the rules a task tests. A rule no task tests does not count, unlike in the Rules score.
-                taskWorks:
-                  type: object
-                  properties:
-                    maxDrop:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Largest drop (points)
-                      description: Largest drop in runs passing the task’s own tests, in points (0 to 100, e.g. 20).
-                  required:
-                    - maxDrop
-                  additionalProperties: false
-                  title: Task works
-                  description: Task tests alone, excluding rule tests.
                 timePerRun:
                   type: object
                   properties:
@@ -5004,74 +4909,6 @@ components:
                   maximum: 100
                   title: Most infrastructure errors (%)
                   description: The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10.
-                floor:
-                  type: object
-                  properties:
-                    successRate:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Least success rate (%)
-                      description: In percent (0 to 100, e.g. 50).
-                  required:
-                    - successRate
-                  additionalProperties: false
-                  title: Floor
-                  description: The least success rate the new version must reach, whatever the old one did.
-                success:
-                  type: object
-                  properties:
-                    maxDrop:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Largest drop (points)
-                      description: "In percentage points (0 to 100), e.g. 5 for a drop from 80% to 75%. A small limit needs many tasks: even when every run passes, 5 points need about 75 tasks, 10 points 38 and 20 points 18."
-                  required:
-                    - maxDrop
-                  additionalProperties: false
-                  title: Success
-                  description: How far the success rate may drop against the previous version.
-                passHatK:
-                  type: object
-                  properties:
-                    maxDrop:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Largest drop (points)
-                      description: In percentage points (0 to 100), e.g. 10.
-                  required:
-                    - maxDrop
-                  additionalProperties: false
-                  title: pass^k
-                  description: How far the share of tasks that pass in every run may drop.
-                tokens:
-                  type: object
-                  properties:
-                    maxIncrease:
-                      type: number
-                      exclusiveMinimum: 0
-                      title: Largest increase (%)
-                      description: Allowed increase in tokens per verified task, in percent (e.g. 25).
-                    count:
-                      title: Token types
-                      description: Token types summed (default input and output).
-                      minItems: 1
-                      type: array
-                      items:
-                        type: string
-                        enum:
-                          - input
-                          - output
-                          - reasoning
-                          - cacheRead
-                          - cacheWrite
-                  required:
-                    - maxIncrease
-                  additionalProperties: false
-                  title: Tokens
-                  description: Allowed increase in tokens per verified task.
                 costPerRun:
                   type: object
                   properties:
@@ -5099,10 +4936,10 @@ components:
                     - fail
                     - report
                   title: Security
-                  description: 'What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. "fail" can be the only rule.'
+                  description: "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
               additionalProperties: false
               title: Gate rules
-              description: Rules that decide pass or fail; a rule left out is not checked.
+              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesFollowed or a required rule: the other limits can only fail an eval."
             analysis:
               title: Analysis
               description: "Data-quality limits: when an eval's data is too thin or too broken to decide on."
@@ -5132,12 +4969,12 @@ components:
           properties:
             command:
               title: Test command
-              description: Runs the repository's tests. Eval tasks need its per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. Required before an eval can run or tasks can be made.
+              description: "Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test."
               type: string
               minLength: 1
             install:
               title: Install command
-              description: Installs the dependencies, once per sandbox before the tests.
+              description: Installs the dependencies, once per sandbox before the checks.
               type: string
               minLength: 1
             build:
@@ -5146,8 +4983,8 @@ components:
               type: string
               minLength: 1
           additionalProperties: false
-          title: Tests
-          description: How the rule checks and the task's own tests run.
+          title: Commands
+          description: How the repository is installed and built, and how the rule checks run.
         environment:
           type: object
           properties:
@@ -5184,7 +5021,7 @@ components:
               description: "The size of every sandbox of an eval or of making tasks. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
           additionalProperties: false
           title: Environment
-          description: The sandbox the agent and the tests run in.
+          description: The sandbox the agent and the rule checks run in.
         sandbox:
           type: object
           properties:
@@ -5474,27 +5311,7 @@ components:
       description: The limits a skill may have of its own and a start may tighten; units as in `GateRules` (points and percent).
       additionalProperties: false
       properties:
-        success:
-          type: object
-          additionalProperties: false
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
         rulesFollowed:
-          type: object
-          additionalProperties: false
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-        taskWorks:
           type: object
           additionalProperties: false
           required:
@@ -5522,36 +5339,6 @@ components:
             maxIncrease:
               type: number
               exclusiveMinimum: 0
-        floor:
-          type: object
-          additionalProperties: false
-          required:
-            - successRate
-          properties:
-            successRate:
-              type: number
-              minimum: 0
-              maximum: 100
-        passHatK:
-          type: object
-          additionalProperties: false
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-        tokens:
-          type: object
-          additionalProperties: false
-          required:
-            - maxIncrease
-          properties:
-            maxIncrease:
-              type: number
-              exclusiveMinimum: 0
-              description: Of the token types the project counts
     SkillSettingsInput:
       type: object
       description: A skill's or plugin's own settings. What is left out is the project's.
@@ -5565,27 +5352,7 @@ components:
           type: object
           additionalProperties: false
           properties:
-            success:
-              type: object
-              additionalProperties: false
-              required:
-                - maxDrop
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
             rulesFollowed:
-              type: object
-              additionalProperties: false
-              required:
-                - maxDrop
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-            taskWorks:
               type: object
               additionalProperties: false
               required:
@@ -5613,36 +5380,6 @@ components:
                 maxIncrease:
                   type: number
                   exclusiveMinimum: 0
-            floor:
-              type: object
-              additionalProperties: false
-              required:
-                - successRate
-              properties:
-                successRate:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-            passHatK:
-              type: object
-              additionalProperties: false
-              required:
-                - maxDrop
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-            tokens:
-              type: object
-              additionalProperties: false
-              required:
-                - maxIncrease
-              properties:
-                maxIncrease:
-                  type: number
-                  exclusiveMinimum: 0
-                  description: Of the token types the project counts
             requiredRules:
               type: array
               items:
@@ -5751,7 +5488,9 @@ components:
       type: object
       description: |
         The project's gate (https://docs.orcanaut.com/concepts/gate/), over `thresholds.gate` rule by rule. Without it an
-        eval only shows what was measured. Older keys of `thresholds.gate` still work.
+        eval only shows what was measured.
+        Limits on the correctness of the work (`success`, `taskWorks`, `passHatK`, `floor`, `tokens`) were removed on
+        26 Dec 2026: a new document with one is refused, a stored `success` or `taskWorks` is read as `rulesFollowed`.
       properties:
         rulesFollowed:
           type: object
@@ -5762,18 +5501,7 @@ components:
               type: number
               minimum: 0
               maximum: 100
-              description: Largest drop in how often the agent kept the tested rules, in points
-          additionalProperties: false
-        taskWorks:
-          type: object
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-              description: Largest drop in task tests alone, in points
+              description: Largest drop in how often the agent kept the tested rules, in points. A PASS needs this limit or a required rule
           additionalProperties: false
         timePerRun:
           type: object
@@ -5784,56 +5512,6 @@ components:
               type: number
               exclusiveMinimum: 0
               description: Largest increase in time per run, in percent
-          additionalProperties: false
-        floor:
-          type: object
-          required:
-            - successRate
-          properties:
-            successRate:
-              type: number
-              minimum: 0
-              maximum: 100
-          additionalProperties: false
-        passHatK:
-          type: object
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-          additionalProperties: false
-        tokens:
-          type: object
-          required:
-            - maxIncrease
-          properties:
-            maxIncrease:
-              type: number
-              exclusiveMinimum: 0
-            count:
-              type: array
-              minItems: 1
-              items:
-                enum:
-                  - input
-                  - output
-                  - reasoning
-                  - cacheRead
-                  - cacheWrite
-          additionalProperties: false
-        success:
-          type: object
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-              description: The largest drop in success rate, in percentage points (5 = 5 points)
           additionalProperties: false
         costPerRun:
           type: object
@@ -5851,7 +5529,7 @@ components:
             - report
           description: "What a new serious finding of the security check does: `fail` fails the gate (also when the key is not set and the project has any other gate rule), `report` only shows it. `fail` can be the only rule"
       example:
-        success:
+        rulesFollowed:
           maxDrop: 20
         costPerRun:
           maxIncrease: 20
@@ -5859,9 +5537,9 @@ components:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`rulesFollowed.maxDrop`, `taskWorks.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`, `floor.successRate`, `success.maxDrop`, `passHatK.maxDrop`, `tokens`,
+        (`rulesFollowed.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`,
         `costPerRun.maxIncrease`, `minSkillUsageTasks`, `security`) and `analysis` (`minTasks`, `maxInfraErrorRate`, `maxArmImbalance`).
-        Every rate in percent (since 18 Dec 2026): `success.maxDrop: 5` is 5 points, `maxIncrease: 20` is +20%.
+        Every rate in percent (since 18 Dec 2026): `rulesFollowed.maxDrop: 5` is 5 points, `maxIncrease: 20` is +20%.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
         gate:
@@ -6125,7 +5803,6 @@ components:
             - version
             - gate
             - baseline
-            - taskWorks
             - finishedAt
           properties:
             id:
@@ -6148,26 +5825,6 @@ components:
               description: "The version it was compared with (null: none)"
             rulesFollowed:
               $ref: "#/components/schemas/RulesFollowed"
-            taskWorksChange:
-              type:
-                - number
-                - "null"
-              description: Paired Task works difference in share units when available
-            taskWorks:
-              type:
-                - object
-                - "null"
-              description: Task works of the previous and the new version, shares 0 to 1; null when it is not known
-              required:
-                - previous
-                - new
-              properties:
-                previous:
-                  type:
-                    - number
-                    - "null"
-                new:
-                  type: number
             finishedAt:
               type:
                 - string
@@ -6470,7 +6127,7 @@ components:
                         - result
                         - steps
                         - none
-                      description: "How the rule is checked: by hidden tests of the result, by the agent's steps, or not at all"
+                      description: "How the rule is checked: by a check of the result, by the agent's steps, or not at all"
                     unknown:
                       type: boolean
                     result:
@@ -6562,7 +6219,7 @@ components:
           description: yes, trajectory or no
         reason:
           type: string
-          description: "A rule that is not testable: why a hidden test cannot check it"
+          description: "A rule that is not testable: why it cannot be checked"
         check:
           type: object
           description: How the agent's steps show whether the rule was kept. The rule then counts as tested on every task
@@ -6746,7 +6403,6 @@ components:
             - gate
             - baseline
             - preview
-            - taskWorks
             - createdAt
             - finishedAt
           properties:
@@ -6776,26 +6432,6 @@ components:
               description: The preview it ran on
             rulesFollowed:
               $ref: "#/components/schemas/RulesFollowed"
-            taskWorksChange:
-              type:
-                - number
-                - "null"
-              description: Paired Task works difference in share units when available
-            taskWorks:
-              type:
-                - object
-                - "null"
-              description: Task works of the previous and the new version, shares 0 to 1; null until known
-              required:
-                - previous
-                - new
-              properties:
-                previous:
-                  type:
-                    - number
-                    - "null"
-                new:
-                  type: number
             createdAt:
               type: string
               format: date-time
@@ -7477,7 +7113,7 @@ components:
           type: number
         gateWarning:
           type: string
-          description: "The gate allows so small a drop that this eval's tasks can hardly pass it, even when every run passes: how many tasks it needs. A warning; the eval starts anyway. Absent when the tasks are enough or no rule limits a drop"
+          description: "The gate cannot end in PASS (it has neither a limit on the tested rules nor a required rule), or allows so small a drop that this eval's tasks can hardly prove it: how many tasks it needs. A warning; the eval starts anyway"
         monthLeftUsd:
           type:
             - number
@@ -7600,7 +7236,7 @@ components:
       type: object
       description: |
         One of the five phases of an eval, in this order: `pack` (Tasks), `prepare` (clone, dependency install,
-        sandbox templates, task checks), `run` (Run agents), `verify` (the hidden tests of each run), `verdict` (the
+        sandbox templates, task checks), `run` (Run agents), `verify` (the rule checks of each run), `verdict` (the
         gate and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
       required:
         - id
@@ -7671,9 +7307,6 @@ components:
           type: integer
           minimum: 0
           description: Cumulative pause time in milliseconds to subtract from elapsed phase time. Without it, resumed phases show elapsed time including pauses.
-        passed:
-          type: integer
-          description: "verify: runs whose hidden tests passed"
         arms:
           type: array
           description: "run: per arm, candidate (the new version) and baseline (the previous one)"
@@ -7872,12 +7505,9 @@ components:
       type: object
       required:
         - tasks
-        - success
       properties:
         tasks:
           type: integer
-        success:
-          $ref: "#/components/schemas/RateChange"
         rules:
           $ref: "#/components/schemas/RateChange"
           description: "The tested rules only: the share the agent kept; absent when no rule was measured"
@@ -8176,7 +7806,7 @@ components:
           description: The agent's model, e.g. `claude-sonnet-5-5` or `gpt-5.5`
         sandbox:
           $ref: "#/components/schemas/SandboxSize"
-          description: "The size every sandbox of the eval had (agent runs, hidden tests, task checks), both arms alike: settings `environment.resources` or the plan's default, within the plan's cap. Evals from before: the size they ran with"
+          description: "The size every sandbox of the eval had (agent runs, rule checks, task checks), both arms alike: settings `environment.resources` or the plan's default, within the plan's cap. Evals from before: the size they ran with"
         skillStart:
           type:
             - object
@@ -8220,7 +7850,7 @@ components:
                     description: The admin who set the skill's limit looser than the project's
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesFollowed, taskWorks, timePerRun, requiredRules for this target, security fail, success, passHatK, tokens, costPerRun or floor, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesFollowed, timePerRun, costPerRun, requiredRules for this target, security fail, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -8443,14 +8073,9 @@ components:
         code:
           enum:
             - zero
-            - sharedFailures
-            - functionalConflict
-            - reviewConflict
             - infrastructure
         metric:
           enum:
-            - taskWorks
-            - combined
             - rules
             - infrastructure
         stepId:
@@ -8507,18 +8132,6 @@ components:
             type: string
         environmentHash:
           type: string
-        successRate:
-          oneOf:
-            - $ref: "#/components/schemas/Estimate"
-            - type: "null"
-        baselineSuccessRate:
-          oneOf:
-            - $ref: "#/components/schemas/Estimate"
-            - type: "null"
-        successDelta:
-          oneOf:
-            - $ref: "#/components/schemas/Estimate"
-            - type: "null"
         skills:
           type: object
           description: "A plugin eval: what it found about each skill, and the skills together in a sentence. Not a verdict. Absent on results from before 26 Dec 2026"
@@ -8576,34 +8189,6 @@ components:
             - type: "null"
         rulesFollowed:
           $ref: "#/components/schemas/RulesFollowed"
-        taskWorksChange:
-          type:
-            - number
-            - "null"
-          description: Paired Task works difference in share units when available
-        taskWorks:
-          description: The share (0 to 1) of runs whose task's own tests passed, for the previous and the new version; `previous` is null without a baseline. Null when only the full success rate is known, which counts tests of rules too
-          oneOf:
-            - type: object
-              required:
-                - previous
-                - new
-              properties:
-                previous:
-                  type:
-                    - number
-                    - "null"
-                new:
-                  type: number
-            - type: "null"
-        tokensPerVerifiedTask:
-          type:
-            - number
-            - "null"
-        tokensIncreasePct:
-          oneOf:
-            - $ref: "#/components/schemas/Estimate"
-            - type: "null"
         tasks:
           type: integer
         runs:
@@ -8613,16 +8198,12 @@ components:
             - object
             - "null"
           description: |
-            The report's result, whether the new version is better or worse. Not the verdict and not part of the exit code. Null in an
-            eval from before 23 Dec 2026 until its report was read once. See https://docs.orcanaut.com/concepts/reports/#the-result.
+            The report's result, by Rules followed: better, worse, not worse or cannot tell. Not the verdict and not part of the exit code. See https://docs.orcanaut.com/concepts/reports/#the-result.
           properties:
             kind:
               type: string
               enum:
-                - better
                 - better-rules
-                - better-tasks
-                - worse
                 - worse-rules
                 - not-worse
                 - cannot-tell
@@ -8956,7 +8537,7 @@ components:
                     - none
             gateBy:
               type: string
-              description: What the eval's gate verdict stands on, e.g. success rate or cost per run, or the skill alone that holds a pass back. Absent when no measure decided
+              description: What the eval's gate verdict stands on, e.g. rules followed or cost per run, or the skill alone that holds a pass back. Absent when no measure decided
             skills:
               type: array
               items:
@@ -8999,7 +8580,7 @@ components:
                           - none
                       by:
                         type: string
-                        description: "The measure the result was read from: success rate, or what the gate of the skill's own step stands on. Absent for not-used and not-tested"
+                        description: "The measure the result was read from: rules followed, or what the gate of the skill's own step stands on. Absent for not-used and not-tested"
                       why:
                         type: string
                         description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
@@ -9045,7 +8626,6 @@ components:
             - planned
             - runs
             - tasks
-            - taskWorks
           properties:
             label:
               type: string
@@ -9098,11 +8678,6 @@ components:
                     - number
                     - "null"
               description: The new version's rules, the share the agent kept
-            taskWorks:
-              type:
-                - number
-                - "null"
-              description: Share of runs that passed the task's own tests
         skillStart:
           type: object
           description: 'How the runs reached the skill under test. Absent in reports from before it was written: natural. In an explicit report "not used in any run" means the start failed or the agent ignored it'
@@ -9130,7 +8705,7 @@ components:
               description: "Explicit: of those, the runs that did not load it"
         ruleTests:
           type: object
-          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the hidden tests of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. A task may supply fallback text when no link is known. Absent in older reports"
+          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the rule checks of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. A task may supply fallback text when no link is known. Absent in older reports"
           required:
             - rows
             - overall
@@ -9230,7 +8805,7 @@ components:
                     type: array
                     items:
                       type: string
-                    description: The tasks whose hidden tests check it
+                    description: The tasks that check it
                   byVersion:
                     type: object
                     additionalProperties:
@@ -9295,7 +8870,7 @@ components:
                       - no-difference
                       - not-enough-tasks
                       - not-checked
-                    description: "better or worse: the interval leaves 0; not-enough-tasks: fewer than 2 tasks ran its tests in both versions; not-checked: no task linked, or no hidden test can check it"
+                    description: "better or worse: the interval leaves 0; not-enough-tasks: fewer than 2 tasks ran its tests in both versions; not-checked: no task linked, or it cannot be checked"
                   oneRun:
                     const: true
                     description: "Not proven: 1 run per task needs stronger proof"
@@ -9304,7 +8879,7 @@ components:
                     description: "Not proven: numbers read side by side need stronger proof"
                   checkedBy:
                     const: steps
-                    description: The rule is checked by the agent's steps, not by hidden tests
+                    description: The rule is checked by the agent's steps, not in the result
                   notTestable:
                     type: string
                     description: A rule nothing can check (testable no, or trajectory without a check)
@@ -9370,7 +8945,7 @@ components:
           additionalProperties: true
         aiRules:
           type: object
-          description: "Rules no hidden test and no step can check, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of the Rules score, and never decides the verdict"
+          description: "Rules that neither the result nor the agent's steps show, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of the Rules score, and never decides the verdict"
           required:
             - runs
             - rows
@@ -10060,7 +9635,7 @@ components:
       description: "`paused`: its budget ran out; the valid tasks so far are kept and a resume generates the rest"
     PackTaskSummary:
       type: object
-      description: One task as the pack lists it; calibration may add fields (such as `solveRate`).
+      description: One task as the pack lists it; calibration may add `solveRate` (0 to 1), how often the agent without the skill kept the task's rules.
       required:
         - id
         - title
@@ -10080,7 +9655,7 @@ components:
           type: array
           items:
             type: string
-          description: The rule ids its hidden tests check (task.yaml `rules`); absent when it names none
+          description: The rule ids it checks (task.yaml `rules`); absent when it names none
       additionalProperties: true
     TaskPack:
       type: object

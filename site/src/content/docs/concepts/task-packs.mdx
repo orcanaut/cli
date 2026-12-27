@@ -23,12 +23,9 @@ and each task has its own folder beside it. The commands that work with them are
 Each task has:
 
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
-- **Rule checks**: how the skill's rules show in the result, written as tests the agent never sees. They decide
-  the [Rules score](/concepts/reports/#the-rules-score). A task is kept only when they accept a solution that keeps the rule
-  and refuse one that breaks it.
-- **Its own tests**: whether the work is done. They give [Task works](/concepts/reports/#the-numbers), which is information.
-- **Gherkin scenarios**: one `Scenario` per test case, describing in plain words what the checks and
-  tests look at (`Given … When … Then …`). Members can read them, and the test files, on the task's page.
+- **Rule checks**: how the skill's rules show in the finished work, run as tests after the agent finishes. The agent never sees them. They decide
+  the [Rules score](/concepts/reports/#the-rules-score). A task is kept only when they accept every correct solution that keeps the rule,
+  built one way or another, and refuse one that breaks it.
 - **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
 
 Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
@@ -69,7 +66,7 @@ For tasks an eval was making, use `orcanaut eval resume <id>` or `orcanaut eval 
 A task whose rules the agent already keeps without the skill cannot show whether the skill helps.
 So after generating tasks, Orcanaut runs the agent **without the skill** on every task, up to 2
 times by default, and replaces tasks where it keeps every checked rule in more than 80% of the runs. The others
-stay: that is where a skill can make a difference. A task that checks no rule is measured by whether the agent solves it.
+stay: that is where a skill can make a difference.
 
 The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`, and
 how the tasks were calibrated. Change it with the project setting `packs.calibration`, for example

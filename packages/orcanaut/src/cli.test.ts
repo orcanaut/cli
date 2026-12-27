@@ -364,7 +364,7 @@ test("project use: checks the project and stores it per org; project commands us
 
 test("project settings get: the eval budget and the settings document as dotted keys; one key; --json", () => withApi(async (api) => {
   const doc = { packs: { target: 12, budget: 3, "db-migrations": { difficulty: { easy: 1, hard: 2 } }, calibration: { runs: 3, min: 0.2, max: 0.8 } }, tests: { command: "pnpm test" },
-    environment: { resources: { memory: 8 } }, gate: { success: { maxDrop: 5 }, costPerRun: { maxIncrease: 20 } } };
+    environment: { resources: { memory: 8 } }, gate: { rulesFollowed: { maxDrop: 5 }, costPerRun: { maxIncrease: 20 } } };
   api.on("GET /v1/orgs/acme/projects/shop", { json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: 20, latestCheck: null } })
     .on("GET /v1/orgs/acme/projects/shop/settings", { json: { ...doc, version: 4, createdAt: "2026-12-16T00:00:00Z", createdBy: "ana" }, headers: { etag: '"4"' } });
   const dir = signedIn().with(api.url);
@@ -375,7 +375,7 @@ test("project settings get: the eval budget and the settings document as dotted 
   // numbers with their unit (from the schema): no unit in a key's name
   assert.match(r.out, /packs\.budget\s+\$3\n/);
   assert.match(r.out, /environment\.resources\.memory\s+8 GB/);
-  assert.match(r.out, /gate\.success\.maxDrop\s+5 points/);
+  assert.match(r.out, /gate\.rulesFollowed\.maxDrop\s+5 points/);
   assert.match(r.out, /gate\.costPerRun\.maxIncrease\s+20%/);
   assert.match(r.out, /packs\.target\s+12/);
   assert.match(r.out, /packs\.db-migrations\.difficulty\.hard\s+2/);
@@ -982,8 +982,8 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
 test("skill settings get/set/unset: what applies and where it was set; only the skill's own document is saved; a member's looser limit is exit 3", () => withApi(async (api) => {
   const path = "/v1/orgs/acme/skills/db-migrations/settings";
   let version = 1;
-  let settings: Record<string, unknown> = { evalBudget: 12, gate: { taskWorks: { maxDrop: 10 } } };
-  const effective = { evalBudget: { value: 12, from: "skill" }, gate: { taskWorks: { value: { maxDrop: 10 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "skill", loosenedBy: "ana" }, requiredRules: { value: ["R1", "R4"], from: "skill" } } };
+  let settings: Record<string, unknown> = { evalBudget: 12, gate: { rulesFollowed: { maxDrop: 10 } } };
+  const effective = { evalBudget: { value: 12, from: "skill" }, gate: { rulesFollowed: { value: { maxDrop: 10 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "skill", loosenedBy: "ana" }, requiredRules: { value: ["R1", "R4"], from: "skill" } } };
   const view = () => ({ version, settings, inherited: { evalBudget: { value: 30, from: "plan" }, gate: {} }, effective });
   api.on(`GET ${path}`, () => ({ json: view(), headers: { etag: `"${version}"` } }))
     .on(`PUT ${path}`, (r) => {
@@ -997,46 +997,46 @@ test("skill settings get/set/unset: what applies and where it was set; only the 
   const all = await cmd("get", "db-migrations");
   assert.equal(all.code, 0, all.err);
   assert.match(all.out, /evalBudget\s+\$12\.00\s+skill/);
-  assert.match(all.out, /gate\.taskWorks\.maxDrop\s+10 points\s+project/);
+  assert.match(all.out, /gate\.rulesFollowed\.maxDrop\s+10 points\s+project/);
   assert.match(all.out, /gate\.costPerRun\.maxIncrease\s+50%\s+skill, loosened by ana/);
   assert.match(all.out, /gate\.requiredRules\s+R1, R4\s+skill/);
   assert.equal((await cmd("get", "db-migrations", "gate.costPerRun.maxIncrease")).out, "50%");
-  assert.equal((await cmd("get", "db-migrations", "gate.floor.successRate")).code, 3);
+  assert.equal((await cmd("get", "db-migrations", "gate.timePerRun.maxIncrease")).code, 3);
   assert.deepEqual(JSON.parse((await cmd("get", "db-migrations", "--json")).out), view());
 
   assert.match((await cmd("set", "db-migrations", "gate.requiredRules", "R1, R4")).out, /Set gate\.requiredRules = R1, R4 in the settings of db-migrations \(version 2\)/);
-  assert.deepEqual(settings, { evalBudget: 12, gate: { taskWorks: { maxDrop: 10 }, requiredRules: ["R1", "R4"] } });
-  await cmd("unset", "db-migrations", "gate.taskWorks.maxDrop");
+  assert.deepEqual(settings, { evalBudget: 12, gate: { rulesFollowed: { maxDrop: 10 }, requiredRules: ["R1", "R4"] } });
+  await cmd("unset", "db-migrations", "gate.rulesFollowed.maxDrop");
   assert.deepEqual(settings, { evalBudget: 12, gate: { requiredRules: ["R1", "R4"] } });
   await cmd("unset", "db-migrations", "gate.requiredRules");
   assert.deepEqual(settings, { evalBudget: 12 });
   const saves = version;
-  assert.match((await cmd("unset", "db-migrations", "gate.success.maxDrop")).out, /nothing changed/);
+  assert.match((await cmd("unset", "db-migrations", "gate.timePerRun.maxIncrease")).out, /nothing changed/);
   assert.equal((await cmd("set", "db-migrations", "packs.target", "5")).code, 3);
   assert.equal((await cmd("set", "db-migrations", "evalBudget", "0")).code, 3);
   assert.equal(version, saves);
 
-  api.on(`PUT ${path}`, apiError(403, "forbidden", "Only an admin can set Task works looser than the project's 10 points."));
-  const looser = await cmd("set", "db-migrations", "gate.taskWorks.maxDrop", "20");
+  api.on(`PUT ${path}`, apiError(403, "forbidden", "Only an admin can set Kept, tested rules looser than the project's 10 points."));
+  const looser = await cmd("set", "db-migrations", "gate.rulesFollowed.maxDrop", "20");
   assert.equal(looser.code, 3);
   assert.match(looser.err, /Only an admin/);
 }));
 
 test("eval --budget and --gate: the start carries them; a wrong limit starts nothing", () => withApi(async (api) => {
   const bodies: unknown[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Task works is 10 points here; this eval can only be stricter."); });
+  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Kept, tested rules is 10 points here; this eval can only be stricter."); });
   const opts = { api, configDir: signedIn().with(api.url) };
-  const r = await runCli(["eval", "--gate", "taskWorks=12", "--gate", "floor=80.5", "--budget", "7", "db-migrations"], opts);
+  const r = await runCli(["eval", "--gate", "rulesFollowed=12", "--gate", "costPerRun=80.5", "--budget", "7", "db-migrations"], opts);
   assert.equal(r.code, 3);
   assert.match(r.err, /can only be stricter/);
-  assert.deepEqual(bodies, [{ budget: 7, gate: { taskWorks: { maxDrop: 12 }, floor: { successRate: 80.5 } } }]);
-  for (const bad of ["taskWorks", "taskWorks=x", "nope=5", "toString=5"]) {
+  assert.deepEqual(bodies, [{ budget: 7, gate: { rulesFollowed: { maxDrop: 12 }, costPerRun: { maxIncrease: 80.5 } } }]);
+  for (const bad of ["rulesFollowed", "rulesFollowed=x", "taskWorks=5", "success=5", "nope=5", "toString=5"]) {
     const w = await runCli(["eval", "db-migrations", "--gate", bad], opts);
     assert.equal(w.code, 3, bad);
-    assert.match(w.err, /taskWorks=10/);
+    assert.match(w.err, /rulesFollowed=10/);
   }
   assert.equal((await runCli(["eval", "db-migrations", "--budget", "0"], opts)).code, 3);
-  assert.equal((await runCli(["eval", "resume", "e1", "--gate", "taskWorks=5"], opts)).code, 3);
+  assert.equal((await runCli(["eval", "resume", "e1", "--gate", "rulesFollowed=5"], opts)).code, 3);
   assert.equal(bodies.length, 1);
 }));
 
@@ -1118,8 +1118,8 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
       res.end(`id: 5\nevent: done\ndata: ${sseEval({ status: "done" })}\n\n`);
     })
     .on("GET /v1/orgs/acme/evals/ev1", {
-      json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["success rate dropped by 20 points"], exitCode: 1 },
-        summary: { successRate: { value: 0.6, ciLow: 0.4, ciHigh: 0.8 }, baselineSuccessRate: 0.8, tasks: 4, runs: 12 } },
+      json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["kept rules dropped by 20 points"], exitCode: 1 },
+        summary: { tasks: 4, runs: 12 } },
     });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 1, r.err);
@@ -1131,8 +1131,7 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
   assert.match(r.err, /^status: done, 4 of 4 runs, \$2\.10 spent$/m);
   assert.doesNotMatch(r.err, /Storing the report/);
   assert.match(r.out, /Verdict: FAIL \(db-migrations v2 → v3 on shop\)/);
-  assert.match(r.out, /success rate dropped by 20 points/);
-  assert.match(r.out, /Success rate: v2 80% → v3 60% \[40%, 80%\]/);
+  assert.match(r.out, /kept rules dropped by 20 points/);
   assert.equal(streams, 2);
 }));
 
@@ -1190,10 +1189,9 @@ test("gate checks: print the API reasons and keep report units, only --wait exit
   const reasons = [
     'Required rule "R1" must pass in every new run that checks it. Runs following the rule: 4/6 → 5/6.',
     "Rules followed may drop by at most 10 points. 90% → 84%. A larger drop is ruled out.",
-    "Task works may drop by at most 5 points. 90% → 88%. A larger drop is ruled out.",
     "Time per run may increase by at most 20%. 1000 ms → 1150 ms. Paired change +15%. A larger increase is ruled out.",
   ];
-  const gate = { rulesFollowed: { maxDrop: 0.1 }, taskWorks: { maxDrop: 0.05 },
+  const gate = { rulesFollowed: { maxDrop: 0.1 },
     timePerRun: { maxIncreasePct: 20 }, requiredRules: [{ skill: "db-migrations", ruleId: "R1" }] };
   const decision = { verdict: "fail", reasons, exitCode: 1 };
   const report = { verdict: { thresholds: { source: "project", values: { gate } }, decision } };
@@ -1225,7 +1223,7 @@ test("gate checks: print the API reasons and keep report units, only --wait exit
 
 test("a completed first-version trial keeps NO GATE and the without-skill comparison", () => withApi(async (api) => {
   const final = { ...EVAL, status: "done", baseline: { kind: "none" }, candidate: { version: 1 },
-    gateRules: false, summary: { baselineSuccessRate: 0.6, successRate: 0.8 },
+    gateRules: false, summary: {},
     verdict: { verdict: "no_gate", exitCode: 0, reasons: ["No gate: this trial measures fewer than three runs per task."] } };
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: final })
     .on("GET /v1/orgs/acme/evals/ev1", { json: final });
@@ -1234,7 +1232,6 @@ test("a completed first-version trial keeps NO GATE and the without-skill compar
   assert.equal(result.code, 0, result.err);
   assert.match(result.out, /Verdict: NO GATE/);
   assert.match(result.out, /No gate: this trial/);
-  assert.match(result.out, /Success rate: without skill 60% → v1 80%/);
 }));
 
 test("eval --wait: an eval that ends in error is exit 4; pass without exitCode is 0", () => withApi(async (api) => {
@@ -1332,16 +1329,16 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
   assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[1]!.json, {});
   assert.match(done.out, /Verdict: PASS/);
 
-  final = { status: "done", verdict: { verdict: "fail", reasons: ["Success dropped"], exitCode: 1 } };
+  final = { status: "done", verdict: { verdict: "fail", reasons: ["Kept rules dropped"], exitCode: 1 } };
   const failed = await runCli(["eval", "resume", "ev1", "--wait", "--json"], { api, configDir: dir });
   assert.equal(failed.code, 1, failed.err);
   assert.deepEqual(JSON.parse(failed.out), { ...EVAL, ...final });
 }));
 
-const NO_GATE = { verdict: "no_gate", reasons: ["No gate: the project has no gate rules, so the result is measured and nothing passes or fails.", "Success rate -12.5 points (95% CI -30.0 to 5.0)."], exitCode: 0 };
+const NO_GATE = { verdict: "no_gate", reasons: ["No gate: the project has no gate rules, so the result is measured and nothing passes or fails.", "Kept, tested rules -12.5 points (95% CI -30.0 to 5.0)."], exitCode: 0 };
 
 test("eval --wait: no gate rules is NO GATE with the measured result, how to set rules, and exit 0", () => withApi(async (api) => {
-  const final = { ...EVAL, status: "done", gateRules: false, verdict: NO_GATE, summary: { successRate: 0.75, baselineSuccessRate: 0.875 },
+  const final = { ...EVAL, status: "done", gateRules: false, verdict: NO_GATE, summary: {},
     phases: [{ id: "verdict", status: "done", verdict: "no_gate" }] };
   api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
     .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
@@ -1354,8 +1351,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Verdict: NO GATE \(/m);
-  assert.match(r.out, /Success rate -12\.5 points/);
-  assert.match(r.out, /^Success rate: v2 88% → v3 75%/m);
+  assert.match(r.out, /Kept, tested rules -12\.5 points/);
   assert.match(r.out, /orcanaut project settings set gate\.rulesFollowed\.maxDrop 20 --project \S+/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
@@ -1628,8 +1624,7 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   const report = {
     schema: "orcanaut.report/v1", id: "r1", versions: { compared: "db-migrations v2 (previous) → v3 (new)", baseline: { label: "v2" }, candidate: { label: "v3" } },
     verdict: { decision: { verdict: "pass", reasons: ["no regression"] } },
-    testSuccess: { byVersion: { v3: { successRate: { value: 0.9, ciLow: 0.8, ciHigh: 1 } }, v2: { successRate: { value: 0.85, ciLow: 0.7, ciHigh: 0.95 } } } },
-    tokens: { byVersion: { v3: { tokensPerVerifiedTask: 12000 } } }, environment: { hash: "env123", sandbox: { cpus: 2, memoryMb: 4096 } },
+    environment: { hash: "env123", sandbox: { cpus: 2, memoryMb: 4096 } },
   };
   api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("version"), "3");
@@ -1642,8 +1637,6 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Compared: v2 → v3$/m);
   assert.match(r.out, /Verdict: PASS/);
-  assert.match(r.out, /v2: 85%.*\n +v3: 90% \[80%, 100%\]/);
-  assert.match(r.out, /v3: 12,000/);
   // an eval without sandbox (older API): the report's environment.sandbox
   assert.match(r.out, /^Sandbox: 2 vCPU · 4 GB$/m);
   const j = await runCli(["report", "db-migrations", "3", "--json"], { api, configDir: dir });
@@ -2109,7 +2102,7 @@ test("a re-verification that stopped at its maximum says why, exits 2 and offers
 }));
 
 test("report shows advisory findings before the comparison including plugin step, tasks and limits", () => withApi(async api => {
-  const signal = { stepId: "whole", metric: "taskWorks", previous: { passed: 3, total: 6 }, new: { passed: 0, total: 6 },
+  const signal = { stepId: "whole", metric: "rulesFollowed", previous: { passed: 3, total: 6 }, new: { passed: 0, total: 6 },
     reason: "No new passes.", tasks: ["add"], limitation: "May be difficult.", recommendation: "Review tests." };
   const report = { reliability: { ...reliability, signals: [null, signal] }, plugin: { skills: [{ skill: "math", name: "math" }] } };
   api.on("GET /v1/orgs/acme/evals/ev1/report", { json: report }).on("GET /v1/orgs/acme/evals/ev1", { json: EVAL });
@@ -2118,7 +2111,7 @@ test("report shows advisory findings before the comparison including plugin step
   for (const a of [args, [...args, "--skill", "math"]]) {
     const r = await runCli(a, opts);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /WARNING[\s\S]*whole · Task works.*3\/6 → 0\/6[\s\S]*Tasks: add[\s\S]*May be difficult[\s\S]*Review tests/);
+    assert.match(r.out, /WARNING[\s\S]*whole · .*3\/6 → 0\/6[\s\S]*Tasks: add[\s\S]*May be difficult[\s\S]*Review tests/);
     assert.deepEqual(JSON.parse((await runCli([...a, "--json"], opts)).out).reliability, report.reliability);
   }
 }));

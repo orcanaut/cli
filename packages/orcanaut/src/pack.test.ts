@@ -16,8 +16,8 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd,
 
 /**
  * A repo whose `add` is wrong, its test runner (every test/*.sh, or the ones given, one JUnit case per file, written to
- * the path in its first argument), and a pack: add-fix (valid: add adds, and rule R1, NaN for a word, has its own
- * test; the rule-broken answer only adds), already-ok (its tests pass without the change).
+ * the path in its first argument), and a pack: add-fix (valid: rule R1, NaN for a word, has its check; the rule-broken
+ * answer only adds, the alternative adds in the other order), already-ok (its check passes without the change).
  */
 function fixture() {
   const repo = tempDir();
@@ -54,10 +54,12 @@ function fixture() {
     writeFileSync(join(pack, id, "instruction.md"), "# Add two numbers\n\nMake add add.\n");
     writeFileSync(join(pack, id, "solution.patch"), patch);
     writeFileSync(join(pack, id, "rule-broken", "R1.patch"), broken);
+    mkdirSync(join(pack, id, "alternatives"));
+    writeFileSync(join(pack, id, "alternatives", "other.patch"), patch.replace("$1 + $2", "$2 + $1"));
     for (const [f, body] of Object.entries(tests)) writeFileSync(join(pack, id, "tests", "test", f), body);
   };
-  task("add-fix", { "Task_add_test.sh": ". ./src/lib.sh\n[ \"$(add 2 3)\" = 5 ]\n", "Convention_R1_word_test.sh": ". ./src/lib.sh\n[ \"$(add x 3)\" = NaN ]\n" });
-  task("already-ok", { "mul2_test.sh": ". ./src/lib.sh\n[ \"$(mul 2 2)\" = 4 ]\n" });
+  task("add-fix", { "Convention_R1_word_test.sh": ". ./src/lib.sh\n[ \"$(add x 3)\" = NaN ]\n" });
+  task("already-ok", { "Convention_R1_mul_test.sh": ". ./src/lib.sh\n[ \"$(mul 2 2)\" = 4 ]\n" });
   return { repo, pack, base, patch };
 }
 
@@ -78,7 +80,7 @@ test("tasks spec prints the layout and the schema; --json the schema alone, the 
     assert.equal(r.code, 0);
     assert.match(r.out, /pack\.yaml +manifest: formatVersion 1, skill, repo/);
     assert.match(r.out, /solution\.patch/);
-    assert.match(r.out, /alternatives\/<id>\.patch[\s\S]*behavior-broken\.patch[\s\S]*review\.json/);
+    assert.match(r.out, /alternatives\/<id>\.patch[\s\S]*review\.json/);
     const j = await runCli(["tasks", "spec", "--json"], { api });
     assert.deepEqual(JSON.parse(j.out), JSON.parse(JSON.stringify(PACK_SCHEMA)));
     assert.equal(api.requests.length, 0);
@@ -152,7 +154,7 @@ test("tasks show --task: one task's title, description and acceptance criteria, 
   } finally { await api.stop(); }
 });
 
-test("tasks validate runs every task in a temporary worktree: a good task passes, one whose tests pass without the solution fails (exit 1); the working tree is untouched", async () => {
+test("tasks validate runs every task in a temporary worktree: a good task passes, one whose checks pass without the solution fails (exit 1); the working tree is untouched", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo, pack } = fixture();
@@ -161,9 +163,9 @@ test("tasks validate runs every task in a temporary worktree: a good task passes
     const r = await runCli(["tasks", "validate", pack, "--repo", repo, "--test-command", TEST], { api });
     assert.equal(r.code, 1, r.out + r.err);
     assert.match(r.out, /Format: ok \(formatVersion 1, skill shell-math, 2 tasks\)/);
-    assert.match(r.out, /PASS {2}add-fix .*fails without the solution, passes with it; each rule-broken answer fails its rule's tests \(R1: [\d.]+s\)/);
+    assert.match(r.out, /PASS {2}add-fix .*fails without the solution, passes with it and with every other solution; each rule-broken answer fails its rule's checks \(R1: [\d.]+s\)/);
     assert.match(r.out, /Rule-broken answers \(check V4\): 1 rule of 1 task, [\d.]+s of the check's [\d.]+s \(on this machine: no credits\)/);
-    assert.match(r.out, /FAIL {2}already-ok .*the hidden tests pass without the solution/);
+    assert.match(r.out, /FAIL {2}already-ok .*rule R1: its tests pass on the project without a solution/);
     assert.match(r.out, /1 of 2 tasks failed the check/);
     assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }), before);
     assert.equal(readFileSync(join(repo, "src", "lib.sh"), "utf8").startsWith("add() { echo 0; }"), true);
@@ -272,7 +274,7 @@ test("tasks validate asks before it runs a project's command for the first time 
     const changed = await v(null);
     assert.equal(changed.code, 3);
     assert.match(changed.err, /changed since you accepted them/);
-    assert.equal(readFileSync(ran, "utf8"), "one\none\n");
+    assert.equal(readFileSync(ran, "utf8"), "one\n".repeat(8)); // twice: the starting commit, then every answer
     // --accept-commands runs them once and remembers nothing
     assert.equal((await v(null, "--accept-commands")).code, 0);
     assert.equal((await v(null)).code, 3);
@@ -316,15 +318,15 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
       })
       .on("GET /v1/orgs/acme/packs/pk7", { json: failed });
     const cfg = signedIn(api.url);
-    const r = await runCli(["tasks", "push", pack, "--skill", "shell-math"], { api, configDir: cfg });
+    const r = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--confirm-validation"], { api, configDir: cfg });
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /Task set 7 of shell-math pushed to project math: 2 tasks on commit aaaaaaa, unverified/);
     const req = api.find("POST /v1/orgs/acme/skills/shell-math/packs/push")[0]!;
     assert.equal(req.headers["content-type"], "application/gzip");
     const tar = gunzipSync(req.body).toString("latin1");
-    for (const f of ["pack.yaml", "add-fix/task.yaml", "add-fix/tests/test/Task_add_test.sh", "add-fix/rule-broken/R1.patch", "already-ok/solution.patch"]) assert.ok(tar.includes(f), f);
+    for (const f of ["pack.yaml", "add-fix/task.yaml", "add-fix/tests/test/Convention_R1_word_test.sh", "add-fix/rule-broken/R1.patch", "already-ok/solution.patch"]) assert.ok(tar.includes(f), f);
 
-    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait", "--calibrate"], { api, configDir: cfg });
+    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--confirm-validation", "--wait", "--calibrate"], { api, configDir: cfg });
     assert.equal(w.code, 1, w.err);
     assert.match(w.err, /Verifying pushed pack 7/);
     assert.equal(api.find("POST /v1/orgs/acme/skills/shell-math/packs/push")[1]!.query.get("calibrate"), "true");
@@ -336,7 +338,7 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
       verification: { status: "verified", tasks: [], ruleBroken: { tasks: 2, rules: 3, seconds: 41.5, usd: 0.03 } } };
     api.on("GET /v1/orgs/acme/packs/pk7/events", (_r, res) => { res.writeHead(200, { "content-type": "text/event-stream" }); res.end(`id: 1\nevent: done\ndata: ${JSON.stringify(ready)}\n\n`); })
       .on("GET /v1/orgs/acme/packs/pk7", { json: ready });
-    const ok = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait"], { api, configDir: cfg });
+    const ok = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--confirm-validation", "--wait"], { api, configDir: cfg });
     assert.equal(ok.code, 0, ok.err);
     assert.match(ok.out, /Task set 7 is verified: 2 tasks, SHA-256 dddddddddddd, \$0\.12 of sandbox time \(rule-broken answers: 3 rules, 41\.5s, \$0\.03 of it\)/);
 
@@ -379,7 +381,7 @@ test("tasks show: the first pushed pack, still being verified, is not called a m
   } finally { await api.stop(); }
 });
 
-test("tasks validate, check V4: a rule-broken answer the rule's tests cannot see, or one that breaks the task's tests too, fails the task", async () => {
+test("tasks validate, check V4: a rule-broken answer the rule's checks cannot see, or one that breaks another rule too, fails the task", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo, pack, patch } = fixture();
@@ -388,11 +390,18 @@ test("tasks validate, check V4: a rule-broken answer the rule's tests cannot see
     writeFileSync(join(pack, "add-fix", "rule-broken", "R1.patch"), patch.replace("esac; }", "esac; } # R1 kept"));
     const blind = await v();
     assert.equal(blind.code, 1, blind.out + blind.err);
-    assert.match(blind.out, /FAIL {2}add-fix .*rule R1: its tests pass with the rule broken \(rule-broken\/R1\.patch\), so they cannot see the rule/);
-    // breaks the work too: the task's test fails with it
+    assert.match(blind.out, /FAIL {2}add-fix .*rule R1: its checks pass with the rule broken \(rule-broken\/R1\.patch\), so they cannot see the rule/);
+    // breaks another rule too
+    const yaml = join(pack, "add-fix", "task.yaml"), one = readFileSync(yaml, "utf8"), sum = join(pack, "add-fix", "tests", "test", "Convention_R2_sum_test.sh");
+    writeFileSync(yaml, one.replace(/testArgs:.*\n/, "").replace("}]", "}, { id: R2, text: add adds }]"));
+    writeFileSync(sum, ". ./src/lib.sh\n[ \"$(add 2 3)\" = 5 ]\n");
+    writeFileSync(join(pack, "add-fix", "rule-broken", "R2.patch"), patch.replace("$1 + $2", "$1 - $2"));
     writeFileSync(join(pack, "add-fix", "rule-broken", "R1.patch"), patch.replace("echo NaN", "echo 0").replace("echo $(($1 + $2))", "echo 1"));
     const leaky = await v();
-    assert.match(leaky.out, /rule R1: with the rule broken \(rule-broken\/R1\.patch\) other tests fail too: t > Task_add_test/);
+    assert.match(leaky.out, /rule R1: with the rule broken \(rule-broken\/R1\.patch\) checks of other rules fail too: t > Convention_R2_sum_test/);
+    writeFileSync(yaml, one);
+    rmSync(sum);
+    rmSync(join(pack, "add-fix", "rule-broken", "R2.patch"));
     // a TRX report (dotnet test --logger trx) tells them apart as well: the runner's JUnit turned into TRX results
     writeFileSync(join(pack, "add-fix", "rule-broken", "R1.patch"), patch.replace("echo NaN", "echo 0"));
     const toTrx = `sed -e 's|<testcase classname="t" name="\\([^"]*\\)"/>|<UnitTestResult testName="t.\\1" outcome="Passed"/>|g' `
@@ -403,7 +412,7 @@ test("tasks validate, check V4: a rule-broken answer the rule's tests cannot see
     assert.match(trx.out, /PASS {2}add-fix/);
     // a test command without a test report cannot tell the rule's tests apart: never decided on the exit code alone
     const nojunit = await runCli(["tasks", "validate", pack, "--repo", repo, "--test-command", "sh run-tests.sh /tmp/elsewhere-$$.xml", "--task", "add-fix"], { api });
-    assert.match(nojunit.out, /rule R1: the test command wrote no test report to \/logs\/verifier \(JUnit junit\.xml or TRX \*\.trx\).*run dotnet test, pytest, vitest or node --test/);
+    assert.match(nojunit.out, /the test command writes no test report \(JUnit junit\.xml or TRX \*\.trx in \/logs\/verifier\).*run dotnet test, pytest, vitest or node --test/);
     // format: a task without rules is refused before anything runs
     writeFileSync(join(pack, "add-fix", "task.yaml"), readFileSync(join(pack, "add-fix", "task.yaml"), "utf8").replace(/rules:.*\n/, ""));
     const none = await runCli(["tasks", "validate", pack, "--no-run"], { api });
@@ -675,7 +684,7 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
 
     const pk = (n: number, part: string) => ({ id: `pk${n}`, number: n, project: "math", skill: "toolbox", part, source: "pushed", status: "queued", commit: base, taskCount: 1 });
     api.on("POST /v1/orgs/acme/skills/toolbox/packs/push", { status: 202, json: { kind: "plugin", packs: [pk(4, "adder")], unchanged: [{ ...pk(2, "muler"), status: "ready" }] } });
-    const p = await runCli(["tasks", "push", plugin], { api, configDir: signedIn(api.url) });
+    const p = await runCli(["tasks", "push", plugin, "--confirm-validation"], { api, configDir: signedIn(api.url) });
     assert.equal(p.code, 0, p.err);
     assert.match(p.out, /Task set 4 of part adder of toolbox pushed to project math: 1 task/);
     assert.match(p.out, /Part muler of toolbox is unchanged: task set 2 stays/);
@@ -695,8 +704,8 @@ test("tasks validate's check: a dotnet repository on Microsoft.Testing.Platform 
   git(repo, "commit", "-qam", "mtp");
   assert.equal(repoUsesMtp(repo, vstest), false);
   assert.equal(repoUsesMtp(repo, git(repo, "rev-parse", "HEAD")), true);
-  assert.match(ruleBrokenProblem({ id: "R1" }, 0, `<testsuite><testcase name="Task_a"/><testcase name="Convention_R1_b"><skipped/></testcase></testsuite>`, "l")!, /no test case of the rule ran/);
-  assert.match(ruleBrokenProblem({ id: "R1" }, 0, null, "l", "add --report-xunit-trx")!, /from the others: add --report-xunit-trx; see l/);
+  assert.match(ruleBrokenProblem({ id: "R1" }, [{ id: "R1" }], 0, `<testsuite><testcase name="Task_a"/><testcase name="Convention_R1_b"><skipped/></testcase></testsuite>`, "l")!, /no check of the rule ran/);
+  assert.match(ruleBrokenProblem({ id: "R1" }, [{ id: "R1" }], 0, null, "l", "add --report-xunit-trx")!, /which the check of the rules reads: add --report-xunit-trx; see l/);
   // a report of passes with a failed exit (a test project that did not build) is no pass
   assert.equal(passed(1, `<testsuite><testcase name="a"/></testsuite>`), false);
   assert.equal(passed(0, `<testsuite><testcase name="a"/></testsuite>`), true);
@@ -831,6 +840,7 @@ test("tasks validate JSON distinguishes selection errors, explicit skip, rule fa
     const skip = await validate("--no-rules-check", "--no-run");
     assert.equal(skip.code, 0);
     assert.deepEqual(JSON.parse(skip.out), { ok: true, errors: [], tasks: [],
+      validation: ["add-fix", "already-ok"].map((id) => ({ id, status: "not_run", alternatives: [{ id: "other", status: "not_run" }], review: { source: "none", status: "not_run" } })),
       rulesCheck: { status: "skipped", reason: "--no-rules-check", leaks: {}, warnings: {} } });
     assert.doesNotMatch(skip.err, /warning:/);
     assert.equal(api.requests.length, 0);
@@ -841,14 +851,14 @@ test("tasks validate JSON distinguishes selection errors, explicit skip, rule fa
       const result = await validate("--task", "already-ok", ...(run ? ["--test-command", TEST] : ["--no-run"]));
       assert.equal(result.code, 1, result.err);
       const output = JSON.parse(result.out);
-      assert.deepEqual(Object.keys(output), run ? ["ok", "errors", "tasks", "ruleBroken", "rulesCheck", "logs"] : ["ok", "errors", "tasks", "rulesCheck"]);
+      assert.deepEqual(Object.keys(output), run ? ["ok", "errors", "tasks", "ruleBroken", "rulesCheck", "logs"] : ["ok", "errors", "tasks", "validation", "rulesCheck"]);
       assert.deepEqual(output.rulesCheck, { status: "checked", leaks, warnings: {} });
       assert.equal(output.tasks.length, 1);
       const [task] = output.tasks;
       assert.equal(task.id, "already-ok");
       assert.equal(task.status, "failed");
       assert.match(task.reason, /instruction gives a rule away: phrase "hidden rule"/);
-      assert.equal(task.reason.includes("hidden tests pass without the solution"), run);
+      assert.equal(task.reason.includes("its tests pass on the project without a solution"), run);
       assert.match(result.err, /FAIL  already-ok/);
     }
   } finally { await api.stop(); }
@@ -858,44 +868,39 @@ function extendedFixture() {
   const { pack, repo, patch } = fixture();
   const task = join(pack, "add-fix");
   rmSync(join(pack, "already-ok"), { recursive: true });
-  const alternative = join(task, "alternatives", "blind.patch");
-  mkdirSync(join(task, "alternatives"));
-  const other = patch.replace("$1 + $2", "$2 + $1");
-  writeFileSync(alternative, other);
-  writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 - $2"));
-  const check = join(task, "tests", "test", "Task_add_test.sh");
-  writeFileSync(check, ". ./src/lib.sh\nTask_add_test() { [ \"$(add 2 3)\" = 5 ]; }\nTask_add_test\n");
+  const alternative = join(task, "alternatives", "other.patch"), other = readFileSync(alternative, "utf8");
   const file = join(task, "review.json");
   const review = { status: "passed", evidence: "Both orders work.", uncertainty: "Only positive integers.", fix: "Check zero." };
   return { pack, repo, task, patch, alternative, other, file, review };
 }
 
-test("extended validation runs the same suite, isolates functional and rule controls and reports independent review separately", async () => {
+test("tasks validate runs the same checks on every other solution and reports an independent review separately", async () => {
   const api = await new FakeApi().start();
   try {
-    const { pack, repo, alternative, patch, other, file, review } = extendedFixture();
+    const { pack, repo, task, alternative, patch, other, file, review } = extendedFixture();
     const run = (...args: string[]) => runCli(["tasks", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", TEST, "--json", ...args], { api });
     const skip = await run("--no-run");
-    assert.equal(JSON.parse(skip.out).validation[0].behavior, "not_run");
+    assert.deepEqual(JSON.parse(skip.out).validation[0].alternatives, [{ id: "other", status: "not_run" }]);
     const noReview = await run();
     assert.equal(noReview.code, 0, noReview.err);
     assert.equal(JSON.parse(noReview.out).tasks[0].validation.review.status, "not_run");
     writeFileSync(file, JSON.stringify(review));
     const valid = await run();
     assert.equal(valid.code, 0, valid.err);
-    assert.deepEqual(JSON.parse(valid.out).tasks[0].validation, { id: "add-fix", status: "passed", behavior: "executed",
-      negative: "passed", alternatives: [{ id: "blind", status: "passed" }], review: { ...review, source: "local" } });
+    assert.deepEqual(JSON.parse(valid.out).tasks[0].validation, { id: "add-fix", status: "passed",
+      alternatives: [{ id: "other", status: "passed" }], review: { ...review, source: "local" } });
     writeFileSync(alternative, patch.replace(/^index .*$/m, ""));
     const duplicate = await run();
     assert.equal(duplicate.code, 1, duplicate.err);
     assert.equal(JSON.parse(duplicate.out).tasks[0].validation.alternatives[0].status, "duplicate");
+    // what a set from before still carries is not read: a case of no rule, and the files of earlier formats
     writeFileSync(alternative, other.replace("$2 + $1", "$2 * $1"));
-    const failed = await run();
-    assert.equal(failed.code, 0, failed.err);
-    // the task's own test refuses it: that test would be off, but then none sees the broken behavior
-    const alone = JSON.parse(failed.out).tasks[0].validation;
-    assert.deepEqual([alone.alternatives[0].status, alone.off, alone.offAll], ["passed", ["t > Task_add_test"], true]);
-    writeFileSync(alternative, other);
+    writeFileSync(join(task, "tests", "test", "Task_add_test.sh"), ". ./src/lib.sh\n[ \"$(add 2 3)\" = 5 ]\n");
+    writeFileSync(join(task, "task.yaml"), readFileSync(join(task, "task.yaml"), "utf8").replace(/testArgs:.*\n/, ""));
+    writeFileSync(join(task, "behavior-broken.patch"), "not a patch");
+    const old = await run();
+    assert.equal(old.code, 0, old.out + old.err);
+    assert.equal(JSON.parse(old.out).tasks[0].validation.status, "passed");
     writeFileSync(file, JSON.stringify({ ...review, status: "uncertain" }));
     const uncertain = await run();
     assert.equal(uncertain.code, 0);
@@ -905,10 +910,10 @@ test("extended validation runs the same suite, isolates functional and rule cont
   } finally { await api.stop(); }
 });
 
-test("extended push rejects incomplete, malformed or contradictory evidence and requires explicit consent", async () => {
+test("tasks push rejects a missing, malformed or contradictory part and requires explicit consent", async () => {
   const api = await new FakeApi().start();
   try {
-    const { pack, task, file, review, alternative, patch, other } = extendedFixture();
+    const { pack, file, review, alternative, patch, other } = extendedFixture();
     const opts = { api, configDir: signedIn(api.url) };
     const push = (...args: string[]) => runCli(["tasks", "push", pack, ...args], opts);
     const approved = () => push("--confirm-validation");
@@ -923,18 +928,15 @@ test("extended push rejects incomplete, malformed or contradictory evidence and 
     writeFileSync(file, JSON.stringify(review));
     writeFileSync(alternative, patch);
     assert.match((await approved()).err, /duplicate/);
-    writeFileSync(alternative, other.replace("b/src/lib.sh", "b/test/Task_add_test.sh"));
-    assert.match((await approved()).err, /hidden test/);
+    writeFileSync(alternative, other.replace("b/src/lib.sh", "b/test/Convention_R1_word_test.sh"));
+    assert.match((await approved()).err, /rule check/);
+    rmSync(alternative);
+    assert.match((await approved()).err, /alternatives\/: supply one to three patches/);
     writeFileSync(alternative, other);
-    const negative = join(task, "behavior-broken.patch");
-    const original = readFileSync(negative);
-    rmSync(negative);
-    assert.match((await approved()).err, /behavior-broken.patch: missing/);
-    writeFileSync(negative, original);
     assert.equal(api.requests.length, 0);
     const path = "POST /v1/orgs/acme/skills/shell-math/packs/push";
     api.on(path, { json: { id: "p2", number: 2, status: "ready", meta: { validation: { tasks: [
-      { id: "add-fix", status: "uncertain", behavior: "executed", alternatives: [], negative: "passed", review: { ...review, status: "uncertain", source: "local" } },
+      { id: "add-fix", status: "uncertain", alternatives: [], review: { ...review, status: "uncertain", source: "local" } },
     ] } } } });
     const ok = await approved();
     assert.equal(ok.code, 0, ok.err);
@@ -949,10 +951,10 @@ test("extended push rejects incomplete, malformed or contradictory evidence and 
   } finally { await api.stop(); }
 });
 
-test("missing tools, invalid alternatives and a functional control that passes cannot verify a task", async () => {
+test("missing tools and invalid alternatives cannot verify a task", async () => {
   const api = await new FakeApi().start();
   try {
-    const { pack, repo, task, patch, alternative, other } = extendedFixture();
+    const { pack, repo, alternative, other } = extendedFixture();
     const run = async (test = TEST) => {
       const result = await runCli(["tasks", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", test, "--json"], { api });
       assert.equal(result.code, 1, result.err);
@@ -961,9 +963,6 @@ test("missing tools, invalid alternatives and a functional control that passes c
     assert.equal((await run("exit 127")).status, "infra_error");
     writeFileSync(alternative, other.replace("echo 0", "echo 12"));
     assert.equal((await run()).alternatives[0].status, "invalid_patch");
-    writeFileSync(alternative, other);
-    writeFileSync(join(task, "behavior-broken.patch"), patch.replace("$1 + $2", "$1 + $2 + 0"));
-    assert.equal((await run()).negative, "failed");
     assert.equal(api.requests.length, 0);
   } finally { await api.stop(); }
 });
@@ -975,7 +974,7 @@ test("extended validation: a rule's test that refuses the second solution, or pa
     const run = async () => JSON.parse((await runCli(["tasks", "validate", pack, "--no-rules-check", "--repo", repo, "--test-command", TEST, "--json"], { api })).out).tasks[0];
     const rule = join(task, "tests", "test", "Convention_R1_word_test.sh"), good = readFileSync(rule, "utf8");
     writeFileSync(rule, `${good.trim()} && grep -q '$1 + $2' src/lib.sh\n`);
-    assert.match((await run()).reason, /^rule R1: t > Convention_R1_word_test refuses alternatives\/blind\.patch, a correct solution that keeps the rule another way/);
+    assert.match((await run()).reason, /^rule R1: t > Convention_R1_word_test refuses alternatives\/other\.patch, a correct solution that keeps the rule another way/);
     writeFileSync(rule, "exit 0\n");
     assert.match((await run()).reason, /^rule R1: its tests pass on the project without a solution/);
     writeFileSync(rule, good);

@@ -1,7 +1,7 @@
-// What the pack check reads from the four answers of a task with a second solution (pack-format.ts, alternatives/): the
-// project without a solution, the reference, the second correct solution (other names and files where the instruction
-// leaves them open) and the answers with one thing broken. Pure: over test reports and patch texts, so that Orcanaut's
-// sandbox and `tasks validate` say the same. A copy of Orcanaut Cloud's engine/packages/domain/src/answer-check.ts.
+// What the pack check reads from the answers of a task (pack-format.ts): the project without a solution and the second
+// correct solution, built differently from the reference (other names, files and structure). Pure: over test reports and
+// patch texts, so that Orcanaut's sandbox and `tasks validate` say the same. A copy of Orcanaut Cloud's
+// engine/packages/domain/src/answer-check.ts.
 import { casesByRule, unescapeXml, type ReportCase } from "./test-report.js";
 
 type Rule = { id: string; tests?: readonly string[] };
@@ -37,56 +37,29 @@ export function introducedNames(patch: string): string[] {
   return [...out];
 }
 
-/** The names the reference chose by itself (not in the instruction or the project) that the hidden tests use. */
+/** The names the reference chose by itself (not in the instruction or the project) that the rule checks use. */
 export const chosenNames = (o: { solution: string; tests: string; instruction: string; inProject: (name: string) => boolean }): string[] =>
   introducedNames(o.solution).filter((n) => mentions(o.tests, n) && !(n.includes(".") ? o.instruction.includes(n) : mentions(o.instruction, n)) && !o.inProject(n));
-/** Of those names, the ones an answer uses too: it passes the tests, but does not show that they accept other names. */
+/** Of those names, the ones an answer uses too: it passes the checks, but does not show that they accept other names. */
 export const sharedNames = (chosen: readonly string[], patch: string): string[] => {
   const files = introducedNames(patch), added = patch.split("\n").filter((l) => /^\+(?!\+\+ )/.test(l)).join("\n");
   return chosen.filter((n) => (n.includes(".") ? files.includes(n) : mentions(added, n)));
 };
 
-interface AlternativeResult {
-  /** why the check refuses the task */
-  problem?: string;
-  /** the task's own tests that refuse this correct answer: switched off, the task stays */
-  off: string[];
-}
-
 /**
- * The second correct solution: every rule's tests must read it as kept, or they depend on something the task leaves
- * open; a test of the task's own that refuses it is switched off. missing: names the tests use and this answer lacks.
+ * The second correct solution: every rule check must read it as kept, or the check depends on something the task leaves
+ * open. null when it does, else why not. Test cases of no rule are not read. missing: names the checks use and this
+ * answer lacks; sameCases: the same rule checks ran as with the reference.
  */
-export function alternativeResult(o: { file: string; ok: boolean; cases: readonly ReportCase[]; sameCases: boolean; rules: readonly Rule[]; missing: readonly string[]; log: string }): AlternativeResult {
-  const names = o.missing.length ? `The tests use ${listed(o.missing.map((n) => `"${n}"`))}, which only the reference solution has and the instruction does not name. ` : "";
-  if (!o.cases.some((c) => c.ran)) return { off: [], problem: `${o.file}: no test ran: the answer does not build with the tests, or the test run broke. ${names}See ${o.log}` };
-  if (!o.sameCases) return { off: [], problem: `${o.file}: other test cases ran than with the reference solution. ${names}See ${o.log}` };
-  const { rules, own } = casesByRule(o.cases.filter((c) => c.ran), o.rules);
+export function alternativeProblem(o: { file: string; ok: boolean; cases: readonly ReportCase[]; sameCases: boolean; rules: readonly Rule[]; missing: readonly string[]; log: string }): string | null {
+  const names = o.missing.length ? `The checks use ${listed(o.missing.map((n) => `"${n}"`))}, which only the reference solution has and the instruction does not name. ` : "";
+  if (!o.cases.some((c) => c.ran)) return `${o.file}: no check ran: the answer does not build with the checks, or the test run broke. ${names}See ${o.log}`;
+  if (!o.sameCases) return `${o.file}: other rule checks ran than with the reference solution. ${names}See ${o.log}`;
+  const { rules } = casesByRule(o.cases.filter((c) => c.ran), o.rules);
   for (const r of o.rules) {
     const failed = (rules.get(r.id) ?? []).filter((c) => c.failed);
-    if (!failed.length) continue;
-    return { off: [], problem: `rule ${r.id}: ${listed(failed.map((c) => c.name))} refuses ${o.file}, a correct solution that keeps the rule another way${failed[0]!.message ? ` ("${failed[0]!.message}")` : ""}. ${names}Check what the rule asks, not how the reference does it, see ${o.log}` };
+    if (failed.length) return `rule ${r.id}: ${listed(failed.map((c) => c.name))} refuses ${o.file}, a correct solution that keeps the rule another way${failed[0]!.message ? ` ("${failed[0]!.message}")` : ""}. ${names}Check what the rule asks, not how the reference does it, see ${o.log}`;
   }
-  const off = own.filter((c) => c.failed).map((c) => c.name);
-  if (!o.ok && !off.length) return { off: [], problem: `${o.file}: the test command failed although no test did, see ${o.log}` };
-  return { off };
-}
-
-/**
- * The answer with broken behavior, before its failing assertion is read: null when it built, ran the same tests, kept
- * every rule and failed a test of the task's own that is not switched off. unseen: every such test passed.
- */
-export function negativeRunProblem(o: { file: string; ok: boolean; cases: readonly ReportCase[]; sameCases: boolean; rules: readonly Rule[]; off: readonly string[]; log: string }): { problem: string; unseen?: true } | null {
-  if (!o.cases.some((c) => c.ran)) return { problem: `${o.file}: no test ran: the answer does not build, or the test run broke, see ${o.log}` };
-  if (!o.sameCases) return { problem: `${o.file}: other test cases ran than with the reference solution, see ${o.log}` };
-  const { rules, own } = casesByRule(o.cases.filter((c) => c.ran), o.rules);
-  const broke = [...new Set([...rules.values()].flat().filter((c) => c.failed).map((c) => c.name))];
-  if (broke.length) return { problem: `${o.file}: it breaks a rule too: ${listed(broke)} fail. It must keep every rule and break the task's behavior only, see ${o.log}` };
-  if (!own.some((c) => c.failed && !o.off.includes(c.name))) return { problem: `${o.file}: every test of the task passes with it, so they cannot see the broken behavior, see ${o.log}`, unseen: true };
+  if (!o.ok && !o.cases.some((c) => c.failed)) return `${o.file}: the test command failed although no test did, see ${o.log}`;
   return null;
 }
-
-/** Why a test that failed as it should is still no proof: what its assertion is, not that the run broke. */
-export const evidenceProblem = (file: string, behavior: "text_only" | "unknown", test: string): string => behavior === "text_only"
-  ? `${file}: the test "${unescapeXml(test)}" reads the source instead of running it. Call the code and compare what it returns`
-  : `${file}: the tests ran and "${unescapeXml(test)}" failed as it should, but the check does not recognise from its assertion that the code was called and its value compared. This is no error of the run. Compare what the code returns with a concrete value, in an assertion inside that test`;

@@ -75,13 +75,13 @@ JSON Schema aware editors), and check a file before saving it with
   "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" },
   "tests": { "command": "npm test" },
   "environment": { "resources": { "memory": 8 } },
-  "gate": { "success": { "maxDrop": 5 }, "costPerRun": { "maxIncrease": 20 } }
+  "gate": { "rulesFollowed": { "maxDrop": 20 }, "costPerRun": { "maxIncrease": 20 } }
 }
 \`\`\`
 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars
 (\`packs.budget: 3\` is $3), sandbox memory in GB (\`environment.resources.memory: 8\`), and every gate and analysis
-rate in percent: \`gate.success.maxDrop: 5\` lets the success rate drop by at most 5 percentage points,
+rate in percent: \`gate.rulesFollowed.maxDrop: 20\` lets the kept, tested rules drop by at most 20 points,
 \`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
 calibration band (\`packs.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,
 adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
