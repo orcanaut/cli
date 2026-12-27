@@ -43,10 +43,10 @@ Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was mad
 
 On Team and Enterprise:
 
-- **Generate tasks** on the skill's page, or `orcanaut tasks generate --skill <skill> --wait`, makes them so you can look at them first.
+- `orcanaut tasks generate --skill <skill> --wait` makes them so you can look at them first.
 - A **first eval** started from the CLI or the API makes the tasks when there are none, inside that eval's budget.
   In Orcanaut Cloud, **Start eval** waits until the skill has tasks.
-- An eval never replaces tasks. **Regenerate** (`--regenerate`) makes new ones; the current
+- An eval never replaces tasks. `--regenerate` makes new ones; the current
   tasks stay in use until the new ones are ready.
 
 Orcanaut aims for 20 tasks, about what a [gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20%
