@@ -44,8 +44,8 @@ orcanaut eval review-kit --dry-run
 ```
 
 With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
-change, which does not run alone), its [Rules score](/concepts/reports/#the-rules-score) alone and in the whole plugin (previous → new), and on how many of its tasks the
-agent used it. When a step's gate was read from another measure, it is named, for example `by cost per run`. A skill without measured rules
+change, which does not run alone), its [Rules score](/concepts/reports/#the-rules-score) alone and in the whole plugin (previous → new). A second table shows in how many runs of the whole
+plugin the agent used the skill, on its own tasks and on other skills' tasks, for each version. When a step's gate was read from another measure, it is named, for example `by cost per run`. A skill without measured rules
 says `no rules measured`.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
 runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
@@ -54,11 +54,19 @@ See [Plugins](/concepts/evals/#plugins).
 ```text
 Verdict: FAIL (review-kit v6 → v7 on shop)
 Rules score of each skill:
-  SKILL          GATE        ALONE      IN THE PLUGIN  USED ON
-  checkout-fix   FAIL        88% → 46%  88% → 50%      8 of 8 tasks
-  api-review     PASS        83% → 89%  83% → 79%      2 of 6 tasks
-  help-text      Unchanged   -          80% → 80%      5 of 5 tasks
-  release-notes  Not tested  -          no tasks       -
+  SKILL          GATE        ALONE      IN THE PLUGIN
+  checkout-fix   FAIL        88% → 46%  88% → 50%
+  api-review     PASS        83% → 89%  83% → 79%
+  help-text      Unchanged   -          80% → 80%
+  release-notes  Not tested  -          no tasks
+Runs of the whole plugin that used each skill:
+  SKILL         VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS
+  checkout-fix  v6       24 of 24 runs · 100%  0 of 33 runs · 0%
+                v7       24 of 24 runs · 100%  3 of 33 runs · 9%
+  api-review    v6       15 of 18 runs · 83%   0 of 39 runs · 0%
+                v7       6 of 18 runs · 33%    0 of 39 runs · 0%
+  help-text     v6       15 of 15 runs · 100%  1 of 42 runs · 2%
+                v7       15 of 15 runs · 100%  1 of 42 runs · 2%
 One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
@@ -180,16 +188,22 @@ UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Cla
 Verdict: FAIL
   - Rules score may drop by at most 20%. 70% → 48% (-31.43%). The drop exceeded the limit.
 Rules score of each skill:
-  SKILL  GATE       ALONE      IN THE PLUGIN  USED ON
-  beta   FAIL       75% → 25%  60% → 20%      3 of 4 tasks
-  alpha  Unchanged  -          80% → 80%      4 of 4 tasks
+  SKILL  GATE       ALONE      IN THE PLUGIN
+  beta   FAIL       75% → 25%  60% → 20%
+  alpha  Unchanged  -          80% → 80%
+Runs of the whole plugin that used each skill:
+  SKILL  VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS
+  beta   v1       10 of 12 runs · 83%   0 of 12 runs · 0%
+         v2       9 of 12 runs · 75%    2 of 12 runs · 17%
+  alpha  v1       12 of 12 runs · 100%  1 of 12 runs · 8%
+         v2       12 of 12 runs · 100%  1 of 12 runs · 8%
 One skill: orcanaut report --eval <id> --skill beta
 Measured in the whole plugin (previous → new):
   ...
 ```
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
-the whole plugin on its tasks, each with the 95% interval of every change, and the skill's rules in each step. When the agent never used the
+the whole plugin on its tasks with the runs that used it, each with the 95% interval of every change, and the skill's rules in each step. When the agent never used the
 skill, the second line names every other skill it used. An eval from before
 per-skill scores shows only the change in kept rules. With `--json` it prints that skill's entry of
 `plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).
