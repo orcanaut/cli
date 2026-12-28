@@ -16,7 +16,7 @@ providers, secret names, our costs).
 npm install
 npm run dev       # http://localhost:4321
 npm run check     # copy rules (US English, no hype words, slogan, product names) and the public API spec
-npm run build     # static site in dist/; fails on a broken link or #heading
+npm run build     # static site in dist/; fails on a broken link or #heading, or text Cloudflare would mask as an e-mail address
 ```
 
 ## Files
@@ -26,6 +26,7 @@ npm run build     # static site in dist/; fails on a broken link or #heading
 | `astro.config.mjs` | Site title, logo, fonts, code block style and the sidebar |
 | `src/content/docs/` | The pages (Markdown and MDX); the folder is the URL |
 | `src/styles/orcanaut.css` | The Orcanaut look on top of Starlight: colors, fonts, rail labels, ruled tables, small pagination |
+| `src/PageFrame.astro` | Keeps Cloudflare from masking `cli@<version>` and the contact address (`email_off` comments) |
 | `src/assets/` | The Sken mark, in a light and a dark version |
 | `public/favicon.svg` | The favicon (the small Sken mark) |
 | `public/openapi/orcanaut-api.yaml` | The public OpenAPI spec; the API reference (`/api/reference/`) is generated from it |

@@ -13,7 +13,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			routeMiddleware: './src/route-data.ts',
-			components: { MarkdownContent: './src/Content.astro' },
+			components: { MarkdownContent: './src/Content.astro', PageFrame: './src/PageFrame.astro' },
 			plugins: [
 				// The API reference, generated from public/openapi/orcanaut-api.yaml (npm run openapi:sync).
 				starlightOpenAPI([

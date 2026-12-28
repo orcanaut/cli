@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "npm run changelog && astro dev",
     "start": "npm run changelog && astro dev",
-    "build": "npm run changelog && astro build && node scripts/check-rendered.mjs",
+    "build": "npm run changelog && astro build && node scripts/check-rendered.mjs && node scripts/check-emails.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "check": "node scripts/check-copy.mjs && node scripts/sync-openapi.mjs check",

@@ -1,0 +1,9 @@
+---
+// Starlight's page frame inside Cloudflare's email_off comments: without them Cloudflare serves
+// `@orcanaut/cli@0.43.2` and the contact address as "[email protected]" to readers without
+// JavaScript, such as agents. scripts/check-emails.mjs checks every built page.
+import PageFrame from '@astrojs/starlight/components/PageFrame.astro';
+---
+<!--email_off-->
+<PageFrame><slot name="header" slot="header" /><slot name="sidebar" slot="sidebar" /><slot /></PageFrame>
+<!--/email_off-->
