@@ -48,7 +48,7 @@ the [changelog](/changelog/).
 
 - `orcanaut --version` prints the installed version.
 - `npm view @orcanaut/cli@latest version` prints the latest published one.
-- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@0.42.0 --version`,
+- Pin a version where it matters, for example in CI: `npx @orcanaut/cli@0.43.0 --version`,
   or an exact version in your `devDependencies`.
 
 ## Updating
