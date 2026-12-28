@@ -5813,7 +5813,7 @@ components:
         Errors include missing_skill_md, invalid_frontmatter, invalid_name, invalid_description,
         folder_mismatch, invalid_metadata, invalid_compatibility, invalid_license and invalid_allowed_tools: breaks
         of the Agent Skills specification. Warnings include too_many_lines, generic_description,
-        comma_separated_tools, missing_link and missing_script. folder_mismatch is checked where the upload holds the
+        metadata_not_text, comma_separated_tools, missing_link and missing_script. folder_mismatch is checked where the upload holds the
         skill's folder; in versions pushed before 28 Dec 2026 it is a warning.
       type:
         - object

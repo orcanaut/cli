@@ -27,7 +27,7 @@
     "id": "types",
     "kind": "skill",
     "files": {
-      "SKILL.md": "---\nname: Bad--name\ndescription: false\nmetadata: {x: 2}\ncompatibility: []\n---\n"
+      "SKILL.md": "---\nname: Bad--name\ndescription: false\nmetadata: {x: [2]}\ncompatibility: []\n---\n"
     },
     "checked": 1,
     "errors": [

@@ -11,7 +11,7 @@ export interface SpecCase {
   files: Record<string, string>;
   /** Codes of the errors, none for a valid skill. */
   errors: string[];
-  /** Codes of the warnings: our advice beyond the specification. */
+  /** Codes of the warnings: our advice beyond the specification, and a simple value in metadata without quotes. */
   warnings?: string[];
   /** What skills-ref says, where it differs from the specification. */
   skillsRef?: "accepts" | "rejects";
@@ -55,8 +55,8 @@ export const SPEC_CASES: SpecCase[] = [
   { id: "invalid YAML", from: "test_invalid_yaml", folder: "my-skill", files: skill("name: [invalid\ndescription: broken"), errors: ["invalid_frontmatter"] },
   { id: "frontmatter is a list", from: "test_non_dict_frontmatter", folder: "my-skill", files: skill("- just\n- a\n- list"), errors: ["invalid_frontmatter"] },
   { id: "license", from: "test_read_valid_skill", ...withFields("license: MIT"), errors: [] },
-  // metadata maps strings to strings; in YAML 1.0 without quotes is a number
-  { id: "a number in metadata", from: "test_read_with_metadata", ...withFields("metadata:\n  author: Test Author\n  version: 1.0"), errors: ["invalid_metadata"], skillsRef: "accepts" },
+  // metadata maps strings to strings and 1.0 without quotes is a number; we only warn about a simple value
+  { id: "a number in metadata", from: "test_read_with_metadata", ...withFields("metadata:\n  author: Test Author\n  version: 1.0"), errors: [], warnings: ["metadata_not_text"] },
   { id: "no name", from: "test_missing_name", folder: "my-skill", files: skill("description: A test skill"), errors: ["invalid_name"] },
   { id: "no description", from: "test_missing_description", folder: "my-skill", files: skill("name: my-skill"), errors: ["invalid_description"] },
   { id: "SKILL.md and skill.md", from: "test_find_skill_md_prefers_uppercase", folder: "my-skill", files: { ...skill("name: my-skill\ndescription: Converts lists"), "skill.md": "lowercase" }, errors: [] },
@@ -85,6 +85,11 @@ export const SPEC_CASES: SpecCase[] = [
   { id: "license with a file", ...withFields("license: Proprietary. LICENSE.txt has complete terms"), errors: [] },
   { id: "license is a mapping", ...withFields("license:\n  name: MIT"), errors: ["invalid_license"], skillsRef: "accepts" },
   { id: "metadata is a string", ...withFields("metadata: example-org"), errors: ["invalid_metadata"], skillsRef: "accepts" },
+  { id: "a boolean in metadata", ...withFields("metadata:\n  internal: true"), errors: [], warnings: ["metadata_not_text"] },
+  { id: "an empty value in metadata", ...withFields("metadata:\n  author:"), errors: [], warnings: ["metadata_not_text"] },
+  { id: "a date in metadata", ...withFields("metadata:\n  updated: 2026-12-28"), errors: [], warnings: ["metadata_not_text"] },
+  { id: "values in quotes in metadata", ...withFields("metadata:\n  version: \"1.0\"\n  internal: 'true'\n  updated: \"2026-12-28\""), errors: [] },
+  { id: "a list in metadata", ...withFields("metadata:\n  version: 1.0\n  tags:\n    - pdf"), errors: ["invalid_metadata"], skillsRef: "accepts" },
   { id: "metadata inside metadata", ...withFields("metadata:\n  author:\n    name: example-org"), errors: ["invalid_metadata"], skillsRef: "accepts" },
   { id: "allowed-tools of the specification", ...withFields("allowed-tools: Bash(git:*) Bash(jq:*) Read"), errors: [] },
   { id: "allowed-tools is a list", ...withFields("allowed-tools:\n  - Read\n  - Write"), errors: ["invalid_allowed_tools"], skillsRef: "accepts" },
