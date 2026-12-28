@@ -115,6 +115,23 @@ test("a plugin's skills (168): changed first; own step and the whole plugin as s
   assert.ok(rules > 0 && text.indexOf("  kit:beta:") > rules, "rules grouped by skill, by name");
 });
 
+test("in how many runs a plugin's skill was used, on its own and on other skills' tasks: both versions, the previous first", () => {
+  const u = (runs: number, runsUsed: number) => ({ runs, runsUsed });
+  const usedRuns = { v2: { ownTasks: u(12, 9), otherSkillsTasks: u(60, 3) }, v1: { ownTasks: u(12, 12), otherSkillsTasks: u(0, 0) } };
+  const skills = pluginReport.plugin.skills.map((s) => ({ ...s, skill: s.name, result: { kind: "not-proven", word: "Not proven" }, ...(s.name === "beta" ? { usedRuns } : {}) }));
+  const r = { ...pluginReport, plugin: { ...pluginReport.plugin, conclusion: { headline: "x", detail: "", tone: "none" }, skills } };
+  const text = reportText(r, { evalId: "e1" }), at = text.indexOf("Runs of the whole plugin that used each skill:");
+  assert.deepEqual(text.slice(at + 1, at + 4), [
+    "  SKILL  VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS",
+    "  beta   v1       12 of 12 runs · 100%  -",
+    "         v2       9 of 12 runs · 75%    3 of 60 runs · 5%"]);
+  assert.ok(!text.some((l) => l.includes("USED ON")));
+  const one = pluginSkillText(r, "beta")!;
+  assert.ok(one.includes("  used on its own tasks: v1 12 of 12 runs · 100% → v2 9 of 12 runs · 75%"), one.join("\n"));
+  assert.ok(one.includes("  used on other skills' tasks: v1 - → v2 3 of 60 runs · 5%"));
+  assert.ok(!one.some((l) => l.includes("own tasks, and on")));
+});
+
 test("orcanaut report --skill says why the skill did not pass alone; an eval without a stored reason says nothing", () => {
   const why = "Rules followed dropped 40 points, more than the limit of 20 points";
   const skills = pluginReport.plugin.skills.map((s) => (s.name === "beta" ? { ...s, alone: { verdict: "fail", why } } : s));

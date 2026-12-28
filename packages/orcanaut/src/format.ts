@@ -289,13 +289,29 @@ const otherMeasure = (verdict: unknown, by: unknown) =>
 /** What stands instead of a gate: the agent did not use the skill, or no task tested it. */
 const skillState = (kind: unknown) => (kind === "not-used" ? "Not used" : kind === "not-tested" ? "Not tested" : "");
 
+const USED_OWN = "Used on its own tasks", USED_OTHER = "Used on other skills' tasks";
+/** "3 of 60 runs · 5%"; "-" when no run was counted. */
+const runsUsed = (x: unknown) => { const u = obj(x), n = Number(u?.runs), used = Number(u?.runsUsed); return n > 0 && used >= 0 ? `${used} of ${plural(n, "run")} · ${pct(used / n)}` : "-"; };
+/** In how many runs of the whole plugin the agent used a skill, per version, the previous first (plugin.skills[].usedRuns, from cloud 28 Dec 2026); [] when the report does not say. */
+function usedRunsOf(r: Json, s: Json, shown: (label: string) => string): { version: string; own: string; other: string }[] {
+  const by = obj(s.usedRuns), v = obj(r.versions);
+  return [obj(v?.baseline)?.label, obj(v?.candidate)?.label].flatMap((l) => {
+    const x = typeof l === "string" ? obj(by?.[l]) : undefined;
+    return x ? [{ version: hostile(shown(l as string)), own: runsUsed(x.ownTasks), other: runsUsed(x.otherSkillsTasks) }] : [];
+  });
+}
+function usedRunsLines(r: Json, skills: Json[], shown: (label: string) => string): string[] {
+  const rows = skills.flatMap((s) => usedRunsOf(r, s, shown).map((x, i) => [i ? "" : hostile(s.skill), x.version, x.own, x.other]));
+  return rows.length ? ["Runs of the whole plugin that used each skill:", ...table(["SKILL", "VERSION", "ITS OWN TASKS", "OTHER SKILLS' TASKS"], rows).split("\n").map((l) => `  ${l}`.trimEnd())] : [];
+}
+
 /**
  * What a plugin's eval found about each skill, as the web's eval page: the gate of its own step (GATE; Unchanged when
  * it did not run alone for that) and the numbers alone and in the whole plugin: the Rules score first (an older API: the share of the tested rules kept). What failed comes first, then what
  * changed. Empty for a report whose skills have no result (a skill's eval, an older API, or nothing to trust).
  */
-function skillResultLines(report: unknown, evalId: string): string[] {
-  const p = obj(obj(report)?.plugin);
+function skillResultLines(report: unknown, evalId: string, names?: VersionNames): string[] {
+  const r = obj(report) ?? {}, p = obj(r.plugin);
   const skills = (Array.isArray(p?.skills) ? p.skills : []).map((x) => obj(x) ?? {});
   if (!skills.some((s) => typeof obj(s.result)?.kind === "string" || typeof obj(s.result)?.word === "string")) return [];
   const failed = (s: Json) => ({ pass: 0, no_gate: 0, fail: 4 })[String(obj(s.alone)?.verdict ?? "pass")] ?? 2;
@@ -304,6 +320,8 @@ function skillResultLines(report: unknown, evalId: string): string[] {
   const pair = (m: Metric | undefined) => (m && typeof m.new === "number" ? (typeof m.previous === "number" ? `${pct(m.previous)} → ${pct(m.new)}` : pct(m.new)) : "");
   // one measure for the whole table: the score only when every measured step has it
   const byScore = skills.every((s) => [scoresOf(s.ownScores), scoresOf(s.wholeScores)].every((x) => !pair(x?.rules) || scoreOf(x?.score)));
+  // the runs of both versions say it better than the tasks of the new one, which an older API has
+  const runs = usedRunsLines(r, skills, shownOf(r, names)), cells = (row: string[]) => (runs.length ? row.slice(0, 4) : row);
   const rows = skills.flatMap((s) => {
     const alone = obj(s.alone), whole = obj(s.inWhole), used = obj(s.used), result = obj(s.result), own = scoresOf(s.ownScores), all = scoresOf(s.wholeScores);
     const none = (all?.tasks ?? whole?.tasks) === 0, state = skillState(result?.kind);
@@ -314,8 +332,9 @@ function skillResultLines(report: unknown, evalId: string): string[] {
     return [[...base, alone ? rules(own) : "-", none ? "no tasks" : rules(all), usedOn], ...(said ? [["", said, "", "", ""]] : [])];
   });
   return [`${byScore ? "Rules score" : `${KEPT_TESTED},`} of each skill:`,
-    ...table(["SKILL", "GATE", "ALONE", "IN THE PLUGIN", "USED ON"], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
+    ...table(cells(["SKILL", "GATE", "ALONE", "IN THE PLUGIN", "USED ON"]), rows.map(cells)).split("\n").map((l) => `  ${l}`.trimEnd()),
     ...notUsedWhy(skills),
+    ...runs,
     `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
 }
 
@@ -649,7 +668,7 @@ function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => str
 
 export function reportText(report: unknown, at: { evalId?: string; version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
   const r = obj(report) ?? {};
-  const table = obj(obj(r.plugin)?.conclusion) ? skillResultLines(r, at.evalId ?? "<id>") : [];
+  const table = obj(obj(r.plugin)?.conclusion) ? skillResultLines(r, at.evalId ?? "<id>", at.names) : [];
   const out: string[] = [...warnings(r.reliability), ...securityText(r, at)];
   // the verdict and its reasons first: the only rating of the eval; then a plugin's skills and the numbers
   const decision = obj(obj(r.verdict)?.decision);
@@ -841,14 +860,15 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
       `  alone ${alone ? verdictText(String(alone.verdict)) : "not run"}`);
     return out;
   }
-  const shown = shownOf(r, names);
+  const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
   const addStep = (title: string, scores: Scores) => {
     out.push("", title, ...scoreLines(scores, true).map((line) => `  ${line}`));
   };
   // why its own step did not pass: the same words as on the web
   if (typeof alone?.why === "string") out.push("", `Its own step did not pass: ${hostile(alone.why, 2000)}`);
   if (alone && own) addStep(`Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, own);
-  if (whole) addStep(`In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
+  if (whole) addStep(`In the whole plugin (the agent chose${used && !runs.length ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
+  if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));
   out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more to prove a change; the two steps are never added together.`);
   const rules = (t: unknown, title: string, checkRulesAdherence:unknown) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);

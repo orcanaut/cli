@@ -8422,6 +8422,18 @@ components:
               - addresses
               - files
           description: What an eval does not record
+    RunsUsed:
+      type: object
+      required:
+        - runs
+        - runsUsed
+      properties:
+        runs:
+          type: integer
+          description: Counted runs
+        runsUsed:
+          type: integer
+          description: Runs that used the skill
     ValidationReport:
       type: object
       description: |
@@ -8521,6 +8533,21 @@ components:
                       whyAll:
                         type: string
                         description: Every other skill the agent used, when there were several
+                  usedRuns:
+                    type: object
+                    description: "In how many runs of the whole plugin the agent used the skill, per version label (`versions`). Information only: the gate does not read it. A task that needs several skills is not another skill's task. Runs with an infrastructure error or without a readable record are not counted. A version without the skill is left out; absent when the eval did not keep the data"
+                    additionalProperties:
+                      type: object
+                      required:
+                        - ownTasks
+                        - otherSkillsTasks
+                      properties:
+                        ownTasks:
+                          $ref: "#/components/schemas/RunsUsed"
+                          description: The skill's own tasks
+                        otherSkillsTasks:
+                          $ref: "#/components/schemas/RunsUsed"
+                          description: Tasks that belong to one other skill
         reused:
           type: object
           description: The previous version's runs this eval did not run but took from earlier evals (same tasks, model, agent version, template and sandbox). Absent when every run is the eval's own
