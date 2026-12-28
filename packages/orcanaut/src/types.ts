@@ -260,6 +260,8 @@ export interface EvalEstimate {
   totalRuns: number;
   /** beside totalRuns: the agent without the skill, for information; its cost is in usd (skipped: the budget does not cover it) */
   withoutSkill?: { runs: number; reusedRuns: number; usd: number; skipped?: true };
+  /** beside totalRuns: the runs of boundary tasks without rules; their cost is in usd */
+  boundary?: { tasks: number; runs: number; reusedRuns: number; usd: number };
   /** of totalRuns, on a resume: the runs kept before the eval paused (not run nor paid again); absent when none */
   keptRuns?: number;
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
@@ -309,7 +311,7 @@ export interface Pack {
    * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that kept
    * the task's rules, solved those runs counted
    */
-  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
+  tasks?: { id: string; title: string; difficulty?: string; /** a boundary task, where the agent chooses by itself: use has rules, avoid has none */ boundary?: "use" | "avoid"; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
   createPurposeBrief?: string | null;
   meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
   progress?: Progress;
@@ -348,7 +350,7 @@ interface PackState { current: Pack | null; inProgress: Pack | null; failed?: Pa
 export interface SkillPack extends PackState { project: string; parts?: (PackState & { part: string })[] | null }
 /** GET /v2/orgs/:org/task-sets/:taskSetId/tasks/:taskId, what the CLI reads of it. An API from before the parts has the whole text only. */
 export interface PackTaskDetail {
-  task: { id: string; title: string; difficulty?: string; instruction: string; description?: string; acceptanceCriteria?: string[] };
+  task: { id: string; title: string; difficulty?: string; boundary?: "use" | "avoid"; instruction: string; description?: string; acceptanceCriteria?: string[] };
   webUrl?: string;
 }
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];

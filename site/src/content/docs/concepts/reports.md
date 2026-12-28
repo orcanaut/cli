@@ -43,7 +43,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   off with `review: false` in the project settings. When an eval has no AI review, the section says
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
-- **Skill usage** (only when the agent chose the skills itself): how often the agent loaded the skill, per version.
+- **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
 - **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
 
 <a id="the-result"></a>
@@ -68,6 +68,18 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 - For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
 
 The gate reads its change against the previous version, in percent: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
+
+## Skill usage
+
+How often the agent used the skill, only from runs where it chose by itself. Both versions stand side by side, the previous first.
+
+| Row | What it counts |
+|---|---|
+| Used when it should | Runs of tasks the skill is for: [boundary tasks](/concepts/tasks/#boundary-tasks) with rules, or every task when the eval let the agent choose |
+| Used when it should not | Runs of boundary tasks without rules |
+
+Example: `2 of 24 runs · 8%`. A row without such runs is left out. These numbers are information: they do not change the gate or the
+verdict. For a plugin, each skill's page shows its use on its own tasks and on other skills' tasks.
 
 ## The numbers
 

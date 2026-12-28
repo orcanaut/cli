@@ -587,3 +587,17 @@ test("a cancelled eval has its partial report and no verdict", () => {
   assert.ok(evalResult(e).includes("Partial report: orcanaut report --eval e1"));
   assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));
 });
+
+test("boundary tasks: their price before the start, and in the report how often the skill was used when it should and when it should not", () => {
+  const e = (boundary: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, tasksUsd: 0, budgetUsd: 10, warnings: [], boundary } }) as unknown as Eval;
+  assert.match(estimateLines(e({ tasks: 2, runs: 12, reusedRuns: 0, usd: 0.06 }))[0]!, / plus 12 runs of 2 boundary tasks without rules, about \$0\.06; budget/);
+  assert.match(estimateLines(e({ tasks: 2, runs: 12, reusedRuns: 6, usd: 0.03 }))[0]!, / plus 6 runs of 2 boundary tasks without rules, about \$0\.03 \(6 more reused from earlier evals\); budget/);
+  assert.match(estimateLines(e({ tasks: 1, runs: 3, reusedRuns: 3, usd: 0 }))[0]!, / plus 3 runs of 1 boundary task without rules reused from earlier evals \(not paid again\); budget/);
+  assert.ok(estimateLines({ ...e({ tasks: 2, runs: 12, reusedRuns: 0, usd: 0.06 }), skillStart: { mode: "explicit" } } as Eval).includes("Skill start: every run of a version with the skill is told to use it, except in boundary tasks, where the agent chooses by itself."));
+  const base = { versions: { candidate: { label: "v4" }, baseline: { label: "v3" } }, skillStart: { mode: "explicit", skill: "s", runs: 9, notLoaded: 0 } }, u = (runs: number, runsUsed: number) => ({ runs, runsUsed });
+  const text = reportText({ ...base, skillChoice: { skill: "s", byVersion: { v4: { should: u(24, 22), shouldNot: u(24, 0) }, v3: { should: u(24, 20), shouldNot: u(24, 2) } }, reused: { runs: 3, evals: [] } } }).join("\n");
+  assert.match(text, /told to use the skill s, except in boundary tasks, where it chose by itself\./);
+  assert.match(text, /Skill usage:\n +v3 +v4\n  Used when it should +20 of 24 runs · 83% +22 of 24 runs · 92%\n  Used when it should not +2 of 24 runs · 8% +0 of 24 runs · 0%\n  3 runs of boundary tasks reused from earlier evals/);
+  assert.doesNotMatch(reportText({ ...base, skillChoice: { skill: "s", byVersion: { v4: { shouldNot: u(3, 0) } } } }).join("\n"), /Used when it should  /);
+  assert.doesNotMatch(reportText(base).join("\n"), /Skill usage/);
+});

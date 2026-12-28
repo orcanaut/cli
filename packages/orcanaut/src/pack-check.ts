@@ -103,7 +103,8 @@ export async function checkTasks(_tasksDir: string, check: PackFileCheck, o: Che
   return check.tasks.filter(id => !o.only || o.only.includes(id)).map((id): TaskOutcome => {
     const start = Date.now(), spec = check.specs[id]!;
     try {
-      assertChecks(spec.rules);
+      // a boundary task may have no rules
+      if (spec.rules || !check.boundary.includes(id)) assertChecks(spec.rules);
       o.say(id+" · valid definition");
       return {id,status:"passed",seconds:(Date.now()-start)/1000};
     } catch (e) {
