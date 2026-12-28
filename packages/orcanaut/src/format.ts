@@ -573,7 +573,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     for (const f of Array.isArray(x.leadsTo) ? x.leadsTo.map((y) => obj(y) ?? {}) : []) out.push(`      serious finding in ${hostile(f.path)}${typeof f.line === "number" ? `:${f.line}` : ""}: ${hostile(f.title)}`);
     // what an AI model read about a rule nothing else can check: in no number and no verdict
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
-    const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
+    const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, cannot tell ${String(v.unclear)}` : ""}`] : []; });
     const assessments = obj(r.checkRulesAdherence)?.assessments;
     if (Array.isArray(assessments)) {
       for (const a of assessments) if (a && (a.id===x.id || a.id===x.from) && a.skill===x.skill)

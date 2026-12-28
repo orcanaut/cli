@@ -136,6 +136,7 @@ function ruleList(list: VersionRules, current: boolean): string[] {
   for (const r of list.rules ?? []) {
     const relation = current && r.change ? ` [${r.change}${r.from ? ` from ${r.from}` : ""}]` : "";
     lines.push(`- ${name(r)}${relation}${r.testable ? ` [testable: ${r.testable}]` : ""}: ${r.text ?? ""}`);
+    for (const q of r.quotes ?? []) lines.push(`  The skill says (${q.file}${q.line ? `:${q.line}` : ""}): "${q.quote.replace(/\s+/g, " ").trim()}"`);
   }
   if (list.removed?.length) lines.push(`Removed through v${list.version} (ids not to use again): ${list.removed.map(name).join(", ")}`);
   if (list.retired?.length) lines.push(`Withdrawn (ids not to use again): ${list.retired.map(name).join(", ")}`);
