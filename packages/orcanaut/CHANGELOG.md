@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.43.1
+
+### Patch Changes
+
+- 9c14912: `orcanaut tasks instructions` no longer tells your agent to keep a stored rule list that is empty. It asks for the version's rules instead, and names the withdrawn rule ids that cannot be used again.
+
 ## 0.43.0
 
 ### Minor Changes
