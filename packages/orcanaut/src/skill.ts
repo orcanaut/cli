@@ -9,9 +9,9 @@ import type { SkillLint } from "./types.js";
 import { EXIT, ExitError } from "./errors.js";
 import { defaultRules, IGNORE_FILES, isIgnored, parseIgnore } from "./ignore.js";
 
-/** Org and skill names in API paths (openapi.yaml `Name`). */
+/** Org and skill names in API paths (openapi.yaml `SkillName`). */
 const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const NAME_MAX = 63;
+const NAME_MAX = 64;
 /** Limits of the API (413 payload_too_large above them). */
 export const MAX_COMPRESSED = 10 * 1024 * 1024;
 const MAX_UNPACKED = 50 * 1024 * 1024;

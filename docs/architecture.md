@@ -70,9 +70,10 @@ endpoints.
 ## Push
 
 `push` refuses symbolic links and special files. It lints each uploaded `SKILL.md` after ignore rules,
-before any request. A skill name allows 64 characters, the API object name allows 63.
-The CLI checks shared public examples in `src/test/lint-fixtures.json` and adds folder checks when
-it knows the real folder. It hashes sorted, length-prefixed paths and contents with SHA-256. Without `--project` it asks `…/versions/precheck` first and uploads nothing when the content is already
+before any request. An error is a break of the [Agent Skills specification](https://agentskills.io/specification),
+our own advice is a warning. The cases in `src/test/agent-skills/` and `src/test/lint-fixtures.json` are the same
+in Orcanaut Cloud. Only the CLI knows the folder of a single skill, so only it compares that folder with the name.
+It hashes sorted, length-prefixed paths and contents with SHA-256. Without `--project` it asks `…/versions/precheck` first and uploads nothing when the content is already
 a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
 `X-Content-SHA256`; the server unpacks it, hashes it again and refuses a mismatch.
 

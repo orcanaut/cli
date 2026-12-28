@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { readPlugin, readSkill } from "./skill.js";
 import { lintSkills, LintError } from "./skill-lint.js";
+import { SPEC_CASES } from "./test/agent-skills/cases.js";
 import { tempDir } from "./test/fake-api.js";
 
 function folder(files: Record<string, string>, name = "demo") {
@@ -40,10 +41,24 @@ for (const fixture of fixtures) test("push lint contract: " + fixture.id, () => 
 
 const md = (body: string, name = "demo") => `---\nname: ${name}\ndescription: Convert lists to tables.\n---\n${body}`;
 
-test("name in the file allows 64 characters, the Orcanaut name allows 63", () => {
+for (const c of SPEC_CASES) test("Agent Skills: " + c.id, () => {
+  const files = new Map(Object.entries(c.files).map(([p, text]) => [p, Buffer.from(text)]));
+  const { issues } = lintSkills(files, ["SKILL.md"], c.folder).lint;
+  const codes = (severity: string) => issues.filter(i => i.severity === severity).map(i => i.code);
+  assert.deepEqual({ errors: codes("error"), warnings: codes("warning") }, { errors: c.errors, warnings: c.warnings ?? [] });
+});
+
+test("push checks the skill's own folder, also with --name", () => {
+  const dir = folder({ "SKILL.md": md("") }, "other");
+  assert.throws(() => readSkill(dir), /folder_mismatch/);
+  assert.throws(() => readSkill(dir, "alias"), /folder_mismatch/);
+});
+
+test("a name allows 64 characters, in the file and in Orcanaut", () => {
   const name = "x".repeat(64);
   const dir = folder({ "SKILL.md": md("", name) }, name);
-  assert.throws(() => readSkill(dir), /--name .*63/);
+  assert.equal(readSkill(dir).name, name);
+  assert.throws(() => readSkill(dir, name + "a"), /--name .*64/);
   assert.deepEqual(readSkill(dir, "alias").lint.issues, []);
   assert.throws(() => readSkill(folder({ "SKILL.md": md("", name + "a") }), "alias"), /invalid_name/);
 });
@@ -67,7 +82,7 @@ test("physical lines, links relative to the upload, ignored scripts and examples
 });
 
 test("YAML type checks include keys, Unicode lengths, client extensions and block scalars", () => {
-  const skill = (n: number) => folder({ "SKILL.md": `\uFEFF---\r\nname: demo\ndescription: |-\n  ${"🪸".repeat(n)}\ncompatibility: ${"a".repeat(n - 524)}\nmetadata: {"3": "false"}\nallowed-tools: [Read, Write]\n---\n` });
+  const skill = (n: number) => folder({ "SKILL.md": `\uFEFF---\r\nname: demo\ndescription: |-\n  ${"🪸".repeat(n)}\ncompatibility: ${"a".repeat(n - 524)}\nmetadata: {"3": "false"}\nallowed-tools: Read Write\nclient: [true]\n---\n` });
   assert.deepEqual(readSkill(skill(1024)).lint.issues, []);
   assert.throws(() => readSkill(skill(1025)), /invalid_description[\s\S]*invalid_compatibility/);
   assert.throws(() => readSkill(folder({ "SKILL.md": md("").replace("name:", "metadata: {1: abc}\nname:") })), /invalid_metadata/);

@@ -67,7 +67,7 @@ test("readSkill checks SKILL.md, the name and links", () => {
   assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: Bad_Name\ndescription: d\n---\n" })), /invalid_name/);
   assert.throws(() => readSkill(skillDir({ "SKILL.md": "---\nname: x\n---\n" })), /invalid_description/);
   assert.equal(readSkill(skillDir({ "SKILL.md": SKILL }), "other-name").name, "other-name");
-  assert.match(readSkill(skillDir({ "SKILL.md": SKILL }, "folder")).lint.issues[0].code, /folder_mismatch/);
+  assert.throws(() => readSkill(skillDir({ "SKILL.md": SKILL }, "folder")), /folder_mismatch/);
 
   const dir = skillDir({ "SKILL.md": SKILL });
   symlinkSync("SKILL.md", join(dir, "link.md"));

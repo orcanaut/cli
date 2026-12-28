@@ -2405,7 +2405,7 @@ paths:
         - name: skill
           in: query
           schema:
-            $ref: "#/components/schemas/Name"
+            $ref: "#/components/schemas/SkillName"
           description: Only this skill's task sets
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -3146,7 +3146,7 @@ paths:
         - name: skill
           in: query
           schema:
-            $ref: "#/components/schemas/Name"
+            $ref: "#/components/schemas/SkillName"
         - name: version
           in: query
           schema:
@@ -3179,7 +3179,7 @@ paths:
         - name: skill
           in: query
           schema:
-            $ref: "#/components/schemas/Name"
+            $ref: "#/components/schemas/SkillName"
         - name: version
           in: query
           schema:
@@ -3700,7 +3700,7 @@ components:
       in: path
       required: true
       schema:
-        $ref: "#/components/schemas/Name"
+        $ref: "#/components/schemas/SkillName"
     version:
       name: version
       in: path
@@ -3860,7 +3860,12 @@ components:
       type: string
       maxLength: 63
       pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-      description: Org and skill names. Skill names match the `name` rule of SKILL.md (lowercase, digits, dashes).
+      description: Organization names.
+    SkillName:
+      type: string
+      maxLength: 64
+      pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+      description: Skill and plugin names, the `name` rule of the Agent Skills specification.
     ProjectName:
       type: string
       maxLength: 63
@@ -5451,7 +5456,7 @@ components:
         - kind
       properties:
         name:
-          $ref: "#/components/schemas/Name"
+          $ref: "#/components/schemas/SkillName"
         kind:
           $ref: "#/components/schemas/UploadKind"
         project:
@@ -5806,8 +5811,10 @@ components:
         Static checks of uploaded SKILL.md files. Errors reject the entire upload with 422 validation_failed
         and error.details.lint. Warnings allow the push. Missing or null means no stored result.
         Errors include missing_skill_md, invalid_frontmatter, invalid_name, invalid_description,
-        invalid_metadata and invalid_compatibility. Warnings include folder_mismatch, too_many_lines,
-        generic_description, missing_link and missing_script.
+        folder_mismatch, invalid_metadata, invalid_compatibility, invalid_license and invalid_allowed_tools: breaks
+        of the Agent Skills specification. Warnings include too_many_lines, generic_description,
+        comma_separated_tools, missing_link and missing_script. folder_mismatch is checked where the upload holds the
+        skill's folder; in versions pushed before 28 Dec 2026 it is a warning.
       type:
         - object
         - "null"
