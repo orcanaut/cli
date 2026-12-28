@@ -434,11 +434,13 @@ function skillApi(api: FakeApi, o: { fresh?: boolean; name?: string; project?: s
   const name = o.name ?? (o.kind === "plugin" ? "toolbox" : "shell-math");
   const project = o.project ?? "math";
   const base = `/v2/orgs/acme/skills/${name}`;
-  const files = o.kind === "plugin" ? { "plugin.json": "{}", "skills/adder/SKILL.md": "# Adder\nSay NaN_WORD for a word.\n", "skills/muler/SKILL.md": "# Muler\n" } : { "SKILL.md": "# Shell math\nSay NaN for a word.\n", "logo.png": null };
-  api.on(`GET ${base}`, { json: { name, kind: o.kind, project, latestVersion: { skill: name, version: 2 } } })
-    .on(`GET ${base}/versions/latest`, { json: { skill: name, version: 2, sha256: "a".repeat(64), contents: o.kind === "plugin" ? { kind: "plugin", skills: [{ name: "adder", path: "skills/adder" }, { name: null, path: "skills/muler" }] } : null } })
-    .on(`GET ${base}/versions/2/files`, { json: { skill: name, version: 2, files: Object.entries(files).map(([path, c]) => ({ path, size: 10, binary: c === null })) } })
-    .on(`GET ${base}/versions/2/file`, (r) => ({ json: { path: r.query.get("path"), content: (files as unknown as Record<string, string | null>)[r.query.get("path")!] ?? null, omitted: null } }))
+  const version = o.fresh ? 1 : 2;
+  const quickPlugin = o.kind === "plugin" && o.fresh;
+  const files = quickPlugin ? { ".claude-plugin/plugin.json": JSON.stringify({ name }), "skills/db-migrations/SKILL.md": "# Migrations\nCheck the input.\n" } : o.kind === "plugin" ? { "plugin.json": "{}", "skills/adder/SKILL.md": "# Adder\nSay NaN_WORD for a word.\n", "skills/muler/SKILL.md": "# Muler\n" } : { "SKILL.md": "# Shell math\nSay NaN for a word.\n", "logo.png": null };
+  api.on(`GET ${base}`, { json: { name, kind: o.kind, project, latestVersion: { skill: name, version } } })
+    .on(`GET ${base}/versions/latest`, { json: { skill: name, version, sha256: "a".repeat(64), contents: o.kind === "plugin" ? { kind: "plugin", skills: quickPlugin ? [{ name: "db-migrations", path: "skills/db-migrations/SKILL.md" }] : [{ name: "adder", path: "skills/adder" }, { name: null, path: "skills/muler" }] } : null } })
+    .on(`GET ${base}/versions/${version}/files`, { json: { skill: name, version, files: Object.entries(files).map(([path, c]) => ({ path, size: 10, binary: c === null })) } })
+    .on(`GET ${base}/versions/${version}/file`, (r) => ({ json: { path: r.query.get("path"), content: (files as unknown as Record<string, string | null>)[r.query.get("path")!] ?? null, omitted: null } }))
     .on(`GET /v2/orgs/acme/projects/${project}/settings`, { json: { version: 4, tests: o.fresh ? {} : { command: TEST }, taskSets: { target: 3 } } })
     .on("GET /v2/generation-instructions", { json: INSTRUCTIONS });
   return name;
@@ -999,7 +1001,7 @@ test("a rule checked by the agent's steps: tasks validate tries its check on its
   } finally { await api.stop(); }
 });
 
-test("first skill eval: run the documented Developer commands on the default project", async (t) => {
+for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run the documented Developer commands on the default project`, async (t) => {
   // Nested node --test must run as a standalone CLI invocation.
   const context = process.env.NODE_TEST_CONTEXT;
   delete process.env.NODE_TEST_CONTEXT;
@@ -1008,10 +1010,16 @@ test("first skill eval: run the documented Developer commands on the default pro
   try {
     const { repo, pack, base } = fixture();
     const configDir = tempDir();
-    const docs = readFileSync(join(import.meta.dirname, "../../../site/src/content/docs/get-started/quickstart.mdx"), "utf8");
+    const plugin = kind === "plugin";
+    const docs = readFileSync(join(import.meta.dirname, "../../../site/src/content/docs/get-started", plugin ? "plugin.mdx" : "quickstart.mdx"), "utf8");
     const me = { user: { githubLogin: "ana" }, orgs: [{ name: "acme", role: "admin" }] };
-    const skill = "db-migrations";
-    const dir = join(repo, "skills", skill);
+    const skill = plugin ? "review-kit" : "db-migrations";
+    const checkout = plugin ? join(repo, "plugins", skill) : repo;
+    if (plugin) {
+      mkdirSync(join(checkout, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(checkout, ".claude-plugin/plugin.json"), JSON.stringify({ name: skill }));
+    }
+    const dir = join(checkout, "skills", "db-migrations");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "SKILL.md"), "---\nname: db-migrations\ndescription: Migrations\n---\nCheck the input.\n");
     const root = "/v2/orgs/acme";
@@ -1032,7 +1040,12 @@ test("first skill eval: run the documented Developer commands on the default pro
       .on("POST " + path + "/rules-check", { json: { tasks: {} } })
       .on("POST " + path + "/task-sets/push", r => {
         assert.equal(r.query.get("confirmValidation"), "true");
-        return { json: ready };
+        const queued = { ...ready, status: "queued" };
+        return { json: plugin ? { kind, taskSets: [{ ...queued, part: "db-migrations" }], unchanged: [] } : queued };
+      })
+      .on("GET " + root + "/task-sets/pk/events", (_r, res) => {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(`id: 1\nevent: done\ndata: ${JSON.stringify(ready)}\n\n`);
       })
       .on("GET " + root + "/task-sets/pk", { json: ready })
       .on("POST " + path + "/evals", r => {
@@ -1045,16 +1058,16 @@ test("first skill eval: run the documented Developer commands on the default pro
       })
       .on("GET " + path + "/evals", { json: { items: [done] } })
       .on("GET " + root + "/evals/ev", { json: done })
-      .on("GET " + root + "/evals/ev/report", { json: done });
-    skillApi(api, { kind: "skill", name: skill, project, fresh: true });
+      .on("GET " + root + "/evals/ev/report", { json: plugin ? { plugin: { skills: [{ skill: "db-migrations", name: "db-migrations" }] } } : done });
+    skillApi(api, { kind, name: skill, project, fresh: true });
     const commands = [...docs.matchAll(/```sh\n([\s\S]*?)\n```/g)].flatMap(m => m[1]!.replace(/\\\n +/g, " ").split("\n"));
     assert.equal(commands.shift(), "npm install -g @orcanaut/cli");
     let folder = "";
     for (const command of commands) {
       if (command.startsWith("tasks=")) {
         folder = command.slice(6);
-        assert.equal(folder, ".orcanaut/tasks/skill/db-migrations");
-        const target = join(repo, folder);
+        assert.equal(folder, `.orcanaut/tasks/${kind}/${skill}`);
+        const target = plugin ? join(repo, folder, "skills/db-migrations") : join(repo, folder);
         // Stand in for the author's three local tasks using the tested patch fixture.
         for (const id of ["one", "two", "three"]) {
           cpSync(join(pack, "add-fix"), join(target, id), { recursive: true });
@@ -1071,7 +1084,7 @@ test("first skill eval: run the documented Developer commands on the default pro
         }
         continue;
       }
-      const [bin, ...args] = command.replace('"$tasks"', folder).split(/ +/);
+      const [bin, ...args] = command.replace('"$tasks"', folder).replace('"$EVAL_ID"', "ev").split(/ +/);
       if (args.at(-2) === '"node') {
         assert.equal(args.splice(-2).join(" "), '"node --test"');
         args.push("node --test");

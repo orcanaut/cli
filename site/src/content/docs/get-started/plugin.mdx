@@ -14,7 +14,10 @@ Run a plugin eval on Developer. You need GitHub, Node.js 22+ and a coding agent.
 - Commit `AGENTS.md` or `CLAUDE.md` at the root before you start.
 - This example uses a root `package.json` with `"test": "node --test"` in `scripts` and no dependencies.
 
-Use a [plugin manifest](/concepts/skills/#plugins) such as `plugins/review-kit/.claude-plugin/plugin.json` and at least one skill, for example `plugins/review-kit/skills/db-migrations/SKILL.md`. Each skill needs YAML frontmatter with `name` and `description`, followed by instructions. Substitute your names throughout.
+This example uses one skill in a plugin. Under `plugins/review-kit/`, include these files.
+
+- [Plugin manifest](/concepts/skills/#plugins) at `.claude-plugin/plugin.json` with `{"name":"review-kit"}`.
+- `skills/db-migrations/SKILL.md` with YAML frontmatter for `name` and `description`, followed by instructions.
 
 1. Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub. New Developer organizations include **default**.
 2. Choose **Connect GitHub** and grant access to the repository.
@@ -51,7 +54,9 @@ orcanaut push ./plugins/review-kit \
 If you already have Tasks, [pull them first](/guides/write-tasks-with-your-agent/).
 Pass your local test command to both CLI steps. This leaves Cloud settings unchanged.
 
-Give the output below to your coding agent. Ask it to write three tasks per skill and add boundary tasks for overlapping requests, then stop before upload. Local writing uses your agent subscription.
+Give the output to your coding agent. Ask for three tasks and stop before upload. Local writing uses your agent subscription.
+
+`--target` is the total across all parts. For a larger plugin, increase it to cover each skill and [overlapping requests](/guides/write-tasks-with-your-agent/#a-plugin).
 
 ```sh
 orcanaut tasks instructions review-kit \
@@ -89,7 +94,9 @@ orcanaut eval review-kit --limit 3 --dry-run
 
 ## Run and read the result
 
-Continue only if you accept the cost. The first eval tests each skill alone and then the whole plugin. Later evals test changed skills separately. Read the [plugin verdict](/concepts/evals/#plugins) alongside the solo results. Developer allows up to four tasks per skill per step.
+Continue only if you accept the cost. The first eval tests each skill alone and then the whole plugin. Later evals test changed skills separately. Read the [plugin verdict](/concepts/evals/#plugins) alongside the solo results.
+
+`--limit 3` selects up to three tasks per part, including boundary tasks. Developer caps each part at four.
 Developer runs each task three times per version.
 
 ```sh

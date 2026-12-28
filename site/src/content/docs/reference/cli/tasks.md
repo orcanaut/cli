@@ -118,7 +118,7 @@ Use a trusted checkout. The agent runs code in temporary worktrees, validates ta
 | `--version <vN>` | The uploaded version to write against (default: latest) |
 | `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `taskSets.target`, else 20) |
+| `--target <n>` | Total across all parts, 1 to 100 (default: the project's `taskSets.target`, else 20) |
 | `--test-command <cmd>` | Required for local execution without a saved `tests.command`; its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
