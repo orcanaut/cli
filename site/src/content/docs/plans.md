@@ -5,13 +5,13 @@ description: Developer, Team and Enterprise; included credits, budgets and what 
 
 Each organization has a plan. Check [Billing](/cloud/billing/) for available credits, current reservations and usage. Rule analysis, task verification, cloud generation and evals can spend credits. Use `orcanaut eval db-migrations --dry-run` for an estimate before starting an eval.
 
-**Orcanaut is open on the Developer plan.** Sign in with GitHub and you get a Developer organization.
-Team and Enterprise are **coming soon**: until then no organization can move to them.
-For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
+Sign in with GitHub and you get a Developer organization. Team is **coming soon**: it cannot be bought
+online yet. To move an organization to Team before that, write to
+[info@orcanaut.com](mailto:info@orcanaut.com?subject=Orcanaut%20Team). For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
 | What | Developer | Team | Enterprise |
 |---|---|---|---|
-| Availability | Available now | Coming soon | Coming soon |
+| Availability | Available now | Coming soon | By agreement |
 | How included credits work | Each month | Each month | By agreement |
 | Beyond the included credits | No extra credits: new evals and generated tasks wait for the next month, or move to Team | Extra credits by subscription | By agreement: extra credits, your own model API key or your own sandbox infrastructure, set up with you |
 | Your own model API key (BYOK) | No | No | On request, set up with you |
@@ -45,10 +45,9 @@ the next month, or until the organization moves to Team.
 GitHub and run on Orcanaut's model access; neither SSO nor your own key is available on them. On
 Enterprise both are set up with you on request; [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
-Paid plans are not available yet, so a plan cannot be changed in Orcanaut Cloud, the CLI or the
-API: `PATCH /v2/orgs/{org}` with another `plan` answers **HTTP 403** with the code
-`plan_not_available`. Organizations already on a paid plan keep it. In the API the Developer plan
-is `plan.name` `free` (its `plan.title` is `Developer`).
+The CLI and the API do not change a plan: `PATCH /v2/orgs/{org}` with another `plan` answers
+**HTTP 403** with the code `plan_not_available`. In the API the Developer plan is `plan.name` `free` (its
+`plan.title` is `Developer`).
 
 ## What each plan allows
 
@@ -76,16 +75,16 @@ stay and keep working; only new ones are refused. Evals and reports older than t
 deleted: they show again on a plan with longer history.
 
 A refused action answers **HTTP 403** with the code `plan_limit`. The message names the limit and
-the plan and links to this page (on Developer it says that paid plans are coming soon); `details` has the limit's name (the first column above), the
-`plan`, what it allows (`allowed`), what the organization has (`used`, where it applies) and
-`docsUrl`:
+the plan and links to this page, and on Developer also to the Billing page; `details` has the limit's name (the first column above), the
+`plan`, what it allows (`allowed`), what the organization has (`used`, where it applies),
+`docsUrl` and, on Developer, `billingUrl`:
 
 ```json
 {
   "error": {
     "code": "plan_limit",
-    "message": "acme has 1 project; only 1 project is allowed on the Developer plan. Connect the repository to an existing project in its settings instead. Paid plans (Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows",
-    "details": { "limit": "projects", "plan": "free", "allowed": 1, "used": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows" }
+    "message": "acme has 1 project; only 1 project is allowed on the Developer plan. Connect the repository to an existing project in its settings instead. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows. To upgrade to Team, open Billing: https://cloud.orcanaut.com/acme/settings/billing/subscription",
+    "details": { "limit": "projects", "plan": "free", "allowed": 1, "used": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows", "billingUrl": "https://cloud.orcanaut.com/acme/settings/billing/subscription" }
   }
 }
 ```
@@ -109,8 +108,8 @@ check the same limits without reserving a place. A full queue (20 waiting evals)
 {
   "error": {
     "code": "concurrency_limit",
-    "message": "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows",
-    "details": { "limit": "concurrentEvals", "plan": "free", "allowed": 1, "active": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows" }
+    "message": "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows. To upgrade to Team, open Billing: https://cloud.orcanaut.com/acme/settings/billing/subscription",
+    "details": { "limit": "concurrentEvals", "plan": "free", "allowed": 1, "active": 1, "docsUrl": "https://docs.orcanaut.com/plans/#what-each-plan-allows", "billingUrl": "https://cloud.orcanaut.com/acme/settings/billing/subscription" }
   }
 }
 ```
@@ -143,7 +142,7 @@ charged:
 
 | Code | Means | What to do |
 |---|---|---|
-| `budget_exceeded` | Its budget does not fit into what is left of the month | Lower the eval budget or use `--limit`, ask an admin to raise the budget up to the plan's included credits, or wait for the renewal date in the message. Developer cannot buy extra credits: new evals and generated tasks are refused until the credits renew, or until the organization moves to Team |
+| `budget_exceeded` | Its budget does not fit into what is left of the month | Lower the eval budget or use `--limit`, ask an admin to raise the budget (up to the included credits; above them on Team, which buys extra credits), or wait for the renewal date in the message. Developer cannot buy extra credits: new evals and generated tasks are refused until the credits renew, or until the organization moves to Team |
 
 The CLI exits with code 3 and prints the message, which says what was spent, what is held by
 running evals, what is left and when the month renews.
