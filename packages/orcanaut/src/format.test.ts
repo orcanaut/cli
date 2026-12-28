@@ -579,6 +579,15 @@ test("the agent without the skill: its price before the start, its runs in the p
   assert.match(out, /without skill 100% \(3 runs\), kept without it too · checked by the agent's steps/);
 });
 
+test("a cancelled eval has its partial report and no verdict", () => {
+  const text = reportText({ cancelled: true, verdict: { decision: { verdict: "no_gate", reasons: [] } } }).join("\n");
+  assert.match(text, /^Eval cancelled: a partial report without a verdict\./);
+  assert.doesNotMatch(text, /Verdict:|NO GATE/);
+  const e = { id: "e1", status: "cancelled", partialReport: true, verdict: null, summary: null } as unknown as Eval;
+  assert.ok(evalResult(e).includes("Partial report: orcanaut report --eval e1"));
+  assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));
+});
+
 test("boundary tasks: their price before the start, and in the report how often the skill was used when it should and when it should not", () => {
   const e = (boundary: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, tasksUsd: 0, budgetUsd: 10, warnings: [], boundary } }) as unknown as Eval;
   assert.match(estimateLines(e({ tasks: 2, runs: 12, reusedRuns: 0, usd: 0.06 }))[0]!, / plus 12 runs of 2 boundary tasks without rules, about \$0\.06; budget/);

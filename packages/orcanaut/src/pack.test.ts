@@ -219,10 +219,17 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
     const tar = gunzipSync(req.body).toString("latin1");
     for (const f of ["tasks.yaml", "add-fix/task.yaml", "already-ok/instruction.md"]) assert.ok(tar.includes(f), f);
 
+    assert.doesNotMatch(r.err, /archived/);
+    api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: { ...queued, rulesArchived: { message: "The rule has eval results, so it was archived, not removed.", rules: [{ id: "R2", text: "Keep a backup." }] } } });
+    const archived = await runCli(["tasks", "push", pack, "--skill", "shell-math"], { api, configDir: cfg });
+    assert.equal(archived.code, 0, archived.err);
+    assert.match(archived.err, /The rule has eval results, so it was archived, not removed\.\n\s+R2: Keep a backup\./);
+    api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: queued });
+
     const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait", "--calibrate"], { api, configDir: cfg });
     assert.equal(w.code, 1, w.err);
     assert.match(w.err, /Verifying pushed pack 7/);
-    assert.equal(api.find("POST /v2/orgs/acme/skills/shell-math/task-sets/push")[1]!.query.get("calibrate"), "true");
+    assert.equal(api.find("POST /v2/orgs/acme/skills/shell-math/task-sets/push")[2]!.query.get("calibrate"), "true");
     assert.match(w.out, /Task set 7 failed verification: 1 of 2 task\(s\) failed verification/);
     assert.match(w.out, /FAIL {2}already-ok {2}the tests pass without the change/);
 

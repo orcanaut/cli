@@ -204,6 +204,8 @@ export interface Eval {
   status: EvalStatus;
   /** queued until the analysis of the skill's rules is over (absent from an older API) */
   waitsForAnalysis?: boolean;
+  /** a cancelled eval that was paused: the report of its finished runs still opens, without a verdict (absent from an older API) */
+  partialReport?: boolean;
   /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */
   gateRules?: boolean;
   progress?: Progress;
@@ -283,7 +285,12 @@ export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled", "p
 
 /** A task pack (stored per project × skill in Orcanaut Cloud; an eval runs the current one). */
 export type PackStatus = "queued" | "generating" | "ready" | "error" | "cancelled" | "paused";
+/** What a push or a rule edit answers when a rule with eval results was archived instead of removed. */
+export interface RulesArchived { message: string; rules: { id: string; skill?: string; text?: string }[] }
+
 export interface Pack {
+  /** on the answer of a push: the rules it archived */
+  rulesArchived?: RulesArchived;
   id: string;
   number: number;
   project: string;

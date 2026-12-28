@@ -394,6 +394,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This also stops the tasks it was still making. Money already spent stays spent.`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.map(taskWords).join("; ")}` : ""}`);
+    if (e.status === "cancelled" && e.partialReport) out.push(`Partial report: orcanaut report --eval ${e.id}`);
     if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${taskWords(e.verdict.next.text)}`);
     if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
     else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
@@ -689,7 +690,8 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const out: string[] = [...warnings(r.reliability), ...securityText(r, at)];
   // the verdict and its reasons first: the only rating of the eval; then a plugin's skills and the numbers
   const decision = obj(obj(r.verdict)?.decision);
-  if (decision && typeof decision.verdict === "string") {
+  if (r.cancelled === true) out.push("Eval cancelled: a partial report without a verdict.");
+  else if (decision && typeof decision.verdict === "string") {
     out.push(`Verdict: ${verdictText(decision.verdict)}`);
     if (Array.isArray(decision.reasons)) for (const x of decision.reasons) out.push(`  - ${taskWords(String(x))}`);
     const notUsed = decision.skillUse === undefined ? notUsedInOldReport(r) : undefined;

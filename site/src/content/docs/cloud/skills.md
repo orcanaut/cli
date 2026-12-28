@@ -101,10 +101,18 @@ rule still counts, and results do not change. To give it a place, add the skill'
 On the newest version you can correct the rules it found; the next analysis keeps your change:
 
 - **Edit** changes a rule's wording, until its sentence in the skill changes.
-- **Edit → Not a rule** takes it off the list. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
+- **Edit → Not a rule** takes it off the list. A rule with eval results is [archived](#archived-rules) instead. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
 - **Add rule** adds one that was missed. The skill must say it: when your wording differs, copy the skill's words into **Words in the skill**. It has no task yet, so no eval checks it until you add one.
 
 Rules from a `tasks.yaml` are changed there.
+
+### Archived rules
+
+A rule with eval results is never deleted. When you take it off the list, **Analyze again** no longer finds it, or a pushed
+`tasks.yaml` leaves it out, it is **Archived**: new evals, the Rules score and coverage skip it, and its results stay in the
+rule history. Open the rule and choose **Restore** to bring it back.
+
+New wording keeps the rule's results. The rule shows **Tested as** with the earlier words.
 
 ## A task
 

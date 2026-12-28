@@ -2128,7 +2128,7 @@ paths:
       tags:
         - skills
       summary: Rule history and measured candidate results for a standalone skill, or for one skill of a plugin
-      description: Requires evals:read or evals:start. Returns definitions and changes through this version and up to five columns ending here. Each column uses the latest completed candidate eval in the skill's project.
+      description: Requires evals:read or evals:start. Returns definitions and changes through this version and up to five columns ending here. Each column uses the latest completed candidate eval, also one from a project the skill was in before. A token limited to a project gets that project's evals only.
       parameters:
         - name: mode
           in: query
@@ -2200,11 +2200,12 @@ paths:
                   enum:
                     - text
                     - not_a_rule
+                    - restore
                     - add
-                  description: "text: another wording; not_a_rule: takes it off the list; add: a rule the analysis missed"
+                  description: "text: another wording, results stay with the rule; not_a_rule: takes it off the list, a rule with eval results is archived; restore: puts an archived rule back, in any version; add: a rule the analysis missed"
                 id:
                   type: string
-                  description: "text and not_a_rule: the rule"
+                  description: "text, not_a_rule and restore: the rule"
                 skill:
                   type: string
                   description: "A plugin's rule: the skill of the plugin it is from"
@@ -2228,7 +2229,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`analysis_off`, `analysis_running`, `rules_estimated` (not analyzed yet), `rules_from_tasks`, `not_latest`, `rule_exists` (the same words) or `rule_required` (the gate requires the rule)"
+          description: "`analysis_off`, `analysis_running`, `rules_estimated` (not analyzed yet), `rules_from_tasks`, `not_latest`, `rules_changed` (meanwhile), `rule_exists` (the same words) or `rule_required` (the gate requires the rule)"
           content:
             application/json:
               schema:
@@ -2501,6 +2502,8 @@ paths:
                     properties:
                       kind:
                         const: plugin
+                      rulesArchived:
+                        $ref: "#/components/schemas/RulesArchived"
                       taskSets:
                         type: array
                         items:
@@ -2615,7 +2618,7 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`tasks_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: tasks.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`)"
+          description: "`tasks_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: tasks.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`), and `rulesArchived` names rules with eval results the new list leaves out"
           content:
             application/json:
               schema:
@@ -3396,7 +3399,7 @@ paths:
       tags:
         - evals
       summary: Cancel an active or paused eval
-      description: Sets `cancelRequested` and `cancelled`, stops the execution and cancels only its own unfinished task set. Spend is retained. Done, error and cancelled evals return 409.
+      description: Sets `cancelRequested` and `cancelled`, stops the execution and cancels only its own unfinished task set. Spend is retained. A paused eval keeps the report of its finished runs (`partialReport`), without a verdict, and cannot be resumed. Done, error and cancelled evals return 409.
       responses:
         "202":
           description: Cancel requested
@@ -5957,6 +5960,7 @@ components:
                   - Added
                   - Changed
                   - Removed
+                  - Archived
                   - Gap
                   - Missing
               before:
@@ -6031,6 +6035,7 @@ components:
                     - checked
                     - unknown
                     - result
+                    - archived
                   properties:
                     id:
                       type: string
@@ -6042,6 +6047,22 @@ components:
                       description: "How the rule is checked: by a check of the result, by the agent's steps, or not at all"
                     unknown:
                       type: boolean
+                    archived:
+                      type:
+                        - object
+                        - "null"
+                      description: When the rule was archived in this version, and by whom. It counts in neither tested nor total
+                      required:
+                        - at
+                        - by
+                      properties:
+                        at:
+                          type: string
+                          format: date-time
+                        by:
+                          type:
+                            - string
+                            - "null"
                     result:
                       type:
                         - object
@@ -6061,6 +6082,9 @@ components:
                         without:
                           type: number
                           description: The rule's share without the skill; absent when not measured
+                        wording:
+                          type: string
+                          description: The words the rule had when the eval checked it, when they differ from its words now
     VersionRulesStatus:
       type: object
       description: |
@@ -6202,6 +6226,7 @@ components:
             - storedAt
             - rules
             - removed
+            - archived
             - tasksLinked
           properties:
             skill:
@@ -6241,7 +6266,7 @@ components:
               type:
                 - array
                 - "null"
-              description: The base's rules this version no longer has (a changed rule's old id is not listed); null without a list
+              description: The base's rules this version no longer has (a changed rule's old id is not listed, nor an archived rule); null without a list
               items:
                 type: object
                 required:
@@ -6251,6 +6276,48 @@ components:
                     type: string
                   skill:
                     type: string
+            archived:
+              type: array
+              description: Rules with eval results that left the list. They keep their results, no new eval counts them, and they can be restored
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/VersionRule"
+                  - type: object
+                    required:
+                      - archivedAt
+                      - archivedBy
+                    properties:
+                      archivedAt:
+                        type: string
+                        format: date-time
+                      archivedBy:
+                        type:
+                          - string
+                          - "null"
+            rulesArchived:
+              $ref: "#/components/schemas/RulesArchived"
+    RulesArchived:
+      type: object
+      description: "Only after a change: the rules it archived instead of removing, because evals have results of them"
+      required:
+        - message
+        - rules
+      properties:
+        message:
+          type: string
+        rules:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+            properties:
+              id:
+                type: string
+              skill:
+                type: string
+              text:
+                type: string
     SkillVersionWithContents:
       allOf:
         - $ref: "#/components/schemas/SkillVersion"
@@ -7820,6 +7887,9 @@ components:
           description: How many times it was resumed
         cancelRequested:
           type: boolean
+        partialReport:
+          type: boolean
+          description: "A `cancelled` eval that was paused: the report of its finished runs still opens, without a verdict"
         progress:
           $ref: "#/components/schemas/EvalProgress"
           description: The latest progress (without `phases`
@@ -8931,9 +9001,12 @@ components:
                   notTestable:
                     type: string
                     description: A rule nothing can check (testable no, or trajectory without a check)
+        cancelled:
+          const: true
+          description: "The report of a paused eval that was cancelled: partial, without a verdict"
         paused:
           type: object
-          description: "Only in the report of a paused eval: how far it got. Only `complete` tasks are scored; the verdict is inconclusive"
+          description: "Only in the report of a paused eval, also one cancelled later: how far it got. Only `complete` tasks are scored; the verdict is inconclusive"
           required:
             - reason
             - required
@@ -9908,6 +9981,8 @@ components:
                 - string
                 - "null"
               description: The output of Create Purpose Brief (generated task sets)
+            rulesArchived:
+              $ref: "#/components/schemas/RulesArchived"
     TaskSetPage:
       allOf:
         - $ref: "#/components/schemas/Page"

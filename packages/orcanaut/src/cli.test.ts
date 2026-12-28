@@ -1926,7 +1926,10 @@ test("cancel a paused eval or separate pack and resume a pack with an explicit b
     const result = await runCli([command, "cancel", "one"], { api, configDir });
     assert.equal(result.code, 0, result.err);
     assert.match(result.out, /cancelled.*spent/i);
+    assert.doesNotMatch(result.out, /Partial report/);
   }
+  api.on("POST /v2/orgs/acme/evals/one/cancel", { json: { id: "one", status: "cancelled", partialReport: true } });
+  assert.match((await runCli(["eval", "cancel", "one"], { api, configDir })).out, /Partial report: orcanaut report --eval one/);
   api.on("POST /v2/orgs/acme/task-sets/one/resume", { json: { id: "one", status: "queued" } });
   const result = await runCli(["tasks", "resume", "one", "--budget", "3"], { api, configDir });
   assert.equal(result.code, 0, result.err);

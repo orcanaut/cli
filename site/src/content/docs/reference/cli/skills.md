@@ -130,7 +130,7 @@ Skills with their latest version, whether they are in the [Skill Registry](/clou
 ### `orcanaut skill assign <skill>`
 
 Move a skill or plugin to another project; its evals run there. Every skill is in a project, so it can be moved, not taken
-out. Earlier evals stay with the old project. Once it has evals, only an admin can move it.
+out. Earlier evals stay with the old project, and the skill still shows them. Once it has evals, only an admin can move it.
 
 | Option | Meaning |
 |---|---|

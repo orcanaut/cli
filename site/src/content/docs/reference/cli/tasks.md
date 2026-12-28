@@ -163,6 +163,8 @@ its `repo` is the skill's project, and matches every instruction against the ski
 a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
 the next set after Cloud checks the rule source and starting commits. The previous set stays available if validation fails.
 
+A rule with eval results that `tasks.yaml` no longer lists is [archived](/cloud/skills/#archived-rules), not deleted, and push names it.
+
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `tasks.yaml`'s `skill`; when given, it must match) |
