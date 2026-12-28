@@ -58,6 +58,11 @@ If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it repl
 Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
 the skill.
 
+**A version with a serious [security finding](/security/#the-security-check) is held back.** Agents get the newest version the
+policy allows without one, or no version. To release it, push a fixed version, or have an admin
+[accept the finding](/cloud/evals/#accept-a-serious-finding). **Held back** in **Organization settings → Skill Registry** lists these versions and what agents
+get instead.
+
 Copy the server address or choose **Connect an agent** in **Organization settings → Skill Registry → Distribution**. **Connections** lists
 your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
 connections, listing and loading while keeping the policy and selections for when you turn it back on.

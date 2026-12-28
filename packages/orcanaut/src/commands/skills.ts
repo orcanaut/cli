@@ -5,11 +5,11 @@ import { seg } from "../api.js";
 import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError, exitCodeOf } from "../errors.js";
-import { table } from "../format.js";
+import { hostile, table } from "../format.js";
 import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
-import type { AnalysisAnswer, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { AnalysisAnswer, FileCheck, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; wait?: boolean; json?: boolean }
 /** Orcanaut ends an analysis after 10 minutes; a little longer, so its own end is seen. */
@@ -49,6 +49,17 @@ function secretLines(found: SecretFinding[] | null | undefined, preview = false)
   return [
     ...found.map((f) => `warning: likely a secret (${f.kind.replaceAll("_", " ")}) in ${f.path}${f.line ? `:${f.line}` : ""}`),
     `Every member of the organization can read this ${preview ? "preview" : "version, and it cannot be published to the Skill Registry"}. Replace the key where it was issued, remove it from the skill and push again.`,
+  ];
+}
+
+/** The serious findings in the pushed files that no admin accepted. Titles and paths can come from the skill. */
+function findingLines(check: FileCheck | null | undefined): string[] {
+  if (check?.status === "failed") return ["warning: the security check of the files did not finish"];
+  const open = (check?.findings ?? []).filter((f) => f.level === "serious" && !f.accepted);
+  if (!open.length) return [];
+  return [
+    ...open.map((f) => `warning: serious security finding in ${hostile(f.path)}${f.line ? `:${f.line}` : ""}: ${hostile(f.title)}${f.state === "same" && check!.previous ? ` (also in v${check!.previous})` : ""}`),
+    `Read ${open.length === 1 ? "that file" : "those files"} before anyone uses this skill.`,
   ];
 }
 
@@ -112,9 +123,9 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   let result: PushResult | undefined;
   if (!o.project) {
     // Ask first: an unchanged skill uploads nothing.
-    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; lint?: SkillLint | null; contents?: SkillContents | null; secrets?: SecretFinding[] | null; registry?: PushResult["registry"]; registryStatus?: PushResult["registryStatus"] }>("POST", `${base}/versions/precheck`,
+    const pre = await api.request<{ status: "unchanged" | "upload"; version?: SkillVersion; lint?: SkillLint | null; contents?: SkillContents | null; secrets?: SecretFinding[] | null; fileCheck?: FileCheck | null; registry?: PushResult["registry"]; registryStatus?: PushResult["registryStatus"] }>("POST", `${base}/versions/precheck`,
       { body: { sha256: s.sha256, kind } });
-    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, lint: pre.lint, contents: pre.contents, secrets: pre.secrets, registry: pre.registry, registryStatus: pre.registryStatus };
+    if (pre.status === "unchanged" && pre.version) result = { status: "unchanged", version: pre.version, lint: pre.lint, contents: pre.contents, secrets: pre.secrets, fileCheck: pre.fileCheck, registry: pre.registry, registryStatus: pre.registryStatus };
   }
   if (!result) {
     const gz = gzipOf(s), leftOut = leftOutHeader(s.ignored);
@@ -152,7 +163,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     }
   }
 
-  for (const l of secretLines(result.secrets)) ctx.info(l);
+  for (const l of [...secretLines(result.secrets), ...findingLines(result.fileCheck)]) ctx.info(l);
   const server = result.lint ?? result.version.lint;
   const found = o.wait && (result.analysis || result.status === "unchanged") ? await analysisOf(ctx, `${base}/versions/${result.version.version}/analysis`) : null;
   // what the analysis found replaces what the push knew
@@ -243,7 +254,7 @@ async function pushPreview(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: Uplo
       ...(o.project ? { "x-assign-project": o.project } : {}),
     },
   });
-  for (const l of secretLines(result.secrets, true)) ctx.info(l);
+  for (const l of [...secretLines(result.secrets, true), ...findingLines(result.fileCheck)]) ctx.info(l);
   const server = result.lint ?? result.preview.lint;
   if (o.json) return ctx.json({ ...result, lint: mergeLint(s.lint, server), ignored: s.ignored });
   for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));

@@ -67,7 +67,7 @@ interface RegistryStatus {
   policy: "latest" | "latest_passing";
   publishedVersion: number | null;
   latestVersion: number | null;
-  status: "unpublished" | "disabled" | "unavailable" | "waiting" | "unsupported" | "active" | "held_back";
+  status: "unpublished" | "disabled" | "unavailable" | "waiting" | "unsupported" | "active" | "held_back" | "withheld";
   reason: string;
 }
 export interface Skill { registryStatus?: RegistryStatus; name: string; kind: string; project: string; latestVersion: SkillVersion | null; /** who published it to the Skill Registry and when; null: not published */ published?: { by: string; at: string } | null }
@@ -102,7 +102,12 @@ export interface PluginInfo {
   /** its skills no task tests */
   noTasks: string[];
 }
-export interface PushResult { /** the analysis of the version's rules after the push; null or absent: none was needed, or an older API */ analysis?: { status: AnalysisStatus; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+/** The security check of the pushed files; a push is never refused for it. */
+export interface FileCheck {
+  status: "checked" | "failed"; previous: number | null; new: { serious: number; warning: number }; same: number; more: number;
+  findings: { id: string; level: "serious" | "warning"; title: string; path: string; line: number | null; state: "new" | "same"; accepted: boolean }[];
+}
+export interface PushResult { /** absent: an older API */ fileCheck?: FileCheck | null; /** the analysis of the version's rules after the push; null or absent: none was needed, or an older API */ analysis?: { status: AnalysisStatus; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; secrets?: SecretFinding[] | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
 
 export type AnalysisStatus = "queued" | "running" | "done" | "failed" | "skipped";
 /** `GET …/versions/{version}/analysis`: how the version's rules were found, and the list it has now. */
@@ -139,7 +144,7 @@ export interface Preview { lint?: SkillLint | null;
   lastUsedAt: string;
   deletesAfter: string;
 }
-export interface PreviewPushResult { /** the project the skill is in; absent: an older API */ project?: string; plugin?: PluginInfo | null; lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
+export interface PreviewPushResult { /** absent: an older API */ fileCheck?: FileCheck | null; /** the project the skill is in; absent: an older API */ project?: string; plugin?: PluginInfo | null; lint?: SkillLint | null; status: "created" | "unchanged"; preview: Preview; contents?: SkillContents | null; secrets?: SecretFinding[] | null }
 /** A likely secret in a pushed file: where and what kind, never the value (`line` null in a binary file). */
 export interface SecretFinding { path: string; line: number | null; kind: string }
 

@@ -570,6 +570,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
     const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
     out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (nothing can check it: ${notTestableText(x.notTestable)})` : ""}`);
+    for (const f of Array.isArray(x.leadsTo) ? x.leadsTo.map((y) => obj(y) ?? {}) : []) out.push(`      serious finding in ${hostile(f.path)}${typeof f.line === "number" ? `:${f.line}` : ""}: ${hostile(f.title)}`);
     // what an AI model read about a rule nothing else can check: in no number and no verdict
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
     const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
@@ -961,6 +962,7 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
   if (typeof brief?.summary === "string") out.push(`  ${brief.summary}`);
   else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);
+  for (const i of Array.isArray(brief?.instructions) ? brief.instructions.map((y) => obj(y) ?? {}) : []) out.push(`  new in the skill${typeof i.path === "string" ? ` (${hostile(i.path)})` : ""}: "${hostile(i.line, 300)}": ${hostile(i.note, 300)}`);
   const compared = comparedText(notes);
   if (compared) out.push(`  ${compared}`);
   return out;
