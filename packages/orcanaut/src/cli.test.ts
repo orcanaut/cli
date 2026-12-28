@@ -1061,7 +1061,7 @@ test("eval: a refused start is exit 3 with the API's message", () => withApi(asy
 }));
 
 test("eval and eval resume: 409 concurrency_limit (the plan's evals at a time) prints the API's message and exits 3, without retrying", () => withApi(async (api) => {
-  const msg = "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows";
+  const msg = "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows. To upgrade to Team, open Billing: https://cloud.orcanaut.com/acme/settings/billing/subscription";
   let starts = 0;
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", () => { starts++; return apiError(409, "concurrency_limit", msg, { limit: "concurrentEvals", plan: "free", allowed: 1, active: 1 }); });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });

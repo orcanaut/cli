@@ -36,8 +36,8 @@ Every error has the same shape:
 | 403 | `registry_disabled` | Ask an admin to enable Skill Registry. |
 | 403 | `forbidden` | Not allowed: not an admin (a project's settings, moving a skill that has evals), a token without the permission, or a token limited to another project |
 | 403 | `free_org_limit` | This GitHub account already founded a Developer organization |
-| 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used` and `docsUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
-| 403 | `plan_not_available` | Another plan was asked for (`PATCH /v2/orgs/{org}` with `plan`); paid plans are coming soon. `details` has `plan`, `requested` and `docsUrl` |
+| 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used`, `docsUrl` and, on Developer, `billingUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
+| 403 | `plan_not_available` | Another plan was asked for (`PATCH /v2/orgs/{org}` with `plan`); the API does not change a plan. `details` has `plan`, `requested` and `docsUrl` |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `tasks_required` | Add tasks for the changed plugin skills before starting. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
