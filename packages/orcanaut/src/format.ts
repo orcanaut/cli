@@ -227,11 +227,11 @@ function stepWhy(s: EstimateStep): string {
   return s.why === "first" ? "no previous version" : s.why;
 }
 
-/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with the AI review they add up to the estimate. */
+/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with the AI Review they add up to the estimate. */
 function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
-  if (x.reviewUsd) rows.push(["AI review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
+  if (x.reviewUsd) rows.push(["AI Review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
@@ -711,7 +711,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
-  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI review was performed.");
+  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Review was performed.");
   else out.push(...aiReviewText(r, at.names));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
@@ -931,7 +931,7 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
 }
 
 /**
- * The blind AI review in a few lines: the preference for the new version, the tally and the model's summary; the other
+ * The blind AI Review in a few lines: the preference for the new version, the tally and the model's summary; the other
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
  */
@@ -943,11 +943,12 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const prev = names?.prev ?? (without ? "without skill" : "previous");
   const cand = names?.cand ?? "new";
   const p = obj(r.aiReview);
-  const head = ["", "AI review (blind comparison, advisory)"];
+  const head = ["", "AI Review (blind comparison, advisory)"];
   if (!p) {
     const why = obj(r.aiReviewSkipped)?.message;
-    if (typeof why === "string") return [...head, `  ${why}`];
-    return base ? [...head, "  This eval has no AI review."] : [];
+    // a report stored before 28 Dec 2026 has the old spelling
+    if (typeof why === "string") return [...head, `  ${why.replace(/\bAI r(?=eview\b)/g, "AI R")}`];
+    return base ? [...head, "  This eval has no AI Review."] : [];
   }
   const s = obj(p.summary);
   const n = (x: unknown) => (typeof x === "number" ? x : 0);

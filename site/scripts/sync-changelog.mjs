@@ -36,6 +36,7 @@ function released() {
     .replace(/^### Minor Changes$/gm, `### ${HEADINGS.minor}`)
     .replace(/^### Patch Changes$/gm, `### ${HEADINGS.patch}`)
     .replace(/^- [0-9a-f]{7,40}: /gm, '- ') // commit hashes of a private repository
+    .replace(/\bAI r(?=eviews?\b)/g, 'AI R') // releases before 28 December 2026 wrote it with a small r
     .trim();
 }
 

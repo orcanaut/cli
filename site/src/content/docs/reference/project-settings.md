@@ -119,8 +119,8 @@ without it; the next save must remove it (the web's editor lists it).
 | `taskSets.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
 | `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
 | `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
-| `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
-| `review.enabled` | boolean |  | false turns the AI review off (default on). |
+| `review` | `false` or object |  | The advisory AI Review after an eval's runs; false turns it off. |
+| `review.enabled` | boolean |  | false turns the AI Review off (default on). |
 | `review.compareSolutions` | boolean |  | The blind comparison of the two versions' changes (default true). |
 | `review.checkRulesAdherence` | boolean |  | Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
@@ -128,4 +128,4 @@ without it; the next save must remove it (the web's editor lists it).
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
-| `llm.model` | string |  | The Claude model of Orcanaut's own LLM (task generation, the AI review). Default: the agent's model when it is Claude, else Orcanaut's default. |
+| `llm.model` | string |  | The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default. |

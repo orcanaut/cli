@@ -122,6 +122,13 @@ test("percent has no space before it (20%) in the CLI's source, its docs and the
   assert.deepEqual(files.flatMap((f) => read(f).split("\n").flatMap((line, i) => (/[0-9}][ \u00a0\u202f]%(?!\s*\d)/.test(line) ? [`${f}:${i + 1}`] : []))), []);
 });
 
+test("people read AI Review and No task tests the rule, in the CLI, its docs, the settings schema and the API reference (owner, 28 December 2026)", () => {
+  const files = ["README.md", "packages/orcanaut/README.md", ...["packages/orcanaut/src", "site/src", "site/public/schemas", "site/public/openapi", "docs"].flatMap((d) =>
+    readdirSync(join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|astro|mdx?|json|yaml)$/.test(f) && !/\.test\.ts$/.test(f) && !f.endsWith("changelog.md")).map((f) => `${d}/${f}`))];
+  assert.ok(files.length > 50);
+  assert.deepEqual(files.flatMap((f) => read(f).split("\n").flatMap((line, i) => (/\bA[Ii][- ]review|\bai review|\bAi Review|[Nn]ot (checked|tested) in any run/.test(line) ? [`${f}:${i + 1}`] : []))), []);
+});
+
 test("Developer entry points agree on prerequisites and defaults", () => {
   for (const file of ["README.md", "packages/orcanaut/README.md", "site/src/content/docs/cli/index.md"]) {
     const text = read(file);

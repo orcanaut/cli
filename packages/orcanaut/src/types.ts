@@ -274,7 +274,7 @@ export interface EvalEstimate {
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
   reusedRuns?: number;
   tasksUsd: number;
-  /** the AI review's part of usd (absent from an older API) */
+  /** the AI Review's part of usd (absent from an older API) */
   reviewUsd?: number;
   /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
   steps?: EstimateStep[];

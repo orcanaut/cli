@@ -34,13 +34,13 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
   and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
   tool time (the commands the agent ran, such as a build or the tests) and the checks.
-- **AI review**: a model compares one run of each version per task without knowing which is which,
+- **AI Review**: a model compares one run of each version per task without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   The review uses credits within `review.budget` (USD), `review.maxTokens` and the eval budget. When it runs out before every pair is judged, a note says how many pairs it judged of how
   many and which limit stopped it. It is turned
-  off with `review: false` in the project settings. When an eval has no AI review, the section says
+  off with `review: false` in the project settings. When an eval has no AI Review, the section says
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
 - **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
