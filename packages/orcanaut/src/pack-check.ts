@@ -22,6 +22,10 @@ export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] 
   let st;
   try { st = lstatSync(dir); } catch { throw new ExitError(EXIT.config, `${dir} does not exist`); }
   if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; eval tasks are a folder with tasks.yaml at the top`);
+  // Refuse ambiguous directories before reading any task files, including on pull --replace.
+  if (lstatSync(join(dir, "pack.yaml"), { throwIfNoEntry: false })) {
+    throw new ExitError(EXIT.config, "Supply only one root manifest (tasks.yaml). Nothing was written.");
+  }
   const out: SkillFile[] = [];
   const walk = (abs: string, rel: string) => {
     for (const e of readdirSync(abs, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
@@ -35,11 +39,6 @@ export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] 
     }
   };
   walk(dir, "");
-  const old = out.find(f => f.path === "pack.yaml");
-  if (old) {
-    if (out.some(f => f.path === PACK_FILE)) throw new ExitError(EXIT.config, "Supply only one root manifest (tasks.yaml)");
-    old.path = PACK_FILE;
-  }
   return out;
 }
 

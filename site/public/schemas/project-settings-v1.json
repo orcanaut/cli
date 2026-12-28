@@ -521,7 +521,7 @@
         "properties": {
           "dir": {
             "title": "Tasks folder",
-            "description": "The folder with the skill's eval tasks in the repository (pack.yaml and one folder per task); evals import it instead of generating tasks.",
+            "description": "The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); evals import it instead of generating tasks.",
             "type": "string",
             "minLength": 1
           },

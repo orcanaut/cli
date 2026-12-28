@@ -80,6 +80,7 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
     seen.add(f.path);
   }
   const files = new Map(pack.files.map((f) => [f.path, Buffer.from(f.content, f.encoding)]));
+  if (files.has("pack.yaml")) throw new ExitError(EXIT.infra, "Expected only tasks.yaml as root manifest. Nothing was written");
   if (!files.has(PACK_FILE)) throw new ExitError(EXIT.infra, `The answer has no ${PACK_FILE}. Nothing was written`);
   const tasks = pack.taskSets.reduce((n, p) => n + (p.taskCount ?? 0), 0);
   const name = pack.taskSets.length === 1 ? `Task set ${pack.taskSets[0]!.number} of ${pack.skill}` : `The tasks of ${pack.skill} (${plural(pack.taskSets.length, "part")})`;
@@ -95,9 +96,6 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
     // links and special files are refused here, as push does
     const local = new Map(readPackFolder(dir).map((f) => [f.path, f.data]));
     const changed = [...new Set([...local.keys(), ...files.keys()])].filter((p) => !(local.has(p) && files.has(p) && files.get(p)!.equals(local.get(p)!))).sort();
-    if (!changed.length && stat(join(dir, "pack.yaml"))) {
-      throw new ExitError(EXIT.config, "Rename the existing root manifest to tasks.yaml before pulling into this folder. Nothing was written");
-    }
     if (!changed.length) return done(false);
     if (!o.replace) {
       throw new ExitError(EXIT.config, `${dir} has other content than ${name.replace(/^T/, "t")}: ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ` and ${changed.length - 5} more` : ""}. Nothing was written. `
@@ -106,7 +104,7 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
     const own = local.get(PACK_FILE);
     let of: unknown;
     try { of = own && (parse(own.toString("utf8")) as { skill?: unknown } | null)?.skill; } catch { of = undefined; }
-    if (of !== pack.skill || stat(join(dir, ".git"))) throw new ExitError(EXIT.config, `${dir} does not hold the tasks of ${pack.skill}, so --replace does not delete it. Nothing was written`);
+    if (of !== pack.skill || stat(join(dir, ".git"))) throw new ExitError(EXIT.config, `${dir} does not hold the tasks of ${pack.skill}, so --replace does not delete it. A matching tasks.yaml is required. Nothing was written`);
   }
 
   const parent = dirname(dir);

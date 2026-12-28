@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://docs.orcanaut.com/schemas/task-pack-v1.json",
   "title": "Orcanaut task pack, format version 1",
-  "description": "pack.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  "description": "tasks.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
   "$defs": {
     "manifest": {
-      "title": "pack.yaml",
+      "title": "tasks.yaml",
       "type": "object",
       "required": [
         "formatVersion",

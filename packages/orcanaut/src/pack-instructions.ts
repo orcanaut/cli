@@ -76,7 +76,7 @@ function saveManifest(dir: string, text: string, original: ReturnType<typeof rea
   const next = join(stage, PACK_FILE);
   try {
     writeFileSync(next, text);
-    if (readManifest(join(dir, "pack.yaml"))) throw new Error("another manifest appeared");
+    if (lstatSync(join(dir, "pack.yaml"), { throwIfNoEntry: false })) throw new Error("another manifest appeared");
     linkSync(next, file);
   } catch (e) {
     throw new ExitError(EXIT.config, `Cannot update ${file}: ${(e as Error).message}`);
@@ -88,11 +88,10 @@ function saveManifest(dir: string, text: string, original: ReturnType<typeof rea
 /** What the pack folder already holds, for the agent to compare with this version: rules, then tasks. */
 function existingPack(dir: string) {
   const file = join(dir, PACK_FILE);
-  const legacy = readManifest(join(dir, "pack.yaml"));
+  if (lstatSync(join(dir, "pack.yaml"), { throwIfNoEntry: false })) {
+    throw new ExitError(EXIT.config, "Supply only one root manifest (tasks.yaml). Nothing was written.");
+  }
   const original = readManifest(file);
-  if (legacy) throw new ExitError(EXIT.config, original
-    ? "Supply only one root manifest (tasks.yaml). Nothing was written."
-    : "Rename the existing root manifest to tasks.yaml before editing these tasks. Nothing was written.");
   if (!original) return { text: "Nothing: there are no tasks yet. Write every task." };
   let manifest: Record<string, unknown>;
   try {
