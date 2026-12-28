@@ -29,10 +29,9 @@ Under **Tasks**, open the task count (for example **All 3 tasks**) when availabl
 
 ### Tasks
 
-The Tasks page has the skill's current eval tasks on the project, their difficulty and, after calibration,
-how the agent does on each task without the skill. With a connected repository, **Add tasks** shows the CLI commands for your own coding agent, which
-writes tasks locally on your subscription, and the command that pushes them. When new tasks fail their check, the page says why for
-each task and which set evals stay on.
+Open the task count when available, for example **All 2 tasks**. Check difficulty and, after calibration, results without the skill.
+
+With a connected repository, choose **Add tasks**. The dialog shows CLI commands for your agent. [Validate locally and approve verification](/guides/write-tasks-with-your-agent/#how-it-works) before replacing the current tasks. If verification fails, the current tasks stay active.
 
 ## Skill Registry
 
@@ -50,7 +49,7 @@ If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it repl
 Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
 the skill.
 
-Copy the server address or choose **Connect an agent** in Settings → Skill Registry. **Connections** lists
+Copy the server address or choose **Connect an agent** in **Organization settings → Skill Registry → Distribution**. **Connections** lists
 your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
 connections, listing and loading while keeping the policy and selections for when you turn it back on.
 It does not remove copies agents already loaded.
