@@ -28,8 +28,12 @@ online yet. To move an organization to Team before that, write to
 | SSO | No | No | On request, set up with you |
 | Audit log, SLA | No | No | Yes |
 
-Included credits renew on the first day of each month (UTC); unused credits do not carry over. An eval or a set of generated tasks
-uses the credits of the month in which it starts; one you continue later uses that month's credits for the rest.
+Included credits renew each month; unused credits do not carry over. On Team, they renew on the day the
+subscription does: a plan bought on 4 February renews on 4 March. In a shorter month, it is the last day of that month.
+On Developer and Enterprise, they renew on the first day of each month (UTC).
+
+An eval or a set of generated tasks uses the credits of the month in which it starts; one you continue later uses
+that month's credits for the rest.
 
 ### What a push costs
 

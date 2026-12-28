@@ -1,11 +1,11 @@
 ---
 title: Billing
-description: This month's spend, the plan, the budget and project budgets. Cloud only.
+description: What you spent, the plan, the budget and project budgets. Cloud only.
 ---
 
 **Organization settings → Billing** shows:
 
-- **This month**: what the organization spent, and what running evals, task generation and [analyses of pushed versions](/plans/#what-a-push-costs) hold, against the
+- **Used**: what the organization spent since its credits last renewed, and what running evals, task generation and [analyses of pushed versions](/plans/#what-a-push-costs) hold, against the
   monthly budget that applies, and when the credits renew. On Developer, what your Developer organizations spent
   of this month's credits; the Developer plan cannot buy extra credits, so when they are used up new evals and
   generated tasks are refused until the next month or until the organization moves to Team.
@@ -15,6 +15,6 @@ description: This month's spend, the plan, the budget and project budgets. Cloud
 - **Monthly budget (USD)**: admins can lower it
   below the plan's included credits, never raise it above. Members see it. An organization that buys extra
   credits can set it above the included credits; the budget counts the spend at cost.
-- **Extra credits** (Team, and Enterprise by agreement): this month's extra credits, the spend beyond the
+- **Extra credits** (Team, and Enterprise by agreement): the extra credits since the last renewal, the spend beyond the
   included credits.
 - **Eval budgets**: each project's eval budget, or the plan's default, with a link to its settings.
