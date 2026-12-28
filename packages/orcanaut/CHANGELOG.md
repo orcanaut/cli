@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.38.1
+
+### Patch Changes
+
+- d5701ed: Rewrite the README with the steps from installation to the first eval report.
+
 ## 0.38.0
 
 ### Minor Changes
