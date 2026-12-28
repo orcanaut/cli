@@ -49,6 +49,9 @@ is available, push can ask you to update the mapping.
 Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
 stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.
 
+Push also warns about each serious [security finding](/security/#the-security-check) in the files, with the file and line. The exit code stays 0.
+In `--json`, `fileCheck` has all findings.
+
 For a skill selected for the Skill Registry, push reports what MCP offers or why publication is on hold.
 An unchanged push can match an older version. Check `registryStatus.publishedVersion` in `--json` for the
 version offered at push time (`null` if none). Older clients may call an older passing version the latest.

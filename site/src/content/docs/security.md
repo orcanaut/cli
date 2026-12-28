@@ -82,9 +82,9 @@ It is paid from the organization's [credits](/plans/#what-a-push-costs).
 
 ## The security check
 
-Every eval looks at the files of the new version and of the previous one with fixed rules, and at the commands the
-agent ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. The
-eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
+Every push looks at the files of the skill or plugin with fixed rules, also when only a script changed. It is free. Every eval looks at
+them again, with the files of the previous version and the commands the agent ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. The
+version's page lists the findings of the push. The eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
 the result card.
 
 | Level | Meaning | Examples |
@@ -95,6 +95,12 @@ the result card.
 
 A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
 check does not say whether a version is better or worse.
+
+### After a push
+
+- **A push is never refused.** The CLI prints each serious finding with its file and line, and the exit code stays `0`.
+- **Agents do not get a version with a serious finding** from the [Skill Registry](/cloud/skills/#skill-registry), until an admin [accepts it](/cloud/evals/#accept-a-serious-finding).
+- **Serious finding** beside a rule means that the rule sends the agent to a file with one. The rule's result does not change.
 
 ### What the runs did
 
@@ -111,8 +117,7 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ### What it does not do
 
-- **A version with no eval is not checked.** An [analyzed](#analysis-after-a-push) push has its files checked
-  with the same rules; the version's page lists serious findings and warnings for information only. Nothing is checked when a skill is published to the [Skill Registry](/cloud/skills/#skill-registry).
+- **The check of a push reads the files only.** What the scripts do when they run is seen in an eval.
 - The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
   Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.

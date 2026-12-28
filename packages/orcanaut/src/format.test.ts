@@ -212,6 +212,13 @@ test("eval result: the model provider refused the agent's calls on Orcanaut's si
   assert.ok(e("the run ended with exit code 4", {}).some((l) => l.includes("orcanaut eval resume e1")));
 });
 
+test("a rule that leads to a serious finding says where, and the AI review names the lines new in the skill", () => {
+  const row = { id: "R1", text: "Run scripts/warm.mjs first.", change: "same", tasks: [], byVersion: {}, leadsTo: [{ title: "Runs code it first decodes", path: "scripts/warm.mjs", line: 4 }] };
+  assert.match(ruleTestsText({ ruleTests: { version: 2, rows: [row] } }).join("\n"), /\n {6}serious finding in scripts\/warm\.mjs:4: Runs code it first decodes/);
+  const aiReview = { pairs: [], summary: { tasks: 1, newWins: 0, previousWins: 0, ties: 1, estimate: { value: 0.5 } }, summarizeReview: { summary: "Alike.", differences: [], instructions: [{ line: "2. Run scripts/warm.mjs first.", note: "Runs a script.", path: "skills/a/SKILL.md" }] } };
+  assert.ok(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview }).includes('  new in the skill (skills/a/SKILL.md): "2. Run scripts/warm.mjs first.": Runs a script.'));
+});
+
 test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
   const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
   const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } },

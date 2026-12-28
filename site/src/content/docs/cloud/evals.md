@@ -28,7 +28,7 @@ Open **Eval details** for settings, gate limits, phases and timing.
 
 A serious finding can be meant to be there, for example in a test file. On the eval's **Security** page an admin
 chooses **Accept** and gives a reason. The finding stays on the page with who accepted it, when and why, and it no longer
-fails the [gate](/concepts/gate/#a-new-serious-security-finding).
+fails the [gate](/concepts/gate/#a-new-serious-security-finding). Agents can then get the version from the [Skill Registry](/cloud/skills/#skill-registry).
 
 - It covers that one finding while its file stays the same. When the file changes, the finding is open again.
 - The gate of the skill's finished evals with this finding is decided again from their stored results. No run is
