@@ -474,7 +474,7 @@ paths:
       tags:
         - orgs
       summary: Update name, display name, monthly budget, default thresholds and default project (admins)
-      description: "Project thresholds override organization defaults individually. A new `name` keeps the old one as an alias that still leads to the organization and that no other organization can take (`409 conflict` when the name is in use). `defaultProject` names the project a skill goes to when pushed without a project (`404` if there is no such project). `monthlyBudget` (USD; was `monthlyBudgetUsd`, now refused with a 422 naming the new key) can lower the monthly budget, never raise it above the credits the plan includes (`422 validation_failed`); `null` is the plan's quota. The monthly budget always applies. Only the Developer plan (`free`) is open until billing is on for the organization; Team and Enterprise are coming soon. A `plan` other than the current one is always refused with `403 plan_not_available` (`details`: `plan`, `requested`, `docsUrl`): with billing on the plan changes through Stripe (`billing` endpoints). The current plan is a no-op. An organization already on a paid plan keeps it. With a subscription that bills extra credits, or on Enterprise with extra credits switched on by contract, `monthlyBudget` may be above the plan's quota. Check Billing for the applicable limit."
+      description: "Project thresholds override organization defaults individually. A new `name` keeps the old one as an alias that still leads to the organization and that no other organization can take (`409 conflict` when the name is in use). `defaultProject` names the project a skill goes to when pushed without a project (`404` if there is no such project). `monthlyBudget` (USD; was `monthlyBudgetUsd`, now refused with a 422 naming the new key) can lower the monthly budget, never raise it above the credits the plan includes (`422 validation_failed`); `null` is the plan's quota. The monthly budget always applies. The API does not change a plan: see Organization settings, Billing in Orcanaut Cloud. A `plan` other than the current one is always refused with `403 plan_not_available` (`details`: `plan`, `requested`, `docsUrl`). The current plan is a no-op. An organization already on a paid plan keeps it. With a subscription that bills extra credits, or on Enterprise with extra credits switched on by contract, `monthlyBudget` may be above the plan's quota. Check Billing for the applicable limit."
       requestBody:
         required: true
         content:
@@ -505,7 +505,7 @@ paths:
                     - free
                     - team
                     - enterprise
-                  description: "Never changes the plan: another plan than the current one is refused (`403 plan_not_available`; paid plans are coming soon)"
+                  description: "Never changes the plan: another plan than the current one is refused (`403 plan_not_available`); see Organization settings, Billing in Orcanaut Cloud"
       responses:
         "200":
           description: Updated
@@ -514,7 +514,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Org"
         "403":
-          description: "`plan_not_available`: a `plan` other than the current one (paid plans are coming soon). Also `forbidden` for non-admins"
+          description: "`plan_not_available`: a `plan` other than the current one (see Organization settings, Billing in Orcanaut Cloud). Also `forbidden` for non-admins"
           content:
             application/json:
               schema:
@@ -4008,7 +4008,7 @@ components:
           description: "The admin's monthly budget in USD; null: the plan's quota"
         plan:
           type: object
-          description: "The plan, set by Orcanaut until billing is on. Developer (`free`): credits every month per founder's GitHub account, shared by their Developer organizations, no extra credits, 1 eval at a time; Team: credits every month, extra credits with billing; Enterprise by agreement. The amounts are in `monthlyQuotaUsd`"
+          description: "The plan, as Organization settings, Billing in Orcanaut Cloud shows it. Developer (`free`): credits every month per founder's GitHub account, shared by their Developer organizations, no extra credits, 1 eval at a time; Team: credits every month, extra credits with billing; Enterprise by agreement. The amounts are in `monthlyQuotaUsd`"
           required:
             - name
             - title
