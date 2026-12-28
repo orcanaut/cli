@@ -103,6 +103,7 @@ The document lists existing tasks and the current version's rules when available
 list, omit `rules` from `tasks.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
 and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-tasks-with-your-agent/#a-new-version)
 before pushing. If the current list is unavailable, the document uses the nearest earlier list when supplied.
+For a skill it also asks for 2 [boundary tasks](/guides/task-format/#boundary-tasks) without rules, on top of the target.
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
@@ -114,7 +115,7 @@ Use a pushed commit. Review the generated files before upload.
 | `--version <vN>` | The uploaded version to write against (default: latest) |
 | `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Total across all parts, 1 to 100 (default: the project's `taskSets.target`, else 20) |
+| `--target <n>` | Total across all parts without the boundary tasks a skill gets on top, 1 to 100 (default: the project's `taskSets.target`, else 20) |
 | `--project <name>` | The project that sets the default target |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
 | `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
@@ -142,13 +143,13 @@ Print the format of eval tasks (version 1): the folder layout and the JSON Schem
 
 ### `orcanaut tasks validate <dir>`
 
-Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
+Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules, except in boundary tasks without rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | Check that `tasks.yaml` names this skill |
 | `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--task <id...>` | Only these tasks (for a plugin, `skills/<skill>/<id>` or the bare id); one that is not in the folder is exit 3 |
+| `--task <id...>` | Only these tasks (the bare id, or its path: `boundary/<id>`, for a plugin `skills/<skill>/<id>`); one that is not in the folder is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Skip local commit checks |
 | `--json` | Structured errors, task status and rule links |

@@ -119,7 +119,10 @@ function existingPack(dir: string) {
   if (manifest.kind === "plugin") {
     if (existsSync(join(dir, "skills"))) for (const s of folders("skills")) for (const t of folders(`skills/${s}`)) taskLine(`skills/${s}/${t}`);
     if (existsSync(join(dir, BOUNDARY_PART))) for (const t of folders(BOUNDARY_PART)) taskLine(`${BOUNDARY_PART}/${t}`);
-  } else for (const t of folders("")) if (existsSync(join(dir, t, "task.yaml"))) taskLine(t);
+  } else {
+    for (const t of folders("")) if (existsSync(join(dir, t, "task.yaml"))) taskLine(t);
+    if (existsSync(join(dir, BOUNDARY_PART))) for (const t of folders(BOUNDARY_PART)) taskLine(`${BOUNDARY_PART}/${t}`);
+  }
   lines.push(tasks.length ? `Tasks:\n${tasks.join("\n")}` : "No tasks yet.");
   return { text: lines.join("\n"), manifest, original };
 }
@@ -264,7 +267,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
       : `- \`${name}\`: \`${skillDir}\` (SKILL.md at its top)`;
     const partsText = kind === "plugin"
       ? `The task set has ${parts!.length} parts (tasks.yaml \`parts\`): one per skill, its tasks in \`${tasksDir}/skills/<skill>/<task-id>/\`, and the boundary tasks in \`${tasksDir}/${BOUNDARY_PART}/<task-id>/\`.`
-      : `The task set has one part: every task goes into \`${tasksDir}/<task-id>/\`.`;
+      : `The task set has one part: every task goes into \`${tasksDir}/<task-id>/\`, a boundary task into \`${tasksDir}/${BOUNDARY_PART}/<task-id>/\`.`;
     const rules = previousRulesText(version.version, current, baseRules, Array.isArray(prev.rules));
     const rendered = renderPrompt(doc, {
       kind, name, skillVersion: String(version.version), skillDir, skills: skillsText, parts: partsText, existing: existing.text,

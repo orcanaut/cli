@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkLocalPack, checkTasks, packTarball, repoProblems, type LocalPack, type CheckOptions, type TaskOutcome } from "../pack-check.js";
-import { PACK_LAYOUT, PACK_SCHEMA } from "../pack-format.js";
+import { PACK_LAYOUT, PACK_SCHEMA, taskFolder } from "../pack-format.js";
 
 const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "-");
 const short = (s: string | null | undefined, n = 7) => (s ? s.slice(0, n) : "-");
@@ -89,6 +89,9 @@ export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json
   await showPack(ctx, org, o, r);
 }
 
+/** A boundary task: the agent chooses by itself. With rules the skill should be used. */
+const BOUNDARY_WORDS = { use: "should use the skill", avoid: "should not use the skill" } as const;
+
 /** One task of the current pack (of a plugin: of any part's): what the agent is asked, in its parts. */
 async function showTask(ctx: Ctx, org: string, { skill, id, json }: { skill: string; id: string; json: boolean | undefined }, r: SkillPack) {
   const taskSets = (r.parts?.length ? r.parts : [r]).flatMap((p) => p.current ?? []);
@@ -101,6 +104,7 @@ async function showTask(ctx: Ctx, org: string, { skill, id, json }: { skill: str
   if (json) return ctx.json(d);
   const t = d.task;
   ctx.out(`${t.title}\n${t.id}${t.difficulty ? `, ${t.difficulty}` : ""}, task set ${cur.number} of ${skill}${cur.part ? `, part ${cur.part}` : ""}`);
+  if (t.boundary) ctx.out(`Boundary task, ${BOUNDARY_WORDS[t.boundary]}`);
   ctx.out(`\nDescription\n\n${t.description ?? t.instruction}`);
   if (t.acceptanceCriteria?.length) ctx.out(`\nAcceptance criteria\n\n${t.acceptanceCriteria.map((c) => `- ${c.split("\n").join("\n  ")}`).join("\n")}`);
   if (d.webUrl) ctx.out(`\n${d.webUrl}`);
@@ -127,8 +131,9 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
     if (cur.tasks?.length) {
-      ctx.out(cal ? table(["TASK", "TITLE", "DIFFICULTY", "WITHOUT SKILL"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-", solved(t)]))
-        : table(["TASK", "TITLE", "DIFFICULTY"], cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-"])));
+      const boundary = cur.tasks.some((t) => t.boundary);
+      ctx.out(table(["TASK", "TITLE", "DIFFICULTY", ...(boundary ? ["BOUNDARY"] : []), ...(cal ? ["WITHOUT SKILL"] : [])],
+        cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-", ...(boundary ? [t.boundary ? BOUNDARY_WORDS[t.boundary] : "-"] : []), ...(cal ? [solved(t)] : [])])));
     }
   }
   const next = r.inProgress;
@@ -210,14 +215,16 @@ const leakReason = (hits: LeakHit[]) =>
   `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in task.yaml`;
 
 
-type SelectedTask = { part: LocalPack["parts"][number]; id: string; key: string; commit: string };
+/** at: its folder in the part; avoid: a boundary task without rules, where the skill should not be used. */
+type SelectedTask = { part: LocalPack["parts"][number]; id: string; at: string; key: string; commit: string; avoid: boolean };
 type Say = (line: string) => void;
 
 /** A short id selects every matching plugin part, a prefixed key only that part. */
 function selectTasks(pack: LocalPack, only: string[] = []) {
-  const all: SelectedTask[] = pack.parts.flatMap((part) => part.check.tasks.map((id) => ({
-    part, id, key: `${part.prefix}${id}`, commit: String(part.check.specs[id]?.baseCommit),
-  })));
+  const all: SelectedTask[] = pack.parts.flatMap((part) => part.check.tasks.map((id) => {
+    const at = taskFolder(id, part.check.boundary.includes(id));
+    return { part, id, at, key: `${part.prefix}${at}`, commit: String(part.check.specs[id]?.baseCommit), avoid: !part.check.specs[id]?.rules };
+  }));
   if (!only.length) return { chosen: all, total: all.length };
   const names = new Set(all.flatMap((task) => [task.key, task.id]));
   const unknown = only.filter((name) => !names.has(name));
@@ -232,15 +239,17 @@ function selectTasks(pack: LocalPack, only: string[] = []) {
 
 async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask[], repo: string, say: Say) {
   const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
-  const tasks = chosen.map(({ key, part, id, commit }) => ({
-    key, commit, instruction: readFileSync(join(part.dir, id, "instruction.md"), "utf8"),
+  // a task without rules has none to give away
+  const checked = chosen.filter((t) => !t.avoid);
+  const tasks = checked.map(({ key, part, at, commit }) => ({
+    key, commit, instruction: readFileSync(join(part.dir, at, "instruction.md"), "utf8"),
   }));
   const rules = await rulesCheck(ctx, pack.manifest!, tasks, isRepo ? repo : null);
   if (rules.status === "invalid") return rules;
   if (rules.status === "skipped") ctx.info(`warning: the rules check was skipped (${rules.reason}); Orcanaut runs it on push`);
   else {
     const n = Object.keys(rules.leaks).length;
-    say(`Rules check: ${plural(chosen.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
+    say(`Rules check: ${plural(checked.length, "instruction")} matched against the ${pack.kind}'s text, ${n ? `${plural(n, "instruction")} give${n === 1 ? "s" : ""} a rule away` : "none gives a rule away"}`);
     for (const [key, hits] of Object.entries(rules.warnings)) {
       ctx.info(`warning: ${key}: the instruction uses ${hits.map((h) => h.text).join(", ")} from the ${pack.kind}'s example code; fine when the task asks to build it, not when it hands the agent a rule`);
     }
@@ -250,7 +259,7 @@ async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask
 
 /** What the format check only warns about in the chosen tasks: each with its file for --json, one line per kind for people. */
 function formatWarnings(ctx: Ctx, chosen: SelectedTask[]): string[] {
-  const all = chosen.flatMap(({ part, id }) => part.check.warnings.filter((w) => w.startsWith(`${id}/`)).map((w) => part.prefix + w));
+  const all = chosen.flatMap(({ part, at }) => part.check.warnings.filter((w) => w.startsWith(`${at}/`)).map((w) => part.prefix + w));
   const byKind = new Map<string, string[]>();
   for (const w of all) {
     const at = w.indexOf(": ");
@@ -272,7 +281,7 @@ async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
   for (const [p, ids] of byPart) {
     if (p.part) say(`Part ${p.part} (${p.prefix}):`);
     const r = await checkTasks(p.dir, p.check, { ...options, only: ids });
-    results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
+    results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${taskFolder(x.id, p.check.boundary.includes(x.id))}` })));
   }
   return results;
 }
