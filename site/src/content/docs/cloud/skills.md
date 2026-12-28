@@ -11,7 +11,7 @@ Open **Instructions → Skills** or **Plugins**. Filter by project in the top ba
 Open a skill for its latest version, **Changes since** and **Files**. Use **Settings** for its project and [required rules](/concepts/gate/#required-rules).
 
 - **Evals**. Open a result to see the [gate](/concepts/gate/) reason. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
-- **Rules**. Check the version above the list. Open a rule for its ID, tasks and source.
+- **Rules**. Every rule, with how often it was kept in the last version with a result and in the newest one. Open a rule for its ID, tasks, source and earlier versions.
 
   | Result | It means |
   |---|---|
@@ -25,7 +25,7 @@ Open a skill for its latest version, **Changes since** and **Files**. Use **Sett
   on the current ones.
 - **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. With more than three versions, **Compare versions** opens the diff of two versions. **Previews** are below them.
 
-Under **Tasks**, open the task count (for example **All 3 tasks**) when available. From version 2, **Results by version** appears when rule history exists or may be available.
+Under **Tasks**, open the task count (for example **All 3 tasks**) when available.
 
 ### Tasks
 
