@@ -5,13 +5,13 @@ description: Developer, Team and Enterprise; included credits, budgets and what 
 
 Each organization has a plan. Check [Billing](/cloud/billing/) for available credits, current reservations and usage. Rule analysis, task verification, cloud generation and evals can spend credits. Use `orcanaut eval db-migrations --dry-run` for an estimate before starting an eval.
 
-Sign in with GitHub and you get a Developer organization. Team is **coming soon**: it cannot be bought
-online yet. To move an organization to Team before that, write to
-[info@orcanaut.com](mailto:info@orcanaut.com?subject=Orcanaut%20Team). For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
+Sign in with GitHub and you get a Developer organization. To move it to Team, an admin opens
+**Organization settings → Billing → Subscription** and chooses **Upgrade to Team**; the price is shown there
+and in the checkout. For Enterprise, [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
 | What | Developer | Team | Enterprise |
 |---|---|---|---|
-| Availability | Available now | Coming soon | By agreement |
+| How to get it | Sign in with GitHub | Buy it in Billing | [Contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise) |
 | How included credits work | Each month | Each month | By agreement |
 | Beyond the included credits | No extra credits: new evals and generated tasks wait for the next month, or move to Team | Extra credits by subscription | By agreement: extra credits, your own model API key or your own sandbox infrastructure, set up with you |
 | Your own model API key (BYOK) | No | No | On request, set up with you |
@@ -49,6 +49,19 @@ the next month, or until the organization moves to Team.
 GitHub and run on Orcanaut's model access; neither SSO nor your own key is available on them. On
 Enterprise both are set up with you on request; [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
+### Buy, change or cancel Team
+
+An admin does all of it in **Organization settings → Billing → Subscription**:
+
+- **Upgrade to Team** opens the checkout, where you enter the card, the billing address and a tax ID. The
+  organization is on Team as soon as the payment goes through. You pay for a whole month from the day
+  of purchase; the plan then renews on the same day of each month.
+- **Manage billing** opens the customer portal with invoices, the payment method and cancellation.
+- **Move to Developer** in Change plan cancels the subscription at the end of the paid month. Until then
+  everything on Team keeps working.
+- After a failed payment the organization stays on Team for 7 days, without extra credits. Pay the invoice in
+  Manage billing to keep the plan; otherwise it moves to Developer.
+
 The CLI and the API do not change a plan: `PATCH /v2/orgs/{org}` with another `plan` answers
 **HTTP 403** with the code `plan_not_available`. In the API the Developer plan is `plan.name` `free` (its
 `plan.title` is `Developer`).
@@ -79,7 +92,7 @@ stay and keep working; only new ones are refused. Evals and reports older than t
 deleted: they show again on a plan with longer history.
 
 A refused action answers **HTTP 403** with the code `plan_limit`. The message names the limit and
-the plan and links to this page, and on Developer also to the Billing page; `details` has the limit's name (the first column above), the
+the plan and links to this page, and on Developer also to the Billing page where an admin upgrades to Team; `details` has the limit's name (the first column above), the
 `plan`, what it allows (`allowed`), what the organization has (`used`, where it applies),
 `docsUrl` and, on Developer, `billingUrl`:
 
