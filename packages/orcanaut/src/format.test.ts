@@ -374,7 +374,7 @@ test("ruleTestsText: a rule nothing else can check says what AI read, marked as 
   const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, checkRulesAdherence: { rows: [{ id: "R1", byVersion: said }, { id: "R2", byVersion: said }] },
     ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: no" },
       { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: {}, result: "not-enough-tasks" }] } });
-  assert.deepEqual(lines.filter((x) => x.includes("AI")), ["      by AI, not counted: v2 kept 14, broken 6 · v3 kept 17, broken 2, unclear 1"]);
+  assert.deepEqual(lines.filter((x) => x.includes("AI")), ["      by AI, not counted: v2 kept 14, broken 6 · v3 kept 17, broken 2, cannot tell 1"]);
 });
 
 test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {

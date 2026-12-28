@@ -364,11 +364,11 @@ test("tasks instructions v3: the base version's stored rules go into previousRul
     // v2 is mapped onto v1's stored list
     api.on("GET /v2/orgs/acme/skills/shell-math/versions/latest", { json: { skill: "shell-math", version: 2, sha256: "a".repeat(64), contents: null, rules: { status: "missing", base: 1, topUp: true } } })
       .on("GET /v2/orgs/acme/skills/shell-math/versions/1/rules", { json: { skill: "shell-math", version: 1, status: "stored", base: null, topUp: false, storedAt: "2026-12-23T00:00:00Z",
-        rules: [{ id: "R1", text: "NaN for a word", testable: "yes", change: "new" }, { id: "R3", text: "exit 2 on bad input", change: "changed", from: "R2" }], removed: [{ id: "R4" }] } });
+        rules: [{ id: "R1", text: "NaN for a word", testable: "yes", change: "new", quotes: [{ file: "SKILL.md", quote: "Say NaN\n  for a word.", line: 7 }] }, { id: "R3", text: "exit 2 on bad input", change: "changed", from: "R2" }], removed: [{ id: "R4" }] } });
     const r = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
     assert.equal(r.code, 0, r.err);
     const doc = (JSON.parse(r.out) as { document: string }).document;
-    assert.match(doc, /Base version: v1 \(stored from its task set\)\. Its rules:\n- R1 \[testable: yes\]: NaN for a word\n- R3: exit 2 on bad input\nRemoved through v1 \(ids not to use again\): R4\nMap every rule of v2 onto these/);
+    assert.match(doc, /Base version: v1 \(stored from its task set\)\. Its rules:\n- R1 \[testable: yes\]: NaN for a word\n  The skill says \(SKILL\.md:7\): "Say NaN for a word\."\n- R3: exit 2 on bad input\nRemoved through v1 \(ids not to use again\): R4\nMap every rule of v2 onto these/);
   } finally { await api.stop(); }
 });
 
