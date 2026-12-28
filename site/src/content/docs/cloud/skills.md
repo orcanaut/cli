@@ -10,26 +10,35 @@ Open **Instructions → Skills** or **Plugins**. Filter by project in the top ba
 
 Open a skill for its latest version, **Changes since** and **Files**. Use **Settings** for its project and [required rules](/concepts/gate/#required-rules).
 
-- **Evals**. Open a result to see the [gate](/concepts/gate/) reason. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
-- **Rules**. Every rule, with how often it was kept in the last version with a result and in the newest one. Open a rule for its ID, tasks, source and earlier versions.
+Three boxes show where the skill stands:
 
-  | Result | It means |
-  |---|---|
-  | **Broken** | A required rule was not kept in every run |
-  | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
-  | **No clear change** | The eval did not prove a change |
-  | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
-  | **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
-
-- **Tasks**: how many there are, and **Add tasks**. When new tasks fail their check, evals stay
+- **Latest eval**: the versions it compared and its result. Open the result to see the [gate](/concepts/gate/) reason. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
+- **Tasks**: how many there are, and **All tasks**, where you add more. When new tasks fail their check, evals stay
   on the current ones.
-- **Versions**: what each one changed, its last result, which opens its eval, and who pushed it; **CURRENT** marks the newest. With more than three versions, **Compare versions** opens the diff of two versions. **Previews** are below them.
+- **Versions**: how many there are, and **All versions**.
 
-Under **Tasks**, open the task count (for example **All 3 tasks**) when available.
+Below it is **Rules**: every rule of the newest version, with how often it was kept in the last version with a result
+and in the newest one. The lowest result comes first. Click **RULE** or a version above the list to sort by it, and click again to
+turn the order round. Open a rule for its ID, tasks, source and earlier versions.
+
+| Result | It means |
+|---|---|
+| **Broken** | A required rule was not kept in every run |
+| **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
+| **No clear change** | The eval did not prove a change |
+| **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
+| **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
+
+### Versions
+
+Choose **All versions** to see what each version changed, its last result, which opens its eval, and who pushed it. **CURRENT** marks the newest.
+**Compare versions** opens the diff of two versions. **Previews** are below them.
+
+Open a version, then its rules, to see the rules it had and how often each was kept. Rules you removed later are there too.
 
 ### Tasks
 
-Open the task count when available, for example **All 2 tasks**. Check difficulty and, after calibration, results without the skill.
+Choose **All tasks**. Check difficulty and, after calibration, results without the skill.
 
 With a connected repository, choose **Add tasks**. The dialog shows CLI commands for your agent. [Validate locally and approve verification](/guides/write-tasks-with-your-agent/#how-it-works) before replacing the current tasks. If verification fails, the current tasks stay active.
 
@@ -63,10 +72,10 @@ refused and nothing is stored.
 
 **Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
 newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
-**Tasks** is the same as on a skill and also counts the tasks across skills, where no skill or a different one should be used. **Versions** lists previous uploads. With more than three versions, use **Compare versions**. **Add tasks** shows CLI commands for the entire plugin, including its boundary tasks.
+**Tasks** also counts the tasks across skills, where no skill or a different one should be used. **All versions** lists previous uploads. **Add tasks**, under **All tasks**, shows CLI commands for the entire plugin, including its boundary tasks.
 **Contents**, beside **Skills**, has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
 
-Click a skill to open its own page: its result, its rules and its earlier results in the plugin's evals. A skill in a plugin
+Click a skill to open its own page: its latest result, its tasks and its rules. **All results** has its results in the plugin's evals. A skill in a plugin
 has no versions or evals of its own; they are the plugin's.
 
 Tasks are kept per skill. A changed skill needs tasks of its own before an eval of the plugin starts.
@@ -75,7 +84,7 @@ Tasks are kept per skill. A changed skill needs tasks of its own before an eval 
 
 The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
 the SHA-256, who pushed it and when, and its parent. **Changes since v1** opens the diff,
-and a changed rule shows its wording before.
+and a changed rule shows its wording before. After an eval, each rule shows how often it was kept.
 
 **Analysis** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
 The page follows it while it runs. When it could not run, the page says why, the rules are an estimate, and
