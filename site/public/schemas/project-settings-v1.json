@@ -649,13 +649,13 @@
               "type": "boolean"
             },
             "compareSolutions": {
-              "title": "Pairwise comparison",
+              "title": "Compare Solutions",
               "description": "The blind comparison of the two versions' changes (default true).",
               "type": "boolean"
             },
             "checkRulesAdherence": {
-              "title": "Rules read by AI",
-              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score.",
+              "title": "Check Rules Adherence",
+              "description": "Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
               "type": "boolean"
             },
             "model": {
