@@ -9535,6 +9535,7 @@ components:
         - dryRun
         - steps
         - costUsd
+        - spentUsd
         - rules
         - list
         - createdAt
@@ -9601,9 +9602,55 @@ components:
                 type: number
               detail:
                 type: string
+              dropped:
+                type: array
+                description: "find_rules: rules the model gave that failed a check, so they are not in the list"
+                items:
+                  type: object
+                  required:
+                    - text
+                    - reason
+                  properties:
+                    skill:
+                      type: string
+                    id:
+                      type: string
+                      description: A rule of an earlier version
+                    text:
+                      type: string
+                    reason:
+                      type: string
+              uncovered:
+                type: object
+                description: "find_rules: the parts of the files (sentences, list items, table rows) that no rule named after the first reading, and what they are"
+                required:
+                  - blocks
+                  - added
+                  - repeated
+                  - reasons
+                properties:
+                  blocks:
+                    type: integer
+                    description: How many parts were read again
+                  added:
+                    type: array
+                    items:
+                      type: string
+                    description: Rules found in them
+                  repeated:
+                    type: integer
+                    description: Parts that state a rule of the list again
+                  reasons:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                    description: "The parts that are no rule, by reason: example, explanation, background, when to use, not answered"
         costUsd:
           type: number
           description: Taken from the credits; 0 for an analysis that failed
+        spentUsd:
+          type: number
+          description: What the model calls cost, failed tries included. Only costUsd is charged
         rules:
           type:
             - object
