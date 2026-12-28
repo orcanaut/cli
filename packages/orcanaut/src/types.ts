@@ -61,6 +61,8 @@ export interface VersionRule { id: string; skill?: string; text?: string; testab
 export interface VersionRules extends VersionRulesStatus {
   skill: string; version: number; taskSetId?: string; inheritedFrom?: number; storedAt: string | null;
   rules: VersionRule[] | null; removed: { id: string; skill?: string }[] | null;
+  /** withdrawn from any version's list; older APIs do not send it */
+  retired?: { id: string; skill?: string }[];
 }
 interface RegistryStatus {
   enabled: boolean;
