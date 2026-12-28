@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.43.0
+
+### Minor Changes
+
+- 4076fff: `push` prints serious security findings in the uploaded files; the exit code stays 0. `report` marks a rule that sends the agent to such a file, and the AI review names lines that are new in the skill.
+
 ## 0.42.0
 
 ### Minor Changes
