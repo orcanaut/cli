@@ -645,12 +645,12 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "description": "false turns the AI review off (default on).",
               "type": "boolean"
             },
-            "pairwise": {
+            "compareSolutions": {
               "title": "Compare Solutions",
               "description": "The blind comparison of the two versions' changes (default true).",
               "type": "boolean"
             },
-            "conformance": {
+            "checkRulesAdherence": {
               "title": "Check Rules Adherence",
               "description": "Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
               "type": "boolean"

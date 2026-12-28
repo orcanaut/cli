@@ -2869,7 +2869,7 @@ paths:
     get:
       tags:
         - taskSets
-      summary: The skill's current task set on its project (with tasks and brief), and the one being made
+      summary: The skill's current task set on its project (with tasks and the output of Create Purpose Brief), and the one being made
       responses:
         "200":
           description: Current and in-progress task set
@@ -2990,7 +2990,7 @@ paths:
     get:
       tags:
         - taskSets
-      summary: A task set with its tasks and brief
+      summary: A task set with its tasks and the output of Create Purpose Brief
       responses:
         "200":
           description: Task set
@@ -5165,11 +5165,11 @@ components:
                   title: Enabled
                   description: false turns the AI review off (default on).
                   type: boolean
-                pairwise:
+                compareSolutions:
                   title: Compare Solutions
                   description: The blind comparison of the two versions' changes (default true).
                   type: boolean
-                conformance:
+                checkRulesAdherence:
                   title: Check Rules Adherence
                   description: Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.
                   type: boolean
@@ -8870,7 +8870,7 @@ components:
                     - without
               additionalProperties: true
           additionalProperties: true
-        aiRules:
+        checkRulesAdherence:
           type: object
           description: Advisory AI findings for linked rules after the agent runs. Excluded from the Rules score and Gate.
           required:
@@ -8972,6 +8972,54 @@ components:
                               quote:
                                 type: string
           additionalProperties: true
+        aiReview:
+          type: object
+          properties:
+            summarizeReview:
+              type: object
+              properties:
+                summary:
+                  type: string
+                differences:
+                  type: array
+                  items:
+                    type: string
+                caveat:
+                  type: string
+          additionalProperties: true
+        taskSet:
+          type: object
+          properties:
+            createPurposeBrief:
+              type: string
+            createPurposeBriefHash:
+              type: string
+          additionalProperties: true
+        llmUsage:
+          type: object
+          properties:
+            steps:
+              type: array
+              items:
+                type: object
+                properties:
+                  step:
+                    enum:
+                      - discovery
+                      - createPurposeBrief
+                      - exploreRepository
+                      - planTasks
+                      - generateTasks
+                      - checkRulesLeakage
+                      - extraction
+                      - conformance
+                      - checkRulesAdherence
+                      - compareSolutions
+                      - summarizeReview
+                      - aiReview
+                    description: AI Review combines both Verdict operations in historical usage.
+                additionalProperties: true
+          additionalProperties: true
         aiReviewSkipped:
           type: object
           description: "Only when the report has no `aiReview`: why there is none, in one plain sentence (`message`). Older reports have neither field."
@@ -9039,7 +9087,7 @@ components:
           type: number
         byRole:
           type: object
-          description: "Roles: candidate, baseline, llm (generator, review), activation, task set (the task set the eval made first)"
+          description: Roles include candidate, baseline, checkRulesAdherence, aiReview (combined proxy spend), sandbox, task set and calibration.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     AnalysisLine:
@@ -9659,6 +9707,9 @@ components:
           properties:
             validation:
               $ref: "#/components/schemas/TaskValidation"
+            checkRulesLeakage:
+              type: object
+              additionalProperties: true
           additionalProperties: true
           description: "The generator's facts: model, skill version aimed at, difficulty mix, target, the imported folder (`dir`)"
         progress:
@@ -9720,13 +9771,13 @@ components:
         - type: object
           required:
             - tasks
-            - brief
+            - createPurposeBrief
           properties:
             tasks:
               type: array
               items:
                 $ref: "#/components/schemas/EvalTaskSummary"
-            brief:
+            createPurposeBrief:
               type:
                 - string
                 - "null"

@@ -511,7 +511,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
   const out = ["", title ?? "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)"];
-  const read = obj(r.aiRules)?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
+  const read = obj(r.checkRulesAdherence)?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
   const all = pairedSides(r, diff, rulesShare(rows.filter((x) => x.change !== "removed")));
@@ -536,7 +536,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     // what an AI model read about a rule nothing else can check: in no number and no verdict
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
     const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, unclear ${String(v.unclear)}` : ""}`] : []; });
-    const assessments = obj(r.aiRules)?.assessments;
+    const assessments = obj(r.checkRulesAdherence)?.assessments;
     if (Array.isArray(assessments)) {
       for (const a of assessments) if (a && (a.id===x.id || a.id===x.from) && a.skill===x.skill)
         out.push("      AI · " + [a.taskId,a.arm,a.trial,a.status,a.reason,a.evidence].filter(Boolean).map(s=>hostile(String(s),300)).join(" · "));
@@ -850,11 +850,11 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (alone && own) addStep(`Own step (told to use ${String(sk.name)}; its gate ${verdictText(String(alone.verdict))}): ${own.tasks} tasks`, own);
   if (whole) addStep(`In the whole plugin (the agent chose${used ? `; ${usedText(used)}` : ""}): ${whole.tasks} task${whole.tasks === 1 ? "" : "s"}`, whole);
   out.push("", `Cost, time and steps need ${MIN_EFFECT_TASKS} tasks or more to prove a change; the two steps are never added together.`);
-  const rules = (t: unknown, title: string, aiRules:unknown) => {
+  const rules = (t: unknown, title: string, checkRulesAdherence:unknown) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
-    return rows.length ? ruleTestsText({ versions: r.versions, aiRules, ruleTests: { rows } }, title, shown).slice(1) : [];
+    return rows.length ? ruleTestsText({ versions: r.versions, checkRulesAdherence, ruleTests: { rows } }, title, shown).slice(1) : [];
   };
-  const ownRules = rules(sk.ownRules, `Rules of ${skill} · own step`, sk.ownAiRules), wholeRules = rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`, r.aiRules);
+  const ownRules = rules(sk.ownRules, `Rules of ${skill} · own step`, sk.ownCheckRulesAdherence), wholeRules = rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`, r.checkRulesAdherence);
   if (ownRules.length) out.push("", ...ownRules);
   if (wholeRules.length) out.push("", ...wholeRules);
   return out;
@@ -918,7 +918,7 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const est = s.estimate as Estimate | undefined;
   const out = [...head, `  preference for ${cand}: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
     `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · tie in ${n(s.ties)}`];
-  const brief = obj(p.brief);
+  const brief = obj(p.summarizeReview);
   const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
   if (typeof brief?.summary === "string") out.push(`  ${brief.summary}`);
   else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);

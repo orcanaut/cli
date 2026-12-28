@@ -29,7 +29,7 @@ test("report text: where the runs' time went, the mean per version and every run
 });
 
 test("report text: the AI review, the other arm named without skill when there was no previous version; why there is none", () => {
-  const aiReview = { summary: { tasks: 2, newWins: 3, previousWins: 1, ties: 0, estimate: { value: 0.75, ciLow: 0.4, ciHigh: 0.9 } }, brief: { summary: "With the skill the agent used the migration tool.", differences: [] }, notes: [], pairs: [] };
+  const aiReview = { summary: { tasks: 2, newWins: 3, previousWins: 1, ties: 0, estimate: { value: 0.75, ciLow: 0.4, ciHigh: 0.9 } }, summarizeReview: { summary: "With the skill the agent used the migration tool.", differences: [] }, notes: [], pairs: [] };
   const without = { versions: { compared: "claude (without) → retries (new)", candidate: { label: "retries" }, baseline: { label: "claude", role: "without" } }, aiReview };
   assert.deepEqual(aiReviewText(without), ["", "AI review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
     "  without skill preferred in 1 · new in 3 · tie in 0", "  With the skill the agent used the migration tool."]);
@@ -347,7 +347,7 @@ test("a plugin's skills table shows the Rules score when every measured step has
 
 test("ruleTestsText: a rule nothing else can check says what AI read, marked as not counted; a checked rule does not", () => {
   const said = { v2: { kept: 14, broken: 6, unclear: 0 }, v3: { kept: 17, broken: 2, unclear: 1 } };
-  const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, aiRules: { rows: [{ id: "R1", byVersion: said }, { id: "R2", byVersion: said }] },
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, checkRulesAdherence: { rows: [{ id: "R1", byVersion: said }, { id: "R2", byVersion: said }] },
     ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: no" },
       { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: {}, result: "not-enough-tasks" }] } });
   assert.deepEqual(lines.filter((x) => x.includes("AI")), ["      by AI, not counted: v2 kept 14, broken 6 · v3 kept 17, broken 2, unclear 1"]);

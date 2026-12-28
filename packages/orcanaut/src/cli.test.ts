@@ -1485,7 +1485,7 @@ test("tasks show: a calibrated pack prints how it was calibrated and each task's
 }));
 
 test("tasks show: a generated pack says its instructions were checked against the skill's rules, and what the check sent back", () => withApi(async (api) => {
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { rulesCheck: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { checkRulesLeakage: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
