@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -115,7 +115,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     ctx.out(`Task set ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
     showValidation(ctx, cur);
-    const rules = cur.meta?.rulesCheck;
+    const rules = cur.meta?.checkRulesLeakage;
     if (rules) ctx.out(rulesCheckLine(rules));
     const gen = cur.meta?.generatorCheck;
     if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
@@ -430,7 +430,7 @@ function calibrationLine(c: PackCalibration): string {
 }
 
 /** One line on the rules leak check: every instruction checked against the skill's rules, what was sent back. */
-function rulesCheckLine(c: PackRulesCheck): string {
+function rulesCheckLine(c: PackRulesLeakageCheck): string {
   const fixed = [c.rewritten ? `${plural(c.rewritten, "draft")} rewritten` : "", c.rejected ? `${plural(c.rejected, "task")} removed` : ""].filter(Boolean);
   return `Rules hidden from the tasks: every instruction checked against the skill's rules (names, formats, rule phrases${c.judge ? ", LLM judge" : ""}); only the rule checks look at them. `
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;

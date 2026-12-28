@@ -303,7 +303,8 @@ export interface Pack {
    * the task's rules, solved those runs counted
    */
   tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
-  meta?: { dir?: string; calibration?: PackCalibration; rulesCheck?: PackRulesCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
+  createPurposeBrief?: string | null;
+  meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
   budgetUsd?: number | null;
@@ -314,8 +315,8 @@ export interface Pack {
   finishedAt?: string | null;
 }
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
-/** meta.rulesCheck of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
-export interface PackRulesCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
+/** meta.checkRulesLeakage of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
+export interface PackRulesLeakageCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
 /** What Orcanaut read of a generated pack's tasks.yaml generator: the generation instructions' version and their state. */
 export interface GeneratorCheck { instructions: string; status: "current" | "retired" | "refused" | "unknown" | "changed"; message: string }
 

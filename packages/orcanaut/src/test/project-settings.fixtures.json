@@ -125,8 +125,8 @@
     {
       "review": {
         "enabled": true,
-        "pairwise": true,
-        "conformance": true,
+        "compareSolutions": true,
+        "checkRulesAdherence": true,
         "model": "claude-sonnet-5-5",
         "budget": 0.5,
         "limit": 10
