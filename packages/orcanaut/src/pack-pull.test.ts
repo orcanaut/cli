@@ -66,7 +66,6 @@ test("tasks pull writes the pack to the checkout's pack folder; a second pull ha
   });
   const configDir = signedIn(api.url);
   writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
-  renameSync(join(dir, "tasks.yaml"), join(dir, "pack.yaml"));
   const validate = await runCli(["tasks", "validate", dir, "--no-run", "--no-rules-check"], { api, configDir });
   assert.equal(validate.code, 0, validate.err);
   for (const wait of [[], ["--wait"]]) {
@@ -102,6 +101,7 @@ test("tasks pull stops at local work; --replace takes a pack folder's place, and
     const no = await pull("--out", out, "--replace");
     assert.equal(no.code, 3, out);
     assert.match(no.err, /does not hold the tasks of retries, so --replace does not delete it/);
+    assert.match(no.err, /tasks\.yaml/);
   }
   assert.equal(readFileSync(join(repo, "src", "a.ts"), "utf8"), "a");
 }));
@@ -168,4 +168,28 @@ test("two root manifests never overwrite each other, even with --replace", () =>
   }
   assert.deepEqual(readFileSync(file), original);
   assert.equal(readFileSync(join(dir,"pack.yaml"),"utf8"),"legacy");
+}));
+
+test("an obsolete manifest alone never validates, uploads or gets replaced", () => setup(async ({ api, dir, pull }) => {
+  await pull();
+  const prior = join(dir, "pack.yaml");
+  renameSync(join(dir, "tasks.yaml"), prior);
+  const bytes = readFileSync(prior);
+  for (const result of [await pull("--replace"), ...await Promise.all(["validate", "push"].map(cmd =>
+    runCli(["tasks", cmd, dir], { api, configDir: signedIn(api.url) })))]) {
+    assert.equal(result.code, 3);
+    assert.match(result.err, /tasks\.yaml/);
+  }
+  assert.deepEqual(readFileSync(prior), bytes);
+  assert.equal(existsSync(join(dir, "tasks.yaml")), false);
+}));
+
+test("missing manifest names tasks.yaml before validation or upload", () => setup(async ({ api, dir }) => {
+  mkdirSync(dir, { recursive: true });
+  for (const cmd of ["validate", "push"]) {
+    const result = await runCli(["tasks", cmd, dir], { api, configDir: signedIn(api.url) });
+    assert.equal(result.code, 3);
+    assert.match(result.err + result.out, /tasks\.yaml: missing/);
+  }
+  assert.deepEqual(readdirSync(dir), []);
 }));

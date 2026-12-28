@@ -15,9 +15,9 @@ For `409 tasks_unverified` or `403 plan_limit` on automatic generation, run `orc
 
 ## Existing task folders
 
-Older folders still validate and upload. Before editing, move the folder to `.orcanaut/tasks/<kind>/<name>` and rename its root manifest to `tasks.yaml`. Keep the individual `task.yaml` files.
+The root manifest must be `tasks.yaml`. Keep one `task.yaml` per task. Upgrade the CLI before pulling or uploading.
 
-If two root manifests exist, back up both and reconcile them first. Keep only one root manifest. To compare with Cloud safely, pull into a separate empty folder with `--out`.
+Back up local work first. If your manifest has another name, rename it yourself. If both files exist, reconcile them before continuing. To compare safely, pull into a separate empty folder with `--out`.
 
 ## rule_without_source
 

@@ -36,7 +36,7 @@ pnpm typecheck
 - English only in code, comments, CLI messages and docs.
 - One wording everywhere, the same as in the web app: a gate's result is PASS, FAIL, INCONCLUSIVE, NO GATE or ERROR (Pass and
   Fail in a sentence), never Success; percent has no space (`20%`, `+20%`); the tasks an eval runs are eval tasks, never a task pack
-  (the commands are `orcanaut tasks …`; `pack.yaml`, `.orcanaut/packs/`, the settings keys `packs.*`, the API and JSON fields keep "pack"). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
+  (use `orcanaut tasks …`, `tasks.yaml`, `task.yaml`, `.orcanaut/tasks/` and `taskSets.*`). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
   check it. Texts for people only: values in JSON (`pass`) and exit codes never change for wording.
 - Never print, log or store secret values except the user's own token in `credentials.json` (0600).
   The package and its README are public on npm: no internal URLs, project IDs or credentials.
