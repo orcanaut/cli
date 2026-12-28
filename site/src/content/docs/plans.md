@@ -46,7 +46,7 @@ GitHub and run on Orcanaut's model access; neither SSO nor your own key is avail
 Enterprise both are set up with you on request; [contact us](mailto:info@orcanaut.com?subject=Orcanaut%20Enterprise).
 
 Paid plans are not available yet, so a plan cannot be changed in Orcanaut Cloud, the CLI or the
-API: `PATCH /v1/orgs/{org}` with another `plan` answers **HTTP 403** with the code
+API: `PATCH /v2/orgs/{org}` with another `plan` answers **HTTP 403** with the code
 `plan_not_available`. Organizations already on a paid plan keep it. In the API the Developer plan
 is `plan.name` `free` (its `plan.title` is `Developer`).
 
@@ -60,9 +60,9 @@ the CLI and CI:
 | `projects` | 1 | No limit | No limit | Adding a project. Connecting your project to another repository in its settings is allowed |
 | `members` | 1 | 20 | No limit | Adding a member. Members who have not signed in yet (pending) count |
 | `historyDays` | 30 | All | All | Evals older than 30 days are left out of eval lists; opening one, its report, events or usage is refused; the statistics on Home cover at most 30 days |
-| `packsPerSkill` | 1 | No limit | No limit | Nothing: pushed tasks replace the current ones for new evals, once they are verified. Finished evals keep their results |
-| `packGeneration` | No | Yes | Yes | Generating or regenerating eval tasks, and an eval of a skill without tasks (a paid plan's first eval from the CLI or the API makes them). Let your own agent [write the tasks](/guides/write-a-pack-with-your-agent/) and push them. A pack generated earlier stays usable |
-| `packCalibration` | No | Yes | Yes | Saving project settings that add or change `packs.difficulty` or `packs.calibration` (also per skill). |
+| `taskSetsPerSkill` | 1 | No limit | No limit | Nothing: pushed tasks replace the current ones for new evals, once they are verified. Finished evals keep their results |
+| `taskGeneration` | No | Yes | Yes | Generating or regenerating eval tasks, and an eval of a skill without tasks (a paid plan's first eval from the CLI or the API makes them). Let your own agent [write the tasks](/guides/write-tasks-with-your-agent/) and push them. Previously generated tasks stay available |
+| `taskCalibration` | No | Yes | Yes | Saving project settings that add or change `taskSets.difficulty` or `taskSets.calibration` (also per skill). |
 | `pluginTasksPerSkill` | 4 | No cap | No cap | Developer limits each plugin step to four tasks per skill. Plugins need at least three runs per task on every plan. |
 | `runsPerTask` | 3 | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Developer eval always runs each task 3 times |
 | `runsAtOnce` | 4 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
@@ -116,10 +116,10 @@ check the same limits without reserving a place. A full queue (20 waiting evals)
 ```
 
 On a paid plan the message says "Your Team plan runs up to 10 evals at a time, and 10 are
-queued or running." `GET /v1/orgs/{org}` returns `activeEvals`, the evals queued or running now.
+queued or running." `GET /v2/orgs/{org}` returns `activeEvals`, the evals queued or running now.
 
 The CLI prints the message and exits with code 3. Orcanaut Cloud greys out an action the plan does not
-allow and says why; **Organization settings → Billing** lists what your plan allows. `GET /v1/orgs/{org}` returns
+allow and says why; **Organization settings → Billing** lists what your plan allows. `GET /v2/orgs/{org}` returns
 the same limits as `plan.limits`.
 
 ## Budgets

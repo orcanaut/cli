@@ -103,7 +103,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   }
   const org = await ctx.org();
   const api = ctx.api();
-  const base = `/v1/orgs/${seg(org)}/skills/${seg(s.name)}`;
+  const base = `/v2/orgs/${seg(org)}/skills/${seg(s.name)}`;
   if (o.preview) return pushPreview(ctx, s, kind, base, o);
   if (inPullRequestJob(ctx.deps.env)) {
     ctx.info("warning: this job runs for a pull request, and push makes a new version of the skill from it. To evaluate the pull request without a version, push with --preview (see the CI guide).");
@@ -140,7 +140,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     const repo = ctx.gitRepo();
     const project = repo ? await ctx.projectOfRepo(org, repo) : null;
     const movable = project && project !== skill.project
-      && skill.project === (await api.request<{ defaultProject: string }>("GET", `/v1/orgs/${seg(org)}`)).defaultProject;
+      && skill.project === (await api.request<{ defaultProject: string }>("GET", `/v2/orgs/${seg(org)}`)).defaultProject;
     if (movable && (await ctx.confirm(`Move ${s.name} from ${skill.project} to project ${project} (from git remote)?`))) {
       try {
         skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project } });
@@ -269,7 +269,7 @@ function previewResultLine(r: PreviewResult, v: SkillVersion): string {
 export async function skillAssign(ctx: Ctx, name: string, o: { project: string; json?: boolean }) {
   const org = await ctx.org();
   const api = ctx.api();
-  const base = `/v1/orgs/${seg(org)}/skills/${seg(name)}`;
+  const base = `/v2/orgs/${seg(org)}/skills/${seg(name)}`;
   const before = await api.request<Skill>("GET", base);
   const skill = await api.request<Skill>("PUT", `${base}/project`, { body: { project: o.project } });
   if (o.json) return ctx.json(skill);
@@ -282,7 +282,7 @@ export async function skillAssign(ctx: Ctx, name: string, o: { project: string; 
 
 export async function skillList(ctx: Ctx, o: { project?: string; json?: boolean }) {
   const org = await ctx.org();
-  const items = await ctx.api().all<Skill>(`/v1/orgs/${seg(org)}/skills`, { project: o.project });
+  const items = await ctx.api().all<Skill>(`/v2/orgs/${seg(org)}/skills`, { project: o.project });
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out("No skills. Push one: orcanaut push <folder> --kind skill");
   ctx.out(table(["NAME", "LATEST", "SKILL REGISTRY", "PROJECT"], items.map((s) => [s.name, s.latestVersion ? `v${s.latestVersion.version}` : "-", s.published ? "published" : "-", s.project])));
@@ -295,7 +295,7 @@ export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
   const org = await ctx.org();
   const api = ctx.api();
   const v = versionParam(o.version, "--version");
-  const base = `/v1/orgs/${seg(org)}/skills/${seg(name)}/versions/${v}`;
+  const base = `/v2/orgs/${seg(org)}/skills/${seg(name)}/versions/${v}`;
   if (o.files) {
     const list = await api.request<SkillFiles>("GET", `${base}/files`);
     if (o.json) return ctx.json(list);
@@ -317,7 +317,7 @@ export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
 /** `skill diff`: unified diff of every changed file from version `a` to version `b`. */
 export async function skillDiff(ctx: Ctx, name: string, a: string, b: string, o: { json?: boolean }) {
   const org = await ctx.org();
-  const d = await ctx.api().request<SkillDiff>("GET", `/v1/orgs/${seg(org)}/skills/${seg(name)}/diff`, {
+  const d = await ctx.api().request<SkillDiff>("GET", `/v2/orgs/${seg(org)}/skills/${seg(name)}/diff`, {
     query: { from: versionParam(a, "first version"), to: versionParam(b, "second version") },
   });
   if (o.json) return ctx.json(d);

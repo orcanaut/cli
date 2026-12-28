@@ -1,0 +1,714 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.orcanaut.com/schemas/project-settings-v3.json",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "title": "JSON Schema",
+      "description": "This document's JSON Schema, for editors: https://docs.orcanaut.com/schemas/project-settings-v3.json",
+      "type": "string"
+    },
+    "agent": {
+      "type": "object",
+      "properties": {
+        "harness": {
+          "title": "Harness",
+          "description": "The coding agent both versions run: claude-code (Claude models) or codex (OpenAI models). Default from the model, else claude-code.",
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        "model": {
+          "title": "Model",
+          "description": "The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model.",
+          "examples": [
+            "claude-sonnet-5-5",
+            "gpt-5.5"
+          ],
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "Agent",
+      "description": "The agent an eval runs, with and without the skill (an eval may override it at start)."
+    },
+    "runs": {
+      "title": "Runs per task",
+      "description": "Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "skillStart": {
+      "title": "Skill start",
+      "description": "explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural.",
+      "type": "string",
+      "enum": [
+        "explicit",
+        "natural"
+      ]
+    },
+    "gate": {
+      "title": "Gate",
+      "description": "The gate's rules in percent, e.g. {\"rulesScore\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
+      "type": "object",
+      "properties": {
+        "rulesScore": {
+          "type": "object",
+          "properties": {
+            "maxDrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest drop (%)",
+              "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+            }
+          },
+          "required": [
+            "maxDrop"
+          ],
+          "additionalProperties": false,
+          "title": "Rules score",
+          "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
+        },
+        "rulesFollowed": {
+          "type": "object",
+          "properties": {
+            "maxDrop": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest drop (points)",
+              "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
+            }
+          },
+          "required": [
+            "maxDrop"
+          ],
+          "additionalProperties": false,
+          "title": "Kept, tested rules only",
+          "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+        },
+        "timePerRun": {
+          "type": "object",
+          "properties": {
+            "maxIncrease": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Largest increase (%)",
+              "description": "Allowed increase in time per run, in percent (e.g. 30)."
+            }
+          },
+          "required": [
+            "maxIncrease"
+          ],
+          "additionalProperties": false,
+          "title": "Time per run",
+          "description": "Allowed increase against the previous version."
+        },
+        "maxInfraErrorRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "title": "Most infrastructure errors (%)",
+          "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
+        },
+        "costPerRun": {
+          "type": "object",
+          "properties": {
+            "maxIncrease": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "title": "Largest increase (%)",
+              "description": "Allowed increase in USD per run, in percent (e.g. 20)."
+            }
+          },
+          "required": [
+            "maxIncrease"
+          ],
+          "additionalProperties": false,
+          "title": "Cost per run",
+          "description": "Allowed increase in USD per run against the previous version (measured at the LLM proxy)."
+        },
+        "cost": {
+          "deprecated": true,
+          "description": "Ignored (set by older versions); use costPerRun."
+        },
+        "minSkillUsageTasks": {
+          "type": "integer",
+          "minimum": 0,
+          "title": "Least tasks using the skill",
+          "description": "Warns when the skill was used in fewer tasks (a count)."
+        },
+        "security": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "report"
+          ],
+          "title": "Security",
+          "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
+        }
+      },
+      "additionalProperties": false
+    },
+    "thresholds": {
+      "title": "Thresholds",
+      "description": "Gate and analysis thresholds (the older form; gate at the top level is preferred).",
+      "type": "object",
+      "properties": {
+        "gate": {
+          "type": "object",
+          "properties": {
+            "rulesScore": {
+              "type": "object",
+              "properties": {
+                "maxDrop": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "title": "Largest drop (%)",
+                  "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                }
+              },
+              "required": [
+                "maxDrop"
+              ],
+              "additionalProperties": false,
+              "title": "Rules score",
+              "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
+            },
+            "rulesFollowed": {
+              "type": "object",
+              "properties": {
+                "maxDrop": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "title": "Largest drop (points)",
+                  "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
+                }
+              },
+              "required": [
+                "maxDrop"
+              ],
+              "additionalProperties": false,
+              "title": "Kept, tested rules only",
+              "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+            },
+            "timePerRun": {
+              "type": "object",
+              "properties": {
+                "maxIncrease": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "title": "Largest increase (%)",
+                  "description": "Allowed increase in time per run, in percent (e.g. 30)."
+                }
+              },
+              "required": [
+                "maxIncrease"
+              ],
+              "additionalProperties": false,
+              "title": "Time per run",
+              "description": "Allowed increase against the previous version."
+            },
+            "maxInfraErrorRate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Most infrastructure errors (%)",
+              "description": "The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10."
+            },
+            "costPerRun": {
+              "type": "object",
+              "properties": {
+                "maxIncrease": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "title": "Largest increase (%)",
+                  "description": "Allowed increase in USD per run, in percent (e.g. 20)."
+                }
+              },
+              "required": [
+                "maxIncrease"
+              ],
+              "additionalProperties": false,
+              "title": "Cost per run",
+              "description": "Allowed increase in USD per run against the previous version (measured at the LLM proxy)."
+            },
+            "cost": {
+              "deprecated": true,
+              "description": "Ignored (set by older versions); use costPerRun."
+            },
+            "minSkillUsageTasks": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Least tasks using the skill",
+              "description": "Warns when the skill was used in fewer tasks (a count)."
+            },
+            "security": {
+              "type": "string",
+              "enum": [
+                "fail",
+                "report"
+              ],
+              "title": "Security",
+              "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
+            }
+          },
+          "additionalProperties": false,
+          "title": "Gate rules",
+          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
+        },
+        "analysis": {
+          "title": "Analysis",
+          "description": "Data-quality limits: when an eval's data is too thin or too broken to decide on.",
+          "type": "object",
+          "properties": {
+            "minTasks": {
+              "type": "integer",
+              "minimum": 2,
+              "title": "Least tasks",
+              "description": "With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked."
+            },
+            "maxInfraErrorRate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Most infrastructure errors (%)",
+              "description": "As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate."
+            },
+            "maxArmImbalance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Largest arm imbalance (points)",
+              "description": "The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "title": "Test command",
+          "description": "Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test.",
+          "type": "string",
+          "minLength": 1
+        },
+        "install": {
+          "title": "Install command",
+          "description": "Installs the dependencies, once per sandbox before the checks.",
+          "type": "string",
+          "minLength": 1
+        },
+        "build": {
+          "title": "Build command",
+          "description": "Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "Commands",
+      "description": "How the repository is installed and built, and how the rule checks run."
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "title": "Base image",
+          "description": "The sandbox's base image, e.g. mcr.microsoft.com/dotnet/sdk:10.0. Default node:22-bookworm.",
+          "examples": [
+            "node:22-bookworm",
+            "python:3.13",
+            "mcr.microsoft.com/dotnet/sdk:10.0"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "cpus": {
+              "title": "vCPUs",
+              "description": "vCPUs of every sandbox (1 to 8); the plan's cap applies.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "memory": {
+              "title": "Memory (GB)",
+              "description": "Memory of every sandbox in GB, from 0.5 to 8 (e.g. 8, 4 or 0.5); the plan's cap applies (Developer 4 GB, paid 8 GB).",
+              "examples": [
+                8,
+                4,
+                0.5
+              ],
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8
+            }
+          },
+          "additionalProperties": false,
+          "title": "Sandbox size",
+          "description": "The size of every sandbox of an eval or of making tasks. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB)."
+        }
+      },
+      "additionalProperties": false,
+      "title": "Environment",
+      "description": "The sandbox the agent and the rule checks run in."
+    },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "agentHosts": {
+          "title": "Agent hosts",
+          "description": "Package registries the agent may reach, added to the defaults (npm, PyPI). Only hosts from the list.",
+          "examples": [
+            [
+              "api.nuget.org"
+            ]
+          ],
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "registry.npmjs.org",
+              "pypi.org",
+              "files.pythonhosted.org",
+              "registry.yarnpkg.com",
+              "crates.io",
+              "index.crates.io",
+              "static.crates.io",
+              "proxy.golang.org",
+              "sum.golang.org",
+              "rubygems.org",
+              "index.rubygems.org",
+              "repo1.maven.org",
+              "repo.maven.apache.org",
+              "api.nuget.org",
+              "repo.packagist.org"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "Sandbox network",
+      "description": "The agent's network during its runs."
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "concurrency": {
+          "title": "Runs at once",
+          "description": "Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "additionalProperties": false,
+      "title": "Run",
+      "description": "How an eval's runs are scheduled."
+    },
+    "taskSets": {
+      "type": "object",
+      "properties": {
+        "budget": {
+          "title": "Budget for generating tasks (USD)",
+          "description": "Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies.",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "Tasks",
+          "description": "How many tasks Orcanaut generates for a skill (default 20)."
+        },
+        "difficulty": {
+          "type": "object",
+          "properties": {
+            "easy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Easy (%)",
+              "description": "Share of easy tasks, in percent (0 to 100)."
+            },
+            "medium": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Medium (%)",
+              "description": "Share of medium tasks, in percent (0 to 100)."
+            },
+            "hard": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "title": "Hard (%)",
+              "description": "Share of hard tasks, in percent (0 to 100)."
+            }
+          },
+          "required": [
+            "easy",
+            "medium",
+            "hard"
+          ],
+          "additionalProperties": false,
+          "title": "Difficulty mix",
+          "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
+        },
+        "calibration": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "const": false,
+              "description": "No calibration: every generated task is kept."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "runs": {
+                  "title": "Runs per task",
+                  "description": "How often the agent without the skill tries each task (0 to 10, default 2).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "min": {
+                  "title": "Lowest rate without the skill (%)",
+                  "description": "Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "max": {
+                  "title": "Highest rate without the skill (%)",
+                  "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "rounds": {
+                  "title": "Replacement rounds",
+                  "description": "Rounds of replacements for dropped tasks (0 to 3, default 1).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "title": "Calibration",
+          "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "title": "Tasks folder",
+            "description": "The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); evals import it instead of generating tasks.",
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Tasks",
+            "description": "How many tasks Orcanaut generates for a skill (default 20)."
+          },
+          "difficulty": {
+            "type": "object",
+            "properties": {
+              "easy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "title": "Easy (%)",
+                "description": "Share of easy tasks, in percent (0 to 100)."
+              },
+              "medium": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "title": "Medium (%)",
+                "description": "Share of medium tasks, in percent (0 to 100)."
+              },
+              "hard": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "title": "Hard (%)",
+                "description": "Share of hard tasks, in percent (0 to 100)."
+              }
+            },
+            "required": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "additionalProperties": false,
+            "title": "Difficulty mix",
+            "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
+          },
+          "calibration": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": false,
+                "description": "No calibration: every generated task is kept."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "runs": {
+                    "title": "Runs per task",
+                    "description": "How often the agent without the skill tries each task (0 to 10, default 2).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "min": {
+                    "title": "Lowest rate without the skill (%)",
+                    "description": "Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "max": {
+                    "title": "Highest rate without the skill (%)",
+                    "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "rounds": {
+                    "title": "Replacement rounds",
+                    "description": "Rounds of replacements for dropped tasks (0 to 3, default 1).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "title": "Calibration",
+            "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
+          }
+        },
+        "additionalProperties": false,
+        "title": "Skill's tasks",
+        "description": "Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill."
+      },
+      "title": "Eval tasks",
+      "description": "How eval tasks are made: for every skill, and per skill under the skill's name.",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "budget",
+              "target",
+              "difficulty",
+              "calibration"
+            ]
+          },
+          {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        ]
+      }
+    },
+    "review": {
+      "anyOf": [
+        {
+          "type": "boolean",
+          "const": false,
+          "description": "No AI review."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "title": "Enabled",
+              "description": "false turns the AI review off (default on).",
+              "type": "boolean"
+            },
+            "pairwise": {
+              "title": "Pairwise comparison",
+              "description": "The blind comparison of the two versions' changes (default true).",
+              "type": "boolean"
+            },
+            "conformance": {
+              "title": "Rules read by AI",
+              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score.",
+              "type": "boolean"
+            },
+            "model": {
+              "title": "Model",
+              "description": "The reviewer's Claude model. Default: Orcanaut's LLM model.",
+              "type": "string",
+              "minLength": 1
+            },
+            "budget": {
+              "title": "Budget (USD)",
+              "description": "Review budget in USD, subject to the eval budget. Set to zero to disable review.",
+              "type": "number",
+              "minimum": 0
+            },
+            "maxTokens": {
+              "title": "Max tokens",
+              "description": "The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first.",
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 5000000
+            },
+            "limit": {
+              "title": "Tasks",
+              "description": "How many tasks the review reads at most.",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "title": "AI review",
+          "description": "The advisory AI review after an eval's runs."
+        }
+      ],
+      "title": "AI review",
+      "description": "The advisory AI review after an eval's runs; false turns it off."
+    },
+    "llm": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "title": "Model",
+          "description": "The Claude model of Orcanaut's own LLM (task generation, the AI review). Default: the agent's model when it is Claude, else Orcanaut's default.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "Orcanaut's LLM",
+      "description": "Orcanaut's own model, never the agent's."
+    }
+  },
+  "additionalProperties": false,
+  "title": "Orcanaut project settings",
+  "description": "Settings of an Orcanaut Cloud project (schema v1). Unknown keys are refused. Units are in the descriptions, never in a key's name: budgets in USD, memory in GB, every rate, share and drop in percent.",
+  "x-orcanaut-settings-version": 3
+}

@@ -9,11 +9,11 @@ const read = 'evals:read or evals:start';
 function access(path, method, op) {
   if (path.startsWith('/auth/github/') || op.security?.[0]?.session) return 'Browser only';
   if (op.security?.length === 0) return 'Public';
-  if (['/generation-instructions', '/pack-format'].includes(path)) return any;
+  if (['/generation-instructions', '/task-format'].includes(path)) return any;
   const route = path.replace('/orgs/{org}', '');
   const get = method === 'get';
   if (/^\/projects(\/{project})?$/.test(route) && get) return any;
-  if (/\/(evals|packs?)(\/|$)/.test(route)) return get ? read : 'evals:start';
+  if (/\/(evals|tasks|task-sets)(\/|$)/.test(route)) return get ? read : 'evals:start';
   if (/\/(stats|rule-summary|rules-check)$/.test(route)) return read;
   if (/^\/skills(\/{skill}(\/(versions|previews|diff)(\/.*)?)?)?$/.test(route)) {
     return get ? any : 'skills:push';
@@ -34,7 +34,7 @@ function example(path, method, op, spec) {
   const token = user ? 'USER_TOKEN' : 'ORCANAUT_TOKEN';
   const notes = [user ? auth + ' Bearer token only. API tokens cannot call this operation.'
     : auth === 'Public' ? 'No token required.' : 'User token or API token with ' + auth + '.'];
-  const prefix = ['base=https://api.orcanaut.com/v1'];
+  const prefix = ['base=https://api.orcanaut.com/v2'];
   const dry = method === 'post' && /\/(evals|evals\/{evalId}\/resume)$/.test(path);
   const confirm = !dry && method !== 'get' && !/\/(rules-check|precheck)$/.test(path);
   if (dry) notes.push('Estimate only. No eval starts or resumes. Check verified Tasks and monthly credits first.');
@@ -50,7 +50,7 @@ function example(path, method, op, spec) {
   });
   if (vars.length) notes.push('Set URL-encoded path values for ' + vars.join(', ') + '.');
   if (path.endsWith('/file')) url += '?path=SKILL.md';
-  if (path.endsWith('/packs/push')) {
+  if (path.endsWith('/task-sets/push')) {
     url += '?confirmValidation=true';
     notes.push('This approves verification (credits reserved per changed part) and replaces active Tasks on verification.');
   }
@@ -82,7 +82,7 @@ function example(path, method, op, spec) {
       args.push('--data-binary "@${BODY_FILE:?}"');
     }
   }
-  if (/\/(content|pack\/files)$/.test(path)) args.push('--output "${OUTPUT_FILE:?}"');
+  if (/\/(content|tasks\/files)$/.test(path)) args.push('--output "${OUTPUT_FILE:?}"');
   op.description = [...notes, op.description].filter(Boolean).join('\n\n');
   if (confirm) prefix.push('test "$CONFIRM" = yes &&');
   const source = ['# ' + notes[0], ...(dry ? ['# Estimate only. No credits reserved.'] : []),
@@ -105,8 +105,11 @@ function omitBudgetBounds(node) {
 export function reference() {
   const spec = YAML.parse(readFileSync('./public/openapi/orcanaut-api.yaml', 'utf8'));
   omitBudgetBounds(spec);
+  const label = tag => tag === 'taskSets' ? 'Tasks' : tag;
+  for (const tag of spec.tags) tag.name = label(tag.name);
   for (const [path, item] of Object.entries(spec.paths)) {
     for (const [method, op] of Object.entries(item)) {
+      if (op.tags) op.tags = op.tags.map(label);
       if (method !== 'parameters') example(path, method, op, spec);
     }
   }

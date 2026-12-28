@@ -49,7 +49,7 @@ test("a plugin's eval: the estimate lists the steps and the tasks per skill; the
     estimateUsd: 3, budgetUsd: 10, createdAt: "", verdict: { verdict: "inconclusive", reasons: ["Skill kit:beta alone did not pass its gate"], exitCode: 2 },
     summary: { steps: [{ id: "skill-beta", verdict: "fail" }, { id: "whole", verdict: "pass" }] },
     plugin: { skills: [{ name: "alpha", changed: false }, { name: "beta", changed: true }], tasksPerSkill: 4, steps: [{ id: "skill-beta", tasks: 4 }, { id: "whole", tasks: 9 }] },
-    estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, packUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
+    estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, tasksUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
   assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)"));
   assert.ok(evalResult(e).includes("Steps: beta alone FAIL, the whole plugin PASS"));
   const text = reportText({ verdict: { decision: { verdict: "inconclusive", reasons: [] } }, plugin: { name: "kit",
@@ -390,7 +390,7 @@ test("from 10 tasks a number read side by side with another is held back with it
 
 test("estimateLines: a gate the tasks can hardly pass is a warning of its own, without the budget sentence", () => {
   const gateWarning = "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6.";
-  const e = { estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1, perRunUsd: 0.05, basis: "default", tasks: 6, runs: 3, totalRuns: 36, packUsd: 0, budgetUsd: 10, warnings: [], gateWarning } } as unknown as Eval;
+  const e = { estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1, perRunUsd: 0.05, basis: "default", tasks: 6, runs: 3, totalRuns: 36, tasksUsd: 0, budgetUsd: 10, warnings: [], gateWarning } } as unknown as Eval;
   assert.deepEqual(estimateLines(e).slice(1), [`Warning: ${gateWarning}`]);
 });
 
@@ -481,7 +481,7 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
 test("a plugin's estimate: each step with its price and why, the AI review and the skills without tasks; an older API keeps the steps line", () => {
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
     plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
-    estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, packUsd: 0, reviewUsd: 0.4, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
+    estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, tasksUsd: 0, reviewUsd: 0.4, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
       { id: "skill-fix", skill: "fix", tasks: 4, runs: 24, usd: 2.88, why: "changed" },
       { id: "skill-api", skill: "api", tasks: 4, runs: 24, usd: 2.16, why: "shared", sharedFiles: ["shared/style.md"] },
       { id: "whole", tasks: 12, runs: 72, usd: 7.56, why: "whole", changedFiles: ["hooks/hooks.json"] }] } } as unknown as Eval;
@@ -549,7 +549,7 @@ test("a plugin's skill nobody used: which other skill the agent used under the t
 });
 
 test("the agent without the skill: its price before the start, its runs in the phase line, and its numbers in the report as information", () => {
-  const e = (withoutSkill: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, packUsd: 0, budgetUsd: 10, warnings: [], withoutSkill } }) as unknown as Eval;
+  const e = (withoutSkill: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, tasksUsd: 0, budgetUsd: 10, warnings: [], withoutSkill } }) as unknown as Eval;
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0.33 }))[0]!, / plus 60 runs without the skill, about \$0\.33, once for these tasks and then reused; budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 60, usd: 0 }))[0]!, / plus 60 runs without the skill reused from earlier evals \(not paid again\); budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0, skipped: true }))[0]!, /the budget does not cover the runs without the skill, so they are left out/);

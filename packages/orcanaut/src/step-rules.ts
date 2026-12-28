@@ -1,5 +1,5 @@
 // Rules about how the agent works ("run the tests after the last edit"): no rule check over the files can see them, the run's steps
-// can. pack.yaml gives such a rule a check and three short records of steps that prove it. The shape and the proof as
+// can. tasks.yaml gives such a rule a check and three short records of steps that prove it. The shape and the proof as
 // Orcanaut Cloud checks them (its engine/packages/domain/src/step-rules.ts). No I/O.
 
 /** The checks a rule may have: a command ran (afterLastEdit: after the last change), a command never ran, a file was read. */
@@ -16,7 +16,7 @@ const parseStep = (s: string): Step => { const m = STEP.exec(s)!; return { kind:
 /** Files the agent gets without reading them. */
 const CONTEXT_FILES = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", "GEMINI.md"];
 
-/** A rule's check as pack.yaml has it, or null when it has none of a usable shape. Runs no pattern. */
+/** A rule's check as tasks.yaml has it, or null when it has none of a usable shape. Runs no pattern. */
 function stepCheckOf(rule: Record<string, unknown>): StepCheck | null {
   const c = rule.check as Record<string, unknown> | null | undefined;
   if (!c || typeof c !== "object" || typeof c.pattern !== "string" || !c.pattern || c.pattern.length > MAX_PATTERN) return null;

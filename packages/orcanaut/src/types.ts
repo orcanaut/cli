@@ -41,7 +41,7 @@ export interface SkillSettings {
 export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
 
 /**
- * Whether a version has a rule list (`VersionRules`): extracted on push, stored from a pack, inherited from its parent (the rule files did
+ * Whether a version has a rule list (`VersionRules`): extracted on push, stored from a task set, inherited from its parent (the rule files did
  * not change), or missing; topUp: new or revised extracted rules, or missing with an earlier list. Older APIs do not send it.
  */
 export interface VersionRulesStatus { extracted?: true; status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
@@ -59,7 +59,7 @@ export interface SkillVersion { lint?: SkillLint | null; skill: string; version:
 export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; change: "same" | "changed" | "new"; from?: string }
 /** GET …/versions/:version/rules */
 export interface VersionRules extends VersionRulesStatus {
-  skill: string; version: number; packId?: string; inheritedFrom?: number; storedAt: string | null;
+  skill: string; version: number; taskSetId?: string; inheritedFrom?: number; storedAt: string | null;
   rules: VersionRule[] | null; removed: { id: string; skill?: string }[] | null;
 }
 interface RegistryStatus {
@@ -109,7 +109,7 @@ export type AnalysisStatus = "queued" | "running" | "done" | "failed" | "skipped
 export interface AnalysisAnswer {
   analysis: { status: AnalysisStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
-  rules: { source: "analysis" | "estimate" | "pack" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
+  rules: { source: "analysis" | "estimate" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
 }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
@@ -147,7 +147,7 @@ export interface SecretFinding { path: string; line: number | null; kind: string
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
 /** One of the five phases of an eval (task pack, prepare, run agents, verify, verdict), as the API returns it. */
 export interface EvalPhase {
-  id: "pack" | "prepare" | "run" | "verify" | "verdict";
+  id: "taskSet" | "prepare" | "run" | "verify" | "verdict";
   status: "waiting" | "running" | "done" | "skipped" | "failed" | "paused";
   /** how many times the eval was resumed while this phase was paused or still to come */
   resumed?: number;
@@ -157,7 +157,7 @@ export interface EvalPhase {
   finishedAt?: string;
   costUsd?: number;
   detail?: string;
-  packNumber?: number;
+  taskSetNumber?: number;
   reused?: boolean;
   step?: string;
   round?: number;
@@ -188,7 +188,7 @@ export interface EvalSummary {
 export interface SkillStart { mode: "explicit" | "natural"; reason?: string }
 /** Only on results from before Re-verify was removed (27 Dec 2026). */
 export interface Reverification {
-  sourceEvalId: string; previousPackNumber: number; packId: string; packNumber: number;
+  sourceEvalId: string; previousTaskSetNumber: number; taskSetId: string; taskSetNumber: number;
   changedTasks: string[]; tasks: number; runs: number; maxCostUsd: number;
 }
 export interface Eval {
@@ -220,7 +220,7 @@ export interface Eval {
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;
   /** what the start already knew about a pack older than the project: its test command or dependencies changed since (absent from an older API) */
-  packWarnings?: string[];
+  taskWarnings?: string[];
   budgetUsd?: number;
   /**
    * How the runs reach the skill: explicit (told to use it by name) or natural (the agent chooses), with the reason
@@ -236,7 +236,7 @@ export interface Eval {
   pauseReason?: "budget" | null;
   /** how many times it was resumed */
   resumes?: number;
-  blockedByPack?: { packId: string; evalId?: string };
+  blockedByTaskSet?: { taskSetId: string; evalId?: string };
   /** GET or a resume's dry run: the smallest budget that likely finishes the eval */
   resume?: { minBudgetUsd?: number };
   verdict: Verdict | null;
@@ -262,7 +262,7 @@ export interface EvalEstimate {
   keptRuns?: number;
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
   reusedRuns?: number;
-  packUsd: number;
+  tasksUsd: number;
   /** the AI review's part of usd (absent from an older API) */
   reviewUsd?: number;
   /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
@@ -316,7 +316,7 @@ export interface Pack {
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
 /** meta.rulesCheck of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
 export interface PackRulesCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
-/** What Orcanaut read of a generated pack's pack.yaml generator: the generation instructions' version and their state. */
+/** What Orcanaut read of a generated pack's tasks.yaml generator: the generation instructions' version and their state. */
 export interface GeneratorCheck { instructions: string; status: "current" | "retired" | "refused" | "unknown" | "changed"; message: string }
 
 export interface PackCalibration {
@@ -338,7 +338,7 @@ export interface PackVerification {
 /** GET …/skills/:skill/pack: the current pack on the skill's project, the one being made, and a newer one whose check failed. */
 interface PackState { current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
 export interface SkillPack extends PackState { project: string; parts?: (PackState & { part: string })[] | null }
-/** GET /v1/orgs/:org/packs/:packId/tasks/:taskId, what the CLI reads of it. An API from before the parts has the whole text only. */
+/** GET /v2/orgs/:org/task-sets/:taskSetId/tasks/:taskId, what the CLI reads of it. An API from before the parts has the whole text only. */
 export interface PackTaskDetail {
   task: { id: string; title: string; difficulty?: string; instruction: string; description?: string; acceptanceCriteria?: string[] };
   webUrl?: string;

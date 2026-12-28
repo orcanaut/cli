@@ -23,7 +23,7 @@ Check the connected repository. Only an admin can change project settings.
 ```sh
 orcanaut project list
 orcanaut project check --wait
-orcanaut project settings get tests.command
+orcanaut project settings get
 ```
 
 ## Skills
@@ -43,7 +43,7 @@ orcanaut skill diff db-migrations v2 v3
 
 ## Eval tasks
 
-[Review the prerequisites](/guides/write-a-pack-with-your-agent/#before-you-start) before adding Tasks. Pull the current files to keep existing checks.
+[Review the prerequisites](/guides/write-tasks-with-your-agent/#before-you-start) before adding Tasks. Pull the current files to keep existing checks.
 
 ```sh
 orcanaut tasks show --skill db-migrations

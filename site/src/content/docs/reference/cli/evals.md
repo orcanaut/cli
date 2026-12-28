@@ -67,7 +67,7 @@ the report covers the tasks that have all their runs, and the verdict is INCONCL
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 pack_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <packId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires a minimum budget per part after the project's caps apply. A lower amount returns `422 pack_budget_too_small`.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 tasks_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <taskSetId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires a minimum budget per part after the project's caps apply. A lower amount returns `422 tasks_budget_too_small`.
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.

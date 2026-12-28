@@ -82,7 +82,7 @@ export default defineConfig({
 				{ label: 'Workflows', items: [
 					{ label: 'Connect a repository', slug: 'cloud/projects' },
 					{ label: 'Change a skill', slug: 'guides/test-a-skill' },
-					{ label: 'Write & verify Tasks', slug: 'guides/write-a-pack-with-your-agent' },
+					{ label: 'Write & verify Tasks', slug: 'guides/write-tasks-with-your-agent' },
 					{ label: 'Read a result', slug: 'concepts/reports' },
 					{ label: 'Gate a pull request', slug: 'guides/ci' },
 					'guides/mcp',
@@ -101,11 +101,11 @@ export default defineConfig({
 						'reference/cli/skills', 'reference/cli/tasks', 'reference/cli/evals', 'cli/examples',
 					] },
 					{ label: 'API', collapsed: true, items: ['api', 'api/authentication', 'api/errors', ...openAPISidebarGroups] },
-					'reference/schemas', 'guides/author-a-task-pack', 'reference/project-settings', 'plans',
+					'reference/schemas', 'guides/task-format', 'reference/project-settings', 'plans',
 				] },
 				{ label: 'How it works', collapsed: true, items: [
 					'get-started/introduction', 'concepts/organizations', 'concepts/projects', 'concepts/skills',
-					'concepts/task-packs', 'concepts/evals', 'concepts/verdicts',
+					'concepts/tasks', 'concepts/evals', 'concepts/verdicts',
 					{ label: 'Rules score', link: '/concepts/reports/#the-rules-score' }, 'concepts/gate', 'security',
 				] },
 				{ label: 'Cloud & admin', collapsed: true, items: [

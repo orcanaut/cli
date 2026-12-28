@@ -11,7 +11,7 @@ counts toward the organization's credits and limits, such as evals at a time.
 
 ## Create a token (admins)
 
-1. **Create a token**.
+1. **Create token**.
 2. Give it a **Label**, a **Scope** (one project, which is the default project at first, or the whole
    organization) and its **Permissions**:
 

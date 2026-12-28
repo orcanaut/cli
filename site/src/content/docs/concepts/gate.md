@@ -53,11 +53,11 @@ are broken you need more:
 | `10` | 38 |
 | `20` | 18 |
 
-Start with `20`: Orcanaut aims for 20 tasks when it generates them. For a smaller limit, [add tasks](/guides/write-a-pack-with-your-agent/) first.
+Start with `20`: Orcanaut aims for 20 tasks when it generates them. For a smaller limit, [add tasks](/guides/write-tasks-with-your-agent/) first.
 
 With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5% limit needs about 75 tasks even when every run keeps every rule. This eval has 6." It is a
-warning: the eval starts and the gate decides as before. Add tasks (`packs.target`) or allow a larger drop.
+warning: the eval starts and the gate decides as before. Add tasks (`taskSets.target`) or allow a larger drop.
 
 ## The Rules score and the gate
 
@@ -153,7 +153,7 @@ The eval budget and the limits are the project's; every skill and plugin in it u
 
 To tighten a limit for **one eval**, choose **Start eval → More options**. In the CLI, preview it with `orcanaut eval db-migrations --gate rulesScore=5 --dry-run`. Use `--budget` to override the budget. A looser limit is refused, for admins too.
 
-**Details** on the eval's page says which limits it ran with. A later change never touches an eval that
+**Eval details** on the eval's page says which limits it ran with. A later change never touches an eval that
 already started. Once a skill has evals, only an admin moves it to another project.
 
 ### The older limit in points

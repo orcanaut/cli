@@ -26,7 +26,7 @@ function curl(source, page) {
   const method = args[args.indexOf('-X') + 1].toLowerCase();
   const url = new URL(args.find(x => x.startsWith('https://')));
   assert.equal(url.origin, 'https://api.orcanaut.com');
-  const path = Object.keys(spec.paths).find(p => '/v1' + p.replace(/\{[^}]+\}/g, 'value') === url.pathname);
+  const path = Object.keys(spec.paths).find(p => '/v2' + p.replace(/\{[^}]+\}/g, 'value') === url.pathname);
   const op = spec.paths[path]?.[method];
   assert.ok(op, page);
   if (page === '/api/') {
@@ -35,7 +35,7 @@ function curl(source, page) {
   } else {
     operations.add(method + ' ' + path);
     if (path.endsWith('/evals')) assert.ok(source.includes(method === 'get' ? 'evals:read' : 'evals:start'), page);
-    if (path.endsWith('/packs/push')) assert.equal(url.searchParams.get('confirmValidation'), 'true');
+    if (path.endsWith('/task-sets/push')) assert.equal(url.searchParams.get('confirmValidation'), 'true');
     if (method === 'post' && path.endsWith('/versions')) assert.match(source, /skills:push/);
   }
   const headers = args.filter((_, i) => args[i - 1] === '-H');
@@ -72,6 +72,7 @@ for (const path of paths) {
   visit(parse(html));
   const text = [content.join(''), ...snippets].join('\n');
   assert.doesNotMatch(text, /\$\s*\d|\bUSD\s+\d|\d+(?:\.\d+)? (?:USD|dollars|cents)\b|(?:markup|cost plus)\s+\d+%|(?:budget|\w+Usd)["']?\s*[:= ]\s*\d|\d+ for Sonnet|from \d+ to \d+ \(default \d+\)/i, path);
+  assert.doesNotMatch(text, /\b[Pp]acks?\b|\bpack[A-Z_]|TaskPack|Hidden tests|Task works/, path);
   if (path === '/api/') curl(snippets[0], path);
   if (path.endsWith('orgsorgskillsskillversionsversionrule-summary/')) assert.match(html, /firstVersion/);
   if (path.startsWith('/api/reference/')) {
@@ -100,17 +101,22 @@ for (const name of ['orcanaut-tasks-validate-dir', 'orcanaut-eval-skill-id', 'or
 }
 assert.ok(ids.get('/concepts/reports/').has('the-result'));
 
+for (const line of readFileSync('public/_redirects', 'utf8').split('\n')) {
+  const [before, after] = line.split(/\s+/);
+  if (!before.startsWith('/') || !/pack|project-settings-v1json/.test(before)) continue;
+  assert.ok(ids.has(after), before + ' → ' + after);
+}
 const ajv = new Ajv({ strict: false, validateFormats: false });
 const blocks = (page, lang) => [...readFileSync('src/content/docs/' + page, 'utf8')
   .matchAll(new RegExp('```' + lang + '\\n([\\s\\S]*?)\\n```', 'g'))].map(m => YAML.parse(m[1]));
-const [manifest, rules, task] = blocks('guides/author-a-task-pack.mdx', 'yaml');
-const tasks = JSON.parse(load('/schemas/task-pack-v1.json'));
+const [manifest, rules, task] = blocks('guides/task-format.mdx', 'yaml');
+const tasks = JSON.parse(load('/schemas/tasks-v1.json'));
 ajv.addSchema(tasks);
 for (const [key, data] of [['manifest', manifest], ['manifest', {...manifest, ...rules}], ['task', task]]) {
   assert.ok(ajv.validate(tasks.$id + '#/$defs/' + key, data), ajv.errorsText());
 }
 const settings = blocks('reference/project-settings.md', 'json').find(o => o.$schema);
-assert.ok(ajv.validate(JSON.parse(load('/schemas/project-settings-v1.json')), settings), ajv.errorsText());
+assert.ok(ajv.validate(JSON.parse(load('/schemas/project-settings-v3.json')), settings), ajv.errorsText());
 assert.equal(settings.gate.rulesScore.maxDrop, 20);
 assert.equal(settings.tests.command, 'node --test');
 assert.ok((settings.environment?.resources?.memory ?? 4) <= 4);

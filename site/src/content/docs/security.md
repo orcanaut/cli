@@ -73,7 +73,7 @@ Right after a push, Orcanaut sends the text of the skill to a model, which finds
 
 - **What is sent:** `SKILL.md` and the text files in the skill that it names directly. No other file of the upload and nothing from your repository.
 - **To whom:** Anthropic, the provider of the model.
-- **When nothing is sent:** the rule files did not change, the version has its own rule list from `pack.yaml`, a file likely
+- **When nothing is sent:** the rule files did not change, the version has its own rule list from `tasks.yaml`, a file likely
   holds a secret, or the organization does not have enough credits.
 - **Secrets:** Orcanaut recognizes known key formats only. A password written in a sentence is not recognized, so do not put one in a skill.
 - **Previews:** `push --preview` uploads the archive without sending it to a model. Starting an eval of a preview with changed rules does.

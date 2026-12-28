@@ -1,4 +1,4 @@
-// tasks list, show, generate, spec, validate, push: the task packs Orcanaut Cloud stores per project × skill. An eval runs
+// tasks list, show, generate, spec, validate, push: the task taskSets Orcanaut Cloud stores per project × skill. An eval runs
 // the skill's current pack; on paid plans the first eval makes one when there is none and `tasks generate` makes a new one.
 // A pack can also be written on your own machine (the public format, `tasks spec`), checked here (`tasks validate`, in a
 // temporary worktree of your checkout) and pushed (`tasks push`); Orcanaut verifies it in its sandbox before evals use it.
@@ -44,7 +44,7 @@ const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, w
 export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
   if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
   const org = await ctx.org();
-  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/cancel`, { body: {} });
+  const p = await ctx.api().request<Pack>("POST", `/v2/orgs/${seg(org)}/task-sets/${seg(id)}/cancel`, { body: {} });
   if (o.json) return ctx.json(p);
   ctx.out(`Task set ${id} cancelled permanently. Money already spent stays spent. Evals waiting for it need new tasks and a new start.`);
 }
@@ -54,7 +54,7 @@ export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budg
   const budget = o.budget === undefined ? undefined : Number(o.budget);
   if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
   const org = await ctx.org();
-  const p = await ctx.api().request<Pack>("POST", `/v1/orgs/${seg(org)}/packs/${seg(id)}/resume`, { body: { budget } });
+  const p = await ctx.api().request<Pack>("POST", `/v2/orgs/${seg(org)}/task-sets/${seg(id)}/resume`, { body: { budget } });
   if (o.json) return ctx.json(p);
   ctx.out(`Task set ${id} is ${p.status}. Follow it: orcanaut tasks show --skill ${p.skill}`);
 }
@@ -66,7 +66,7 @@ function pausedPack(p: Pack): string {
 
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
   const org = await ctx.org();
-  const items = await ctx.api().all<Pack>(`/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`);
+  const items = await ctx.api().all<Pack>(`/v2/orgs/${seg(org)}/skills/${seg(o.skill)}/task-sets`);
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out(`No tasks for ${o.skill} yet. ${HOW_TO_ADD(o.skill)}`);
   const parts = items.some((p) => p.part);
@@ -78,7 +78,7 @@ export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
 
 export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json?: boolean }) {
   const org = await ctx.org();
-  const r = await ctx.api().request<SkillPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/pack`);
+  const r = await ctx.api().request<SkillPack>("GET", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}/tasks`);
   if (o.task) return showTask(ctx, org, { skill: o.skill, id: o.task, json: o.json }, r);
   if (o.json) return ctx.json(r);
   if (r.parts?.length) {
@@ -93,13 +93,13 @@ export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json
 
 /** One task of the current pack (of a plugin: of any part's): what the agent is asked, in its parts. */
 async function showTask(ctx: Ctx, org: string, { skill, id, json }: { skill: string; id: string; json: boolean | undefined }, r: SkillPack) {
-  const packs = (r.parts?.length ? r.parts : [r]).flatMap((p) => p.current ?? []);
-  const cur = packs.find((p) => p.tasks?.some((t) => t.id === id));
+  const taskSets = (r.parts?.length ? r.parts : [r]).flatMap((p) => p.current ?? []);
+  const cur = taskSets.find((p) => p.tasks?.some((t) => t.id === id));
   if (!cur) {
-    const ids = packs.flatMap((p) => p.tasks ?? []).map((t) => t.id);
+    const ids = taskSets.flatMap((p) => p.tasks ?? []).map((t) => t.id);
     throw new ExitError(EXIT.config, `${skill} has no task ${id}${ids.length ? `; it has ${ids.join(", ")}` : ""}`);
   }
-  const d = await ctx.api().request<PackTaskDetail>("GET", `/v1/orgs/${seg(org)}/packs/${seg(cur.id)}/tasks/${seg(id)}`);
+  const d = await ctx.api().request<PackTaskDetail>("GET", `/v2/orgs/${seg(org)}/task-sets/${seg(cur.id)}/tasks/${seg(id)}`);
   if (json) return ctx.json(d);
   const t = d.task;
   ctx.out(`${t.title}\n${t.id}${t.difficulty ? `, ${t.difficulty}` : ""}, task set ${cur.number} of ${skill}${cur.part ? `, part ${cur.part}` : ""}`);
@@ -123,7 +123,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
     if (gen && gen.status !== "current") {
       // a reminder only: nothing is written again or spent until the developer runs the command
-      const kind = (await ctx.api().request<Skill>("GET", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}`).catch(() => null))?.kind ?? "skill";
+      const kind = (await ctx.api().request<Skill>("GET", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}`).catch(() => null))?.kind ?? "skill";
       ctx.out(`Write it again with the current instructions: give your coding agent the output of orcanaut tasks instructions ${o.skill} --kind ${kind}, then orcanaut tasks push (no credits).`);
     }
     const cal = cur.meta?.calibration;
@@ -154,7 +154,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
 
 export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   if (o.json) return ctx.json(PACK_SCHEMA);
-  ctx.out(`Format of eval tasks (pack.yaml), version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of pack.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
+  ctx.out(`Format of eval tasks (tasks.yaml), version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of tasks.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
 }
 
 interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
@@ -189,7 +189,7 @@ async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { 
     const skill = String(manifest.skill);
     for (let i = 0; i < tasks.length; i += 200) {
       const chunk = tasks.slice(i, i + 200);
-      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]>; warnings?: Record<string, LeakHit[]> }>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
+      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]>; warnings?: Record<string, LeakHit[]> }>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
         body: { kind: manifest.kind ?? "skill", ...(typeof manifest.skillVersion === "number" ? { version: manifest.skillVersion } : {}), instructions: Object.fromEntries(chunk.map((t) => [t.key, t.instruction])) },
       });
       answers = { ...answers, ...r.tasks };
@@ -288,7 +288,7 @@ async function validationCommands(ctx: Ctx, manifest: Record<string, unknown>, o
     const org = await ctx.org();
     const project = o.project ?? (await ctx.projectOfRepo(org, String(manifest.repo)));
     if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
-    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
+    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);
     test = s.tests?.command;
     const fetched: ProjectCommands = { ...(test ? { test } : {}), ...(!install && s.tests?.install ? { install: s.tests.install } : {}) };
     install ??= s.tests?.install;
@@ -419,10 +419,10 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
 
 interface PushOptions { confirmValidation?: boolean; skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
-/** What POST packs/push answers for a plugin: one pack per changed part, and the parts left as they were. */
-interface PluginPush { kind: "plugin"; packs: Pack[]; unchanged: Pack[] }
+/** What POST taskSets/push answers for a plugin: one pack per changed part, and the parts left as they were. */
+interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[] }
 
-/** Uploads a pack folder for its skill or plugin (pack.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
+/** Uploads a pack folder for its skill or plugin (tasks.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
 export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<number | void> {
   const timeoutMs = minutes(o.timeout, 60) * 60_000; // before the upload: a bad value starts nothing
   const folder = resolve(ctx.deps.cwd, dir);
@@ -439,14 +439,14 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();
   if (o.project) {
-    const s = await ctx.api().request<{ project: string }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}`);
+    const s = await ctx.api().request<{ project: string }>("GET", `/v2/orgs/${seg(org)}/skills/${seg(skill)}`);
     if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
   }
-  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/packs/push`, {
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/task-sets/push`, {
     raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}), ...(o.confirmValidation ? { confirmValidation: "true" } : {}) },
   });
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
-  const pushed = plugin ? plugin.packs : [answer as Pack];
+  const pushed = plugin ? plugin.taskSets : [answer as Pack];
   const name = (p: Pack) => (p.part ? `part ${p.part} of ${skill}` : skill);
   // a skill's pack without a change: its current pack comes back, and nothing is checked again
   if (!plugin && (answer as Pack).status === "ready") {
@@ -487,7 +487,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     const c = final.status === "ready" ? EXIT.ok : final.status === "error" && final.verification?.tasks?.some((t) => t.status === "failed") ? EXIT.fail : EXIT.infra;
     if (c !== EXIT.ok && (code === EXIT.ok || c === EXIT.infra)) code = c;
   }
-  if (o.json) ctx.json(plugin ? { ...plugin, packs: finals } : finals[0]);
+  if (o.json) ctx.json(plugin ? { ...plugin, taskSets: finals } : finals[0]);
   else for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${skill} is unchanged: task set ${p.number} stays.`);
   return code;
 }
@@ -526,10 +526,10 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
   const budget = o.budget === undefined ? undefined : Number(o.budget);
   if (budget !== undefined && !(budget > 0 && Number.isFinite(budget))) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
   const org = await ctx.org();
-  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v1/orgs/${seg(org)}/skills/${seg(o.skill)}/packs`, { body: { ...(o.regenerate ? { regenerate: true } : {}), ...(budget !== undefined ? { budget } : {}) } });
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}/task-sets`, { body: { ...(o.regenerate ? { regenerate: true } : {}), ...(budget !== undefined ? { budget } : {}) } });
   // a plugin: one generated pack per skill (a part of the plugin's pack); a skill whose part is verified keeps it
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
-  const made = plugin ? plugin.packs : [answer as Pack];
+  const made = plugin ? plugin.taskSets : [answer as Pack];
   const name = (p: Pack) => (p.part ? `${o.skill}'s tasks for ${p.part}` : o.skill);
   if (!o.wait) {
     if (o.json) return ctx.json(answer);
@@ -557,7 +557,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
     if (!o.json) showValidation(ctx, final);
     if (final.status !== "ready") code = EXIT.infra;
   }
-  if (o.json) ctx.json(plugin ? { ...plugin, packs: finals } : finals[0]);
+  if (o.json) ctx.json(plugin ? { ...plugin, taskSets: finals } : finals[0]);
   else for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: task set ${p.number} stays.`);
   return code;
 }
@@ -565,7 +565,7 @@ export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number
 /** Follows the pack until it is ready, failed or cancelled; prints progress to stderr. */
 function waitPack(ctx: Ctx, org: string, p: Pack, timeoutMs: number, skill: string): Promise<Pack> {
   return follow(ctx, p, {
-    path: `/v1/orgs/${seg(org)}/packs/${seg(p.id)}`,
+    path: `/v2/orgs/${seg(org)}/task-sets/${seg(p.id)}`,
     terminal: PACK_TERMINAL,
     timeoutMs,
     onTimeout: `the tasks are still being made in the cloud: orcanaut tasks show --skill ${skill}`,

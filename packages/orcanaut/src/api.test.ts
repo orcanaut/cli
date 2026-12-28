@@ -9,9 +9,9 @@ import { apiError, FakeApi } from "./test/fake-api.js";
 const api = (f: FakeApi, token = "orc_u_test") => new Api({ baseUrl: f.url, token, version: "1.2.3", sleep: async () => {} });
 
 test("sends the token, Orcanaut-Client and User-Agent with the version; parses JSON", async () => {
-  const f = await new FakeApi().on("GET /v1/me", { json: { user: { githubLogin: "ana" }, orgs: [] } }).start();
+  const f = await new FakeApi().on("GET /v2/me", { json: { user: { githubLogin: "ana" }, orgs: [] } }).start();
   try {
-    const me = await api(f).request<{ user: { githubLogin: string } }>("GET", "/v1/me");
+    const me = await api(f).request<{ user: { githubLogin: string } }>("GET", "/v2/me");
     assert.equal(me.user.githubLogin, "ana");
     const r = f.requests[0]!;
     assert.equal(r.headers.authorization, "Bearer orc_u_test");
@@ -59,9 +59,9 @@ test("GET retries 503; POST without Idempotency-Key does not", async () => {
 
 test("unreachable API is exit 4; no token is exit 3", async () => {
   const a = new Api({ baseUrl: "http://127.0.0.1:1", token: "orc_u_x", version: "1.0.0", sleep: async () => {} });
-  await assert.rejects(a.request("GET", "/v1/me"), (e: unknown) => e instanceof ExitError && e.code === 4 && /Cannot reach/.test(e.message));
+  await assert.rejects(a.request("GET", "/v2/me"), (e: unknown) => e instanceof ExitError && e.code === 4 && /Cannot reach/.test(e.message));
   const none = new Api({ baseUrl: "http://127.0.0.1:1", version: "1.0.0" });
-  await assert.rejects(none.request("GET", "/v1/me"), (e: unknown) => e instanceof ExitError && e.code === 3 && /orcanaut login/.test(e.message));
+  await assert.rejects(none.request("GET", "/v2/me"), (e: unknown) => e instanceof ExitError && e.code === 3 && /orcanaut login/.test(e.message));
 });
 
 test("SSE parser: fields, multi-line data, comments, split chunks", () => {
@@ -173,8 +173,8 @@ test("pagination returns a complete hundredth page or explicitly refuses a parti
     let calls = 0;
     const client = new Api({ baseUrl: "https://example.test", token: "fake", version: "1",
       fetch: async () => Response.json({ items: [++calls], nextCursor: calls < total ? String(calls) : null }) });
-    if (total === 100) assert.equal((await client.all("/packs")).length, 100);
-    else await assert.rejects(client.all("/packs"), /more than 100 pages/);
+    if (total === 100) assert.equal((await client.all("/task-sets")).length, 100);
+    else await assert.rejects(client.all("/task-sets"), /more than 100 pages/);
     assert.equal(calls, 100);
   }
 });

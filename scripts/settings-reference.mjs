@@ -58,7 +58,7 @@ description: Every key of a project's settings (schema v${schema["x-orcanaut-set
 
 A project's settings are a JSON document, versioned: every save is a new version. The API checks every save
 against the [project settings JSON Schema v${schema["x-orcanaut-settings-version"]}](${schema.$id}) (also served at
-\`https://api.orcanaut.com/v1/schemas/project-settings\`). **Unknown keys are refused** with
+\`https://api.orcanaut.com/v2/schemas/project-settings\`). **Unknown keys are refused** with
 \`422 settings_invalid\`, naming the key and, for a likely typo, the key you probably meant:
 
 \`\`\`json
@@ -83,10 +83,10 @@ This example uses Node tests and the default relative Rules score limit of 20%. 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (\`environment.resources.memory: 4\`), and every gate and analysis
 rate in percent: \`gate.rulesFollowed.maxDrop: 20\` lets the kept, tested rules drop by at most 20 points,
 \`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
-calibration band (\`packs.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,
+calibration band (\`taskSets.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,
 adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
 
-A key with a unit in its name (\`packs.budgetUsd\`, \`environment.resources.memoryMb\`, \`gate.costPerRun.maxIncreasePct\`)
+A key with a unit in its name (\`taskSets.budgetUsd\`, \`environment.resources.memoryMb\`, \`gate.costPerRun.maxIncreasePct\`)
 is refused with the key to use. Pre-registered \`questions\` are not a setting: use the gate's limits.
 
 The eval budget is not a setting: it is a field of the project (on the web under Eval budget, or

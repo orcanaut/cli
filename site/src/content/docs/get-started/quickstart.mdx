@@ -8,16 +8,22 @@ next:
 
 ## Connect the repository
 
-You need Node.js 22+, GitHub, your own coding agent and a trusted repository with working tests.
-Use a clean clone of the pushed default branch with a committed `AGENTS.md` or `CLAUDE.md` at the root.
+Run a skill eval on Developer. You need GitHub, Node.js 22+ and a coding agent.
+
+- Use a clean clone of a trusted repository’s pushed default branch.
+- Commit `AGENTS.md` or `CLAUDE.md` at the root before you start.
+- This example uses a root `package.json` with `"test": "node --test"` in `scripts` and no dependencies.
+
 Start with `skills/db-migrations/SKILL.md`. Each skill needs YAML frontmatter with `name` and `description`, followed by instructions. Substitute your names throughout.
 
-Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub.
-A new Developer organization includes **default**. If you joined someone else's organization, ask an admin to set up the project.
-Choose **Connect GitHub** and grant access to this repository. Open the gear beside **default** and connect it under **Repository**.
+1. Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub. New Developer organizations include **default**.
+2. Choose **Connect GitHub** and grant access to the repository.
+3. Open the gear beside **default**. Connect the repository under **Repository**.
+4. Choose **Check repository** or **Check again**. This checks access and settings without running tests.
 
-Save a test runner that produces a report, for example `node --test` for Node tests. Set `tests.install` if dependencies need installing.
-Choose **Check again** and fix any [repository issues](/cloud/projects/) before you continue.
+In a shared organization, ask an admin to connect the repository.
+Leave the test command unset. Cloud detects a single supported runner during verification or evaluation.
+[Other runners and missing reports](/troubleshooting/#test-commands-and-reports)
 
 ## Install and sign in
 
@@ -42,19 +48,24 @@ orcanaut push ./skills/db-migrations \
 
 ## Write and check Tasks
 
-If you already have Tasks, [pull them first](/guides/write-a-pack-with-your-agent/).
+If you already have Tasks, [pull them first](/guides/write-tasks-with-your-agent/).
+Pass your local test command to both CLI steps. This leaves Cloud settings unchanged.
+
 Give the output below to your coding agent. Ask it to write three tasks, then stop before upload. Local writing uses your agent subscription.
 
 ```sh
 orcanaut tasks instructions db-migrations \
-  --kind skill --target 3
+  --kind skill --target 3 \
+  --test-command "node --test"
 ```
 
-Review the generated files and commands. Validation contacts the API and runs project code locally. Approve only trusted commands and fix failures before uploading. Keep using the same shell.
+Review the files. Validation contacts the API and runs code locally. Approve only trusted commands.
+Fix failures before uploading. Stay in the same shell.
 
 ```sh
-pack=.orcanaut/packs/skill/db-migrations
-orcanaut tasks validate "$pack"
+tasks=.orcanaut/tasks/skill/db-migrations
+orcanaut tasks validate "$tasks" \
+  --test-command "node --test"
 ```
 
 ## Verify in Cloud
@@ -63,13 +74,14 @@ Verification reserves credits per changed part without calibration. One skill co
 You pay for actual use. Verified Tasks replace the active set for future evals. Wait for verification to finish.
 
 ```sh
-orcanaut tasks push "$pack" \
+orcanaut tasks push "$tasks" \
   --confirm-validation --wait
 ```
 
 ## Check the estimate
 
-A dry run starts no eval and reserves no credits. Check the baseline and [budget](/plans/#budgets). If the default budget exceeds your remaining credits, [review reservations](/troubleshooting/#budget-and-budget_exceeded). If you choose a smaller budget, pass the same `--budget` value to both commands.
+Preview the baseline and [budget](/plans/#budgets) without reserving credits.
+[Short on credits?](/troubleshooting/#budget-and-budget_exceeded) Use the same `--budget` for preview and launch.
 
 ```sh
 orcanaut eval db-migrations --limit 3 --dry-run
@@ -91,4 +103,4 @@ If paused, check `orcanaut status db-migrations` and the remaining cost first.
 orcanaut report db-migrations
 ```
 
-[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-a-pack-with-your-agent/) for a stronger comparison.
+[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-tasks-with-your-agent/) for a stronger comparison.

@@ -3,57 +3,40 @@ title: Write eval tasks with your agent
 description: Let your own coding agent write a skill's or plugin's eval tasks on your machine, check them and push them for verification.
 ---
 
-Your own coding agent (Claude Code, Codex or another) can write the [eval tasks](/concepts/task-packs/) of a skill or
-plugin on your machine, on your own subscription. Orcanaut gives the agent its instructions, checks the result and
-verifies it again in its sandbox; writing the tasks costs no credits.
+Use your coding agent and its subscription to write [eval tasks](/concepts/tasks/) locally.
 
 ## Before you start
 
-[Connect a trusted repository and install the CLI](/get-started/quickstart/). Review local commands before execution. Rule analysis uses credits per changed skill. [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verification reserves credits per changed part without calibration, including a separate boundary set for plugins. You pay actual usage. Verified Tasks replace the active set for new evals.
-
-- **`AGENTS.md` or `CLAUDE.md`** is at the top of the repository and committed: the agent reads it during an eval.
-  Without one, `orcanaut tasks instructions` stops.
-- **The commit you are on is pushed to GitHub.** Every task starts from it.
-- **The project's test command writes a test report.** `dotnet test`, `pytest`, `vitest` and `node --test` need nothing
-  more. For `npm test` or a script, set `tests.command` to the runner itself (for example `npx vitest run`), or let it
-  write [a report](/guides/author-a-task-pack/). `orcanaut tasks instructions` warns when it sees none.
+- [Connect the repository and install the CLI](/get-started/quickstart/). Use only a trusted checkout.
+- Push your commit to GitHub. Include `AGENTS.md` or `CLAUDE.md` at the root.
+- Upload the skill or plugin first. Rule analysis uses credits per changed skill.
+- [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verified Tasks replace the active set for future evals.
 
 ## How it works
 
-1. **Upload first.** The tasks are written for a version you uploaded with `orcanaut push <folder> --kind`, so
-   Orcanaut knows what the tasks test.
-2. **`orcanaut tasks instructions <name> --kind <kind>`**, run in your checkout of the project's repository, prints the
-   document for your agent. It names the skill's files (downloaded to a temporary folder), the repository's test
-   command, how many tasks to aim for, their folder (`.orcanaut/packs/<kind>/<name>`, where it creates
-   `pack.yaml` if missing) and the tasks that are already there.
-3. **The agent writes the tasks.** It reads the skill's rules, plans tasks where the rules matter, and builds each one
-   in a temporary git worktree (your working tree is never touched): checks of the rules, a reference solution, another
-   correct solution built differently, one rule-broken answer per rule and an instruction that does not give the rules away.
-4. **`orcanaut tasks validate <folder> --json`** checks the format, matches every instruction against the skill's text
-   (no tokens), and runs every task here: its rule checks accept every correct solution and refuse each
-   rule-broken answer. The agent fixes what fails. The first time, and when the project's test or
-   install command has changed, it stops and shows the commands: run the same command once in your terminal and accept them.
-5. **`orcanaut tasks push <folder> --confirm-validation --wait`** uploads the tasks. Orcanaut checks every one again in its sandbox before an eval
-   may use it; that check bills sandbox time only.
-
-The agent runs commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
+1. Run `orcanaut tasks instructions <name> --kind <kind>` in the checkout. Without a saved `tests.command`, add [`--test-command`](/troubleshooting/#test-commands-and-reports) here and during validation.
+2. Give the output to your agent. It builds cases in temporary worktrees and writes files under `.orcanaut/tasks/<kind>/<name>`.
+3. Review the files and commands. Run `orcanaut tasks validate <folder> --json` locally. Approve trusted commands in your terminal when prompted.
+4. Fix failures. Rule checks must accept the reference and alternative patches and reject the corresponding rule violations.
+5. Run `orcanaut tasks push <folder> --confirm-validation --wait` only after review. Cloud verification reserves credits per changed part without calibration and charges for sandbox use.
 
 ## Add tasks to the ones you have
 
-A push replaces all the skill's tasks for new evals. To keep the tasks you have, start from them. When their folder is not
-on your machine, or Orcanaut generated them, get them first:
+This example uses Node tests. Substitute your test command. If the tasks are already on disk, skip the pull.
 
 ```sh
 orcanaut tasks pull ef-migrations
 orcanaut tasks instructions ef-migrations \
-  --kind skill --target 20
+  --kind skill --target 20 \
+  --test-command "node --test"
 ```
 
 Ask your agent to add the missing cases. Review changes, then validate locally.
 
 ```sh
-dir=.orcanaut/packs/skill/ef-migrations
-orcanaut tasks validate "$dir"
+dir=.orcanaut/tasks/skill/ef-migrations
+orcanaut tasks validate "$dir" \
+  --test-command "node --test"
 ```
 
 After validation passes, approve the verification cost and replacement.
@@ -82,14 +65,14 @@ plugin. Orcanaut stores each part as a set of its own; a part you did not change
 
 Run `orcanaut tasks instructions` after pushing a new version. Orcanaut extracts rules on push and can
 inherit a list when the rule files stay the same. The document shows the current list and its source when
-available. Review the proposed `pack.yaml` metadata before uploading. Existing files stay untouched.
+available. Review the proposed `tasks.yaml` metadata before uploading. Existing files stay untouched.
 
-To use the extraction, leave `rules` out of `pack.yaml`. In each new `task.yaml`, set `skillVersion` and
+To use the extraction, leave `rules` out of `tasks.yaml`. In each new `task.yaml`, set `skillVersion` and
 copy the exact id and text of each rule the task checks. A task records coverage. It cannot define or
 renumber a rule. Check for gaps even when the rules stayed the same. Plugin ids belong to their skill.
 Include `skill` in boundary task rules and use separate tasks if two skills use the same id.
 
-Keep an explicit `pack.yaml` list if you maintain one. Review it against the last explicit list or the current
+Keep an explicit `tasks.yaml` list if you maintain one. Review it against the last explicit list or the current
 extraction. If only an earlier list is available, use it as the base. Mark each rule as follows.
 
 - `change: same`: it says what the base's rule with the same id says. Its tasks stay as they are.
@@ -117,12 +100,12 @@ you account for each base rule once and that you never assign an old id to a dif
 for Orcanaut eval tasks:
 
 ```sh
-mkdir -p ~/.claude/skills/orcanaut-pack
-orcanaut tasks instructions --bootstrap claude-code > ~/.claude/skills/orcanaut-pack/SKILL.md   # Claude Code
+mkdir -p ~/.claude/skills/orcanaut-tasks
+orcanaut tasks instructions --bootstrap claude-code > ~/.claude/skills/orcanaut-tasks/SKILL.md   # Claude Code
 orcanaut tasks instructions --bootstrap codex >> ~/.codex/AGENTS.md                              # Codex
 ```
 
 Keep these in your user folder, as above, not in a repository you evaluate on: an agent under test would read them.
 
 See the [CLI reference](/reference/cli/tasks/#orcanaut-tasks-instructions-name) for every option, and
-[Eval task format](/guides/author-a-task-pack/) for the files.
+[Eval task format](/guides/task-format/) for the files.

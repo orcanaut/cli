@@ -14,7 +14,7 @@ const C = "a".repeat(40);
 const text = (path: string, content: string) => ({ path, encoding: "utf8" as const, content });
 const DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n";
 const FILES = [
-  text("pack.yaml", `formatVersion: 1\nskill: retries\nkind: skill\nrepo: acme/shop\ncommit: ${C}\n`),
+  text("tasks.yaml", `formatVersion: 1\nskill: retries\nkind: skill\nrepo: acme/shop\ncommit: ${C}\n`),
   text("retry-fetch/task.yaml", `id: retry-fetch\nbaseCommit: ${C}\nrules: [{ id: R1 }]\n`),
   text("retry-fetch/instruction.md", "Retry é.\r\n"),
   text("retry-fetch/solution.patch", `${DIFF}+b\n`),
@@ -22,8 +22,8 @@ const FILES = [
   text("retry-fetch/alternatives/other.patch", `${DIFF}+d\n`),
   { path: "retry-fetch/tests/data.bin", encoding: "base64" as const, content: Buffer.from([0, 255, 1]).toString("base64") },
 ];
-const answer = (o: object = {}) => ({ skill: "retries", kind: "skill", project: "shop", sha256: "f".repeat(64), packs: [{ id: "pk3", number: 3, part: null, source: "pushed", taskCount: 1, sha256: "e".repeat(64) }], files: FILES, ...o });
-const ROUTE = "GET /v1/orgs/acme/skills/retries/pack/files";
+const answer = (o: object = {}) => ({ skill: "retries", kind: "skill", project: "shop", sha256: "f".repeat(64), taskSets: [{ id: "pk3", number: 3, part: null, source: "pushed", taskCount: 1, sha256: "e".repeat(64) }], files: FILES, ...o });
+const ROUTE = "GET /v2/orgs/acme/skills/retries/tasks/files";
 
 function signedIn(url: string) {
   const dir = tempDir();
@@ -40,30 +40,35 @@ async function setup(run: (x: { api: FakeApi; repo: string; dir: string; pull: (
     const repo = realpathSync(tempDir());
     execFileSync("git", ["init", "-q"], { cwd: repo });
     const configDir = signedIn(api.url);
-        await run({ api, repo, dir: join(repo, ".orcanaut", "packs", "skill", "retries"), pull: (...args) => runCli(["tasks", "pull", "retries", ...args], { api, configDir, deps: { cwd: repo } }) });
+        await run({ api, repo, dir: join(repo, ".orcanaut", "tasks", "skill", "retries"), pull: (...args) => runCli(["tasks", "pull", "retries", ...args], { api, configDir, deps: { cwd: repo } }) });
   } finally { await api.stop(); }
 }
 
 test("tasks pull writes the pack to the checkout's pack folder; a second pull has nothing to write; tasks push sends the same files", () => setup(async ({ api, repo, dir, pull }) => {
   const r = await pull();
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /^Task set 3 of retries, 1 task, is in .*\.orcanaut\/packs\/skill\/retries$/m);
-  assert.match(r.out, /orcanaut tasks instructions retries --kind skill, then orcanaut tasks push \.orcanaut\/packs\/skill\/retries/);
+  assert.match(r.out, /^Task set 3 of retries, 1 task, is in .*\.orcanaut\/tasks\/skill\/retries$/m);
+  assert.match(r.out, /orcanaut tasks instructions retries --kind skill, then orcanaut tasks push \.orcanaut\/tasks\/skill\/retries/);
   for (const f of FILES) assert.deepEqual(readFileSync(join(dir, f.path)), Buffer.from(f.content, f.encoding), f.path);
-  assert.deepEqual(readdirSync(join(repo, ".orcanaut", "packs", "skill")), ["retries"]); // no temporary folder stays
+  assert.deepEqual(readdirSync(join(repo, ".orcanaut", "tasks", "skill")), ["retries"]); // no temporary folder stays
 
   const again = await pull("--json");
   assert.equal(again.code, 0, again.err);
-  assert.deepEqual({ ...JSON.parse(again.out), packs: undefined }, { skill: "retries", kind: "skill", project: "shop", packs: undefined, dir, files: FILES.length, tasks: 1, written: false });
+  assert.deepEqual({ ...JSON.parse(again.out), taskSets: undefined }, { skill: "retries", kind: "skill", project: "shop", taskSets: undefined, dir, files: FILES.length, tasks: 1, written: false });
 
   // the API keeps the pack when nothing changed: the push says so
-  api.on("POST /v1/orgs/acme/skills/retries/packs/push", (req) => {
+  api.on("POST /v2/orgs/acme/skills/retries/task-sets/push", (req) => {
     const tar = gunzipSync(req.body);
+    assert.ok(tar.includes(Buffer.from("tasks.yaml")));
+    assert.ok(!tar.includes(Buffer.from("pack.yaml")));
     for (const f of FILES) assert.ok(tar.includes(Buffer.from(f.content, f.encoding)), f.path);
     return { status: 200, json: { id: "pk3", number: 3, project: "shop", status: "ready", source: "pushed", part: null, taskCount: 1, current: true } };
   });
   const configDir = signedIn(api.url);
-    writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
+  writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
+  renameSync(join(dir, "tasks.yaml"), join(dir, "pack.yaml"));
+  const validate = await runCli(["tasks", "validate", dir, "--no-run", "--no-rules-check"], { api, configDir });
+  assert.equal(validate.code, 0, validate.err);
   for (const wait of [[], ["--wait"]]) {
     const p = await runCli(["tasks", "push", dir, "--confirm-validation", ...wait], { api, configDir });
     assert.equal(p.code, 0, p.err);
@@ -73,11 +78,11 @@ test("tasks pull writes the pack to the checkout's pack folder; a second pull ha
 
 test("tasks pull stops at local work; --replace takes a pack folder's place, and nothing else's", () => setup(async ({ repo, dir, pull }) => {
   mkdirSync(join(dir, "my-task"), { recursive: true });
-  writeFileSync(join(dir, "pack.yaml"), "skill: retries\n");
+  writeFileSync(join(dir, "tasks.yaml"), "skill: retries\n");
   writeFileSync(join(dir, "my-task", "task.yaml"), "id: my-task\n");
   const stop = await pull();
   assert.equal(stop.code, 3);
-  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, pack\.yaml, .* and 3 more\. Nothing was written\./);
+  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, retry-fetch\/alternatives\/other\.patch, .* and 3 more\. Nothing was written\./);
   assert.match(stop.err, /--out <dir>.*--replace/);
   assert.equal(readFileSync(join(dir, "my-task", "task.yaml"), "utf8"), "id: my-task\n");
   assert.ok(!existsSync(join(dir, "retry-fetch")));
@@ -88,7 +93,7 @@ test("tasks pull stops at local work; --replace takes a pack folder's place, and
 
   const replaced = await pull("--replace");
   assert.equal(replaced.code, 0, replaced.err);
-  assert.deepEqual(readdirSync(dir).sort(), ["pack.yaml", "retry-fetch"]);
+  assert.deepEqual(readdirSync(dir).sort(), ["retry-fetch", "tasks.yaml"]);
 
   // a folder that is not this skill's pack is never deleted
   mkdirSync(join(repo, "src"));
@@ -140,13 +145,27 @@ test("a failed install restores the original or reports and keeps its backup", (
   for (const failRestore of [false, true]) {
     const dir = tempDir(), next = tempDir(), old = tempDir();
     const bytes = Buffer.from([255, 0, 3]);
-    writeFileSync(join(dir, "pack.yaml"), bytes);
-    const backup = join(old, "pack");
+    writeFileSync(join(dir, "tasks.yaml"), bytes);
+    const backup = join(old, "taskSet");
     assert.throws(() => replacePack(dir, next, old, (from, to) => {
       if (from === next || (failRestore && from === backup)) throw Error("move failed");
       renameSync(from, to);
     }), (e: Error) => failRestore ? e.message.includes(backup) : e.message === "move failed");
-    assert.deepEqual(readFileSync(join(failRestore ? backup : dir, "pack.yaml")), bytes);
+    assert.deepEqual(readFileSync(join(failRestore ? backup : dir, "tasks.yaml")), bytes);
     assert.equal(existsSync(old), failRestore);
   }
 });
+
+test("two root manifests never overwrite each other, even with --replace", () => setup(async ({api,dir,pull}) => {
+  await pull();
+  const file = join(dir, "tasks.yaml");
+  const original = readFileSync(file);
+  writeFileSync(join(dir,"pack.yaml"),"legacy");
+  for (const result of [await pull("--replace"), ...await Promise.all(["validate","push"].map(cmd =>
+    runCli(["tasks",cmd,dir],{api,configDir:signedIn(api.url)})))]) {
+    assert.equal(result.code,3);
+    assert.match(result.err,/only one root manifest/);
+  }
+  assert.deepEqual(readFileSync(file), original);
+  assert.equal(readFileSync(join(dir,"pack.yaml"),"utf8"),"legacy");
+}));
