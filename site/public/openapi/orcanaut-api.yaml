@@ -6027,7 +6027,7 @@ components:
                 type:
                   - array
                   - "null"
-                description: Null in compact mode or without a list. A missing ID in a complete list means absent.
+                description: Null in compact mode or without a list. A missing ID in a complete list means absent. A version without a list whose rules were archived has only those, and `total` is null
                 items:
                   type: object
                   required:
