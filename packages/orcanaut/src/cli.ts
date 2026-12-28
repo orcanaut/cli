@@ -132,33 +132,25 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--target <n>", "tasks to aim for (default: the project's taskSets.target, else 20)")
-    .option("--test-command <cmd>", "local test command (required to run without a saved tests.command; Cloud detection does not save it)")
-    .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
-    .option("--project <name>", "the project whose settings give the commands (default: the skill's project)")
+    .option("--project <name>", "the project whose settings give the target (default: the skill's project)")
     .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
   run(pack.command("pull <skill>").description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
   run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task's rule checks in a temporary worktree of your checkout (they accept the reference and supplied alternatives and reject rule violations)")
+  run(pack.command("validate <dir>").description("check task definitions, rule links and starting commits")
     .option("--skill <skill>", "the skill the tasks are for (checked against tasks.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--test-command <cmd>", "local test command (required to run without a saved tests.command; Cloud detection does not save it)")
-    .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
-    .option("--project <name>", "the project whose settings give the commands (default: the project of tasks.yaml's repo)")
-    .option("--accept-commands", "run the project's commands without asking, this once (CI)")
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
-    .option("--no-run", "skip tests. Add --no-rules-check for offline format validation")
-    .option("--timeout <minutes>", "how long one command may run", "15"), packValidate, { json: true });
+    .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
   run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
   run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
   run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
-    .option("--confirm-validation", "approve additional sandbox time for alternative checks (credits reserved per changed part, or the task budget with --calibrate)")
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
     .option("--wait", "follow the verification until the tasks are verified or failed")
     .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });

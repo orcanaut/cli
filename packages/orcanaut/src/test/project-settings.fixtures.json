@@ -22,7 +22,6 @@
     },
     {
       "tests": {
-        "command": "dotnet test OrderHub.slnx",
         "install": "dotnet restore",
         "build": "dotnet build"
       }
@@ -427,7 +426,7 @@
     },
     {
       "tests": {
-        "command": "   "
+        "install": "   "
       }
     },
     {

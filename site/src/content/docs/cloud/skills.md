@@ -99,7 +99,4 @@ Rules from a `tasks.yaml` are changed there.
 
 ## A task
 
-Click a task to see it in full: the instruction the agent gets, the difficulty and its rate
-without the skill, the **Rule checks** with one row per rule (click one for its code), the
-test command, and the files the reference solution changes. The agent never sees the checks; members
-of the organization do.
+Open a task to read the instruction and linked rules. Verify records evidence after the agent finishes.

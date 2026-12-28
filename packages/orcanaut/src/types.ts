@@ -219,7 +219,7 @@ export interface Eval {
   estimateUsd: number | null;
   /** the estimate's details, on the answer of a start or a dry run */
   estimate?: EvalEstimate;
-  /** what the start already knew about a pack older than the project: its test command or dependencies changed since (absent from an older API) */
+  /** what the start already knew about a pack older than the project: its dependencies changed since (absent from an older API) */
   taskWarnings?: string[];
   budgetUsd?: number;
   /**

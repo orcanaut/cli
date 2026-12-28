@@ -118,6 +118,6 @@ for (const [key, data] of [['manifest', manifest], ['manifest', {...manifest, ..
 const settings = blocks('reference/project-settings.md', 'json').find(o => o.$schema);
 assert.ok(ajv.validate(JSON.parse(load('/schemas/project-settings-v3.json')), settings), ajv.errorsText());
 assert.equal(settings.gate.rulesScore.maxDrop, 20);
-assert.equal(settings.tests.command, 'node --test');
+assert.ok(!settings.tests?.command);
 assert.ok((settings.environment?.resources?.memory ?? 4) <= 4);
 console.log(paths.length, 'pages,', links.length, 'links,', operations.size, 'cURL requests, 4 browser flows and schema fixtures OK');

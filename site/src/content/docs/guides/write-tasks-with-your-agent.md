@@ -8,52 +8,28 @@ Use your coding agent and its subscription to write [eval tasks](/concepts/tasks
 ## Before you start
 
 - [Connect the repository and install the CLI](/get-started/quickstart/). Use only a trusted checkout.
-- Push your commit to GitHub. Include `AGENTS.md` or `CLAUDE.md` at the root.
+- Push the starting commit to GitHub.
 - Upload the skill or plugin first. Rule analysis uses credits per changed skill.
 - [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verified Tasks replace the active set for future evals.
 
 ## How it works
 
-1. Run `orcanaut tasks instructions <name> --kind <kind>` in the checkout. Without a saved `tests.command`, add [`--test-command`](/troubleshooting/#test-commands-and-reports) here and during validation.
-2. Give the output to your agent. It builds cases in temporary worktrees and writes files under `.orcanaut/tasks/<kind>/<name>`.
-3. Review the files and commands. Run `orcanaut tasks validate <folder> --json` locally. Approve trusted commands in your terminal when prompted.
-4. Fix failures. Rule checks must accept the reference and alternative patches and reject the corresponding rule violations.
-5. Run `orcanaut tasks push <folder> --confirm-validation --wait` only after review. Cloud verification reserves credits per changed part without calibration and charges for sandbox use.
+1. In **Add tasks**, copy the instructions command and run it in the connected repository.
+2. Give its output to your coding agent. Ask it to write the manifest, tickets and checks in the [task format](/guides/task-format/).
+3. Review the exact rule links and validate the definitions. Upload the set when ready.
 
 ## Add tasks to the ones you have
 
-This example uses Node tests. Substitute your test command. If the tasks are already on disk, skip the pull.
+Pull an existing set before editing. For a new set, start with the instructions command.
 
 ```sh
-orcanaut tasks pull ef-migrations
-orcanaut tasks instructions ef-migrations \
-  --kind skill --target 20 \
-  --test-command "node --test"
+orcanaut tasks pull notes
+orcanaut tasks instructions notes --kind skill
+orcanaut tasks validate .orcanaut/tasks/skill/notes
+orcanaut tasks push .orcanaut/tasks/skill/notes --wait
 ```
 
-Ask your agent to add the missing cases. Review changes, then validate locally.
-
-```sh
-dir=.orcanaut/tasks/skill/ef-migrations
-orcanaut tasks validate "$dir" \
-  --test-command "node --test"
-```
-
-After validation passes, approve the verification cost and replacement.
-
-```sh
-orcanaut tasks push "$dir" \
-  --confirm-validation --wait
-```
-
-`tasks pull` never overwrites your work: when the folder has other content, it names the files and writes nothing.
-Tasks from before 27 December 2026 have no `alternatives/`; your agent adds them before you push. Pull into another folder with `--out`, or take the current tasks instead of the folder's content with `--replace`. Finished
-evals keep their results, and an eval that is running or paused stays on the tasks it started with.
-
-**From 3 tasks to 20.** Three tasks show that everything works, and only a very large difference is proven with them.
-[How many tasks a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs) depends on the gate; 20 is a good aim.
-Pull the tasks, let the agent aim for 20 and push once: the agent keeps the tasks that are there and writes the
-others.
+Keep legacy files separately. Recreate checks from the exact rule text. Only Verify evaluates agent output.
 
 ## A plugin
 

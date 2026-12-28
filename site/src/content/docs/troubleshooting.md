@@ -1,5 +1,5 @@
 ---
-title: Find an error or fix a test command
+title: Troubleshooting
 description: Troubleshoot CLI exit codes, HTTP errors, paused evals and missing Tasks.
 ---
 
@@ -35,27 +35,6 @@ For exit 2, inspect `orcanaut status db-migrations`. A paused eval can cost more
 
 The re-verify command was removed. Old API calls can return `410 gone`. Read historical reports as stored. After correcting Tasks, verify them and estimate a **new paid eval**. [Read the result](/concepts/reports/) under its new ID.
 
-## Test commands and reports
+## Missing evidence
 
-### Missing test command
-
-Cloud detection does not save `tests.command`. Pass the same
-`--test-command` to `tasks instructions` and `tasks validate`, for example `--test-command "npx vitest run"`.
-If you need dependencies, also pass `--install-command` to both (for example `--install-command "npm ci"` with a package lock).
-Review these commands before running them locally. To check only the format offline, use `tasks validate` with `--no-run --no-rules-check`.
-
-### Cloud finds no runner or more than one
-
-Check the pushed commit. Cloud looks at root files for Vitest or a direct
-`node --test` script in package.json, pytest configuration or dependencies, or a single .NET solution or project.
-If detection cannot pick one, or you need a custom install, ask an admin to open the project gear → **All settings as JSON** →
-**Settings (JSON)**. Merge `tests.command` and, if needed, `tests.install` into the existing [settings](/reference/project-settings/).
-Choose **Save**. A local flag does not configure Cloud.
-
-### No test report
-
-Rule checks need individual results to measure adherence to rules. They do not establish whether the task was solved.
-Run `node --test`, `npx vitest run`, `pytest` or `dotnet test` directly so Orcanaut can add the reporter.
-For wrappers such as `npm test`, write JUnit to `/logs/verifier/junit.xml` or TRX to `/logs/verifier/*.trx`.
-See [report options for .NET](/guides/task-format/). Under **Repository**, **Check again** checks access,
-settings and any saved command for report support. Run local validation again to check actual results before uploading.
+Check the path and line selector against the changed lines. If an older set uses scripts, preserve it and create a new set using [rule checks](/guides/task-format/#rule-checks).

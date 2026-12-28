@@ -4,11 +4,11 @@ The command line client of [Orcanaut Cloud](https://cloud.orcanaut.com/): evals 
 your own repository. Push a new version of a skill, run an eval against the previous one in the
 cloud and gate pull requests on the verdict. Measure before you merge.
 
-Cloud runs the evals. Local task validation runs your project’s install and test commands. Review them first.
+Cloud runs the evals. local validation runs no project code.
 
 Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
-Start from the pushed default branch with tests, a tracked root `AGENTS.md` or `CLAUDE.md` and `skills/db-migrations/SKILL.md`.
-Cloud looks for one supported test runner. For local `tasks instructions` and `tasks validate`, pass `--test-command` if the project has no saved command.
+Start from the pushed default branch with `skills/db-migrations/SKILL.md`.
+Task validation checks definitions. Verify evaluates changed lines and recorded steps after each agent run.
 
 ```sh
 npm install -g @orcanaut/cli

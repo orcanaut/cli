@@ -5,9 +5,7 @@ title: CLI · Eval tasks
 ## Eval tasks
 
 Eval tasks are what an eval gives the agent to do, stored in Orcanaut Cloud per project and skill. Your own agent
-writes them, or the cloud generates them from the project's repository, and Orcanaut checks every task (its tests fail
-without the reference solution and pass with it). They are stored as numbered sets: the current set is the newest ready
-one, and evals on the same set compare.
+writes them, or Cloud generates them. The newest ready set is used for future evals.
 
 On disk, a set of eval tasks is a folder with `tasks.yaml` at the top, which holds
 what the tasks have in common.
@@ -95,7 +93,7 @@ command itself (see `--bootstrap` and [Write eval tasks with your agent](/guides
 
 Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
 `--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
-reads the project defaults for any missing command or target, fetches Orcanaut's generation
+reads the default target and fetches generation
 instructions (free on every plan; you need to be signed in and online), and creates `tasks.yaml` if missing in
 the tasks' folder, `.orcanaut/tasks/<kind>/<name>` by default. Existing files stay untouched. Review
 the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
@@ -108,9 +106,7 @@ before pushing. If the current list is unavailable, the document uses the neares
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
-Missing root `AGENTS.md` or `CLAUDE.md` at this commit causes exit 3. An unpushed commit or a command unlikely to produce a report triggers a warning.
-
-Use a trusted checkout. The agent runs code in temporary worktrees, validates tasks and fixes failures. Review changes and approve verification before [pushing](/reference/cli/tasks/#orcanaut-tasks-push-dir).
+Use a pushed commit. Review the generated files before upload.
 
 | Option | Meaning |
 |---|---|
@@ -119,9 +115,7 @@ Use a trusted checkout. The agent runs code in temporary worktrees, validates ta
 | `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
 | `--target <n>` | Total across all parts, 1 to 100 (default: the project's `taskSets.target`, else 20) |
-| `--test-command <cmd>` | Required for local execution without a saved `tests.command`; its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
-| `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
-| `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
+| `--project <name>` | The project that sets the default target |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
 | `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
 
@@ -148,42 +142,16 @@ Print the format of eval tasks (version 1): the folder layout and the JSON Schem
 
 ### `orcanaut tasks validate <dir>`
 
-Use only trusted repositories and tasks. A temporary worktree runs code on your machine.
-To inspect unfamiliar tasks without running their tests or contacting the API, use `--no-run --no-rules-check`.
-
-Validation needs no Docker. For local execution without a saved `tests.command`, supply `--test-command`. See [commands and reports](/troubleshooting/#test-commands-and-reports).
-
-1. **Format**. Invalid files cause exit 3. A missing instruction title produces a warning. YAML limits are 256 KiB for `tasks.yaml`, 64 KiB per `task.yaml` and 2 MiB combined across up to 200 plugin parts.
-2. **Instruction review**. The API checks for leaked names, formats, tokens and rule phrases. It ignores tokens and formats already present at the starting commit. Names found only in example code produce a warning. Offline or signed out, the CLI warns and skips this review. Upload repeats it. Invalid kinds and missing versions can cause exit 3.
-3. **Local runs**. Each task gets a temporary worktree. The CLI installs dependencies, copies the checks and runs the tests. It needs a per-test JUnit or TRX report.
-4. **Results**. At `baseCommit` no rule may pass. All must pass with `solution.patch` and each alternative. For each `rule-broken/<rule>.patch`, the target rule must fail and other rules must pass. Tasks without rules fail.
-
-Read the PASS or FAIL line per task and the logs folder. Review warnings even if all checks pass.
-
-Commands from the project's settings run on your computer, so the CLI shows them and asks before the first run, and
-again when one has changed. It keeps what you accepted in `config.json`. Without a terminal (CI, a coding agent) it stops
-with exit 3 until you have accepted them in a terminal, or you pass `--accept-commands`. Your own `--test-command` and
-`--install-command` are never asked about. The commands do not get `ORCANAUT_TOKEN`.
-
-`tasks validate` also warns when a starting commit is not pushed
-to GitHub, and refuses one without `AGENTS.md` or `CLAUDE.md`.
-
-Exit codes: 0 every task passes, 1 a task fails the check, 3 the format, the repository or the
-commands need fixing.
+Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | Check that `tasks.yaml` names this skill |
 | `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--test-command <cmd>` | Required for local execution without a saved `tests.command`; `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
-| `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
-| `--project <name>` | The project whose settings give the commands |
-| `--accept-commands` | Run the project's commands without asking, this once (for CI); nothing is remembered |
 | `--task <id...>` | Only these tasks (for a plugin, `skills/<skill>/<id>` or the bare id); one that is not in the folder is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
-| `--no-run` | Check the format and the instructions only; run no tests |
-| `--timeout <minutes>` | How long one command may run (default 15); then it is ended with everything it started |
-| `--json` | `{ ok, errors, tasks: [{ id, status, reason, seconds, logs, ruleBroken: { rules, seconds } }], ruleBroken: { tasks, rules, seconds, totalSeconds }, rulesCheck: { status, reason, leaks }, logs }` |
+| `--no-run` | Skip local commit checks |
+| `--json` | Structured errors, task status and rule links |
 
 ### `orcanaut tasks push <dir>`
 
@@ -191,19 +159,13 @@ Upload eval tasks you wrote for a skill or plugin (`tasks.yaml`'s `skill`). The 
 first; the API checks it again, that `tasks.yaml`'s `kind` is what the name was uploaded as, that
 its `repo` is the skill's project, and matches every instruction against the skill's text as
 `tasks validate` does. A plugin's tasks are stored as one set per part (each skill, and `boundary`);
-a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks
-without a change stay too, and nothing is checked again (with `--calibrate` it is). Otherwise the tasks become the skill's
-next set, **unverified**: Orcanaut checks every task again in the project's sandbox (the same checks as
-`tasks validate`, without network). Then it replaces the current one for new evals. While it is checked, evals of the skill
-refuse to start (`tasks_unverified`). When it fails, `tasks show` lists every task's outcome, evals go on using the set
-before it, and you push the fixed tasks again. The check bills sandbox time only, no model tokens; with `--wait`
-the line of a verified set also shows what the rule-broken answers took (rules, seconds, dollars).
+a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
+the next set after Cloud checks the rule source and starting commits. The previous set stays available if validation fails.
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `tasks.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--confirm-validation` | Approve the sandbox time of the check. Without it nothing is uploaded. Verification reserves credits per changed part, or uses the task budget with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |

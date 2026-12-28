@@ -123,9 +123,8 @@ Orcanaut extracts rules from a skill on push. A rule can appear in the report ev
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
 between versions unknown. With a complete rule list, checks that cannot be matched to a definition
 still count toward the share of kept rules. Coverage counts only matched definitions, so you can see a measured
-rate even when coverage is zero. A rule's test cases have names containing `Convention_<id>_`. A run follows a rule when all of the rule's test
-cases pass. A rule about how the agent works, such as running the tests before it ends, can be checked by the agent's
-steps instead. Open a task under **Runs by task** to see what each run did with each rule: kept, broken, nothing to
+rate even when coverage is zero. Verify checks changed lines and recorded steps after the agent runs. A rule is kept only when every required check passes. AI findings for linked rules without mechanical checks are advisory. In Verdict, AI Review compares outputs once for the whole plugin, including cross-skill tasks. Standalone skills retain their own comparison.
+Open a task to see what each run did with each rule, including missing evidence, nothing to
 check, or not measured, and what the check found. The [Rules score](/concepts/reports/#the-rules-score) at the top of the report
 says which part of the rules is tested and kept. The rule table, in the skill part of the web report and after the scores
 in `orcanaut report`, shows each rule:

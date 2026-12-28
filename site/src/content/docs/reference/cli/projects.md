@@ -18,9 +18,7 @@ project is marked; a project without a repository shows `-`.
 ### `orcanaut project check`
 
 Run the repo check again: it checks that the GitHub App can read the repository's default branch,
-validates settings and checks report support for a saved command. Both `tests.command` and `evalBudget`
-are optional. The check does not run tests or detect a runner. It prints each step and what is missing; exit 0 when all
-is well, 3 when something is missing, 4 when the check could not run.
+and validates settings. Exit 3 reports missing settings. Exit 4 indicates the check could not run.
 
 | Option | Meaning |
 |---|---|
@@ -81,7 +79,7 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | `taskSets.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
-| `agent.model`, `tests.command`, `tests.install`, `environment.…` | The agent, the repository's test commands and the sandbox |
+| `agent.model`, `tests.install`, `tests.build` | Agent model and optional workspace preparation |
 
 | Option | Meaning |
 |---|---|

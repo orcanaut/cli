@@ -85,7 +85,7 @@ test("help and public guides explain credits without hard-coded prices", () => {
   }
   assert.doesNotMatch(cliMd, price);
   assert.match(cliMd, /taskSets\.budget/);
-  assert.match(cliMd, /Verification reserves credits/);
+  assert.match(cliMd, /without running project code/);
 });
 
 test("CI example propagates every exit code and selects only this completed eval", () => {
@@ -125,7 +125,7 @@ test("percent has no space before it (20%) in the CLI's source, its docs and the
 test("Developer entry points agree on prerequisites and defaults", () => {
   for (const file of ["README.md", "packages/orcanaut/README.md", "site/src/content/docs/cli/index.md"]) {
     const text = read(file);
-    for (const term of ["Node.js 22", "default", "AGENTS.md", "ORCANAUT_ORG", "ORCANAUT_TOKEN", "get-started/quickstart/"]) assert.ok(text.includes(term), file + ": " + term);
+    for (const term of ["Node.js 22", "default", "ORCANAUT_ORG", "ORCANAUT_TOKEN", "get-started/quickstart/"]) assert.ok(text.includes(term), file + ": " + term);
     assert.doesNotMatch(text, /--project shop/);
   }
   const help = tree.commands.find(c => c.name() === "eval")!.helpInformation().replace(/\s+/g, " ");

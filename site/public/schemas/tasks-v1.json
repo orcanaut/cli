@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://docs.orcanaut.com/schemas/tasks-v1.json",
   "title": "Orcanaut eval tasks, format version 1",
-  "description": "tasks.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  "description": "tasks.yaml defines versions and rules. Each task folder contains task.yaml and instruction.md.",
   "$defs": {
     "manifest": {
       "title": "tasks.yaml",
@@ -289,7 +289,7 @@
         "baseCommit": {
           "type": "string",
           "pattern": "^[0-9a-f]{40}$",
-          "description": "The starting state: the agent starts from this commit, and the rule checks must fail there"
+          "description": "The starting state: the agent starts from this commit"
         },
         "skillVersion": {
           "type": "integer",
@@ -301,14 +301,6 @@
           "pattern": "^[0-9a-f]{40}$",
           "description": "A full commit id (40 hex characters) of the project's repository, pushed to GitHub"
         },
-        "testArgs": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "description": "Arguments appended to the project's test command that run only this task's rule checks"
-        },
         "why": {
           "type": "string",
           "description": "Why the task exercises the skill"
@@ -316,11 +308,24 @@
         "rules": {
           "type": "array",
           "minItems": 1,
-          "description": "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. With it applied, at least one of the rule's checks must fail and every other rule's checks must pass. Read from the JUnit report of the test command",
+          "description": "Copy the exact rule id and text. Supply either checks or ai: true.",
           "items": {
             "type": "object",
             "required": [
-              "id"
+              "id",
+              "text"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "checks"
+                ]
+              },
+              {
+                "required": [
+                  "ai"
+                ]
+              }
             ],
             "properties": {
               "id": {
@@ -338,13 +343,59 @@
                 "minLength": 1,
                 "description": "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)"
               },
-              "tests": {
+              "checks": {
                 "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
                 "items": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "description": "Which JUnit test cases are this rule's checks: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_"
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240,
+                      "description": "Repository path with up to one * matching any text, including /"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "contains",
+                        "excludes",
+                        "startsWith",
+                        "endsWith",
+                        "equals"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "where": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "description": "Select added lines containing this literal"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "some"
+                      ],
+                      "description": "Default all. Empty selection never passes."
+                    }
+                  }
+                }
+              },
+              "ai": {
+                "const": true
               }
             }
           }

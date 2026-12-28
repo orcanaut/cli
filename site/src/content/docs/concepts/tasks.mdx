@@ -17,9 +17,7 @@ Each set has one `tasks.yaml` and a folder per task with its own `task.yaml`.
 Each task has:
 
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
-- **Rule checks**: how the skill's rules show in the finished work, run as tests after the agent finishes. The agent never sees them. They decide
-  the [Rules score](/concepts/reports/#the-rules-score). Verification checks the reference solution, supplied alternatives and examples that break a rule.
-  The score measures rule adherence, not whether the agent solved the task.
+- **Rule checks** link the task to exact rules. After the run, Verify measures adherence for the [Rules score](/concepts/reports/#the-rules-score). AI observations stay separate.
 - **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
 
 Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
