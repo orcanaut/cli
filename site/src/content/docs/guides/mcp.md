@@ -7,7 +7,7 @@ Skill Registry requires an eligible Team or Enterprise organization. Developer c
 This connection lets a client read published skills. MCP servers bundled in a [plugin](/concepts/skills/#plugins) are separate.
 
 1. Ask an admin to enable **Organization settings → Skill Registry**. Check the [publication policy](/cloud/skills/#skill-registry). Only skills qualify. Cloud has no publish button.
-2. Under **Distribution**, choose **Connect an agent**.
+2. Under **Distribution**, choose **Connect an agent**. This opens the MCP dialog on **Skills**.
 3. Select your app. Use the server address for this organization. For Claude Code, run the displayed `claude mcp add` and `claude mcp login` commands.
 4. Verify the app and organization before approving in the browser.
 5. Check [Connections](/cloud/connections/#connected-agents) and ask the agent to list skills.

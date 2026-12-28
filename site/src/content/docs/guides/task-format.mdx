@@ -1,14 +1,11 @@
 ---
-title: Eval task format
+title: Eval task format (tasks.yaml)
 description: The files of eval tasks you write on your own machine, how to check them locally, push them and let Orcanaut verify them.
 ---
 
-An eval runs the skill's [eval tasks](/concepts/tasks/). On Team and Enterprise Orcanaut can generate them in the
-cloud, which spends credits. On every plan you can write them yourself, by hand or with your own coding agent on your own
-subscription, check them on your machine and push them. Writing them then uses no credits. Orcanaut
-only checks them again in its sandbox, which costs a little sandbox time.
+Use `tasks.yaml` for the whole set and `task.yaml` for one task. [Write tasks locally](/guides/write-tasks-with-your-agent/#before-you-start) on any plan. Cloud verification uses credits.
 
-[Check the prerequisites](/guides/write-tasks-with-your-agent/#before-you-start) first. Use both flags for an offline format check. This skips tests and the API check of instructions against rules.
+For an offline format check, replace `./ef-tasks` with your task folder. Both flags together skip tests and the API check for leaked rules.
 
 ```sh
 orcanaut tasks spec
