@@ -646,7 +646,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "type": "boolean"
             },
             "pairwise": {
-              "title": "Pairwise comparison",
+              "title": "Compare Solutions",
               "description": "The blind comparison of the two versions' changes (default true).",
               "type": "boolean"
             },
