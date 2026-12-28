@@ -26,14 +26,14 @@ To try a build against a local API: `ORCANAUT_API_URL=http://localhost:8787 orca
 
 | Path | What |
 |---|---|
-| `packages/orcanaut` | The `@orcanaut/cli` npm package, command `orcanaut`: API client, commands, tests |
+| `packages/orcanaut` | The `@orcanaut/cli` npm package, command `orcanaut`: API client, commands, tests against a fake API, the npm README |
 | `docs/` | Architecture (developer docs); user docs are only in `site/` |
 | `site/` | The docs site (https://docs.orcanaut.com), the only place for user docs; the CLI reference is `site/src/content/docs/reference/cli.md` |
 | `scripts/` | `link`, the test runner, `clean` and `check-package` (the tarball check) |
 | `.changeset/` | Changesets: changes not released yet |
 
 Read [docs/architecture.md](docs/architecture.md) first. The CLI is a client of the Orcanaut API;
-the eval engine lives in Orcanaut Cloud.
+the eval engine lives in Orcanaut Cloud. The rules for code, wording and docs are in [AGENTS.md](AGENTS.md).
 
 ## Making a change
 
@@ -43,7 +43,7 @@ the eval engine lives in Orcanaut Cloud.
 - Keep code, comments, messages and docs in English.
 - A command or option change updates the CLI reference (`site/src/content/docs/reference/cli.md`)
   in the same pull request (`pnpm test` checks it against the command tree). User docs go only to
-  `site/`, never to `docs/` or the README.
+  `site/`, never to `docs/`; the README has only the steps to the first eval and links.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for every commit (CI checks it): `feat(push): ...`,
   `fix(eval): ...`, `docs: ...`, `chore: ...`.
 - If the change affects users of a published package, add a changeset:
@@ -53,7 +53,8 @@ the eval engine lives in Orcanaut Cloud.
   ```
 
   Pick the packages and the bump (patch, minor, major) and describe the change for the changelog.
-  Docs-only and internal changes need no changeset.
+  Docs-only and internal changes need no changeset, except a change to `packages/orcanaut/README.md`:
+  npmjs.com shows it only after a release, so add a patch changeset. Keep its text the same as in the root `README.md`.
 
 ## Pull requests
 
@@ -61,6 +62,7 @@ the eval engine lives in Orcanaut Cloud.
 - CI (`pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm pack:check` on Node 22 and 24) must pass.
 - A maintainer reviews every pull request; address the comments or explain why not.
 - Never commit secrets or tokens.
+- Report a security problem privately, as [SECURITY.md](SECURITY.md) says, not in a pull request or issue.
 
 ## Releases
 

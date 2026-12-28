@@ -1,14 +1,18 @@
-# @orcanaut/cli
+# Orcanaut CLI
 
-The command line client of [Orcanaut Cloud](https://cloud.orcanaut.com/): evals for coding agents on
-your own repository. Push a new version of a skill, run an eval against the previous one in the
-cloud and gate pull requests on the verdict. Measure before you merge.
+Orcanaut tests the skills you give your coding agent. It runs the agent on tasks from your own repository and shows whether a new version of a skill made the agent better or worse.
 
-Cloud runs the evals. local validation runs no project code.
+This CLI uploads your skills and tasks, starts evals and shows the results. Evals run in Orcanaut Cloud.
 
-Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
-Start from the pushed default branch with `skills/db-migrations/SKILL.md`.
-Task validation checks definitions. Verify evaluates changed lines and recorded steps after each agent run.
+## Before you start
+
+You need:
+
+- Node.js 22 or later, and a coding agent such as Claude Code or Codex.
+- A GitHub repository you trust. Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub and [connect the repository](https://docs.orcanaut.com/get-started/quickstart/#connect-the-repository) to your **default** project.
+- A skill: a folder with a `SKILL.md` file that tells your agent how to do one kind of work.
+
+## Install and sign in
 
 ```sh
 npm install -g @orcanaut/cli
@@ -16,16 +20,66 @@ orcanaut login
 orcanaut whoami
 ```
 
-Check the organization. On Developer, push the skill, write Tasks with your own agent, validate locally, then push and verify Tasks before estimating or starting an eval. Follow the [first skill eval](https://docs.orcanaut.com/get-started/quickstart/) for commands and a preview.
+`login` gives you a code to enter on GitHub. `whoami` shows the organization your commands use. To change it, run `orcanaut org use <org>`.
 
-For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. Exit 0 includes NO GATE. Require a completed PASS to approve a change.
+## Run your first eval
 
-## Docs
+Run these commands from the top folder of a clone of the connected repository, on the default branch, with everything pushed to GitHub. The example skill is `db-migrations`; use the name from your own `SKILL.md`.
 
-- [Quickstart](https://docs.orcanaut.com/get-started/quickstart/)
-- [Installation](https://docs.orcanaut.com/get-started/installation/)
-- [Command reference](https://docs.orcanaut.com/reference/cli/)
-- [CI and GitHub Actions](https://docs.orcanaut.com/guides/ci/)
+Uploading a skill, uploading its tasks and running an eval can use credits from your plan.
+
+1. **Upload the skill.** Orcanaut finds the rules in it.
+
+   ```sh
+   orcanaut push ./skills/db-migrations --kind skill --wait
+   ```
+
+2. **Write tasks.** A task is a piece of work for the agent, with checks for the skill's rules. This command prints instructions. Give them to your coding agent and ask it to write the tasks, but not to upload them.
+
+   ```sh
+   orcanaut tasks instructions db-migrations --kind skill --target 3
+   ```
+
+3. **Check the tasks.** Read them, then validate them. This does not run any code from your repository.
+
+   ```sh
+   orcanaut tasks validate .orcanaut/tasks/skill/db-migrations
+   ```
+
+4. **Upload the tasks.**
+
+   ```sh
+   orcanaut tasks push .orcanaut/tasks/skill/db-migrations --wait
+   ```
+
+5. **Run the eval.** `--dry-run` shows the estimated cost and starts nothing.
+
+   ```sh
+   orcanaut eval db-migrations --dry-run
+   orcanaut eval db-migrations --wait
+   ```
+
+   The first version of a skill is compared with the agent working without the skill. Later versions are compared with the previous version.
+
+6. **Read the report.**
+
+   ```sh
+   orcanaut report db-migrations
+   ```
+
+The report gives a [verdict](https://docs.orcanaut.com/concepts/verdicts/), such as PASS or FAIL. With only three tasks it is often INCONCLUSIVE, which means there is not enough data yet. [Add more tasks](https://docs.orcanaut.com/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have) for a clear answer.
+
+## Use it in CI
+
+Run an eval on every pull request that changes a skill, and merge only on PASS. Set `ORCANAUT_ORG`, store an API token as the secret `ORCANAUT_TOKEN` and copy the workflow from the [CI guide](https://docs.orcanaut.com/guides/ci/).
+
+## Documentation
+
+- [First skill eval](https://docs.orcanaut.com/get-started/quickstart/): the steps above in more detail
+- [How Orcanaut works](https://docs.orcanaut.com/get-started/introduction/)
+- [CLI reference](https://docs.orcanaut.com/reference/cli/)
+- [Troubleshooting](https://docs.orcanaut.com/troubleshooting/)
+- [Plans and limits](https://docs.orcanaut.com/plans/)
 - [Changelog](https://docs.orcanaut.com/changelog/)
 
 ## License
