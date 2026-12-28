@@ -6261,6 +6261,7 @@ components:
             - rules
             - removed
             - archived
+            - retired
             - tasksLinked
           properties:
             skill:
@@ -6328,6 +6329,18 @@ components:
                         type:
                           - string
                           - "null"
+            retired:
+              type: array
+              description: IDs of rules withdrawn from the lists of any version of the skill. No rule can use them again, and a list can be empty because of them
+              items:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+                  skill:
+                    type: string
             rulesArchived:
               $ref: "#/components/schemas/RulesArchived"
     RulesArchived:

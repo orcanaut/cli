@@ -132,12 +132,13 @@ function ruleList(list: VersionRules, current: boolean): string[] {
   const source = list.extracted ? "extracted from the uploaded files" : list.status === "inherited" ? "originally stored from a task set" : "stored from its task set";
   const origin = list.inheritedFrom ?? list.base;
   const inherited = list.status === "inherited" ? `inherited${origin != null ? ` from v${origin}` : ""}, ` : "";
-  const lines = [`${current ? "Current" : "Base"} version: v${list.version} (${inherited}${source}). Its rules:`];
+  const lines = [`${current ? "Current" : "Base"} version: v${list.version} (${inherited}${source}). Its rules:${list.rules?.length ? "" : " none."}`];
   for (const r of list.rules ?? []) {
     const relation = current && r.change ? ` [${r.change}${r.from ? ` from ${r.from}` : ""}]` : "";
     lines.push(`- ${name(r)}${relation}${r.testable ? ` [testable: ${r.testable}]` : ""}: ${r.text ?? ""}`);
   }
   if (list.removed?.length) lines.push(`Removed through v${list.version} (ids not to use again): ${list.removed.map(name).join(", ")}`);
+  if (list.retired?.length) lines.push(`Withdrawn (ids not to use again): ${list.retired.map(name).join(", ")}`);
   return lines;
 }
 
@@ -148,8 +149,9 @@ function previousRulesText(version: number, current: VersionRules | null, base: 
     lines.push(...ruleList(current, true));
     if (explicit) lines.push("Keep the author's explicit tasks.yaml rules. Map against the last explicit list or the current extraction when available. Review any conflicts with the developer before changing the mapping. Use the approved explicit list for tasks.");
     else if (current.extracted) lines.push("Leave rules out of tasks.yaml to keep this extraction. Use the current list even on the first version.");
+    else if (!current.rules.length) lines.push(`The list is empty. Write the rules of v${version} into tasks.yaml from the uploaded files, each with change: new, a fresh id and a verbatim quote.`);
     else lines.push("Use the current stored list. Do not generate a replacement list.");
-    lines.push("Check coverage even for unchanged rules. Add missing tasks for testable rules where appropriate.");
+    if (current.rules.length) lines.push("Check coverage even for unchanged rules. Add missing tasks for testable rules where appropriate.");
   } else if (base?.rules) {
     lines.push(...ruleList(base, false));
     lines.push(`Map every rule of v${version} onto these: change same (same id), changed (a new id, from: the old id) or new (a new id). List dropped rules as { id, removed: true }.`);

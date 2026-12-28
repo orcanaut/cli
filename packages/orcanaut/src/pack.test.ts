@@ -415,6 +415,38 @@ test("tasks instructions uses the uploaded list on first extraction and keeps ex
   } finally { await api.stop(); }
 });
 
+test("tasks instructions asks for new rules when the stored list is empty, and names the withdrawn ids", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { repo } = fixture();
+    const name = skillApi(api, { kind: "skill" });
+    const versions = `/v2/orgs/acme/skills/${name}/versions`;
+    const status = { status: "stored", base: 1, topUp: false };
+    const list = (rules: object[], more: object = {}) => api.on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, rules, removed: [], ...more } });
+    api.on(`GET ${versions}/latest`, { json: { version: 2, rules: status } })
+      .on("GET /v2/generation-instructions", { json: { ...INSTRUCTIONS, prompts: { agent: { text: "{{previousRules}}", vars: ["previousRules"] } } } });
+    const run = async () => {
+      const r = await runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", tempDir()], { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
+      assert.equal(r.code, 0, r.err);
+      return r.out;
+    };
+    list([], { retired: [{ id: "R1" }, { id: "R2", skill: "adder" }] });
+    const empty = await run();
+    assert.match(empty, /Its rules: none\.\nWithdrawn \(ids not to use again\): R1, R2 \(adder\)\n/);
+    assert.match(empty, /Write the rules of v2 into tasks\.yaml/);
+    assert.doesNotMatch(empty, /Use the current stored list|Do not generate a replacement|Check coverage even/);
+    // an API that does not send them yet
+    list([]);
+    const older = await run();
+    assert.match(older, /Write the rules of v2 into tasks\.yaml/);
+    assert.doesNotMatch(older, /Withdrawn/);
+    // rules left: the list stands, the ids are still named
+    list([{ id: "R7", text: "Read first", change: "new" }], { retired: [{ id: "R1" }] });
+    const some = await run();
+    assert.match(some, /- R7 \[new\]: Read first\nWithdrawn \(ids not to use again\): R1\nUse the current stored list/);
+  } finally { await api.stop(); }
+});
+
 test("tasks instructions preserves inherited extraction, scoped plugin ids and removed rules with an older template", async () => {
   const api = await new FakeApi().start();
   try {
