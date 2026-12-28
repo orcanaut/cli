@@ -18,6 +18,19 @@ type Report = (code: string, message: string, line?: number) => void;
 const generic = /^(?:a skill|this is a skill|test|test skill|example skill|does things|helps with tasks)\.?$/i;
 const namePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A comma between tools; one inside a pattern such as `Bash(a, b)` belongs to the tool. */
+function commaBetweenTools(tools: string) {
+  let depth = 0;
+  for (const c of tools) {
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (c === "," && !depth) return true;
+  }
+  return false;
+}
+
+// An error is a break of the Agent Skills specification (https://agentskills.io/specification); our own advice is
+// a warning. The cases are in test/agent-skills/cases.ts.
 function header(source: string, folder: string | undefined, error: Report, warn: Report) {
   if (Buffer.byteLength(source) > 1024 * 1024) {
     error("invalid_frontmatter", "Reduce the YAML frontmatter to at most 1 MiB.", 1);
@@ -43,7 +56,7 @@ function header(source: string, folder: string | undefined, error: Report, warn:
     if (typeof name !== "string" || name.length > 64 || !namePattern.test(name)) {
       error("invalid_name", "Set name to 1–64 lowercase letters or digits, with single hyphens between groups.", line("name"));
     } else if (folder && name !== folder) {
-      warn("folder_mismatch", "Rename the folder to match the skill's name.", line("name"));
+      error("folder_mismatch", "Make the skill's folder and its name the same.", line("name"));
     }
     const description = fields.get("description");
     if (typeof description !== "string" || !description.trim() || description.length > 2048 || [...description].length > 1024) {
@@ -56,8 +69,17 @@ function header(source: string, folder: string | undefined, error: Report, warn:
       error("invalid_metadata", "Make metadata a mapping of strings to strings. Quote numbers and booleans.", line("metadata"));
     }
     const compatibility = fields.get("compatibility");
-    if (fields.has("compatibility") && (typeof compatibility !== "string" || !compatibility.trim() || compatibility.length > 1000 || [...compatibility].length > 500)) {
-      error("invalid_compatibility", "Use a nonblank compatibility string of at most 500 characters.", line("compatibility"));
+    if (fields.has("compatibility") && (typeof compatibility !== "string" || !compatibility || compatibility.length > 1000 || [...compatibility].length > 500)) {
+      error("invalid_compatibility", "Set compatibility to a string of 1 to 500 characters.", line("compatibility"));
+    }
+    if (fields.has("license") && typeof fields.get("license") !== "string") {
+      error("invalid_license", "Set license to a string: the name of a license or of its file.", line("license"));
+    }
+    const tools = fields.get("allowed-tools");
+    if (fields.has("allowed-tools") && typeof tools !== "string") {
+      error("invalid_allowed_tools", "Set allowed-tools to one string with spaces between the tools, not a list.", line("allowed-tools"));
+    } else if (typeof tools === "string" && commaBetweenTools(tools)) {
+      warn("comma_separated_tools", "Separate the tools in allowed-tools with spaces, not commas.", line("allowed-tools"));
     }
     return typeof name === "string" ? name : undefined;
   } catch {

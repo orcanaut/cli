@@ -58,7 +58,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 | Option | Meaning |
 |---|---|
 | `--kind <kind>` | Required: `skill` or `plugin` |
-| `--name <name>` | Orcanaut name, up to 63 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
+| `--name <name>` | Orcanaut name, up to 64 characters (defaults to the name in `SKILL.md` or the plugin manifest) |
 | `--project <name>` | Put the skill in this project in the same request |
 | `--preview` | Push a preview, not a version (see below) |
 | `--wait` | Wait until the skill's rules are found, at most about 10 minutes; the exit code stays that of the push |
@@ -71,18 +71,25 @@ each skill, including folders listed in the manifest's `skills`. Lint runs no sc
 or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
 MCP checks, the Rules score and the eval gate.
 
+Errors are breaks of the [Agent Skills specification](https://agentskills.io/specification).
+Warnings are our own advice.
+
 **Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
 two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
 
 - `name` must be a string of 1–64 lowercase letters (a–z) or digits, with single hyphens
-  allowed between groups. For a 64-character name, pass a shorter Orcanaut name with
-  `--name`. The name in the file must still be valid.
+  allowed between groups. It must be the same as the name of the skill's folder.
+  `--name` changes neither rule.
 - `description` must be a nonblank string of up to 1,024 characters.
 - Optional `metadata` must map strings to strings. Quote numbers and booleans.
-- Optional `compatibility` must be a nonblank string of up to 500 characters.
+- Optional `compatibility` must be a string of 1–500 characters.
+- Optional `license` must be a string.
+- Optional `allowed-tools` must be one string with spaces between the tools, not a list.
 
-**Warnings allow the push.** Match the folder to the skill name and keep the file
-within 500 lines. Check local Markdown links and script paths such as `python scripts/run.py`
+Other fields are allowed.
+
+**Warnings allow the push.** Keep the file within 500 lines. Separate the tools in
+`allowed-tools` with spaces, not commas. Check local Markdown links and script paths such as `python scripts/run.py`
 against the files included in the upload. Lint also flags these exact descriptions after
 trimming spaces, ignoring case and an optional final period — “a skill”, “this is a skill”,
 “test”, “test skill”, “example skill”, “does things” and “helps with tasks”.
