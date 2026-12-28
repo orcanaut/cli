@@ -578,3 +578,12 @@ test("the agent without the skill: its price before the start, its runs in the p
   assert.match(out, /without skill 33% \(6 runs\)$/m);
   assert.match(out, /without skill 100% \(3 runs\), kept without it too · checked by the agent's steps/);
 });
+
+test("a cancelled eval has its partial report and no verdict", () => {
+  const text = reportText({ cancelled: true, verdict: { decision: { verdict: "no_gate", reasons: [] } } }).join("\n");
+  assert.match(text, /^Eval cancelled: a partial report without a verdict\./);
+  assert.doesNotMatch(text, /Verdict:|NO GATE/);
+  const e = { id: "e1", status: "cancelled", partialReport: true, verdict: null, summary: null } as unknown as Eval;
+  assert.ok(evalResult(e).includes("Partial report: orcanaut report --eval e1"));
+  assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));
+});

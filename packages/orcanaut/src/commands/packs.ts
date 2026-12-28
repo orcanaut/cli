@@ -8,8 +8,8 @@ import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
+import { hostile, table, taskWords, usd } from "../format.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type RulesArchived, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -346,7 +346,7 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
 interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 /** What POST taskSets/push answers for a plugin: one pack per changed part, and the parts left as they were. */
-interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[] }
+interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[]; rulesArchived?: RulesArchived }
 
 /** Uploads a pack folder for its skill or plugin (tasks.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
 export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<number | void> {
@@ -367,6 +367,11 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
   const pushed = plugin ? plugin.taskSets : [answer as Pack];
   const name = (p: Pack) => (p.part ? `part ${p.part} of ${skill}` : skill);
+  // rules with eval results that tasks.yaml no longer lists: archived, never deleted
+  if (answer.rulesArchived) {
+    ctx.info(hostile(answer.rulesArchived.message));
+    for (const r of answer.rulesArchived.rules) ctx.info(`  ${r.skill ? `${hostile(r.skill)} ` : ""}${hostile(r.id)}${r.text ? `: ${hostile(r.text)}` : ""}`);
+  }
   // a skill's pack without a change: its current pack comes back, and nothing is checked again
   if (!plugin && (answer as Pack).status === "ready") {
     if (o.json) return ctx.json(answer);

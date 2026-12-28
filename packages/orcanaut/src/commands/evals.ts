@@ -49,6 +49,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
     const e = await ctx.api().request<Eval>("POST", `/v2/orgs/${seg(org)}/evals/${seg(id)}/cancel`, { body: {} });
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${id} cancelled permanently, including the tasks it was still making. Evals waiting for those tasks need a new start. Money already spent stays spent.`);
+    if (e.partialReport) ctx.out(`Partial report: orcanaut report --eval ${id}`);
     return;
   }
   if (skill === "resume" && id) return resumeEval(ctx, id, o);

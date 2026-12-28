@@ -7,7 +7,7 @@ title: CLI · Evals and reports
 ### `orcanaut eval <skill> [id]`
 
 Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including the tasks it was still making.
-History and charges remain. Tasks another eval is making stay untouched. Only `--org` and `--json` apply.
+History and charges remain. A paused eval keeps its partial report: `orcanaut report --eval <id>`. Tasks another eval is making stay untouched. Only `--org` and `--json` apply.
 
 For both a start and a resume, omit optional values to use the defaults. An explicitly empty
 argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before contacting the API.
