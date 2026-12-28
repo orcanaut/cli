@@ -29,8 +29,18 @@ function commaBetweenTools(tools: string) {
   return false;
 }
 
+/** A value in metadata that is no text but can be written as one: a number, a boolean, null or a date without quotes. */
+function simpleValues(metadata: Map<unknown, unknown>, source: string) {
+  const values = [...metadata.values()];
+  if (values.some(v => typeof v !== "string")) return true;
+  if (!values.some(v => /^\d{4}-\d/.test(v as string))) return false;
+  // YAML 1.2 reads a date as text, YAML 1.1 (many agents) as a date; only a second reading knows whether it had quotes.
+  const again: Map<unknown, unknown> = parseDocument(source, { customTags: ["timestamp"] }).toJS({ mapAsMap: true, maxAliasCount: 100 });
+  return [...(again.get("metadata") as Map<unknown, unknown>).values()].some(v => v instanceof Date);
+}
+
 // An error is a break of the Agent Skills specification (https://agentskills.io/specification); our own advice is
-// a warning. The cases are in test/agent-skills/cases.ts.
+// a warning, and so is a simple value without quotes in metadata. The cases are in test/agent-skills/cases.ts.
 function header(source: string, folder: string | undefined, error: Report, warn: Report) {
   if (Buffer.byteLength(source) > 1024 * 1024) {
     error("invalid_frontmatter", "Reduce the YAML frontmatter to at most 1 MiB.", 1);
@@ -65,8 +75,10 @@ function header(source: string, folder: string | undefined, error: Report, warn:
       warn("generic_description", "Describe what the skill does and when to use it.", line("description"));
     }
     const metadata = fields.get("metadata");
-    if (fields.has("metadata") && (!(metadata instanceof Map) || [...metadata].some(([k, v]) => typeof k !== "string" || typeof v !== "string"))) {
-      error("invalid_metadata", "Make metadata a mapping of strings to strings. Quote numbers and booleans.", line("metadata"));
+    if (fields.has("metadata") && (!(metadata instanceof Map) || [...metadata].some(([k, v]) => typeof k !== "string" || (v !== null && typeof v === "object")))) {
+      error("invalid_metadata", "Make metadata a mapping of strings to strings, without lists or mappings inside.", line("metadata"));
+    } else if (metadata instanceof Map && simpleValues(metadata, source)) {
+      warn("metadata_not_text", "The specification wants text in metadata. Put numbers, booleans and dates in quotes.", line("metadata"));
     }
     const compatibility = fields.get("compatibility");
     if (fields.has("compatibility") && (typeof compatibility !== "string" || !compatibility || compatibility.length > 1000 || [...compatibility].length > 500)) {

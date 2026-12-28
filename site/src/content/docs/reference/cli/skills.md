@@ -72,7 +72,7 @@ or agents, uses no sandbox and costs no credits. It is separate from secret scan
 MCP checks, the Rules score and the eval gate.
 
 Errors are breaks of the [Agent Skills specification](https://agentskills.io/specification).
-Warnings are our own advice.
+Warnings are our own advice, and one small break: a value in `metadata` that is not text.
 
 **Errors stop the push (exit 3).** Start each `SKILL.md` with a YAML mapping between
 two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check these fields.
@@ -81,14 +81,15 @@ two `---` lines. Keep this header within 1 MiB. Remove duplicate keys and check 
   allowed between groups. It must be the same as the name of the skill's folder.
   `--name` changes neither rule.
 - `description` must be a nonblank string of up to 1,024 characters.
-- Optional `metadata` must map strings to strings. Quote numbers and booleans.
+- Optional `metadata` must map strings to strings. A list or a mapping as a value is an error.
 - Optional `compatibility` must be a string of 1–500 characters.
 - Optional `license` must be a string.
 - Optional `allowed-tools` must be one string with spaces between the tools, not a list.
 
 Other fields are allowed.
 
-**Warnings allow the push.** Keep the file within 500 lines. Separate the tools in
+**Warnings allow the push.** Put numbers, booleans and dates in `metadata` in quotes,
+for example `version: "1.0"`. Keep the file within 500 lines. Separate the tools in
 `allowed-tools` with spaces, not commas. Check local Markdown links and script paths such as `python scripts/run.py`
 against the files included in the upload. Lint also flags these exact descriptions after
 trimming spaces, ignoring case and an optional final period — “a skill”, “this is a skill”,
