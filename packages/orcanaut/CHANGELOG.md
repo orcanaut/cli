@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.38.0
+
+### Minor Changes
+
+- 58434af: Breaking change. Project review settings now use `review.compareSolutions` and `review.checkRulesAdherence`. Update your settings files before pushing them. The CLI reads `checkRulesAdherence`, `ownCheckRulesAdherence`, `aiReview.summarizeReview` and `meta.checkRulesLeakage` from Cloud. Task set details expose `createPurposeBrief`. Usage groups use `findRules`, `checkRulesAdherence` and `aiReview`. Historical AI Review usage stays combined.
+
 ## 0.37.0
 
 ### Minor Changes
