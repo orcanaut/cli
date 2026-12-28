@@ -84,6 +84,9 @@ Releases are automated with [changesets](https://github.com/changesets/changeset
    version bump and compares its files with npm before creating missing metadata. A mismatch fails
    the job. Recovery of an existing npm version skips the publish command.
 
+The docs pin a released version in `site/src/content/docs/guides/ci.mdx` and `get-started/installation.md`. Nothing
+updates it automatically: after a release that changes the commands or JSON fields used there, set the new version by hand.
+
 The version pull request is opened with the repository secret `RELEASE_PR_TOKEN` (the enterprise
 does not let Actions' own token open pull requests); without it the workflow only leaves a notice,
 and a maintainer runs `pnpm version-packages` and opens that pull request by hand.
