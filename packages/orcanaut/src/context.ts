@@ -113,7 +113,7 @@ export class Ctx {
   }
 
   async me(): Promise<Me> {
-    this.meCache ??= await this.api().request<Me>("GET", "/v1/me");
+    this.meCache ??= await this.api().request<Me>("GET", "/v2/me");
     return this.meCache;
   }
 
@@ -154,7 +154,7 @@ export class Ctx {
   }
 
   async projectOfRepo(org: string, repo: string): Promise<string | null> {
-    const page = await this.api().request<{ items: Project[] }>("GET", `/v1/orgs/${seg(org)}/projects`, { query: { repo } });
+    const page = await this.api().request<{ items: Project[] }>("GET", `/v2/orgs/${seg(org)}/projects`, { query: { repo } });
     return page.items[0]?.name ?? null;
   }
 

@@ -157,8 +157,8 @@ export class Api {
     } else if (res.status === 401 && this.o.unauthenticatedHint) {
       message = this.o.unauthenticatedHintOnly ? this.o.unauthenticatedHint : `${message}. ${this.o.unauthenticatedHint}`;
     }
-    if (code === "pack_paused" && typeof details?.packId === "string") {
-      const first = typeof details.evalId === "string" ? `eval resume ${details.evalId}` : `tasks resume ${details.packId}`;
+    if (code === "tasks_paused" && typeof details?.taskSetId === "string") {
+      const first = typeof details.evalId === "string" ? `eval resume ${details.evalId}` : `tasks resume ${details.taskSetId}`;
       message += ` First run orcanaut ${first}.`;
     }
     return new ApiError(res.status, code, message, details);

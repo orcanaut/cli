@@ -1,5 +1,5 @@
 // The project settings' JSON Schema (v1), bundled with this CLI version (settings-schema-bundled.ts, a copy of
-// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v1.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
+// what Orcanaut Cloud publishes at docs.orcanaut.com/schemas/project-settings-v3.json; `node scripts/sync-settings-schema.mjs <cloud checkout>` refreshes it),
 // and a small validator for the keywords it uses, so `orcanaut project settings validate` works offline without a
 // JSON Schema dependency. Unknown keys are refused with the closest valid key, as the API does.
 import { PROJECT_SETTINGS_SCHEMA } from "./settings-schema-bundled.js";
@@ -44,7 +44,7 @@ interface SettingsIssue { path: string; message: string; suggestion?: string }
 /** The schema this CLI version was built with. */
 export const bundledSettingsSchema = (): JsonSchema => PROJECT_SETTINGS_SCHEMA;
 
-/** The schema of the value at a dotted path (an object option of a union; a skill's pack for packs.<skill>). */
+/** The schema of the value at a dotted path (an object option of a union; a skill's pack for taskSets.<skill>). */
 function schemaAt(path: readonly string[], schema: JsonSchema = PROJECT_SETTINGS_SCHEMA): JsonSchema | undefined {
   let cur: JsonSchema | undefined = schema;
   for (const k of path) {
@@ -127,7 +127,7 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
   }
   if (typeof v === "string") {
     if (s.minLength === 1 && v && !v.trim()) out.push({ path: at, message: "must not be blank" });
-    if (/^packs\.[^.]+\.dir$/.test(path) && (v.trim().startsWith("/") || v.trim().split("/").includes(".."))) {
+    if (/^taskSets\.[^.]+\.dir$/.test(path) && (v.trim().startsWith("/") || v.trim().split("/").includes(".."))) {
       out.push({ path: at, message: "expected a folder inside the repository" });
     }
     if (s.minLength !== undefined && v.length < s.minLength) out.push({ path: at, message: s.minLength === 1 ? "must not be empty" : `at least ${s.minLength} characters` });
@@ -142,14 +142,14 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
   if (v && typeof v === "object" && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
     // Cross-field rules in the API are not represented in JSON Schema.
-    if (/^packs\.(?:[^.]+\.)?calibration$/.test(path)) {
+    if (/^taskSets\.(?:[^.]+\.)?calibration$/.test(path)) {
       for (const key of ["min", "max"]) {
         const n = o[key];
         if (typeof n === "number" && n > 0 && n < 1) out.push({ path: join(path, key), message: "use percent, not a share" });
       }
       if (typeof o.min === "number" && typeof o.max === "number" && o.min > o.max) out.push({ path: join(path, "min"), message: "min must not be above max" });
     }
-    if (/^packs\.(?:[^.]+\.)?difficulty$/.test(path) && typeof o.easy === "number" && typeof o.medium === "number" && typeof o.hard === "number"
+    if (/^taskSets\.(?:[^.]+\.)?difficulty$/.test(path) && typeof o.easy === "number" && typeof o.medium === "number" && typeof o.hard === "number"
       && Math.abs(o.easy + o.medium + o.hard - 100) >= 1e-6) out.push({ path, message: "easy, medium and hard must add up to 100 percent" });
     const props = s.properties ?? {};
     for (const r of s.required ?? []) if (!(r in o)) out.push({ path: join(path, r), message: "required" });
@@ -165,7 +165,7 @@ function check(v: unknown, s: JsonSchema, path: string, out: SettingsIssue[]): v
         continue;
       }
       const near = closestKey(k, Object.keys(props));
-      // a key the schema has no place for, or (packs.<skill>) one that is not an object but close to a known key
+      // a key the schema has no place for, or (taskSets.<skill>) one that is not an object but close to a known key
       if (extra === false || !nameOk || (typeof extra === "object" && near && typeName(x) !== "object")) {
         out.push(near ? { path: p, message: `unknown key; did you mean ${join(path, near)}?`, suggestion: join(path, near) }
           : { path: p, message: `unknown key; valid keys here: ${Object.keys(props).join(", ")}${typeof extra === "object" ? " or a skill's name" : ""}` });

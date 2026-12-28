@@ -11,11 +11,11 @@ For 401 or exit 3, check `orcanaut whoami` and the organization. An environment 
 
 ## No verified Tasks
 
-For `409 pack_unverified` or `403 plan_limit` on automatic generation, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-a-pack-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
+For `409 tasks_unverified` or `403 plan_limit` on automatic generation, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-tasks-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
 
 ## rule_without_source
 
-For `422 rule_without_source`, read `details.errors`. Check every active rule against the uploaded version, including unchanged rules. Correct the exact [quote](/guides/author-a-task-pack/#the-format) or restore the source and push a new version. Keep each ID tied to one meaning.
+For `422 rule_without_source`, read `details.errors`. Check every active rule against the uploaded version, including unchanged rules. Correct the exact [quote](/guides/task-format/#the-format) or restore the source and push a new version. Keep each ID tied to one meaning.
 
 ## Budget and budget_exceeded
 
@@ -28,3 +28,22 @@ For exit 2, inspect `orcanaut status db-migrations`. A paused eval can cost more
 ## Re-verify migration
 
 The re-verify command was removed. Old API calls can return `410 gone`. Read historical reports as stored. After correcting Tasks, verify them and estimate a **new paid eval**. [Read the result](/concepts/reports/) under its new ID.
+
+## Test commands and reports
+
+**CLI says the project has no tests.command.** Cloud detection does not save a command. Pass the same
+`--test-command` to `tasks instructions` and `tasks validate`, for example `--test-command "npx vitest run"`.
+If you need dependencies, also pass `--install-command` to both (for example `--install-command "npm ci"` with a package lock).
+Review these commands before running them locally. To check only the format offline, use `tasks validate` with `--no-run --no-rules-check`.
+
+**Cloud finds no runner or more than one.** Check the pushed commit. Cloud looks at root files for Vitest or a direct
+`node --test` script in package.json, pytest configuration or dependencies, or a single .NET solution or project.
+If detection cannot pick one, or you need a custom install, ask an admin to open the project gear → **All settings as JSON** →
+**Settings (JSON)**. Merge `tests.command` and, if needed, `tests.install` into the existing [settings](/reference/project-settings/).
+Choose **Save**. A local flag does not configure Cloud.
+
+**No test report.** Rule checks need individual results to measure adherence to rules. They do not establish whether the task was solved.
+Run `node --test`, `npx vitest run`, `pytest` or `dotnet test` directly so Orcanaut can add the reporter.
+For wrappers such as `npm test`, write JUnit to `/logs/verifier/junit.xml` or TRX to `/logs/verifier/*.trx`.
+See [report options for .NET](/guides/task-format/). Under **Repository**, **Check again** checks access,
+settings and any saved command for report support. Run local validation again to check actual results before uploading.

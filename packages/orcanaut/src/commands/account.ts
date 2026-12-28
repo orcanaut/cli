@@ -10,7 +10,7 @@ interface LoginOptions { browser?: boolean }
 export async function login(ctx: Ctx, o: LoginOptions) {
   if (ctx.deps.env.ORCANAUT_TOKEN) ctx.info("Note: ORCANAUT_TOKEN is set and takes precedence over this sign-in while it is set.");
   const anon = ctx.api(null);
-  const start = await anon.request<DeviceStart>("POST", "/v1/auth/device", { anonymous: true });
+  const start = await anon.request<DeviceStart>("POST", "/v2/auth/device", { anonymous: true });
   ctx.info(`First copy your one-time code: ${start.userCode}`);
   ctx.info(`Then open ${start.verificationUri} and enter it to sign in with GitHub.`);
   if (o.browser !== false && ctx.deps.interactive && (await ctx.open(start.verificationUri))) ctx.info("(Opened it in your browser.)");
@@ -25,7 +25,7 @@ export async function login(ctx: Ctx, o: LoginOptions) {
     if (ctx.now() > deadline) throw new ExitError(EXIT.config, "The code expired before sign-in finished; run `orcanaut login` again");
     await ctx.sleep(interval * 1000);
     try {
-      done = await anon.request<DeviceToken>("POST", "/v1/auth/device/token", { anonymous: true, body: { deviceCode: start.deviceCode } });
+      done = await anon.request<DeviceToken>("POST", "/v2/auth/device/token", { anonymous: true, body: { deviceCode: start.deviceCode } });
     } catch (e) {
       if (e instanceof ExitError && e.code === EXIT.infra) {
         if (!away) ctx.info(`${e.message}; still trying…`);
@@ -46,7 +46,7 @@ export async function login(ctx: Ctx, o: LoginOptions) {
   ctx.out(`Signed in as ${done.user.githubLogin}.`);
 
   const settings = ctx.store.settings();
-  const me = await ctx.api({ value: done.token, source: "login", kind: "user" }).request<Me>("GET", "/v1/me");
+  const me = await ctx.api({ value: done.token, source: "login", kind: "user" }).request<Me>("GET", "/v2/me");
   if (settings.org && !me.orgs.some((x) => x.name === settings.org)) {
     ctx.info(`You are not a member of ${settings.org} (chosen earlier); choose again with \`orcanaut org use <org>\`.`);
     ctx.store.saveSettings({ ...settings, org: undefined });
@@ -70,7 +70,7 @@ export async function logout(ctx: Ctx) {
   const c = ctx.store.credentials();
   if (c) {
     try {
-      await ctx.api({ value: c.token, source: "login", kind: "user" }).request("POST", "/v1/auth/logout");
+      await ctx.api({ value: c.token, source: "login", kind: "user" }).request("POST", "/v2/auth/logout");
     } catch (e) {
       // Already expired or revoked is fine; other failures leave the token valid on the server.
       if (!(e instanceof ApiError && e.status === 401)) ctx.info(`Could not revoke the token on the server (${(e as Error).message}); it is removed here.`);
@@ -90,10 +90,10 @@ export async function whoami(ctx: Ctx, o: { json?: boolean }) {
   if (t.kind === "api") {
     // Check the token, so a CI step with a revoked token fails here (exit 3), not later in push.
     // The organization itself is for users: a valid token of it gets 403, a token of another
-    // organization 404 and an invalid one 401. Without an organization /v1/me tells the same.
+    // organization 404 and an invalid one 401. Without an organization /v2/me tells the same.
     const api = ctx.api(t);
     try {
-      await api.request("GET", org ? `/v1/orgs/${seg(org)}` : "/v1/me");
+      await api.request("GET", org ? `/v2/orgs/${seg(org)}` : "/v2/me");
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 403)) throw e;
     }
@@ -112,7 +112,7 @@ export async function whoami(ctx: Ctx, o: { json?: boolean }) {
 }
 
 export async function orgUse(ctx: Ctx, name: string) {
-  const org = await ctx.api().request<Org>("GET", `/v1/orgs/${seg(name)}`);
+  const org = await ctx.api().request<Org>("GET", `/v2/orgs/${seg(name)}`);
   ctx.store.saveSettings({ ...ctx.store.settings(), org: org.name });
   ctx.out(`Using organization ${org.name}${org.displayName && org.displayName !== org.name ? ` (${org.displayName})` : ""}.`);
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-`orcanaut` is a client of the Orcanaut API. Everything that evaluates an agent (task packs,
+`orcanaut` is a client of the Orcanaut API. Everything that evaluates an agent (eval tasks,
 sandboxes, running the agents, scoring, the gate, the report) runs in Orcanaut Cloud; the CLI signs
 in, sends skill versions, starts evals and reads their state and reports. Organization
 administration (members, API tokens, the GitHub connection, billing, creating projects) is on the
@@ -10,7 +10,7 @@ endpoints.
 ## Principles
 
 - **No eval engine.** No Docker, Python or model keys; no agent runs on your machine. The
-  dependencies are `commander` and `yaml` (task packs). Push lints the upload in memory. `tasks validate` runs
+  dependencies are `commander` and `yaml` (eval tasks). Push lints the upload in memory. `tasks validate` runs
   a pack's tests in a temporary git worktree of your checkout before you push the pack.
 - **Nothing in the repository.** The CLI reads the current folder's `git remote origin` to find the
   project, and writes only to its config folder (`~/.config/orcanaut`).
@@ -34,9 +34,9 @@ endpoints.
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
 | `skill-lint.ts` | Static skill validation against the files selected for upload |
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
-| `pack-format.ts` | The task pack format (version 1): layout, JSON Schema, `tasks spec` |
+| `pack-format.ts` | The task format (version 1): layout, JSON Schema, `tasks spec` |
 | `pack-check.ts` | `tasks validate`: every task in a temporary worktree, without and with its reference solution |
-| `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write a pack |
+| `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write eval tasks |
 | `test-report.ts` | The per-test report (JUnit or TRX) `tasks validate` reads |
 | `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings validate`: the settings' JSON Schema and a small validator |
 | `git.ts` | `owner/repo` of the GitHub remote |
@@ -82,30 +82,30 @@ every 3 seconds instead.
 
 | Command | Requests |
 |---|---|
-| `login` | `POST /v1/auth/device`, `POST /v1/auth/device/token` (polled), `GET /v1/me` |
-| `logout` | `POST /v1/auth/logout` |
-| `whoami`, `org list` | `GET /v1/me` |
-| `org use` | `GET /v1/orgs/:org` |
-| `project list` | `GET /v1/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
+| `login` | `POST /v2/auth/device`, `POST /v2/auth/device/token` (polled), `GET /v2/me` |
+| `logout` | `POST /v2/auth/logout` |
+| `whoami`, `org list` | `GET /v2/me` |
+| `org use` | `GET /v2/orgs/:org` |
+| `project list` | `GET /v2/orgs/:org/projects` (`?repo=` finds the project of the git remote) |
 | `project check` | `POST …/projects/:project/checks`, `GET …/checks/:checkId` |
 | `project link` | `PUT …/projects/:project/repo` |
 | `project use` | `GET …/projects/:project` |
 | `project settings get`, `set`, `unset` | `GET`, `PATCH …/projects/:project` (eval budget); `GET`, `PUT …/projects/:project/settings` (`If-Match`) |
-| `project settings validate` | `GET /v1/schemas/project-settings` (without sign-in; the bundled schema with `--offline`) |
+| `project settings validate` | `GET /v2/schemas/project-settings` (without sign-in; the bundled schema with `--offline`) |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project` |
 | `push --preview` | `POST …/skills/:skill/previews` |
-| `skill list`, `assign` | `GET /v1/orgs/:org/skills`, `PUT …/skills/:skill/project` |
+| `skill list`, `assign` | `GET /v2/orgs/:org/skills`, `PUT …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
-| `tasks list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v1/orgs/:org/packs/:packId[/events]` |
-| `tasks instructions` | `GET /v1/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
+| `tasks list`, `show`, `generate` | `GET …/skills/:skill/packs`, `GET …/skills/:skill/pack`, `POST …/skills/:skill/packs`, `GET /v2/orgs/:org/packs/:taskSetId[/events]` |
+| `tasks instructions` | `GET /v2/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
 | `tasks validate` | Local, except `POST …/skills/:skill/rules-check` |
 | `tasks push` | `POST …/skills/:skill/packs/push` (`tasks spec` is local) |
-| `eval` | `POST …/skills/:skill/evals`, `GET /v1/orgs/:org/evals/:evalId[/events]` |
+| `eval` | `POST …/skills/:skill/evals`, `GET /v2/orgs/:org/evals/:evalId[/events]` |
 | `eval resume` | `POST …/evals/:evalId/resume` |
-| `status` | `GET /v1/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
+| `status` | `GET /v2/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
 | `report` | `GET …/skills/:skill/evals?status=done`, `GET …/evals/:evalId/report` |
 
-`…` is `/v1/orgs/:org`. The API reference is at https://docs.orcanaut.com/api/.
+`…` is `/v2/orgs/:org`. The API reference is at https://docs.orcanaut.com/api/.
 
 ## Package and release
 

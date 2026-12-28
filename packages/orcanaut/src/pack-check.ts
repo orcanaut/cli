@@ -21,7 +21,7 @@ import { casesByRule, dotnetUsesMtp, isDotnetSetupFile, isReportFile, REPORT_HOW
 export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] {
   let st;
   try { st = lstatSync(dir); } catch { throw new ExitError(EXIT.config, `${dir} does not exist`); }
-  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; eval tasks are a folder with pack.yaml at the top`);
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; eval tasks are a folder with tasks.yaml at the top`);
   const out: SkillFile[] = [];
   const walk = (abs: string, rel: string) => {
     for (const e of readdirSync(abs, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
@@ -35,6 +35,11 @@ export function readPackFolder(dir: string, read = uploadReader()): SkillFile[] 
     }
   };
   walk(dir, "");
+  const old = out.find(f => f.path === "pack.yaml");
+  if (old) {
+    if (out.some(f => f.path === PACK_FILE)) throw new ExitError(EXIT.config, "Supply only one root manifest (tasks.yaml)");
+    old.path = PACK_FILE;
+  }
   return out;
 }
 
@@ -43,9 +48,9 @@ interface LocalPart { part: string | null; prefix: string; dir: string; check: P
 export interface LocalPack { errors: string[]; manifest?: Record<string, unknown>; kind: "skill" | "plugin"; parts: LocalPart[]; files: SkillFile[] }
 
 /**
- * A pack folder checked against the format, a skill's pack or a plugin's (kind: plugin in pack.yaml): a plugin's pack is
+ * A pack folder checked against the format, a skill's pack or a plugin's (kind: plugin in tasks.yaml): a plugin's pack is
  * split into its parts (skills/<skill>/, boundary/), each checked as a pack. Here the plugin's skills are the parts
- * pack.yaml names; the API checks them against the uploaded version again.
+ * tasks.yaml names; the API checks them against the uploaded version again.
  */
 export function checkLocalPack(dir: string, o: { skill?: string } = {}): LocalPack {
   const pack = readLocalPack(dir, o);
@@ -230,7 +235,7 @@ function checkAnswer(wt: string, base: string, patch: string, tests: string, see
  * command, as an eval runs it. The report (junit.xml or *.trx) is read from where the command writes it (/logs/verifier is
  * replaced by a folder of the check); a recognised runner gets its reporter added (reportPlan).
  */
-export async function checkTasks(packDir: string, check: PackFileCheck, o: CheckOptions): Promise<TaskOutcome[]> {
+export async function checkTasks(tasksDir: string, check: PackFileCheck, o: CheckOptions): Promise<TaskOutcome[]> {
   const ids = check.tasks.filter((t) => !o.only || o.only.includes(t));
   const wt = mkdtempSync(join(tmpdir(), "orcanaut-validate-"));
   const results: TaskOutcome[] = [];
@@ -276,7 +281,7 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
         if (i.code === 127) { done("failed", `the install command cannot run here (see ${join(logs, "install.log")})`); continue; }
         if (!i.ok) { done("failed", `the install command fails at ${base.slice(0, 10)}, see ${join(logs, "install.log")}`); continue; }
       }
-      cpSync(join(packDir, id, "tests"), wt, { recursive: true });
+      cpSync(join(tasksDir, id, "tests"), wt, { recursive: true });
       // the reporter of a recognised runner (dotnet test → TRX, pytest, vitest, node --test → JUnit), before testArgs
       const plan = reportPlan(o.test, { dotnetMtp: /\bdotnet\b/.test(o.test) && repoUsesMtp(o.repo, base) });
       const test = plan.kind === "added" ? plan.command : o.test;
@@ -300,12 +305,12 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
           validation.status = "infra_error";
           return "The install command failed for " + file;
         }
-        const patch = resolve(packDir, id, file);
-        const invalid = checkAnswer(wt, base, patch, join(packDir, id, "tests"), fingerprints);
+        const patch = resolve(tasksDir, id, file);
+        const invalid = checkAnswer(wt, base, patch, join(tasksDir, id, "tests"), fingerprints);
         if (invalid) return file + " " + invalid;
         const result = git(wt, ["apply", "--binary", "--whitespace=nowarn", patch]);
         if (result.status !== 0) return file + " does not apply at " + base.slice(0, 10) + ": " + result.stderr.trim().split("\n")[0];
-        cpSync(join(packDir, id, "tests"), wt, { recursive: true });
+        cpSync(join(tasksDir, id, "tests"), wt, { recursive: true });
         return null;
       };
       const unapplied = await prepare("solution.patch", "with");
@@ -340,8 +345,8 @@ export async function checkTasks(packDir: string, check: PackFileCheck, o: Check
       }
       if (problem) { done("failed", problem); continue; }
       const timing = { rules: rules.map((r) => r.id), seconds: (Date.now() - v0) / 1000 };
-      const text = (file: string) => readFileSync(join(packDir, id, file), "utf8");
-      const chosen = chosenNames({ solution: text("solution.patch"), tests: filesUnder(join(packDir, id, "tests")).map((f) => `${f}\n${text(`tests/${f}`)}`).join("\n"), instruction: text("instruction.md"),
+      const text = (file: string) => readFileSync(join(tasksDir, id, file), "utf8");
+      const chosen = chosenNames({ solution: text("solution.patch"), tests: filesUnder(join(tasksDir, id, "tests")).map((f) => `${f}\n${text(`tests/${f}`)}`).join("\n"), instruction: text("instruction.md"),
         inProject: (name) => gitOk(o.repo, ["grep", "-q", "-w", "-F", "-e", name, base]) || git(o.repo, ["ls-tree", "-r", "--name-only", base]).stdout.split(/[\n/]/).includes(name) });
       let shared = chosen;
       for (const alt of validation.alternatives) {

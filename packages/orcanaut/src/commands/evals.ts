@@ -46,7 +46,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
       throw new ExitError(EXIT.config, "eval cancel takes only an eval ID, --org and --json");
     }
     const org = await ctx.org();
-    const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/cancel`, { body: {} });
+    const e = await ctx.api().request<Eval>("POST", `/v2/orgs/${seg(org)}/evals/${seg(id)}/cancel`, { body: {} });
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${id} cancelled permanently, including the tasks it was still making. Evals waiting for those tasks need a new start. Money already spent stays spent.`);
     return;
@@ -89,7 +89,7 @@ async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number 
   if (o.dryRun) body.dryRun = true;
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const org = await ctx.org();
-  const e = await ctx.api().request<Eval>("POST", `/v1/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });
+  const e = await ctx.api().request<Eval>("POST", `/v2/orgs/${seg(org)}/evals/${seg(id)}/resume`, { body });
   if (o.dryRun) {
     if (o.json) return ctx.json(e);
     ctx.out(`Dry run: resume of eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}`);
@@ -157,7 +157,7 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const org = await ctx.org();
   const api = ctx.api();
-  const e = await api.request<Eval>("POST", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, {
+  const e = await api.request<Eval>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/evals`, {
     body,
     retry: true, // safe: the same Idempotency-Key returns the eval already started
     headers: { "idempotency-key": randomUUID() },
@@ -188,7 +188,7 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
 /** Follows the eval until it ends; prints status and progress changes to stderr. */
 async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json = false): Promise<number> {
   const final = await follow(ctx, e, {
-    path: `/v1/orgs/${seg(org)}/evals/${seg(e.id)}`,
+    path: `/v2/orgs/${seg(org)}/evals/${seg(e.id)}`,
     terminal: TERMINAL,
     timeoutMs,
     onTimeout: `the eval goes on in the cloud: orcanaut status ${e.skill}`,
@@ -199,7 +199,7 @@ async function waitEval(ctx: Ctx, org: string, e: Eval, timeoutMs: number, json 
   else {
     // a plugin's result per skill is in the report; without it the result is still complete
     const report = final.status === "done" && final.summary?.skills
-      ? await ctx.api().request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(final.id)}/report`).catch(() => undefined) : undefined;
+      ? await ctx.api().request<unknown>("GET", `/v2/orgs/${seg(org)}/evals/${seg(final.id)}/report`).catch(() => undefined) : undefined;
     for (const line of evalResult(final, report)) ctx.out(line);
   }
   return evalExitCode(final);
@@ -210,8 +210,8 @@ async function provenance(ctx: Ctx, org: string, e: Eval) {
   if (Array.isArray(e.reverifiedBy)) for (const id of e.reverifiedBy) ctx.out(`Reverified by: orcanaut status --eval ${id}`);
   const r = e.reverify;
   if (!r) return;
-  ctx.out(`Reverification of ${r.sourceEvalId}, task set ${r.previousPackNumber} → ${r.packNumber}. ${r.runs} archived runs, no new agents.`);
-  const path = "/v1/orgs/" + seg(org) + "/evals/";
+  ctx.out(`Reverification of ${r.sourceEvalId}, task set ${r.previousTaskSetNumber} → ${r.taskSetNumber}. ${r.runs} archived runs, no new agents.`);
+  const path = "/v2/orgs/" + seg(org) + "/evals/";
   const [source, usage] = await Promise.all([
     ctx.api().request<Eval>("GET", path + seg(r.sourceEvalId)).catch(() => null),
     ctx.api().request<{ totalUsd: number }>("GET", path + seg(e.id) + "/usage").catch(() => null),
@@ -228,7 +228,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   const org = await ctx.org();
   const api = ctx.api();
   if (o.eval) {
-    const e = await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(o.eval)}`);
+    const e = await api.request<Eval>("GET", `/v2/orgs/${seg(org)}/evals/${seg(o.eval)}`);
     if (o.json) return ctx.json(e);
     ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on ${e.project}`);
     await provenance(ctx, org, e);
@@ -245,7 +245,7 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     return;
   }
   const limit = o.limit ? count(o.limit, "--limit", "1 to 200 evals", 1, 200) : 10;
-  const path = skill ? `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals` : `/v1/orgs/${seg(org)}/evals`;
+  const path = skill ? `/v2/orgs/${seg(org)}/skills/${seg(skill)}/evals` : `/v2/orgs/${seg(org)}/evals`;
   const page = await api.request<{ items: Eval[] }>("GET", path, { query: { limit } });
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
@@ -265,19 +265,19 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
   if (!id) {
     if (!skill) throw new ExitError(EXIT.config, "Name the skill (orcanaut report <skill> [version]) or pass --eval <id>");
     const n = version ? parseCandidate(version, "version") : undefined;
-    const page = await api.request<{ items: Eval[] }>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/evals`, { query: { version: n, status: "done", limit: 1 } });
+    const page = await api.request<{ items: Eval[] }>("GET", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/evals`, { query: { version: n, status: "done", limit: 1 } });
     e = page.items[0];
     if (!e) throw new ExitError(EXIT.config, `No finished eval of ${skill}${n === undefined ? "" : typeof n === "number" ? ` v${n}` : ` ${n}`} yet: orcanaut status ${skill}`);
     id = e.id;
   }
-  const r = await api.request<unknown>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}/report`);
+  const r = await api.request<unknown>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}/report`);
   if (o.skill) {
     // the versions as the web names them: vN or "preview", and the previous version or "without skill"
-    e ??= o.json ? undefined : await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
+    e ??= o.json ? undefined : await api.request<Eval>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}`);
     return reportSkill(ctx, r, o.skill, id, !!o.json, e ? versionNames(e) : {});
   }
   if (o.json) return ctx.json(r);
-  e ??= await api.request<Eval>("GET", `/v1/orgs/${seg(org)}/evals/${seg(id)}`);
+  e ??= await api.request<Eval>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}`);
   ctx.out(`Eval ${e.id}: ${e.skill} ${versionLabel(e)} on project ${e.project}${e.commit ? ` at ${e.commit.slice(0, 7)}` : ""}`);
   await provenance(ctx, org, e);
   const box = sandboxOf(e, r);

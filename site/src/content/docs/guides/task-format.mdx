@@ -3,12 +3,12 @@ title: Eval task format
 description: The files of eval tasks you write on your own machine, how to check them locally, push them and let Orcanaut verify them.
 ---
 
-An eval runs the skill's [eval tasks](/concepts/task-packs/). On Team and Enterprise Orcanaut can generate them in the
+An eval runs the skill's [eval tasks](/concepts/tasks/). On Team and Enterprise Orcanaut can generate them in the
 cloud, which spends credits. On every plan you can write them yourself, by hand or with your own coding agent on your own
 subscription, check them on your machine and push them. Writing them then uses no credits. Orcanaut
 only checks them again in its sandbox, which costs a little sandbox time.
 
-[Check the prerequisites](/guides/write-a-pack-with-your-agent/#before-you-start) first. Use both flags for an offline format check. This skips tests and the API check of instructions against rules.
+[Check the prerequisites](/guides/write-tasks-with-your-agent/#before-you-start) first. Use both flags for an offline format check. This skips tests and the API check of instructions against rules.
 
 ```sh
 orcanaut tasks spec
@@ -18,13 +18,13 @@ orcanaut tasks validate ./ef-tasks \
 
 ## The format
 
-The tasks are in one folder, and `pack.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut tasks spec` prints it,
-and its JSON Schema is at [`/schemas/task-pack-v1.json`](/schemas/task-pack-v1.json). Orcanaut stores the tasks it generates
+The tasks are in one folder, and `tasks.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut tasks spec` prints it,
+and its JSON Schema is at [`/schemas/tasks-v1.json`](/schemas/tasks-v1.json). Orcanaut stores the tasks it generates
 in the same format, so pushed tasks are stored and run exactly like generated ones.
 
 ```text
 ef-tasks/
-  pack.yaml            manifest
+  tasks.yaml            manifest
   brief.md             optional: what the skill is for
   add-index/           one folder per task, named after its id
     task.yaml
@@ -40,7 +40,7 @@ ef-tasks/
     …
 ```
 
-`pack.yaml`:
+`tasks.yaml`:
 
 ```yaml
 formatVersion: 1
@@ -53,12 +53,12 @@ author: { agent: claude-code }  # optional, for people
 ```
 
 To keep the rules extracted on push, omit `rules` from the manifest. If you already maintain an explicit
-list, keep it and [review its mapping](/guides/write-a-pack-with-your-agent/#a-new-version).
+list, keep it and [review its mapping](/guides/write-tasks-with-your-agent/#a-new-version).
 Use `orcanaut tasks instructions ef-migrations --kind skill` to see the list. Copy the checked rule's exact
 id and text into the task. This example assumes the index rule has id `R1`. Use the actual id in the
 test name and patch filename too.
 
-For an explicit list, append this fragment to `pack.yaml` for a new rule. Use the actual version number in `skillVersion`. Copy the exact quote from that version’s SKILL.md or a file it references. Check the source of every active rule, even `same`. Never reuse an ID for a different meaning.
+For an explicit list, append this fragment to `tasks.yaml` for a new rule. Use the actual version number in `skillVersion`. Copy the exact quote from that version’s SKILL.md or a file it references. Check the source of every active rule, even `same`. Never reuse an ID for a different meaning.
 
 ```yaml
 rules:
@@ -128,9 +128,9 @@ names the task.
 
 A rule check looks only at what the rule or the instruction asks for: a file, a name, a command, a format, a change that is not
 allowed. The agent is free to choose everything else, such as function names and structure, so a check must not depend on it.
-A rule that cannot be checked this way is marked `testable: "no"` in `pack.yaml`.
+A rule that cannot be checked this way is marked `testable: "no"` in `tasks.yaml`.
 
-`tasks validate` and Orcanaut run the project's test command (`tests.command` in the [project settings](/cloud/settings/)) with the checks copied in at
+`tasks validate` and Orcanaut run the test runner (locally, supply `--test-command` without a saved command. Cloud can [detect the runner](/troubleshooting/#test-commands-and-reports)) with the checks copied in at
 `baseCommit`. A task is **valid** when its rule checks:
 
 - **accept the reference solution and every alternative.** The message names the check that refuses one and the names it depends on.
@@ -156,7 +156,7 @@ Leave it out if no review took place. A `contradiction` stops the push.
 
 ## Rules about how the agent works
 
-A check of the finished work cannot see a rule such as "run the tests after the last change". Give it a `check` in `pack.yaml`, and Orcanaut
+A check of the finished work cannot see a rule such as "run the tests after the last change". Give it a `check` in `tasks.yaml`, and Orcanaut
 reads it from the agent's steps:
 
 ```yaml
@@ -208,7 +208,7 @@ time and after a change (in CI, pass `--accept-commands`). Without a signed-in C
 
 ## Push
 
-[Pull existing Tasks first](/guides/write-a-pack-with-your-agent/#add-tasks-to-the-ones-you-have). Verification reserves credits per changed part without calibration. Only actual use is charged. Verified Tasks replace the active set for new evals.
+[Pull existing Tasks first](/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have). Verification reserves credits per changed part without calibration. Only actual use is charged. Verified Tasks replace the active set for new evals.
 
 ```sh
 orcanaut tasks push ../ef-tasks \
@@ -219,7 +219,7 @@ orcanaut tasks push ../ef-tasks \
 `--confirm-validation` approves the sandbox time of the check.
 
 The pushed tasks become the skill's next set on its project and, once verified, replace the current ones for new evals. To
-add to the current tasks instead, [pull them first](/guides/write-a-pack-with-your-agent/#add-tasks-to-the-ones-you-have). They are **unverified** at first: Orcanaut checks every task again in the
+add to the current tasks instead, [pull them first](/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have). They are **unverified** at first: Orcanaut checks every task again in the
 project's sandbox, from the same image an eval uses, with the rule checks run **without network**. Tasks are checked at the same time, each in its own sandbox, as many
 at once as an eval's runs (the project's `run.concurrency` within your plan).
 
@@ -242,7 +242,7 @@ tasks stop working. The start of an eval warns about both, on the web and in the
   current commit, so tasks made before the change cannot run. Make the tasks again on the current commit.
 
 - **Verified**: the pushed tasks are the skill's current ones, and evals run them.
-- **Until then**, starting an eval of the skill is refused (`pack_unverified`): an eval never runs unverified tasks.
+- **Until then**, starting an eval of the skill is refused (`tasks_unverified`): an eval never runs unverified tasks.
 - **Verification failed**: `orcanaut tasks show --skill ef-migrations` and the skill's page list every task's outcome and
   why. Fix the tasks, validate again, and push again; the new set gets the next number.
 
@@ -258,4 +258,4 @@ The skill's **Tasks** page shows the set in use, its commit and when it was made
 their check. An eval's details show the number of its set and whether it was **pushed from the CLI**. In the
 CLI, `orcanaut tasks list` and `orcanaut tasks show` have all of it, and whether each set is verified.
 
-Your own agent can write the tasks for you: see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/).
+Your own agent can write the tasks for you: see [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/).

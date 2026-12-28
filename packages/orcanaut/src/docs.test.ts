@@ -84,7 +84,7 @@ test("help and public guides explain credits without hard-coded prices", () => {
     assert.doesNotMatch(read(file), price, file);
   }
   assert.doesNotMatch(cliMd, price);
-  assert.match(cliMd, /packs\.budget/);
+  assert.match(cliMd, /taskSets\.budget/);
   assert.match(cliMd, /Verification reserves credits/);
 });
 

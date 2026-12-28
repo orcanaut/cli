@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.orcanaut.com/schemas/tasks-v1.json",
+  "title": "Orcanaut eval tasks, format version 1",
+  "description": "tasks.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  "$defs": {
+    "manifest": {
+      "title": "tasks.yaml",
+      "type": "object",
+      "required": [
+        "formatVersion",
+        "skill",
+        "repo",
+        "commit"
+      ],
+      "properties": {
+        "formatVersion": {
+          "const": 1,
+          "description": "The version of this format: 1"
+        },
+        "skill": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "The skill or plugin the tasks are written for (its name in Orcanaut)"
+        },
+        "kind": {
+          "enum": [
+            "skill",
+            "plugin"
+          ],
+          "description": "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin and boundary tasks (parts)"
+        },
+        "skillVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The uploaded version the task set was last written against (orcanaut tasks instructions); default the newest. The task set belongs to the skill, not to one version: tasks of rules a newer version keeps stay"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)"
+        },
+        "part": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Set by Orcanaut on each part of a plugin's task set it stores: the skill, or boundary"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[\\w.-]+/[\\w.-]+$",
+          "description": "The project's GitHub repository, owner/name"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The repository commit the task set was written at"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The task set's name (default: the skill)"
+        },
+        "source": {
+          "enum": [
+            "authored",
+            "targeted",
+            "git"
+          ],
+          "description": "authored: written outside Orcanaut; targeted and git: made by Orcanaut's generator"
+        },
+        "generatedAt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "When it was written (ISO 8601)"
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many tasks the task set aims for"
+        },
+        "author": {
+          "type": "object",
+          "description": "Who wrote it: free text for people, never read by the engine",
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "generator": {
+          "type": "object",
+          "required": [
+            "instructions",
+            "sha256"
+          ],
+          "description": "A generated task set: the generation instructions it was made with (GET /v2/generation-instructions). Orcanaut reads it on import and flags a retired or changed version",
+          "properties": {
+            "instructions": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "description": "The instructions' version"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "Their SHA-256, as served"
+            },
+            "where": {
+              "enum": [
+                "local",
+                "engine"
+              ],
+              "description": "local: written by the developer's own agent on their machine, following orcanaut tasks instructions"
+            },
+            "agent": {
+              "type": "string",
+              "description": "The agent that wrote the tasks (e.g. claude)"
+            },
+            "model": {
+              "type": "string"
+            },
+            "cli": {
+              "type": "string",
+              "description": "The CLI's version"
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "description": "The skill's rules as the generator read them (the tasks' rules refer to these ids)",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$"
+              },
+              "text": {
+                "type": "string"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "The skill's own words the rule comes from, copied from SKILL.md or a file it names. Required for a new or changed rule whose text is not in the skill word for word; Orcanaut checks it on push"
+              },
+              "testable": {
+                "type": "string",
+                "description": "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does"
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the rule cannot be checked"
+              },
+              "check": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "pattern"
+                ],
+                "description": "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "command",
+                      "notCommand",
+                      "read"
+                    ],
+                    "description": "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read"
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "A regular expression, case ignored. It must accept every right way to keep the rule"
+                  },
+                  "afterLastEdit": {
+                    "type": "boolean",
+                    "description": "command: it counts only after the last change to a file"
+                  }
+                }
+              },
+              "steps": {
+                "type": "object",
+                "required": [
+                  "kept",
+                  "broken"
+                ],
+                "description": "Records of steps that prove the check: each a list of \"run <command>\", \"edit <path>\" or \"read <path>\", in order. A check that reads any of them wrong is refused",
+                "properties": {
+                  "kept": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "description": "Two or more ways to keep the rule, with different commands or files"
+                  },
+                  "broken": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "One way to break it"
+                  }
+                }
+              },
+              "skill": {
+                "type": "string",
+                "description": "A plugin's task set: the skill of the plugin the rule is from"
+              },
+              "removed": {
+                "type": "boolean",
+                "description": "The rule is no longer in the version the task set was last written against; its tasks stay"
+              },
+              "change": {
+                "enum": [
+                  "same",
+                  "changed",
+                  "new"
+                ],
+                "description": "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$",
+                "description": "change: changed: the base version's rule this one replaces"
+              }
+            }
+          }
+        }
+      }
+    },
+    "task": {
+      "title": "<task>/task.yaml",
+      "type": "object",
+      "required": [
+        "id",
+        "baseCommit",
+        "rules"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+          "description": "The task's id: the same as its folder's name"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The title of a task whose instruction.md has none (written before the form of title, description and acceptance criteria). Otherwise leave it out: the title in instruction.md counts"
+        },
+        "source": {
+          "enum": [
+            "authored",
+            "generated",
+            "history"
+          ],
+          "description": "How the task was made"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "baseCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The starting state: the agent starts from this commit, and the rule checks must fail there"
+        },
+        "skillVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The uploaded version of the skill this task was written against"
+        },
+        "sourceCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "A full commit id (40 hex characters) of the project's repository, pushed to GitHub"
+        },
+        "testArgs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Arguments appended to the project's test command that run only this task's rule checks"
+        },
+        "why": {
+          "type": "string",
+          "description": "Why the task exercises the skill"
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. With it applied, at least one of the rule's checks must fail and every other rule's checks must pass. Read from the JUnit report of the test command",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$",
+                "description": "The rule's id, as in the skill's rule list (R1, R2, …)"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The rule in plain words, for people"
+              },
+              "skill": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)"
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Which JUnit test cases are this rule's checks: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_"
+              }
+            }
+          }
+        },
+        "score": {
+          "type": "number"
+        },
+        "signals": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Free metadata, kept with the task"
+        }
+      }
+    }
+  }
+}

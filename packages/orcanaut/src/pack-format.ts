@@ -1,5 +1,5 @@
-// The public task pack format (formatVersion 1), as Orcanaut Cloud defines it (served by GET /v1/pack-format and
-// published at https://docs.orcanaut.com/schemas/task-pack-v1.json). The CLI keeps this copy to check a pack before it is pushed
+// The public task pack format (formatVersion 1), as Orcanaut Cloud defines it (served by GET /v2/pack-format and
+// published at https://docs.orcanaut.com/schemas/tasks-v1.json). The CLI keeps this copy to check a pack before it is pushed
 // (`tasks validate`, `tasks push`) and to print it (`tasks spec`) without the API; the API checks every push again.
 // pack-format.test.ts pins it to the published schema file of the docs site. A file of an older pack this format no longer
 // has (behavior-broken.patch, tests.feature) is ignored.
@@ -12,10 +12,10 @@ import { parse, stringify } from "yaml";
 export const PACK_FORMAT_VERSION = 1;
 /** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
 const NO_RULES = "rules: required: copy the exact id and text of each skill rule this task checks and add rule-broken/<id>.patch for each "
-  + "(the reference solution with that one rule broken). A pack written before the per-rule check (V4) has none: regenerate it "
+  + "(the reference solution with that one rule broken). A task set written before the per-rule check (V4) has none: regenerate it "
   + "(orcanaut tasks instructions) or add them by hand";
 
-const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/task-pack-v1.json";
+const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/tasks-v1.json";
 
 /** Most tasks a pushed pack may hold. */
 const MAX_PACK_TASKS = 100;
@@ -28,45 +28,45 @@ const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
 export const RULE_BROKEN_DIR = "rule-broken";
 
 /**
- * JSON Schema (draft 2020-12) of the pack's two YAML files: `pack.yaml` ($defs.manifest) and every `<task>/task.yaml`
- * ($defs.task). Unknown fields are allowed (a generated pack carries more: its generator, targets, calibration).
+ * JSON Schema (draft 2020-12) of the task set's two YAML files: `tasks.yaml` ($defs.manifest) and every `<task>/task.yaml`
+ * ($defs.task). Unknown fields are allowed (a generated task set carries more: its generator, targets, calibration).
  */
 export const PACK_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: PACK_SCHEMA_ID,
-  title: "Orcanaut task pack, format version 1",
-  description: "pack.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  title: "Orcanaut eval tasks, format version 1",
+  description: "tasks.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
   $defs: {
     manifest: {
-      title: "pack.yaml",
+      title: "tasks.yaml",
       type: "object",
       required: ["formatVersion", "skill", "repo", "commit"],
       properties: {
         formatVersion: { const: PACK_FORMAT_VERSION, description: "The version of this format: 1" },
         skill: { type: "string", pattern: NAME, description: "The skill or plugin the tasks are written for (its name in Orcanaut)" },
-        kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's pack has one task set per skill of the plugin and boundary tasks (parts)" },
+        kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin and boundary tasks (parts)" },
         skillVersion: {
           type: "integer", minimum: 1,
-          description: "The uploaded version the pack was last written against (orcanaut tasks instructions); default the newest. The pack belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
+          description: "The uploaded version the task set was last written against (orcanaut tasks instructions); default the newest. The task set belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
         },
         parts: {
           type: "array", items: { type: "string", minLength: 1 },
-          description: "A plugin's pack: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)",
+          description: "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)",
         },
-        part: { type: "string", minLength: 1, description: "Set by Orcanaut on each part of a plugin's pack it stores: the skill, or boundary" },
+        part: { type: "string", minLength: 1, description: "Set by Orcanaut on each part of a plugin's task set it stores: the skill, or boundary" },
         repo: { type: "string", pattern: "^[\\w.-]+/[\\w.-]+$", description: "The project's GitHub repository, owner/name" },
-        commit: { ...COMMIT, description: "The repository commit the pack was written at" },
-        name: { type: "string", minLength: 1, maxLength: 100, description: "The pack's name (default: the skill)" },
+        commit: { ...COMMIT, description: "The repository commit the task set was written at" },
+        name: { type: "string", minLength: 1, maxLength: 100, description: "The task set's name (default: the skill)" },
         source: { enum: ["authored", "targeted", "git"], description: "authored: written outside Orcanaut; targeted and git: made by Orcanaut's generator" },
         generatedAt: { type: "string", minLength: 1, description: "When it was written (ISO 8601)" },
-        target: { type: "integer", minimum: 1, description: "How many tasks the pack aims for" },
+        target: { type: "integer", minimum: 1, description: "How many tasks the task set aims for" },
         author: {
           type: "object", description: "Who wrote it: free text for people, never read by the engine",
           properties: { agent: { type: "string" }, model: { type: "string" }, notes: { type: "string" } },
         },
         generator: {
           type: "object", required: ["instructions", "sha256"],
-          description: "A generated pack: the generation instructions it was made with (GET /v1/generation-instructions). Orcanaut reads it on import and flags a retired or changed version",
+          description: "A generated task set: the generation instructions it was made with (GET /v2/generation-instructions). Orcanaut reads it on import and flags a retired or changed version",
           properties: {
             instructions: { type: "string", pattern: "^[0-9]+$", description: "The instructions' version" },
             sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Their SHA-256, as served" },
@@ -87,7 +87,7 @@ export const PACK_SCHEMA = {
               reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {
                 type: "object", required: ["kind", "pattern"],
-                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the pack, for every version; a task that checks it in its own rule checks uses those. It needs steps",
+                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
                 properties: {
                   kind: { enum: ["command", "notCommand", "read"], description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read" },
                   pattern: { type: "string", minLength: 1, maxLength: 200, description: "A regular expression, case ignored. It must accept every right way to keep the rule" },
@@ -102,8 +102,8 @@ export const PACK_SCHEMA = {
                   broken: { type: "array", minItems: 1, items: { type: "string", minLength: 1 }, description: "One way to break it" },
                 },
               },
-              skill: { type: "string", description: "A plugin's pack: the skill of the plugin the rule is from" },
-              removed: { type: "boolean", description: "The rule is no longer in the version the pack was last written against; its tasks stay" },
+              skill: { type: "string", description: "A plugin's task set: the skill of the plugin the rule is from" },
+              removed: { type: "boolean", description: "The rule is no longer in the version the task set was last written against; its tasks stay" },
               change: {
                 enum: ["same", "changed", "new"],
                 description: "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push",
@@ -157,8 +157,8 @@ export const PACK_SCHEMA = {
 } as const;
 
 /** The folder layout, for people (orcanaut tasks spec prints it). */
-export const PACK_LAYOUT = `<pack>/
-  pack.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated pack: instructions version and SHA-256), rules
+export const PACK_LAYOUT = `<tasks>/
+  tasks.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated task set: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
     task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, metadata
@@ -196,9 +196,9 @@ A check that finds nothing to check (the run never reached the situation the rul
 that starts with "nothing to check": the run did not keep the rule, and the report says why.
 A run without any change must never pass a rule check.
 
-A rule about how the agent works (run the tests after the last change) has no such check. In pack.yaml give it a check
+A rule about how the agent works (run the tests after the last change) has no such check. In tasks.yaml give it a check
 (kind command, notCommand or read, and a pattern) and steps that prove it: two records that keep the rule in different
-ways and one that breaks it. It then counts on every task of the pack:
+ways and one that breaks it. It then counts on every task of the task set:
   rules:
     - id: R5
       text: Run the tests after the last change
@@ -208,16 +208,16 @@ ways and one that breaks it. It then counts on every task of the pack:
         kept: [["edit src/a.ts", "run npm test"], ["edit lib/b.ts", "run npx vitest run lib"]]
         broken: ["run npm test", "edit src/a.ts"]
 
-A plugin's pack (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
-tasks, which run only with the whole plugin; pack.yaml lists them in parts:
-<pack>/
-  pack.yaml            as above, with kind: plugin and parts: [<skill>, …, boundary]
+A plugin's task set (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
+tasks, which run only with the whole plugin; tasks.yaml lists them in parts:
+<tasks>/
+  tasks.yaml            as above, with kind: plugin and parts: [<skill>, …, boundary]
   skills/<skill>/<task-id>/   the tasks of one skill of the plugin (its rules only)
   boundary/<task-id>/  tasks between two skills: the request looks like both, or needs both; every rule in task.yaml
                        names its skill (rules: [{ id, skill }])
-Orcanaut stores and verifies each part as a pack of its own.`;
+Orcanaut stores and verifies each part as a task set of its own.`;
 
-export const PACK_FILE = "pack.yaml";
+export const PACK_FILE = "tasks.yaml";
 const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
 
 // ------------------------------------------------------------------ a small JSON Schema validator (the subset above)
@@ -296,11 +296,11 @@ function ruleProblems(id: string, raw: unknown, files: Map<string, Buffer | stri
 // ------------------------------------------------------------------ the whole folder
 
 export interface PackFileCheck {
-  /** problems that make the pack unusable, each naming its file */
+  /** problems that make the task set unusable, each naming its file */
   errors: string[];
-  /** what its author should know; the pack is usable, each naming its file */
+  /** what its author should know; the task set is usable, each naming its file */
   warnings: string[];
-  /** pack.yaml, parsed (when it parses) */
+  /** tasks.yaml, parsed (when it parses) */
   manifest?: Record<string, unknown>;
   /** the task ids, sorted */
   tasks: string[];
@@ -312,8 +312,8 @@ export interface PackFileCheck {
 const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : typeof b === "string" ? b : b.toString("utf8"));
 
 /**
- * Checks a pack's files against the format: pack.yaml and every task.yaml against the schema, the files each task needs,
- * folder names equal to ids, the solution a git diff. `files` maps paths relative to the pack folder (with /) to bytes.
+ * Checks a pack's files against the format: tasks.yaml and every task.yaml against the schema, the files each task needs,
+ * folder names equal to ids, the solution a git diff. `files` maps paths relative to the task set folder (with /) to bytes.
  * Nothing is run here: what the rule checks say is checked in a sandbox (or by `orcanaut tasks validate`).
  */
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
@@ -345,7 +345,7 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
   for (const p of files.keys()) {
     const i = p.indexOf("/");
     if (i > 0) folders.add(p.slice(0, i));
-    else if (p !== PACK_FILE && p !== "brief.md" && !p.startsWith(".")) errors.push(`${p}: unexpected file at the top of the folder (only pack.yaml, brief.md and task folders)`);
+    else if (p !== PACK_FILE && p !== "brief.md" && !p.startsWith(".")) errors.push(`${p}: unexpected file at the top of the folder (only tasks.yaml, brief.md and task folders)`);
   }
   const tasks = [...folders].filter((d) => !d.startsWith(".")).sort();
   for (const id of tasks) {
@@ -389,16 +389,16 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
   return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, specs, validation };
 }
 
-// ------------------------------------------------------------------ a plugin's pack: one part per skill, and boundary
+// ------------------------------------------------------------------ a plugin's task set: one part per skill, and boundary
 
-/** The part of a plugin's pack that holds the tasks between two skills (run only with the whole plugin). */
+/** The part of a plugin's task set that holds the tasks between two skills (run only with the whole plugin). */
 export const BOUNDARY_PART = "boundary";
 
-/** One part of a plugin's pack, as a pack folder of its own: its pack.yaml (the plugin's, with `part`) and its tasks. */
+/** One part of a plugin's task set, as a pack folder of its own: its tasks.yaml (the plugin's, with `part`) and its tasks. */
 interface PackPart { part: string; files: Map<string, Buffer | string>; check: PackFileCheck }
 
 /**
- * Splits a plugin's pack into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`, and
+ * Splits a plugin's task set into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`, and
  * boundary/. `skills`: the plugin's skills (from the uploaded version); a part for another name is an error, and so is
  * a boundary task whose rules do not name a skill of the plugin. The errors name the files as the developer wrote them.
  */
@@ -411,14 +411,14 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
   if (!manifest) return { errors, parts: [] };
   if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's tasks`);
   const listed = new Set(Array.isArray(manifest.parts) ? manifest.parts.map(String) : []);
-  if (listed.size > 200) return { parts: [], errors: ["pack.yaml: at most 200 plugin parts"] };
+  if (listed.size > 200) return { parts: [], errors: ["tasks.yaml: at most 200 plugin parts"] };
   if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's tasks (one per skill of the plugin, and ${BOUNDARY_PART})`);
   for (const p of files.keys()) {
     if (p === PACK_FILE || p === "brief.md" || p.startsWith(".")) continue;
     const m = /^skills\/([^/]+)\//.exec(p);
     const part = m ? m[1]! : p.startsWith(`${BOUNDARY_PART}/`) ? BOUNDARY_PART : undefined;
-    if (!part) { errors.push(`${p}: a plugin's tasks folder holds only pack.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
-    if (!listed.has(part)) { errors.push(`${p}: part ${part} is not in pack.yaml's parts`); listed.add(part); }
+    if (!part) { errors.push(`${p}: a plugin's tasks folder holds only tasks.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
+    if (!listed.has(part)) { errors.push(`${p}: part ${part} is not in tasks.yaml's parts`); listed.add(part); }
     if (listed.size > 200) return { errors, manifest, parts: [] };
   }
   const parts: PackPart[] = [];
@@ -458,6 +458,6 @@ export function yamlLimits(files: Map<string, Buffer | string>): string[] {
     total += bytes;
     if (bytes > kb * 1024) errors.push(`${file}: larger than ${kb} KB`);
   }
-  if (total > 2 * 1024 * 1024) errors.push("pack.yaml and the task.yaml files exceed 2 MB together");
+  if (total > 2 * 1024 * 1024) errors.push("tasks.yaml and the task.yaml files exceed 2 MB together");
   return errors;
 }

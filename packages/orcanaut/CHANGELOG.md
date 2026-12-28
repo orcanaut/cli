@@ -16,7 +16,7 @@
 
 ### Minor Changes
 
-- 20edf43: `pack.yaml`: a rule can have `quote`, the skill's own words it comes from. Orcanaut now refuses a push with a new or changed rule the skill does not say, by its `text` or its `quote` (`422 rule_without_source`).
+- 20edf43: `tasks.yaml`: a rule can have `quote`, the skill's own words it comes from. Orcanaut now refuses a push with a new or changed rule the skill does not say, by its `text` or its `quote` (`422 rule_without_source`).
 
 ## 0.33.0
 
@@ -46,7 +46,7 @@
   - `orcanaut tasks validate` and `orcanaut tasks push` need one to three other correct solutions in `alternatives/` for every task, and a rule check that refuses one of them fails the task. Tasks pulled from before need them before the next push. `behavior-broken.patch`, `tests.feature` and test cases of no rule are not read.
   - `orcanaut tasks push` needs `--confirm-validation` for every set of tasks that has changed.
   - `orcanaut eval --gate` takes `rulesFollowed`, `costPerRun` and `timePerRun`; `taskWorks`, `success`, `passHatK`, `floor` and `tokens` are gone, also from the project settings.
-  - `orcanaut report` and `orcanaut eval --wait` no longer print Task works, the success rate, tokens per verified task and the runs by task of a plugin's skill.
+  - `orcanaut report` and `orcanaut eval --wait` no longer print the success rate, tokens per verified task and the runs by task of a plugin's skill.
 
 ## 0.30.0
 
@@ -64,13 +64,13 @@
 
 ### Minor Changes
 
-- 2baf3de: **Breaking:** the command `orcanaut pack` is now `orcanaut tasks`, with the same subcommands (`orcanaut tasks push`, `orcanaut tasks show`, …), and `orcanaut eval re-verify` takes `--tasks <id>` instead of `--pack <id>`. The old names stop with an error that gives the new one. `pack.yaml`, the folder `.orcanaut/packs/`, the settings keys `packs.*` and the JSON output stay. If you taught your agent with `--bootstrap`, run it again: `orcanaut tasks instructions --bootstrap claude-code > ~/.claude/skills/orcanaut-pack/SKILL.md`; for Codex, replace the section in `~/.codex/AGENTS.md`.
+- 2baf3de: **Breaking:** Use `orcanaut tasks` for local tasks and Cloud verification. Refresh your agent bootstrap instructions.
 
 ## 0.28.0
 
 ### Minor Changes
 
-- aee0856: The output says **eval tasks** instead of "task pack": the first phase of an eval is `Tasks`, and a numbered pack is a task set ("Task set 3 is ready"). The names of the commands (such as `orcanaut pack push`), flags, JSON fields and `pack.yaml` stay. A script that reads the texts has to follow the new words.
+- aee0856: The output calls the first phase of an eval `Tasks` and labels numbered sets ("Task set 3 is ready"). The names of the commands (such as `orcanaut tasks push`), flags, JSON fields and `tasks.yaml` stay. A script that reads the texts has to follow the new words.
 - 402aa75: `orcanaut push` prints a link to the analysis of the skill's rules, `--wait` waits for it, and `--json` has it as `analysis`.
 
 ## 0.27.2
@@ -83,7 +83,7 @@
 
 ### Patch Changes
 
-- f8227d7: Texts say what decides an eval: whether the agent followed the skill's rules. Without gate rules, `eval --wait` suggests a limit on Rules followed instead of the success rate. `pack show` names the column `WITHOUT SKILL`.
+- f8227d7: Texts say what decides an eval: whether the agent followed the skill's rules. Without gate rules, `eval --wait` suggests a limit on Rules followed instead of the success rate. `tasks show` names the column `WITHOUT SKILL`.
 
 ## 0.27.0
 
@@ -100,15 +100,15 @@
 
 ### Minor Changes
 
-- 8533b7c: A task's `instruction.md` is now a title (`# …`), a description and an optional list under `## Acceptance criteria`. `pack validate` and `pack push` refuse a file that breaks this form, for example one with a title but no description. A file without a title and criteria still works, with a warning. `orcanaut pack show --skill <skill> --task <id>` prints one task with its description and acceptance criteria.
+- 8533b7c: A task's `instruction.md` is now a title (`# …`), a description and an optional list under `## Acceptance criteria`. `tasks validate` and `tasks push` refuse a file that breaks this form, for example one with a title but no description. A file without a title and criteria still works, with a warning. `orcanaut tasks show --skill <skill> --task <id>` prints one task with its description and acceptance criteria.
 
 ## 0.25.0
 
 ### Minor Changes
 
 - 8bfe9d3: `review.conformance` in the project settings now reads only the rules nothing else can check. `orcanaut report` shows what AI said under the rule, marked as not counted. `review.gate` is no longer a setting, because the AI review never decides.
-- 63189c2: `pack validate` checks a pack the way Orcanaut does. A second correct solution (`alternatives/`) with other names must pass: a rule's test that refuses it refuses the task and says which names it depends on, and a task's own test that refuses it is switched off. A rule's test must not pass on the project without a solution. A test that expects `null`, or that loads the code and runs it, is accepted, also with `expect` of Vitest and Jest and in TypeScript, and the message tells an assertion that is not recognised from a run that broke. Rules about how the agent works can carry a `check` in `pack.yaml`.
-- 5edccc2: `orcanaut report` shows how the agent did without the skill, which rules it keeps without it, which rules are checked by the agent's steps, and rule checks with nothing to check. The estimate names the runs without the skill and their price. Task works is marked as information when the skill's rules decide.
+- 63189c2: `tasks validate` checks a task set the way Orcanaut does. A second correct solution (`alternatives/`) with other names must pass: a rule's test that refuses it refuses the task and says which names it depends on, and a task's own test that refuses it is switched off. A rule's test must not pass on the project without a solution. A test that expects `null`, or that loads the code and runs it, is accepted, also with `expect` of Vitest and Jest and in TypeScript, and the message tells an assertion that is not recognised from a run that broke. Rules about how the agent works can carry a `check` in `tasks.yaml`.
+- 5edccc2: `orcanaut report` shows how the agent did without the skill, which rules it keeps without it, which rules are checked by the agent's steps, and rule checks with nothing to check. The estimate names the runs without the skill and their price.
 
 ### Patch Changes
 
@@ -166,7 +166,7 @@
 
 ### Minor Changes
 
-- 30911bc: Check alternative solutions in task packs and see comparison warnings alongside the gate. Use `eval re-verify` to preview a corrected pack on archived runs. Starting requires explicit cost approval.
+- 30911bc: Check alternative solutions in eval tasks and see comparison warnings alongside the gate. Use `eval re-verify` to preview a corrected task set on archived runs. Starting requires explicit cost approval.
 
 ## 0.19.1
 
@@ -184,37 +184,37 @@
 
 ### Patch Changes
 
-- 904e49b: Use the uploaded version's rule IDs and text in pack instructions, keep existing manifests untouched, and label fallback text from tasks in reports.
+- 904e49b: Use the uploaded version's rule IDs and text in task set instructions, keep existing manifests untouched, and label fallback text from tasks in reports.
 
 ## 0.18.0
 
 ### Minor Changes
 
-- ab854f4: Validate Rules followed, Task works, Time per run and required rules offline with the updated project settings schema v1. The eval summary now shows success rates from previous to new.
+- ab854f4: Validate Rules followed, Time per run and required rules offline with the updated project settings schema v1. The eval summary now shows success rates from previous to new.
 
 ## 0.17.0
 
 ### Minor Changes
 
-- 37e3248: Cancel paused evals and standalone task packs, resume standalone packs, and see which pack blocks an eval. Verify distinguishes completed, valid and passed runs from infrastructure errors. Phase times exclude recorded pauses.
+- 37e3248: Cancel paused evals and standalone eval tasks, resume standalone task sets, and see which task set blocks an eval. Verify distinguishes completed, valid and passed runs from infrastructure errors. Phase times exclude recorded pauses.
 
 ## 0.16.4
 
 ### Patch Changes
 
-- 43e400c: Follow pack history across pages, isolate each instructions download, and check upload limits while reading files. Keep installation compatible with Node.js 22.0.
+- 43e400c: Follow task set history across pages, isolate each instructions download, and check upload limits while reading files. Keep installation compatible with Node.js 22.0.
 
 ## 0.16.3
 
 ### Patch Changes
 
-- bf230a9: Show plugin pack status per part, reject invalid rules checks and settings, enforce upload limits locally, bound the entire wait, and preserve the original pack if restoring it fails.
+- bf230a9: Show plugin task set status per part, reject invalid rules checks and settings, enforce upload limits locally, bound the entire wait, and preserve the original task set if restoring it fails.
 
 ## 0.16.2
 
 ### Patch Changes
 
-- c5becb5: Keep an invalid or unreadable pack.yaml intact when preparing pack instructions. Reject explicitly empty eval and resume arguments before contacting the API so empty CI variables cannot select a default version, task count or budget.
+- c5becb5: Keep an invalid or unreadable `tasks.yaml` intact when preparing task set instructions. Reject explicitly empty eval and resume arguments before contacting the API so empty CI variables cannot select a default version, task count or budget.
 
 ## 0.16.1
 
@@ -226,14 +226,14 @@
 
 ### Minor Changes
 
-- 6f7fe5b: Packs aim for 20 tasks by default (`pack instructions`, and packs generated in the cloud), enough for a gate of 20 points. `orcanaut pack generate --budget <usd>` sets the most a generated pack may cost, within the project's eval budget.
-- 6f7fe5b: `orcanaut pack instructions` says before your agent starts what every task would fail on: it stops when the commit has no `AGENTS.md` or `CLAUDE.md`, and warns when the commit is not pushed or when the test command seems to write no test report. `--json` has the warnings in `warnings`.
-- d1011d8: `orcanaut pack pull <skill>` writes the current task pack to your checkout, so your agent can add tasks to it. `orcanaut pack push` says when nothing changed.
+- 6f7fe5b: Task sets aim for 20 tasks by default (`tasks instructions`, and task sets generated in the cloud), enough for a gate of 20 points. `orcanaut tasks generate --budget <usd>` sets the most a generated task set may cost, within the project's eval budget.
+- 6f7fe5b: `orcanaut tasks instructions` says before your agent starts what every task would fail on: it stops when the commit has no `AGENTS.md` or `CLAUDE.md`, and warns when the commit is not pushed or when the test command seems to write no test report. `--json` has the warnings in `warnings`.
+- d1011d8: `orcanaut tasks pull <skill>` writes the current task set to your checkout, so your agent can add tasks to it. `orcanaut tasks push` says when nothing changed.
 - 9b85a4d: Skills are published to the Skill Registry instead of offering one version. While a skill is published, connected agents always get its latest version, so `orcanaut push` says which version they get now. `orcanaut skill list` shows the column SKILL REGISTRY instead of OFFERED; in `--json`, a skill has `published` instead of `offer`, and a push has `registry`.
 
 ### Patch Changes
 
-- d1011d8: `pack show`, `pack list` and the help say how your own coding agent writes tasks, the way to get them on the Developer plan. A pushed pack replaces the current one.
+- d1011d8: `tasks show`, `tasks list` and the help say how your own coding agent writes tasks, the way to get them on the Developer plan. A pushed task set replaces the current one.
 
 ## 0.15.0
 
@@ -245,11 +245,11 @@
 
 ### Minor Changes
 
-- cb6af76: `orcanaut pack validate` shows the test and install commands of the project's settings and asks before it runs them for the first time on your computer, and again when they change. In CI, or where there is no terminal, pass `--accept-commands`, or your own `--test-command` and `--install-command`. The commands it runs no longer get `ORCANAUT_TOKEN`.
+- cb6af76: `orcanaut tasks validate` shows the test and install commands of the project's settings and asks before it runs them for the first time on your computer, and again when they change. In CI, or where there is no terminal, pass `--accept-commands`, or your own `--test-command` and `--install-command`. The commands it runs no longer get `ORCANAUT_TOKEN`.
 
 ### Patch Changes
 
-- 1eda90b: When a task pack is older than the project, `orcanaut eval` says so: a warning at the start when the test command, the install command or dependency files changed since the pack, and after an eval that could not run because of it, a `Next:` line with what to do.
+- 1eda90b: When a task set is older than the project, `orcanaut eval` says so: a warning at the start when the test command, the install command or dependency files changed since the task set, and after an eval that could not run because of it, a `Next:` line with what to do.
 - 30099ab: A request to the API that gets no answer now ends instead of waiting for ever: a read after a minute, tried three times, and a write or upload after five minutes. A progress stream that shows no sign of life for a minute is opened again from the last event, for example after the computer slept.
 - 3d3759b: The bundled settings schema says what the gate's data limits do: `maxInfraErrorRate` counts for both versions, and `analysis.minTasks` and `analysis.maxArmImbalance` apply only when set.
 
@@ -262,15 +262,15 @@
 
 ### Patch Changes
 
-- f5ac407: `eval resume --dry-run` only estimates, as its help says, and prints the smallest budget that likely finishes the eval; options that choose what a new eval runs are refused on a resume (they were ignored before). A wrong `--timeout` of `pack generate`, `pack push`, `pack validate` and `project check` is exit 3 before anything starts. `pack validate --task` with a task the pack does not have is exit 3 instead of a pass. `whoami` accepts an API token when its organization is set.
-- 62d4288: `login` keeps waiting through a dropped connection or a server error instead of ending the sign-in. When the API cannot be reached, the message says why (unknown host, connection refused, certificate). `pack validate --timeout` ends a hung test command with everything it started. `pack instructions` keeps the skill's files on Windows. `project check` without `--wait` says where its result is, not how to start another check. A `--timeout` above a week is exit 3.
+- f5ac407: `eval resume --dry-run` only estimates, as its help says, and prints the smallest budget that likely finishes the eval; options that choose what a new eval runs are refused on a resume (they were ignored before). A wrong `--timeout` of `tasks generate`, `tasks push`, `tasks validate` and `project check` is exit 3 before anything starts. `tasks validate --task` with a task the task set does not have is exit 3 instead of a pass. `whoami` accepts an API token when its organization is set.
+- 62d4288: `login` keeps waiting through a dropped connection or a server error instead of ending the sign-in. When the API cannot be reached, the message says why (unknown host, connection refused, certificate). `tasks validate --timeout` ends a hung test command with everything it started. `tasks instructions` keeps the skill's files on Windows. `project check` without `--wait` says where its result is, not how to start another check. A `--timeout` above a week is exit 3.
 
 ## 0.12.4
 
 ### Patch Changes
 
 - 70d3db9: `eval --wait`, `status` and `report` name the versions as the web does (v3 and v4, preview, or without skill) instead of new and previous; progress counts runs as runs ("2 of 5 runs"), the last line of `eval --wait` shows status, completed runs and usage, and a finished phase is not printed again after a dropped stream. The AI review without a summary says why in plain words, and how many pairs were compared when the budget ran out.
-- b7a819c: `pack show`: a pack written with retired, changed or unknown generation instructions now gives the command that writes it again (`orcanaut pack instructions <name> --kind <kind>`, then `orcanaut pack push`). Nothing is written again or spent by itself.
+- b7a819c: `tasks show`: a task set written with retired, changed or unknown generation instructions now gives the command that writes it again (`orcanaut tasks instructions <name> --kind <kind>`, then `orcanaut tasks push`). Nothing is written again or spent by itself.
 
 ## 0.12.3
 
@@ -313,7 +313,7 @@
 ### Minor Changes
 
 - 5c67aa3: `orcanaut push --preview` pushes a skill or plugin as a preview for a pull request: it never becomes a version. In a GitHub Actions `pull_request` job it takes the pull request's number and head commit from the job. `orcanaut eval <skill> --version <label>` evaluates a preview against the latest version, and `orcanaut report <skill> <label>` shows its report. A plain `push` in a `pull_request` job warns that it makes a version, and a push whose content was evaluated as a preview shows that result and whether it holds for the new version.
-- 269a847: `orcanaut report` and a finished `orcanaut eval --wait` start with the result: is the new version better, worse, not worse, or can the runs not tell, and why. The report then shows the two numbers it rests on, rules followed and Task works (the runs where the task's own tests passed, rule tests left out), and cost and time per run when their change is proven. `orcanaut status` has a RESULT column. The verdict and the exit codes do not change.
+- 269a847: `orcanaut report` and a finished `orcanaut eval --wait` start with the result: is the new version better, worse, not worse, or can the runs not tell, and why. The report shows rule adherence and proven changes in cost and time per run. `orcanaut status` has a RESULT column. The verdict and the exit codes do not change.
   
   A plugin skill's readings say "no change seen" for a change of 0 and "not proven" for a small one instead of "no change", and cost and time read proven only when their 97.5 % interval leaves out 0.
 - 6b813f3: `orcanaut push` and `orcanaut push --preview` warn about likely secrets with the file and line, and `orcanaut skill list` shows the version of each skill that is offered.
@@ -362,7 +362,7 @@
 
 ### Patch Changes
 
-- 4deb4d6: `pack validate` reads a node --test JUnit report whose failure message holds ">" (written unescaped into an attribute): before, test cases merged and check V4 refused a correct rule-broken answer with "other tests fail too".
+- 4deb4d6: `tasks validate` reads a node --test JUnit report whose failure message holds ">" (written unescaped into an attribute): before, test cases merged and check V4 refused a correct rule-broken answer with "other tests fail too".
 - 2c41881: `orcanaut report` for a plugin eval also prints the skills used per task of the whole plugin and, per version, what the plugin did in the runs: loaded, MCP servers started or not run with the reason, hooks that ran or blocked tools, and the Claude Code version.
 
 ## 0.6.0
@@ -371,37 +371,37 @@
 
 - 4a72710: An eval of a project without gate rules is **NO GATE**, not PASS, FAIL or INCONCLUSIVE: `orcanaut eval --wait` prints the measured result, says how to set gate rules and exits 0. `--json` has `verdict.verdict: "no_gate"` and `gateRules: false`. `status` and `report` show it too, also for older evals that ran without rules. An eval that could not be measured still exits non-zero: 2 when it paused (its result is partial), 4 for an error, a cancel or an API failure.
 - 38b3d36: `orcanaut eval` on a plugin: the estimate lists the plugin's steps (each changed skill alone, then the whole plugin) and the tasks per skill, `--wait` prints each step's verdict, `orcanaut report` prints the plugin section (each step, each skill alone and in the whole plugin, routing), and `--limit` caps the tasks per skill.
-- d3786de: `pack generate` on a plugin: it lists the pack made for each skill and the verified parts kept. `--wait` follows each part.
-- 2816de0: Rules per version. `orcanaut push` says when a new version's rules may have changed (SKILL.md or a file it references differs) and prints the `orcanaut pack instructions … --version <n>` command for your agent; when the rule files did not change, the previous rule list carries over. `orcanaut pack instructions` gives the agent the rules Orcanaut stored for the base version, so it marks each rule same, changed (a new id) or new; `pack push` stores the list and refuses a mapping that leaves a rule out or reuses an id. The pack format's `rules` gain `change` and `from`. Needs the generation instructions v3 placeholder `previousRules`.
+- d3786de: `tasks generate` on a plugin: it lists the task set made for each skill and the verified parts kept. `--wait` follows each part.
+- 2816de0: Rules per version. `orcanaut push` says when a new version's rules may have changed (SKILL.md or a file it references differs) and prints the `orcanaut tasks instructions … --version <n>` command for your agent; when the rule files did not change, the previous rule list carries over. `orcanaut tasks instructions` gives the agent the rules Orcanaut stored for the base version, so it marks each rule same, changed (a new id) or new; `tasks push` stores the list and refuses a mapping that leaves a rule out or reuses an id. The task format's `rules` gain `change` and `from`. Needs the generation instructions v3 placeholder `previousRules`.
 
 ### Patch Changes
 
 - e795645: `push --kind plugin` says what comes next (task sets, then `orcanaut eval`) instead of "not available yet"; the docs say plugin evals are open.
-- 943a656: `orcanaut pack validate`: a name that the skill uses only in its example code is now a warning that names it, not a failed task (`rulesCheck.warnings` in `--json`). The skill's wording, formats, tags and convention-made names still fail the task.
+- 943a656: `orcanaut tasks validate`: a name that the skill uses only in its example code is now a warning that names it, not a failed task (`rulesCheck.warnings` in `--json`). The skill's wording, formats, tags and convention-made names still fail the task.
 
 ## 0.5.0
 
 ### Minor Changes
 
-- af24bee: `pack validate` reads TRX as well as JUnit from `/logs/verifier` for check V4, and adds the reporter to a test command that runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly. Without a report a rule still fails, now with how to fix it.
+- af24bee: `tasks validate` reads TRX as well as JUnit from `/logs/verifier` for check V4, and adds the reporter to a test command that runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly. Without a report a rule still fails, now with how to fix it.
 
 ### Patch Changes
 
-- 8ae8138: `pack validate`: node's case for a whole test file (a file without `test()` calls) counts as a run again, so such a suite passes.
-- 2c2032f: `pack validate`: a test run whose filter matches nothing (every test skipped, or node's case for a whole file) no longer counts as passing. `dotnet test` on Microsoft.Testing.Platform (`global.json` `test.runner`) is left as it is, because `--logger` stops it, and check V4 says which TRX option to add.
-- 8dfd529: `pack validate`: a test run passes only when the command exits 0, also when it wrote a report (a .NET test project that does not build writes no TRX of its own, so the other projects' reports show only passes).
+- 8ae8138: `tasks validate`: node's case for a whole test file (a file without `test()` calls) counts as a run again, so such a suite passes.
+- 2c2032f: `tasks validate`: a test run whose filter matches nothing (every test skipped, or node's case for a whole file) no longer counts as passing. `dotnet test` on Microsoft.Testing.Platform (`global.json` `test.runner`) is left as it is, because `--logger` stops it, and check V4 says which TRX option to add.
+- 8dfd529: `tasks validate`: a test run passes only when the command exits 0, also when it wrote a report (a .NET test project that does not build writes no TRX of its own, so the other projects' reports show only passes).
 
 ## 0.4.0
 
 ### Minor Changes
 
-- 785df25: Write task packs with your own coding agent: `orcanaut pack instructions <name> --kind <skill|plugin>` prints the document your agent follows for an uploaded skill or plugin, and writes `pack.yaml` to `.orcanaut/packs/<kind>/<name>`; `--bootstrap claude-code|codex` prints a short file that teaches your agent to start there. The agent writes the tasks, checks them with `pack validate --json` and uploads them with `pack push`; no credits. `pack validate` matches every instruction against the skill's text (no tokens) and checks a plugin's pack part by part; `pack push` takes the skill from `pack.yaml` (`--skill` is optional) and pushes a plugin's pack as one pack per part. `pack show` says when a pack was made with retired or changed generation instructions. This replaces the unreleased `pack generate --local`.
+- 785df25: Write eval tasks with your own coding agent: `orcanaut tasks instructions <name> --kind <skill|plugin>` prints the document your agent follows for an uploaded skill or plugin, and writes `tasks.yaml` to `.orcanaut/tasks/<kind>/<name>`; `--bootstrap claude-code|codex` prints a short file that teaches your agent to start there. The agent writes the tasks, checks them with `tasks validate --json` and uploads them with `tasks push`; no credits. `tasks validate` matches every instruction against the skill's text (no tokens) and checks a plugin's task set part by part; `tasks push` takes the skill from `tasks.yaml` (`--skill` is optional) and pushes a plugin's task set as one task set per part. `tasks show` says when a task set was made with retired or changed generation instructions. This replaces the unreleased `tasks generate --local`.
 
 ## 0.3.0
 
 ### Minor Changes
 
-- 3578baf: `pack validate` adds check V4: every task lists the skill's rules it checks (`rules` in task.yaml), each with `rule-broken/<rule>.patch`, the reference solution with that rule broken. With it applied, one of the rule's tests must fail and every other hidden test pass (read from the JUnit report). A task without rules now fails the format. The time V4 adds is printed apart, and `pack push --wait` shows its share of the verification's cost.
+- 3578baf: `tasks validate` adds check V4: every task lists the skill's rules it checks (`rules` in task.yaml), each with `rule-broken/<rule>.patch`, the reference solution with that rule broken. With it applied, one of the rule's tests must fail and every other hidden test pass (read from the JUnit report). A task without rules now fails the format. The time V4 adds is printed apart, and `tasks push --wait` shows its share of the verification's cost.
 - bc0e38b: `orcanaut push --kind plugin` uploads a plugin (a manifest and its skills) as well as a skill. The CLI checks the folder against the kind, and for a plugin lists what Orcanaut found in it. Evals for plugins are not available yet.
 - b30c0f4: `orcanaut push` needs `--kind skill` or `--kind plugin`; without it, push stops with a message before any request. Scripts and CI that run `orcanaut push <folder>` must add `--kind skill`.
 
@@ -413,14 +413,14 @@
 
 ### Minor Changes
 
-- 01383c0: Project settings keys were renamed so that no key carries a unit in its name: `orcanaut project settings set evalBudget <usd>` (was `evalBudgetUsd`), `packs.budget` and `review.budget` (USD, were `budgetUsd`), `environment.resources.memory` in GB (was `memoryMb`), and every gate rule in percent (`gate.success.maxDrop 5` for 5 points, `gate.costPerRun.maxIncrease 20` for +20 %, was `maxIncreasePct`). `settings get` prints numbers with their unit (USD, GB, percent, points). Unknown keys are rejected, and an old key is refused with the new key named, offline in `settings validate` too. `orcanaut eval resume --budget` sends `budget`. The bundled schema is https://docs.orcanaut.com/schemas/project-settings-v1.json.
+- 01383c0: Project settings keys were renamed so that no key carries a unit in its name: `orcanaut project settings set evalBudget <usd>` (was `evalBudgetUsd`), `taskSets.budget` and `review.budget` (USD, were `budgetUsd`), `environment.resources.memory` in GB (was `memoryMb`), and every gate rule in percent (`gate.success.maxDrop 5` for 5 points, `gate.costPerRun.maxIncrease 20` for +20 %, was `maxIncreasePct`). `settings get` prints numbers with their unit (USD, GB, percent, points). Unknown keys are rejected, and an old key is refused with the new key named, offline in `settings validate` too. `orcanaut eval resume --budget` sends `budget`. The bundled schema is https://docs.orcanaut.com/schemas/project-settings-v3.json.
 
 ### Patch Changes
 
 - 3e21256: Project settings no longer have `questions` (pre-registered questions): the bundled settings schema, `project settings
   validate` and the settings reference refuse the key, as the API does, and point to the gate's limits instead.
-- c0ca5e5: Project settings have no shares left: the calibration band (`packs.calibration.min`/`max`) and the difficulty mix
-  (`packs.difficulty`, adding up to 100) are in percent. The
+- c0ca5e5: Project settings have no shares left: the calibration band (`taskSets.calibration.min`/`max`) and the difficulty mix
+  (`taskSets.difficulty`, adding up to 100) are in percent. The
   bundled settings schema and the settings reference show the unit; the API refuses a share there with the percent named.
 
 ## 0.1.0
@@ -429,12 +429,12 @@
 
 - e886547: First public release. `orcanaut` is the command line client of Orcanaut Cloud: push agent skills, run evals of coding agents in the cloud, and read verdicts and reports. The docs are at https://docs.orcanaut.com.
   
-  - **Sign-in and projects.** `login` signs in with GitHub (device flow); `whoami` shows who you are and, with an API token, checks the token. `org use|list` chooses the organization (the first sign-in makes one). `project list|check|link` lists projects and links one to a repository; `project use <name>` chooses the project for later project commands, per organization, and without it commands use the organization's default project. `project settings get|set|unset` shows and changes a project's settings (the eval budget, and keys of the settings document such as `packs.target`, `packs.<skill>.difficulty`, `packs.calibration` and `packs.budgetUsd`, a generation cap); each change saves a new settings version.
+  - **Sign-in and projects.** `login` signs in with GitHub (device flow); `whoami` shows who you are and, with an API token, checks the token. `org use|list` chooses the organization (the first sign-in makes one). `project list|check|link` lists projects and links one to a repository; `project use <name>` chooses the project for later project commands, per organization, and without it commands use the organization's default project. `project settings get|set|unset` shows and changes a project's settings (the eval budget, and keys of the settings document such as `taskSets.target`, `taskSets.<skill>.difficulty`, `taskSets.calibration` and `taskSets.budgetUsd`, a generation cap); each change saves a new settings version.
   - **Settings validation.** `project settings validate [file]` checks a settings file (or the project's current settings) against the project settings JSON Schema v1: the API's, or the one bundled with the CLI offline. Unknown keys are errors with the closest valid key. `project settings get` names the schema (`"$schema"`).
   - **Skills.** `push` uploads a skill version. It leaves out `.git/`, `node_modules/`, OS files, `.env` and key files, and what `.gitignore` and `.orcanautignore` leave out, and says what it left out. `skill show|diff` reads skill versions; `skill assign|unassign|list` assigns skills.
-  - **Task packs.** `pack list|show|generate` manages task packs. `pack show` says where a pack comes from, whether it is verified, how it was calibrated (the agent without the skill runs each task, 2 runs by default; only tasks it always solves are dropped, tasks it fails stay) and each task's solve rate without the skill, e.g. `67% (2/3)`; for a generated pack it says that the skill's rules were kept hidden from the tasks.
-  - **Local task packs.** `pack spec` prints the pack format (version 1: layout and JSON Schema), `pack validate <dir>` checks a pack on your machine (the format, then every task in a temporary worktree of your checkout: it fails without the reference solution and passes with it), and `pack push <dir> --skill <name>` uploads it. Orcanaut verifies every task in its sandbox before evals use it.
+  - **Eval tasks.** `tasks list|show|generate` manages eval tasks. `tasks show` says where a task set comes from, whether it is verified, how it was calibrated (the agent without the skill runs each task, 2 runs by default; only tasks it always solves are dropped, tasks it fails stay) and each task's solve rate without the skill, e.g. `67% (2/3)`; for a generated task set it says that the skill's rules were kept hidden from the tasks.
+  - **Local eval tasks.** `tasks spec` prints the task format (version 1: layout and JSON Schema), `tasks validate <dir>` checks a task set on your machine (the format, then every task in a temporary worktree of your checkout: it fails without the reference solution and passes with it), and `tasks push <dir> --skill <name>` uploads it. Orcanaut verifies every task in its sandbox before evals use it.
   - **Evals.** `eval [--runs n] [--wait]` starts an eval in the cloud; `--harness <claude-code|codex> --model <id>` runs one eval with another agent than the project's. `eval` and `eval --dry-run` print the estimate (runs, price per run) and warn when it does not fit the budget. `eval resume <id> [--budget <usd>]` continues an eval that paused when its LLM budget ran out; only its missing runs run.
-  - **Progress and reports.** `eval --wait`, `status` and `status --eval` show the eval's five phases (`[1/5] Task pack  reused pack 5 (skipped)`, `[3/5] Run agents  31/48`), the agent as harness · model and the sandbox size (`Sandbox: 8 vCPU · 8 GB`). The previous version comes first, then the new one (`v2 → v3`); a first version is compared with the agent without the skill (`without skill → v1`). The Run agents line reads `(previous 15/24, new 16/24)`, and success changes are in points. `report` prints the verdict, the AI review (the preference for the new version and the tally, or one line saying why there is none) and where the runs' time went: per version the mean per run of sandbox setup, model time, tool time and hidden tests, then every run.
+  - **Progress and reports.** `eval --wait`, `status` and `status --eval` show the eval's five phases (`[1/5] Tasks  reused task set 5 (skipped)`, `[3/5] Run agents  31/48`), the agent as harness · model and the sandbox size (`Sandbox: 8 vCPU · 8 GB`). The previous version comes first, then the new one (`v2 → v3`); a first version is compared with the agent without the skill (`without skill → v1`). The Run agents line reads `(previous 15/24, new 16/24)`, and success changes are in points. `report` prints the verdict, the AI review (the preference for the new version and the tally, or one line saying why there is none) and where the runs' time went: per version the mean per run of sandbox setup, model time, tool time and hidden tests, then every run.
   - **Scripts and CI.** `ORCANAUT_TOKEN` and `ORCANAUT_ORG` configure the CLI without an interactive sign-in. Exit codes: 0 pass, 1 fail, 2 inconclusive (also an eval that paused, with `--wait`), 3 fix your setup, 4 infrastructure. Text from the server is printed without terminal escape sequences when the output is a terminal.
   - Organization administration (members, API tokens, the GitHub connection, billing, new projects) is on the web at `https://cloud.orcanaut.com/<org>/settings`.

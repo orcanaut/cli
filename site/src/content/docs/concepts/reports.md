@@ -31,7 +31,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. Open **What loaded in the runs** when available to inspect skill selection. Read the plugin verdict. A solo regression can block PASS unless the full plugin rules out a regression on those tasks.
-- **Details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
+- **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
   and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
   tool time (the commands the agent ran, such as a build or the tests) and the checks.
 - **AI review**: a model compares one run of each version per task without knowing which is which,
@@ -57,7 +57,7 @@ The part of the skill's rules that is tested and that the agent kept. Its parts 
 | Agent kept the rule | The score |
 | Agent broke the rule | A task tests the rule and the agent did not keep it |
 | Nothing to check | The run never got as far as the rule. Shown only when it happened |
-| No task tests the rule | [Add a task](/guides/write-a-pack-with-your-agent/) for it |
+| No task tests the rule | [Add a task](/guides/write-tasks-with-your-agent/) for it |
 
 Example: a skill has 10 rules a task can test, and 8 of them have one. The agent kept 90% of the checks. The score is 72%
 (8 of 10 × 90%), the agent broke 8%, and no task tests 20%.

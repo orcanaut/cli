@@ -3,8 +3,7 @@ title: Projects
 description: One GitHub repository and the settings its evals use.
 ---
 
-A project is **one GitHub repository** plus the settings its evals use. Evals run on the project's
-repository at the head of its default branch, and its tests check the agent's work.
+A project links a GitHub repository to its eval settings. Rule checks measure how often the agent follows the skill’s rules.
 
 ## The default project
 
@@ -30,12 +29,12 @@ connect your repository to it instead of adding a project.
 | Setting | What it is |
 |---|---|
 | Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies. It applies to every skill and plugin of the project |
-| `tests.command` | The command that runs the repository's tests. Evals: with a JUnit report in `/logs/verifier/junit.xml` it decides, else the exit code. Eval tasks need a per-test report (JUnit or TRX in `/logs/verifier`): Orcanaut adds it to `dotnet test`, `pytest`, `vitest` and `node --test`; any other command must write one, and the project check says when it cannot see one. It runs [as an ordinary user, not as root](/guides/author-a-task-pack/#tests-run-without-root) |
-| `tests.install` | Optional: the command that installs dependencies before the tests. It runs as an ordinary user, like the tests |
+| `tests.command` | Optional in Cloud. By default Cloud looks for one supported test runner at the checked-out commit. Rule checks need a [per-test report](/troubleshooting/#test-commands-and-reports). |
+| `tests.install` | Optional with `tests.command`: installs dependencies before the tests. It runs as an ordinary user, like the tests |
 | `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the checks') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
 
 **Check again**, in the project's settings under **Repository** (or `orcanaut project check`) confirms the repository is readable, the
-settings are valid and `tests.command` is set, and lists what is missing.
+settings are valid and a saved command appears to support reports. It does not run tests or detect the runner.
 
 ## Settings
 
@@ -51,9 +50,9 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `environment.resources` | The size of every sandbox (the agent runs, their checks, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
-| `packs.target` | How many tasks Orcanaut generates for a skill (default 20) |
-| `packs.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
-| `packs.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/task-packs/#calibration) |
+| `taskSets.target` | How many tasks Orcanaut generates for a skill (default 20) |
+| `taskSets.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
+| `taskSets.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/tasks/#calibration) |
 | `gate` | A new project starts with `rulesScore.maxDrop: 20`. Set the drop of the Rules score and the increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
@@ -87,5 +86,5 @@ One eval can use another model with `orcanaut eval --model`; **Run again** keeps
 
 Edit them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/), or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add
-`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"` to a settings file for help in your
+`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json"` to a settings file for help in your
 editor, and check it with `orcanaut project settings validate <file>`.

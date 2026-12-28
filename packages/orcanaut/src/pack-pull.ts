@@ -13,10 +13,10 @@ import { readPackFolder } from "./pack-check.js";
 import { PACK_FILE } from "./pack-format.js";
 import { insideFolder, packFolder, type Kind } from "./pack-instructions.js";
 
-/** What GET …/skills/:skill/pack/files answers. */
+/** What GET …/skills/:skill/tasks/files answers. */
 interface PulledPack {
   skill: string; kind: Kind; project: string;
-  packs: { id: string; number: number; part: string | null; taskCount: number | null }[];
+  taskSets: { id: string; number: number; part: string | null; taskCount: number | null }[];
   files: { path: string; encoding: "utf8" | "base64"; content: string }[];
 }
 
@@ -49,7 +49,7 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
   const org = await ctx.org();
   let pack: PulledPack;
   try {
-    pack = await ctx.api().request<PulledPack>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/pack/files`);
+    pack = await ctx.api().request<PulledPack>("GET", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/tasks/files`);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) throw new ExitError(EXIT.config, `${e.message}. To write tasks: orcanaut tasks instructions ${skill} --kind <skill|plugin>`);
     throw e;
@@ -81,10 +81,10 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
   }
   const files = new Map(pack.files.map((f) => [f.path, Buffer.from(f.content, f.encoding)]));
   if (!files.has(PACK_FILE)) throw new ExitError(EXIT.infra, `The answer has no ${PACK_FILE}. Nothing was written`);
-  const tasks = pack.packs.reduce((n, p) => n + (p.taskCount ?? 0), 0);
-  const name = pack.packs.length === 1 ? `Task set ${pack.packs[0]!.number} of ${pack.skill}` : `The tasks of ${pack.skill} (${plural(pack.packs.length, "part")})`;
+  const tasks = pack.taskSets.reduce((n, p) => n + (p.taskCount ?? 0), 0);
+  const name = pack.taskSets.length === 1 ? `Task set ${pack.taskSets[0]!.number} of ${pack.skill}` : `The tasks of ${pack.skill} (${plural(pack.taskSets.length, "part")})`;
   const done = (written: boolean) => {
-    if (o.json) return ctx.json({ skill: pack.skill, kind: pack.kind, project: pack.project, packs: pack.packs, dir, files: files.size, tasks, written });
+    if (o.json) return ctx.json({ skill: pack.skill, kind: pack.kind, project: pack.project, taskSets: pack.taskSets, dir, files: files.size, tasks, written });
     ctx.out(written ? `${name}, ${plural(tasks, "task")}, is in ${dir}` : `${dir} already holds ${name.replace(/^T/, "t")}, ${plural(tasks, "task")}: nothing to write`);
     ctx.out(`Add tasks: give your coding agent the output of orcanaut tasks instructions ${pack.skill} --kind ${pack.kind}, then orcanaut tasks push ${relative(ctx.deps.cwd, dir) || "."}`);
   };
@@ -95,6 +95,9 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
     // links and special files are refused here, as push does
     const local = new Map(readPackFolder(dir).map((f) => [f.path, f.data]));
     const changed = [...new Set([...local.keys(), ...files.keys()])].filter((p) => !(local.has(p) && files.has(p) && files.get(p)!.equals(local.get(p)!))).sort();
+    if (!changed.length && stat(join(dir, "pack.yaml"))) {
+      throw new ExitError(EXIT.config, "Rename the existing root manifest to tasks.yaml before pulling into this folder. Nothing was written");
+    }
     if (!changed.length) return done(false);
     if (!o.replace) {
       throw new ExitError(EXIT.config, `${dir} has other content than ${name.replace(/^T/, "t")}: ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ` and ${changed.length - 5} more` : ""}. Nothing was written. `
@@ -124,7 +127,7 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
 
 export function replacePack(dir: string, next: string, old: string | null, move = renameSync) {
   if (!old) return move(next, dir);
-  const backup = join(old, "pack");
+  const backup = join(old, "taskSet");
   move(dir, backup);
   try {
     move(next, dir);

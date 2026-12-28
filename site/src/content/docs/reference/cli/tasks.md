@@ -9,7 +9,7 @@ writes them, or the cloud generates them from the project's repository, and Orca
 without the reference solution and pass with it). They are stored as numbered sets: the current set is the newest ready
 one, and evals on the same set compare.
 
-The commands say pack: on disk, a set of eval tasks is a folder with `pack.yaml` at the top, which holds
+On disk, a set of eval tasks is a folder with `tasks.yaml` at the top, which holds
 what the tasks have in common.
 
 ### `orcanaut tasks list`
@@ -30,12 +30,12 @@ or verified, with its progress; and a newer set whose verification failed, with 
 outcome.
 
 `--task <id>` prints one of these tasks instead: its title, its description and its
-[acceptance criteria](/guides/author-a-task-pack/#instructionmd) as a list. A task written before that form has its whole text
+[acceptance criteria](/guides/task-format/#instructionmd) as a list. A task written before that form has its whole text
 as the description. For a plugin the task is found in any part.
 
 For a plugin, `tasks show` displays each part, including verification failures, and `tasks list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
 
-Generated tasks are calibrated in the cloud, within the budget for each part. The lowest applicable limit from `packs.budget`, `evalBudget` and `--budget` applies. During calibration, the agent without the skill runs every task up to a few times (2 by default,
+Generated tasks are calibrated in the cloud, within the budget for each part. The lowest applicable limit from `taskSets.budget`, `evalBudget` and `--budget` applies. During calibration, the agent without the skill runs every task up to a few times (2 by default,
 stopping early once a task has failed), and tasks whose rules it keeps anyway (in more than 80% of the runs by default) are
 dropped and replaced, while the others stay: that is where the skill can help. For such tasks
 `tasks show` prints a `Calibrated:` line (runs per task, how many tasks were dropped and why, rounds
@@ -81,7 +81,7 @@ tasks (where no skill, or another one, should be used) are not generated; write 
 |---|---|
 | `--skill <skill>` | The skill or plugin (required) |
 | `--regenerate` | Make new tasks although there are some; the current ones stay until the new ones are ready |
-| `--budget <usd>` | The most the tasks may cost (a plugin: the tasks of each skill). The generation limit, `packs.budget` and the project eval budget all apply. When it runs out, making them pauses and keeps the finished tasks |
+| `--budget <usd>` | The most the tasks may cost (a plugin: the tasks of each skill). The generation limit, `taskSets.budget` and the project eval budget all apply. When it runs out, making them pauses and keeps the finished tasks |
 | `--wait` | Follow the progress; exit 0 when the tasks are ready, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 240) |
 
@@ -91,19 +91,19 @@ Print the document your own coding agent (Claude Code, Codex or another) follows
 tasks **on this machine** for a skill or plugin you uploaded with
 [`push`](/reference/cli/skills/#orcanaut-push-folder) (`--kind`). It costs no credits: the agent runs on your machine and
 your own subscription. The CLI starts no agent; give the text to yours, or let your agent run the
-command itself (see `--bootstrap` and [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/)).
+command itself (see `--bootstrap` and [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/)).
 
 Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
 `--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
-reads the project's test command and number of tasks from its settings, fetches Orcanaut's generation
-instructions (free on every plan; you need to be signed in and online), and creates `pack.yaml` if missing in
-the tasks' folder, `.orcanaut/packs/<kind>/<name>` by default. Existing files stay untouched. Review
+reads the project defaults for any missing command or target, fetches Orcanaut's generation
+instructions (free on every plan; you need to be signed in and online), and creates `tasks.yaml` if missing in
+the tasks' folder, `.orcanaut/tasks/<kind>/<name>` by default. Existing files stay untouched. Review
 the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
 or invalid manifest stops the command with exit code 3.
 
 The document lists existing tasks and the current version's rules when available. To keep the extracted
-list, omit `rules` from `pack.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
-and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-a-pack-with-your-agent/#a-new-version)
+list, omit `rules` from `tasks.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
+and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-tasks-with-your-agent/#a-new-version)
 before pushing. If the current list is unavailable, the document uses the nearest earlier list when supplied.
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
@@ -114,21 +114,21 @@ branch or when the test command seems to write no test report (for example `npm 
 
 The document then tells the agent to build every task in a temporary git worktree (your working
 tree is never touched), to run [`tasks validate --json`](/reference/cli/tasks/#orcanaut-tasks-validate-dir) and fix what
-it reports, and to upload the pack with [`tasks push`](/reference/cli/tasks/#orcanaut-tasks-push-dir). The agent runs
+it reports, and to upload the tasks with [`tasks push`](/reference/cli/tasks/#orcanaut-tasks-push-dir). The agent runs
 commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
 
 | Option | Meaning |
 |---|---|
 | `--kind <kind>` | `skill` or `plugin`: what `name` was uploaded as (required, unless `--bootstrap`) |
 | `--version <vN>` | The uploaded version to write against (default: latest) |
-| `--out <dir>` | The folder of the tasks (default: `.orcanaut/packs/<kind>/<name>` of the repository) |
+| `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `packs.target`, else 20) |
-| `--test-command <cmd>` | The test command (default: the project's `tests.command`); its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
+| `--target <n>` | Tasks to aim for, 1 to 100 (default: the project's `taskSets.target`, else 20) |
+| `--test-command <cmd>` | Required for local execution without a saved `tests.command`; its per-test report (JUnit or TRX) must land in `/logs/verifier`; Orcanaut adds the reporter to `dotnet test`, `pytest`, `vitest` and `node --test` |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands and the size (default: the skill's project) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
-| `--json` | `{ skill, kind, version, packDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
+| `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
 
 ### `orcanaut tasks pull <skill>`
 
@@ -144,18 +144,18 @@ exits 3. The command writes only inside that folder and refuses symbolic links.
 
 | Option | Meaning |
 |---|---|
-| `--out <dir>` | The folder of the tasks (default: `.orcanaut/packs/<kind>/<name>` at the top of the repository) |
-| `--replace` | Delete the content of the folder and take the current tasks instead. It deletes only a folder whose `pack.yaml` names this skill |
+| `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` at the top of the repository) |
+| `--replace` | Delete the content of the folder and take the current tasks instead. It deletes only a folder whose `tasks.yaml` names this skill |
 | `--json` | The folder, the numbers of the sets and how many files and tasks it has, as JSON |
 
 ### `orcanaut tasks spec`
 
-Print the format of eval tasks (version 1): the folder layout and the JSON Schema of `pack.yaml` and
-`task.yaml`. Works offline. See [Eval task format](/guides/author-a-task-pack/).
+Print the format of eval tasks (version 1): the folder layout and the JSON Schema of `tasks.yaml` and
+`task.yaml`. Works offline. See [Eval task format](/guides/task-format/).
 
 | Option | Meaning |
 |---|---|
-| `--json` | The JSON Schema only (also at `https://docs.orcanaut.com/schemas/task-pack-v1.json`) |
+| `--json` | The JSON Schema only (also at `https://docs.orcanaut.com/schemas/tasks-v1.json`) |
 
 ### `orcanaut tasks validate <dir>`
 
@@ -170,7 +170,7 @@ name that the skill uses only in its example code (`HouseNumber` in an example m
 warning that names it, since the task may well ask to build exactly that. This
 match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
 Orcanaut runs it again on push. A request rejected for an invalid `kind` or missing version exits with code 3.
-The CLI checks YAML sizes before parsing (256 KiB for `pack.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
+The CLI checks YAML sizes before parsing (256 KiB for `tasks.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
 touched): the install command, the task's rule checks copied in, then the project's test command, which must write a test
 report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is added to `dotnet test`, `pytest`,
 `vitest` and `node --test`, right after the runner). It must **fail** at `baseCommit`, where no rule may read as kept, and
@@ -178,7 +178,7 @@ report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is ad
 fail and the checks of the other rules pass. A task without rules
 fails. A missing or uncertain review stays visible even when everything passes. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
 commands come from the project's settings (`tests.command`, `tests.install`; the project of
-`pack.yaml`'s `repo`), or from `--test-command`.
+`tasks.yaml`'s `repo`), or from `--test-command`.
 
 Commands from the project's settings run on your computer, so the CLI shows them and asks before the first run, and
 again when one has changed. It keeps what you accepted in `config.json`. Without a terminal (CI, a coding agent) it stops
@@ -193,9 +193,9 @@ commands need fixing.
 
 | Option | Meaning |
 |---|---|
-| `--skill <skill>` | Check that `pack.yaml` names this skill |
+| `--skill <skill>` | Check that `tasks.yaml` names this skill |
 | `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--test-command <cmd>` | The test command (default: the project's `tests.command`); `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
+| `--test-command <cmd>` | Required for local execution without a saved `tests.command`; `/logs/verifier` in it becomes a folder of the check, where the JUnit (`junit.xml`) or TRX (`*.trx`) report is read; `dotnet test`, `pytest`, `vitest` and `node --test` get the reporter added |
 | `--install-command <cmd>` | The install command (default: the project's `tests.install`) |
 | `--project <name>` | The project whose settings give the commands |
 | `--accept-commands` | Run the project's commands without asking, this once (for CI); nothing is remembered |
@@ -207,21 +207,21 @@ commands need fixing.
 
 ### `orcanaut tasks push <dir>`
 
-Upload eval tasks you wrote for a skill or plugin (`pack.yaml`'s `skill`). The CLI checks the format
-first; the API checks it again, that `pack.yaml`'s `kind` is what the name was uploaded as, that
+Upload eval tasks you wrote for a skill or plugin (`tasks.yaml`'s `skill`). The CLI checks the format
+first; the API checks it again, that `tasks.yaml`'s `kind` is what the name was uploaded as, that
 its `repo` is the skill's project, and matches every instruction against the skill's text as
 `tasks validate` does. A plugin's tasks are stored as one set per part (each skill, and `boundary`);
 a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks
 without a change stay too, and nothing is checked again (with `--calibrate` it is). Otherwise the tasks become the skill's
 next set, **unverified**: Orcanaut checks every task again in the project's sandbox (the same checks as
 `tasks validate`, without network). Then it replaces the current one for new evals. While it is checked, evals of the skill
-refuse to start (`pack_unverified`). When it fails, `tasks show` lists every task's outcome, evals go on using the set
+refuse to start (`tasks_unverified`). When it fails, `tasks show` lists every task's outcome, evals go on using the set
 before it, and you push the fixed tasks again. The check bills sandbox time only, no model tokens; with `--wait`
 the line of a verified set also shows what the rule-broken answers took (rules, seconds, dollars).
 
 | Option | Meaning |
 |---|---|
-| `--skill <skill>` | The skill or plugin (default: `pack.yaml`'s `skill`; when given, it must match) |
+| `--skill <skill>` | The skill or plugin (default: `tasks.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
 | `--confirm-validation` | Approve the sandbox time of the check. Without it nothing is uploaded. Verification reserves credits per changed part, or uses the task budget with `--calibrate`. Validation adds no model calls |
 | `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |

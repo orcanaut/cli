@@ -3,20 +3,14 @@ title: Eval tasks
 description: The tasks an eval runs, written once for your repository and reused, each with checks of the skill's rules.
 ---
 
-**Eval tasks** are what an eval gives the agent to do. Each **project and skill** has its own, written for the project's
-repository and aimed at what the skill is about. Every eval of that skill reuses them, so evals compare like with like.
-
-As files, the eval tasks of a skill are a folder with `pack.yaml` at the top. `pack.yaml` holds what the tasks have in common,
-and each task has its own folder beside it. The commands that work with them are the tasks commands, such as `orcanaut tasks push`.
+**Eval tasks** give the agent work to do in your repository. Use the same tasks to compare skill versions.
+Each set has one `tasks.yaml` and a folder per task with its own `task.yaml`.
 
 ## Where tasks come from
 
-- **Your own coding agent writes them** on your machine, on every plan and without credits, and you push them:
-  see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/). On the skill's **Tasks** page,
-  **Add tasks** shows the commands. On the Developer plan this is the way to get tasks: an eval of a skill without
-  tasks does not start.
-- **Orcanaut generates them** in the cloud, on Team and Enterprise. It spends credits.
-- **They are already in your repository**: see [Importing your own tasks](#importing-your-own-tasks).
+- **Write locally** on any plan. Open **Add tasks** on a connected skill and [use your coding agent](/guides/write-tasks-with-your-agent/). Verification in Cloud uses credits.
+- **Generate in Cloud** on Team or Enterprise. Generation uses credits.
+- **[Import from the repository](#importing-your-own-tasks)** if the tasks are already committed.
 
 ## What a task is
 
@@ -24,8 +18,8 @@ Each task has:
 
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
 - **Rule checks**: how the skill's rules show in the finished work, run as tests after the agent finishes. The agent never sees them. They decide
-  the [Rules score](/concepts/reports/#the-rules-score). A task is kept only when they accept every correct solution that keeps the rule,
-  built one way or another, and refuse one that breaks it.
+  the [Rules score](/concepts/reports/#the-rules-score). Verification checks the reference solution, supplied alternatives and examples that break a rule.
+  The score measures rule adherence, not whether the agent solved the task.
 - **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
 
 Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
@@ -50,12 +44,12 @@ On Team and Enterprise:
   tasks stay in use until the new ones are ready.
 
 Orcanaut aims for 20 tasks, about what a [gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20%
-needs (`packs.target` sets another number). Generating them on their own counts toward the organization's monthly budget
-and respects the project eval budget. Use `packs.budget` (USD) to lower the generation budget. A `pack_budget_too_small` error names the applicable minimum. An eval that makes its own Tasks uses its eval budget. When the budget runs out before all the tasks are there, generating
+needs (`taskSets.target` sets another number). Generating them on their own counts toward the organization's monthly budget
+and respects the project eval budget. Use `taskSets.budget` (USD) to lower the generation budget. A `tasks_budget_too_small` error names the applicable minimum. An eval that makes its own Tasks uses its eval budget. When the budget runs out before all the tasks are there, generating
 **pauses** and keeps the tasks it made (the message says what was spent, what was held for
 calls still running, and how much budget the rest needs); continuing generates only the missing ones (see
 [Paused evals](/concepts/evals/#paused-evals)). While a skill's tasks are paused, a new eval or
-generation that would make tasks is refused (`pack_paused`): continue the paused one or cancel it permanently. Use `orcanaut tasks show --skill <name>` to find what started it.
+generation that would make tasks is refused (`tasks_paused`): continue the paused one or cancel it permanently. Use `orcanaut tasks show --skill <name>` to find what started it.
 For tasks generated on their own use `orcanaut tasks resume <id>` or `orcanaut tasks cancel <id>`.
 For tasks an eval was making, use `orcanaut eval resume <id>` or `orcanaut eval cancel <id>` on that eval. Charges remain after cancellation.
 
@@ -67,17 +61,17 @@ times by default, and replaces tasks where it keeps every checked rule in more t
 stay: that is where a skill can make a difference.
 
 The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`, and
-how the tasks were calibrated. Change it with the project setting `packs.calibration`, for example
+how the tasks were calibrated. Change it with the project setting `taskSets.calibration`, for example
 `{"runs": 3, "max": 70}` (the band in percent: `min` 20 and `max` 80 by default), or turn it off with `false`.
 
 ## Importing your own tasks
 
-Instead of being generated, tasks can come from a folder of the repository: set `packs.<skill>.dir`, or
-commit tasks at `.orcanaut/packs/<kind>/<name>/` (`skill` or `plugin`). Imported tasks get the same check.
+Instead of being generated, tasks can come from a folder of the repository: set `taskSets.<skill>.dir`, or
+commit tasks at `.orcanaut/tasks/<kind>/<name>/` (`skill` or `plugin`). Imported tasks get the same check.
 
 Tasks written on your own machine are checked there with `orcanaut tasks validate` and pushed with
-`orcanaut tasks push`: see [Write eval tasks with your agent](/guides/write-a-pack-with-your-agent/) and, for the format,
-[Eval task format](/guides/author-a-task-pack/). Pushed tasks are verified in our sandbox before any eval
+`orcanaut tasks push`: see [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/) and, for the format,
+[Eval task format](/guides/task-format/). Pushed tasks are verified in our sandbox before any eval
 runs them.
 
 ```sh

@@ -28,7 +28,7 @@ function ownPath(key: string): string[] {
 }
 
 async function read(ctx: Ctx, org: string, skill: string) {
-  const r = await ctx.api().send<SkillSettings>("GET", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/settings`);
+  const r = await ctx.api().send<SkillSettings>("GET", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/settings`);
   return { ...r.data, etag: r.headers.get("etag") ?? `"${r.data.version}"` };
 }
 
@@ -79,7 +79,7 @@ async function change(ctx: Ctx, skill: string, key: string, value: Json | undefi
     const at = getAt(doc, path.slice(0, i));
     if (at && typeof at === "object" && !Object.keys(at).length) setAt(doc, path.slice(0, i), undefined);
   }
-  const saved = await ctx.api().request<SkillSettings>("PUT", `/v1/orgs/${seg(org)}/skills/${seg(skill)}/settings`, { body: doc, headers: { "if-match": s.etag } });
+  const saved = await ctx.api().request<SkillSettings>("PUT", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/settings`, { body: doc, headers: { "if-match": s.etag } });
   if (o.json) return ctx.json(saved);
   ctx.out(value === undefined
     ? `Removed ${key} from the settings of ${skill} (version ${saved.version}).`

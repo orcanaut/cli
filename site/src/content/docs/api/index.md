@@ -6,14 +6,14 @@ description: The Orcanaut API at api.orcanaut.com, used by Orcanaut Cloud, the C
 Everything Orcanaut Cloud and the CLI do goes through the Orcanaut API, and you can call it too: to
 start evals from your own tooling, export reports or build dashboards.
 
-- **Base URL**: `https://api.orcanaut.com/v1`; every path starts with the API version `/v1`
+- **Base URL**: `https://api.orcanaut.com/v2`; every path starts with the API version `/v2`
   (see [Versions](#versions)).
 - **Format**: JSON, except skill tarballs (`application/gzip`) and live progress
   (`text/event-stream`, server-sent events).
 - **Addresses**: organizations, projects and skills by name
-  (`/v1/orgs/acme/projects/shop`); evals, packs (sets of eval tasks), checks and tokens by id.
+  (`/v2/orgs/acme/projects/shop`); evals, task sets, checks and tokens by id.
 - **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`. Use an integer for `limit` to avoid `400 validation_failed`.
-- **Project updates**: sending `{}` to `PATCH /v1/orgs/{org}/projects/{project}` returns the project unchanged. To clear its budget, send `{"evalBudget": null}`.
+- **Project updates**: sending `{}` to `PATCH /v2/orgs/{org}/projects/{project}` returns the project unchanged. To clear its budget, send `{"evalBudget": null}`.
 - **Idempotency**: use a fresh `Idempotency-Key` for each logical request when you upload a version or start an eval; a retry with
   the same key and body returns the first answer for 24 hours. An eval keeps that protection
   longer while it is queued, building, running or paused.
@@ -23,7 +23,7 @@ start evals from your own tooling, export reports or build dashboards.
 Start with a read-only request. Set `ORCANAUT_ORG` to your organization and supply `ORCANAUT_TOKEN` securely with `evals:read`. [Estimate an eval](/api/reference/operations/orgsorgskillsskillevals/post/) only after verifying Tasks.
 
 ```sh
-base=https://api.orcanaut.com/v1
+base=https://api.orcanaut.com/v2
 curl -fsS -X GET "$base/orgs/${ORCANAUT_ORG:?}/evals?limit=5" \
   -H "Authorization: Bearer ${ORCANAUT_TOKEN:?}"
 ```
@@ -38,20 +38,10 @@ percentage points. Treat missing or null values as unavailable.
 
 ## Versions
 
-The API is versioned in the path; the current version is **v1** (`https://api.orcanaut.com/v1/…`).
-The CLI and the API are released separately, so the version is what keeps your tools and older CLIs
-working when the API changes.
+Use **v2** for new clients. Each task set has a `taskSetId`. A `taskId` identifies one task within that set.
+Use the same API version for a complete workflow. Existing v1 clients can still access their data.
 
-- **Within v1** the API only grows: new endpoints, new optional fields, new values in lists of
-  states or codes. Write clients that ignore fields they do not know.
-- **A breaking change** (a field removed or renamed, a different meaning, a required parameter)
-  comes as **v2** under `/v2`, next to `/v1`. v1 keeps answering; before it is retired it is
-  announced here and its answers carry a `Deprecation` header (and `Sunset` with the date).
-- **Paths without a version** (`https://api.orcanaut.com/orgs`) are not part of the API and answer
-  `404`. Only the liveness check `/health` is outside `/v1`.
-- **Old CLIs**: when a CLI is too old for the API, every call answers `426 client_too_old` with the
-  minimum version in `details`, and the CLI tells you to update it
-  (`npm install -g @orcanaut/cli@latest`).
+Ignore unfamiliar optional fields. If the API returns `426 client_too_old`, check `details.minimum` and update with `npm install -g @orcanaut/cli@latest`.
 
 | Page | What is there |
 |---|---|

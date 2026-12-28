@@ -5,7 +5,7 @@
     { "thresholds": { "gate": { "rulesFollowed": { "maxDrop": 100 } } } },
     {},
     {
-      "$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"
+      "$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json"
     },
     {
       "agent": {
@@ -97,7 +97,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "budget": 3,
         "target": 4,
         "difficulty": {
@@ -114,7 +114,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "calibration": false,
         "ef-migrations": {
           "dir": ".orcanaut/packs/ef-migrations",
@@ -147,7 +147,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "ef-migrations": {
           "difficulty": {
             "easy": 0,
@@ -255,26 +255,26 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "budgetUSD": 3
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "My_Skill": {
           "target": 3
         }
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "my-skill": {
           "targt": 3
         }
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "calibration": true
       }
     },
@@ -338,12 +338,12 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "budget": 31
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "budgetUsd": 3
       }
     },
@@ -383,7 +383,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "calibration": {
           "min": 120
         }
@@ -402,7 +402,7 @@
   ],
   "zodOnly": [
     {
-      "packs": {
+      "taskSets": {
         "difficulty": {
           "easy": 50,
           "medium": 50,
@@ -411,7 +411,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "calibration": {
           "min": 90,
           "max": 10
@@ -419,7 +419,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "my-skill": {
           "dir": "../outside"
         }
@@ -431,7 +431,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "calibration": {
           "min": 0.2,
           "max": 0.8
@@ -439,7 +439,7 @@
       }
     },
     {
-      "packs": {
+      "taskSets": {
         "difficulty": {
           "easy": 0.2,
           "medium": 0.4,

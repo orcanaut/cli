@@ -18,8 +18,8 @@ project is marked; a project without a repository shows `-`.
 ### `orcanaut project check`
 
 Run the repo check again: it checks that the GitHub App can read the repository's default branch,
-that the project's settings are valid and that `tests.command` is set, and lists what an eval still
-needs (`tests.command`, `evalBudget`). It prints each step and what is missing; exit 0 when all
+validates settings and checks report support for a saved command. Both `tests.command` and `evalBudget`
+are optional. The check does not run tests or detect a runner. It prints each step and what is missing; exit 0 when all
 is well, 3 when something is missing, 4 when the check could not run.
 
 | Option | Meaning |
@@ -61,7 +61,7 @@ Set one key and save the settings as a new version (the history stays in the clo
 read as JSON when it parses (`12`, `true`, `{"runs":5}`), else as text. The save sends
 `If-Match` with the version it read: when someone saved meanwhile it is refused (exit 3); run it
 again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead: the
-most one eval may spend. Only admins change a project's settings (exit 3 for a member). Keys carry no unit in their names; a key with one, such as `packs.budgetUsd`, is refused (exit 3) with the key to use.
+most one eval may spend. Only admins change a project's settings (exit 3 for a member). Keys carry no unit in their names; a key with one, such as `taskSets.budgetUsd`, is refused (exit 3) with the key to use.
 
 The API checks every save against the [project settings schema v1](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
@@ -70,15 +70,15 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | Key | Meaning |
 |---|---|
 | `evalBudget` | The project's eval budget (USD, or `null` to clear it, so the plan's default applies) |
-| `packs.target`, `packs.<skill>.target` | How many tasks Orcanaut generates for a skill (default 20) |
-| `packs.difficulty`, `packs.<skill>.difficulty` | The mix of difficulties of generated tasks, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
-| `packs.calibration`, `packs.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that keep the rules without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
-| `packs.budget` | Generation and calibration per part in USD, capped by `evalBudget` and any lower `--budget` |
+| `taskSets.target`, `taskSets.<skill>.target` | How many tasks Orcanaut generates for a skill (default 20) |
+| `taskSets.difficulty`, `taskSets.<skill>.difficulty` | The mix of difficulties of generated tasks, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
+| `taskSets.calibration`, `taskSets.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that keep the rules without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
+| `taskSets.budget` | Generation and calibration per part in USD, capped by `evalBudget` and any lower `--budget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.rulesScore.maxDrop` | Maximum drop of the Rules score, in percent of the previous version's |
 | `gate.rulesFollowed.maxDrop` | The older limit: maximum drop of the kept, tested rules, in points |
 | `gate.timePerRun.maxIncrease`, `gate.costPerRun.maxIncrease` | Maximum increase per run in percent |
-| `packs.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
+| `taskSets.<skill>.dir` | A folder of the repository to import the skill's eval tasks from |
 | `runs` | Runs of each task per version |
 | `thresholds.…` | The gate's thresholds |
 | `agent.model`, `tests.command`, `tests.install`, `environment.…` | The agent, the repository's test commands and the sandbox |
@@ -92,13 +92,13 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 Check a settings document against the [project settings schema](/reference/project-settings/) before
 saving it: a JSON file, or without one the project's current settings (useful after the schema became
 strict: keys saved earlier that are no longer accepted show up here). Unknown keys are errors, with the
-closest valid key. The schema is the API's (`GET /v1/schemas/project-settings`, no sign-in needed), or
+closest valid key. The schema is the API's (`GET /v2/schemas/project-settings`, no sign-in needed), or
 the one bundled with this CLI version with `--offline` or when the API cannot be reached. Exit 0 when
 valid, 3 when not; `--json` prints `{ valid, source, schema, issues }`.
 
 The CLI also checks calibration percentages and their order, and that difficulty percentages add up to 100. Offline validation uses the rules bundled with the installed version.
 
-For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v1.json"`
+For help in your editor, put `"$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json"`
 at the top of the file; the API accepts the key.
 
 | Option | Meaning |

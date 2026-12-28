@@ -39,6 +39,6 @@ reference.
 
 ## Signing in programmatically
 
-The CLI's device flow is `POST /v1/auth/device` then `POST /v1/auth/device/token` until GitHub
+The CLI's device flow is `POST /v2/auth/device` then `POST /v2/auth/device/token` until GitHub
 confirms. For automation, prefer an API token: it does not depend on a person and can be revoked on
 its own.

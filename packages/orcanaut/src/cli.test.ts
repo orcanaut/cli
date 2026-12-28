@@ -47,8 +47,8 @@ function skillDir(name = "db-migrations") {
 
 test("login: device flow with pending and slow_down, stores the token 0600, picks the only org", () => withApi(async (api) => {
   let polls = 0;
-  api.on("POST /v1/auth/device", { json: { deviceCode: "dc_1", userCode: "WDJB-MJHT", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 } })
-    .on("POST /v1/auth/device/token", (r) => {
+  api.on("POST /v2/auth/device", { json: { deviceCode: "dc_1", userCode: "WDJB-MJHT", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 } })
+    .on("POST /v2/auth/device/token", (r) => {
       assert.deepEqual(r.json, { deviceCode: "dc_1" });
       assert.equal(r.headers.authorization, undefined);
       polls++;
@@ -56,7 +56,7 @@ test("login: device flow with pending and slow_down, stores the token 0600, pick
       if (polls === 2) return apiError(400, "slow_down", "Polling too fast", { interval: 10 });
       return { json: { token: "orc_u_new", expiresAt: "2027-03-01T00:00:00Z", user: ME.user } };
     })
-    .on("GET /v1/me", { json: ME });
+    .on("GET /v2/me", { json: ME });
   const sleeps: number[] = [];
   const dir = tempDir();
   const r = await runCli(["login", "--no-browser"], { api, configDir: dir, deps: { sleep: async (ms) => void sleeps.push(ms) } });
@@ -70,12 +70,12 @@ test("login: device flow with pending and slow_down, stores the token 0600, pick
   assert.equal(creds.token, "orc_u_new");
   if (process.platform !== "win32") assert.equal(statSync(join(dir, "credentials.json")).mode & 0o777, 0o600);
   assert.equal(new Store(dir).settings().org, "acme");
-  assert.equal(api.find("GET /v1/me")[0]!.headers.authorization, "Bearer orc_u_new");
+  assert.equal(api.find("GET /v2/me")[0]!.headers.authorization, "Bearer orc_u_new");
 }));
 
 test("login: access_denied is exit 3 and stores nothing", () => withApi(async (api) => {
-  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
-    .on("POST /v1/auth/device/token", apiError(400, "access_denied", "Sign-in was cancelled on GitHub"));
+  api.on("POST /v2/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
+    .on("POST /v2/auth/device/token", apiError(400, "access_denied", "Sign-in was cancelled on GitHub"));
   const dir = tempDir();
   const r = await runCli(["login"], { api, configDir: dir });
   assert.equal(r.code, 3);
@@ -85,14 +85,14 @@ test("login: access_denied is exit 3 and stores nothing", () => withApi(async (a
 
 test("login: a dropped connection or a server error while waiting does not end the sign-in", () => withApi(async (api) => {
   let polls = 0;
-  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
-    .on("POST /v1/auth/device/token", (_r, res) => {
+  api.on("POST /v2/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
+    .on("POST /v2/auth/device/token", (_r, res) => {
       polls++;
       if (polls === 1) return void res.destroy();
       if (polls === 2) return { status: 503, json: {} };
       return { json: { token: "orc_u_new", expiresAt: null, user: ME.user } };
     })
-    .on("GET /v1/me", { json: ME });
+    .on("GET /v2/me", { json: ME });
   const dir = tempDir();
   const r = await runCli(["login", "--no-browser"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -102,8 +102,8 @@ test("login: a dropped connection or a server error while waiting does not end t
 
 test("login: an API that stays away until the code expires is exit 4 with the reason", () => withApi(async (api) => {
   let now = 0;
-  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 12 } })
-    .on("POST /v1/auth/device/token", { status: 503, json: {} });
+  api.on("POST /v2/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 12 } })
+    .on("POST /v2/auth/device/token", { status: 503, json: {} });
   const r = await runCli(["login", "--no-browser"], { api, configDir: tempDir(), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
   assert.equal(r.code, 4, r.err);
   assert.match(r.err, /503/);
@@ -119,7 +119,7 @@ test("an address that cannot be reached: the message names the reason, not only 
 
 test("project check without --wait says where to see this check, not how to start another", () => withApi(async (api) => {
   const dir = signedIn().with(api.url);
-  api.on("POST /v1/orgs/acme/projects/shop/checks", { json: { id: "k1", status: "queued" } });
+  api.on("POST /v2/orgs/acme/projects/shop/checks", { json: { id: "k1", status: "queued" } });
   const r = await runCli(["project", "check", "--project", "shop"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.doesNotMatch(r.out, /project check/);
@@ -132,11 +132,11 @@ test("--timeout longer than a timer can hold is exit 3", () => {
 });
 
 test("logout revokes the session and removes the token", () => withApi(async (api) => {
-  api.on("POST /v1/auth/logout", { status: 204 });
+  api.on("POST /v2/auth/logout", { status: 204 });
   const dir = signedIn().with(api.url);
   const r = await runCli(["logout"], { api, configDir: dir });
   assert.equal(r.code, 0);
-  assert.equal(api.find("POST /v1/auth/logout")[0]!.headers.authorization, "Bearer orc_u_secret");
+  assert.equal(api.find("POST /v2/auth/logout")[0]!.headers.authorization, "Bearer orc_u_secret");
   assert.equal(new Store(dir).credentials(), undefined);
 }));
 
@@ -146,45 +146,45 @@ test("logout with ORCANAUT_TOKEN set says where API tokens are revoked", () => w
   assert.match(r.err, /revoked on the web \(Organization settings → API tokens\)/);
 }));
 
-test("whoami: user and --json; API token without /v1/me", () => withApi(async (api) => {
-  api.on("GET /v1/me", { json: ME });
+test("whoami: user and --json; API token without /v2/me", () => withApi(async (api) => {
+  api.on("GET /v2/me", { json: ME });
   const dir = signedIn().with(api.url);
   const r = await runCli(["whoami"], { api, configDir: dir });
   assert.match(r.out, /Signed in as ana \(Ana\)/);
   assert.match(r.out, /Organization: acme/);
   const j = await runCli(["whoami", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out).org, "acme");
-  api.on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme" } });
+  api.on("GET /v2/orgs/acme", { json: { name: "acme", displayName: "Acme" } });
   const ci = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_ci_token", ORCANAUT_ORG: "acme" } });
   assert.equal(ci.code, 0, ci.err);
   assert.match(ci.out, /API token from ORCANAUT_TOKEN/);
-  assert.equal(api.find("GET /v1/orgs/acme")[0]!.headers.authorization, "Bearer orc_ci_token");
-  assert.equal(api.find("GET /v1/me").length, 2);
+  assert.equal(api.find("GET /v2/orgs/acme")[0]!.headers.authorization, "Bearer orc_ci_token");
+  assert.equal(api.find("GET /v2/me").length, 2);
 }));
 
 test("whoami: an invalid API token is exit 3 with only the token hint", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"))
-    .on("GET /v1/me", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"));
+  api.on("GET /v2/orgs/acme", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"))
+    .on("GET /v2/me", apiError(401, "unauthenticated", "Sign in first: `orcanaut login`, or the web sign-in"));
   const r = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_definitely_invalid", ORCANAUT_ORG: "acme" } });
   assert.equal(r.code, 3);
   assert.equal(r.out, "");
   assert.match(r.err, /The token in ORCANAUT_TOKEN is not valid/);
   assert.doesNotMatch(r.err, /Sign in first/);
-  // without an organization: /v1/me answers 401 for a bad token ...
+  // without an organization: /v2/me answers 401 for a bad token ...
   const noOrg = await runCli(["whoami"], { api, env: { ORCANAUT_TOKEN: "orc_definitely_invalid" } });
   assert.equal(noOrg.code, 3);
 }));
 
-test("whoami: a valid API token without an organization passes (/v1/me is 403 for API tokens)", () => withApi(async (api) => {
-  api.on("GET /v1/me", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"));
+test("whoami: a valid API token without an organization passes (/v2/me is 403 for API tokens)", () => withApi(async (api) => {
+  api.on("GET /v2/me", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"));
   const r = await runCli(["whoami", "--json"], { api, env: { ORCANAUT_TOKEN: "orc_ci_token" } });
   assert.equal(r.code, 0, r.err);
   assert.equal(JSON.parse(r.out).kind, "api-token");
 }));
 
 test("whoami: an API token with its organization set is valid when the API says users only (403); another organization is not", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"))
-    .on("GET /v1/orgs/other", apiError(404, "not_found", "Organization other not found"));
+  api.on("GET /v2/orgs/acme", apiError(403, "forbidden", "API tokens cannot do this; sign in as a user"))
+    .on("GET /v2/orgs/other", apiError(404, "not_found", "Organization other not found"));
   const env = { ORCANAUT_TOKEN: "orc_ci_token", ORCANAUT_ORG: "acme" };
   const r = await runCli(["whoami"], { api, env });
   assert.equal(r.code, 0, r.err);
@@ -197,7 +197,7 @@ test("whoami: an API token with its organization set is valid when the API says 
 
 test("terminal output: escape sequences in server text are stripped on a TTY, kept in a pipe and in --json", () => withApi(async (api) => {
   const evil = "# Title\n\x1b]0;pwned\x07\x1b]52;c;ZXZpbA==\x07\x1b[2K\rVerdict: PASS\x1b[31m red\x1b[0m\x9b2J\ttab\n";
-  api.on("GET /v1/orgs/acme/skills/db-migrations/versions/latest/file", { json: { skill: "db-migrations", version: 3, path: "SKILL.md", size: evil.length, content: evil } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/versions/latest/file", { json: { skill: "db-migrations", version: 3, path: "SKILL.md", size: evil.length, content: evil } });
   const dir = signedIn().with(api.url);
   const tty = await runCli(["skill", "show", "db-migrations"], { api, configDir: dir, deps: { tty: { out: true, err: true } } });
   assert.equal(tty.code, 0, tty.err);
@@ -210,7 +210,7 @@ test("terminal output: escape sequences in server text are stripped on a TTY, ke
 }));
 
 test("terminal output: an API error message with escape sequences is stripped on a TTY", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects", apiError(400, "invalid", "bad\x1b]0;title\x07 request\x1b[1A"));
+  api.on("GET /v2/orgs/acme/projects", apiError(400, "invalid", "bad\x1b]0;title\x07 request\x1b[1A"));
   const r = await runCli(["project", "list"], { api, configDir: signedIn().with(api.url), deps: { tty: { out: true, err: true } } });
   assert.equal(r.code, 3);
   assert.equal(r.err, "error: bad request");
@@ -223,22 +223,22 @@ test("not signed in: exit 3 with what to do", () => withApi(async (api) => {
 }));
 
 test("401 tells to sign in again", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects", apiError(401, "unauthenticated", "Sign in first"));
+  api.on("GET /v2/orgs/acme/projects", apiError(401, "unauthenticated", "Sign in first"));
   const r = await runCli(["project", "list"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /Sign in first\. Your sign-in expired or was revoked: run `orcanaut login`/);
 }));
 
 test("426 client_too_old: clear message, exit 3", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects", apiError(426, "client_too_old", "old", { minimum: "2.0.0" }));
+  api.on("GET /v2/orgs/acme/projects", apiError(426, "client_too_old", "old", { minimum: "2.0.0" }));
   const r = await runCli(["project", "list"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /This orcanaut \(1\.2\.3\) is too old for the API; it needs 2\.0\.0 or newer/);
 }));
 
 test("org use checks the org and stores it; several orgs need a choice", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/beta", { json: { name: "beta", displayName: "Beta" } })
-    .on("GET /v1/me", { json: { ...ME, orgs: [...ME.orgs, { name: "beta", displayName: "Beta", role: "member" }] } });
+  api.on("GET /v2/orgs/beta", { json: { name: "beta", displayName: "Beta" } })
+    .on("GET /v2/me", { json: { ...ME, orgs: [...ME.orgs, { name: "beta", displayName: "Beta", role: "member" }] } });
   const dir = signedIn(null).with(api.url);
   const none = await runCli(["project", "list"], { api, configDir: dir });
   assert.equal(none.code, 3);
@@ -249,7 +249,7 @@ test("org use checks the org and stores it; several orgs need a choice", () => w
 }));
 
 test("CI token: org from ORCANAUT_ORG, sent as bearer", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects", { json: { items: [], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/projects", { json: { items: [], nextCursor: null } });
   const r = await runCli(["project", "list", "--json"], { api, env: { ORCANAUT_TOKEN: "orc_ci", ORCANAUT_ORG: "acme" } });
   assert.equal(r.code, 0);
   assert.deepEqual(JSON.parse(r.out), []);
@@ -262,7 +262,7 @@ test("CI token: org from ORCANAUT_ORG, sent as bearer", () => withApi(async (api
 test("project list: table and --json", () => withApi(async (api) => {
   const d = { name: "default", default: true, repo: null, repoStatus: "ok", evalBudget: null, latestCheck: null };
   const p = { name: "shop", repo: { fullName: "acme-gh/shop" }, repoStatus: "ok", evalBudget: 25, latestCheck: { id: "k", status: "done", results: [{ step: "clone", ok: true }], missing: [] } };
-  api.on("GET /v1/orgs/acme/projects", { json: { items: [d, p], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/projects", { json: { items: [d, p], nextCursor: null } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["project", "list"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -275,12 +275,12 @@ test("project list: table and --json", () => withApi(async (api) => {
 
 test("project check --wait: project from the git remote, polls, exit 3 when something is missing", () => withApi(async (api) => {
   let polls = 0;
-  api.on("GET /v1/orgs/acme/projects", (r) => {
+  api.on("GET /v2/orgs/acme/projects", (r) => {
     assert.equal(r.query.get("repo"), "acme-gh/shop");
     return { json: { items: [{ name: "shop" }], nextCursor: null } };
   })
-    .on("POST /v1/orgs/acme/projects/shop/checks", { status: 202, json: { id: "k2", status: "queued" } })
-    .on("GET /v1/orgs/acme/projects/shop/checks/k2", () => ({
+    .on("POST /v2/orgs/acme/projects/shop/checks", { status: 202, json: { id: "k2", status: "queued" } })
+    .on("GET /v2/orgs/acme/projects/shop/checks/k2", () => ({
       json: ++polls < 2 ? { id: "k2", status: "running" }
         : { id: "k2", status: "done", commit: "abc1234def", results: [{ step: "clone", ok: true }, { step: "test-command", ok: false, message: "no test command in AGENTS.md" }], missing: ["test command"], testsPassed: null },
     }));
@@ -301,7 +301,7 @@ test("project check, tasks generate and tasks push: a bad --timeout is exit 3 be
 }));
 
 test("project link: repo from the argument or the git remote; needs --project; github_not_connected is exit 3", () => withApi(async (api) => {
-  api.on("PUT /v1/orgs/acme/projects/shop/repo", (r) => {
+  api.on("PUT /v2/orgs/acme/projects/shop/repo", (r) => {
     const repo = (r.json as { repo: string }).repo;
     if (repo === "acme-gh/private") return apiError(409, "github_not_connected", "The Orcanaut GitHub App cannot see acme-gh/private");
     return { json: { name: "shop", repo: { fullName: repo }, repoStatus: "ok", evalBudget: 1, latestCheck: { id: "k", status: "queued" } } };
@@ -312,19 +312,19 @@ test("project link: repo from the argument or the git remote; needs --project; g
   assert.match(noProject.err, /--project <name>/);
   const r = await runCli(["project", "link", "acme-gh/shop2", "--project", "shop"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.deepEqual(api.find("PUT /v1/orgs/acme/projects/shop/repo")[0]!.json, { repo: "acme-gh/shop2" });
+  assert.deepEqual(api.find("PUT /v2/orgs/acme/projects/shop/repo")[0]!.json, { repo: "acme-gh/shop2" });
   assert.match(r.out, /Project shop is linked to acme-gh\/shop2; its eval history stays/);
 
   const fromRemote = await runCli(["project", "link", "--project", "shop", "--json"], { api, configDir: dir, deps: { gitRepo: () => "acme-gh/shop" } });
   assert.equal(fromRemote.code, 0, fromRemote.err);
   assert.equal(JSON.parse(fromRemote.out).repo.fullName, "acme-gh/shop");
 
-  const sent = api.find("PUT /v1/orgs/acme/projects/shop/repo").length;
+  const sent = api.find("PUT /v2/orgs/acme/projects/shop/repo").length;
   const noRepo = await runCli(["project", "link", "--project", "shop"], { api, configDir: dir });
   assert.equal(noRepo.code, 3);
   assert.match(noRepo.err, /orcanaut project link <owner\/repo>/);
   assert.equal((await runCli(["project", "link", "not-a-repo", "--project", "shop"], { api, configDir: dir })).code, 3);
-  assert.equal(api.find("PUT /v1/orgs/acme/projects/shop/repo").length, sent);
+  assert.equal(api.find("PUT /v2/orgs/acme/projects/shop/repo").length, sent);
 
   const hidden = await runCli(["project", "link", "acme-gh/private", "--project", "shop"], { api, configDir: dir });
   assert.equal(hidden.code, 3);
@@ -332,7 +332,7 @@ test("project link: repo from the argument or the git remote; needs --project; g
 }));
 
 test("a folder whose remote is no project: says to pass --project, link one or create one on the web", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects", { json: { items: [], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/projects", { json: { items: [], nextCursor: null } });
   const r = await runCli(["project", "check"], { api, configDir: signedIn().with(api.url), deps: { gitRepo: () => "acme-gh/new" } });
   assert.equal(r.code, 3);
   assert.match(r.err, /acme-gh\/new is not linked to a project in acme/);
@@ -341,9 +341,9 @@ test("a folder whose remote is no project: says to pass --project, link one or c
 }));
 
 test("project use: checks the project and stores it per org; project commands use it before the git remote", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/projects/shop", { json: { name: "shop", repo: { fullName: "acme-gh/shop" }, repoStatus: "ok", evalBudget: 5, latestCheck: null } })
-    .on("POST /v1/orgs/acme/projects/shop/checks", { status: 202, json: { id: "k9", status: "queued" } })
-    .on("PUT /v1/orgs/acme/projects/shop/repo", { json: { name: "shop", repo: { fullName: "acme-gh/shop3" }, repoStatus: "ok", evalBudget: 5, latestCheck: { id: "k", status: "queued" } } });
+  api.on("GET /v2/orgs/acme/projects/shop", { json: { name: "shop", repo: { fullName: "acme-gh/shop" }, repoStatus: "ok", evalBudget: 5, latestCheck: null } })
+    .on("POST /v2/orgs/acme/projects/shop/checks", { status: 202, json: { id: "k9", status: "queued" } })
+    .on("PUT /v2/orgs/acme/projects/shop/repo", { json: { name: "shop", repo: { fullName: "acme-gh/shop3" }, repoStatus: "ok", evalBudget: 5, latestCheck: { id: "k", status: "queued" } } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["project", "use", "shop"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -352,7 +352,7 @@ test("project use: checks the project and stores it per org; project commands us
 
   const check = await runCli(["project", "check"], { api, configDir: dir, deps: { gitRepo: () => "acme-gh/other" } });
   assert.equal(check.code, 0, check.err);
-  assert.equal(api.find("GET /v1/orgs/acme/projects").length, 0); // no lookup by the git remote
+  assert.equal(api.find("GET /v2/orgs/acme/projects").length, 0); // no lookup by the git remote
   const link = await runCli(["project", "link", "acme-gh/shop3"], { api, configDir: dir });
   assert.equal(link.code, 0, link.err);
 
@@ -363,27 +363,27 @@ test("project use: checks the project and stores it per org; project commands us
 }));
 
 test("project settings get: the eval budget and the settings document as dotted keys; one key; --json", () => withApi(async (api) => {
-  const doc = { packs: { target: 12, budget: 3, "db-migrations": { difficulty: { easy: 1, hard: 2 } }, calibration: { runs: 3, min: 0.2, max: 0.8 } }, tests: { command: "pnpm test" },
+  const doc = { taskSets: { target: 12, budget: 3, "db-migrations": { difficulty: { easy: 1, hard: 2 } }, calibration: { runs: 3, min: 0.2, max: 0.8 } }, tests: { command: "pnpm test" },
     environment: { resources: { memory: 8 } }, gate: { rulesFollowed: { maxDrop: 5 }, costPerRun: { maxIncrease: 20 } } };
-  api.on("GET /v1/orgs/acme/projects/shop", { json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: 20, latestCheck: null } })
-    .on("GET /v1/orgs/acme/projects/shop/settings", { json: { ...doc, version: 4, createdAt: "2026-12-16T00:00:00Z", createdBy: "ana" }, headers: { etag: '"4"' } });
+  api.on("GET /v2/orgs/acme/projects/shop", { json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: 20, latestCheck: null } })
+    .on("GET /v2/orgs/acme/projects/shop/settings", { json: { ...doc, version: 4, createdAt: "2026-12-16T00:00:00Z", createdBy: "ana" }, headers: { etag: '"4"' } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["project", "settings", "get", "--project", "shop"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /Settings of shop, version 4/);
   assert.match(r.out, /evalBudget\s+\$20\.00/);
   // numbers with their unit (from the schema): no unit in a key's name
-  assert.match(r.out, /packs\.budget\s+\$3\n/);
+  assert.match(r.out, /taskSets\.budget\s+\$3\n/);
   assert.match(r.out, /environment\.resources\.memory\s+8 GB/);
   assert.match(r.out, /gate\.rulesFollowed\.maxDrop\s+5 points/);
   assert.match(r.out, /gate\.costPerRun\.maxIncrease\s+20%/);
-  assert.match(r.out, /packs\.target\s+12/);
-  assert.match(r.out, /packs\.db-migrations\.difficulty\.hard\s+2/);
-  assert.match(r.out, /packs\.calibration\.max\s+0\.8/);
+  assert.match(r.out, /taskSets\.target\s+12/);
+  assert.match(r.out, /taskSets\.db-migrations\.difficulty\.hard\s+2/);
+  assert.match(r.out, /taskSets\.calibration\.max\s+0\.8/);
   assert.match(r.out, /tests\.command\s+pnpm test/);
   assert.doesNotMatch(r.out, /createdBy/);
 
-  const one = await runCli(["project", "settings", "get", "packs.calibration", "--project", "shop"], { api, configDir: dir });
+  const one = await runCli(["project", "settings", "get", "taskSets.calibration", "--project", "shop"], { api, configDir: dir });
   assert.equal(one.out, '{"runs":3,"min":0.2,"max":0.8}');
   assert.equal((await runCli(["project", "settings", "get", "budget", "--project", "shop"], { api, configDir: dir })).out, "$20.00");
   assert.equal((await runCli(["project", "settings", "get", "environment.resources.memory", "--project", "shop"], { api, configDir: dir })).out, "8 GB");
@@ -392,48 +392,48 @@ test("project settings get: the eval budget and the settings document as dotted 
   assert.match(old.err, /evalBudgetUsd was renamed: use evalBudget \(USD\)/);
   const j = await runCli(["project", "settings", "get", "--project", "shop", "--json"], { api, configDir: dir });
   assert.deepEqual(JSON.parse(j.out), { project: "shop", evalBudget: 20, version: 4, settings: doc });
-  const none = await runCli(["project", "settings", "get", "packs.nope", "--project", "shop"], { api, configDir: dir });
+  const none = await runCli(["project", "settings", "get", "taskSets.nope", "--project", "shop"], { api, configDir: dir });
   assert.equal(none.code, 3);
-  assert.match(none.err, /packs\.nope is not set/);
+  assert.match(none.err, /taskSets\.nope is not set/);
 }));
 
 test("project settings set/unset: a new version with If-Match; values as JSON or text; the budget is a PATCH; stale is exit 3", () => withApi(async (api) => {
-  let current: Record<string, unknown> = { packs: { target: 10 }, agent: { model: "claude-sonnet-5-5" } };
+  let current: Record<string, unknown> = { taskSets: { target: 10 }, agent: { model: "claude-sonnet-5-5" } };
   let version = 2;
-  api.on("GET /v1/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version, createdBy: "ana" }, headers: { etag: `"${version}"` } }))
-    .on("PUT /v1/orgs/acme/projects/shop/settings", (r) => {
+  api.on("GET /v2/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version, createdBy: "ana" }, headers: { etag: `"${version}"` } }))
+    .on("PUT /v2/orgs/acme/projects/shop/settings", (r) => {
       if (r.headers["if-match"] !== `"${version}"`) return apiError(412, "precondition_failed", `Settings changed meanwhile: the latest version is ${version}. Reload and save again`);
       current = r.json as Record<string, unknown>;
       version++;
       return { status: 201, json: { ...current, version } };
     })
-    .on("PATCH /v1/orgs/acme/projects/shop", (r) => ({ json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: (r.json as { evalBudget: number | null }).evalBudget, latestCheck: null } }));
+    .on("PATCH /v2/orgs/acme/projects/shop", (r) => ({ json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: (r.json as { evalBudget: number | null }).evalBudget, latestCheck: null } }));
   const dir = signedIn().with(api.url);
   new Store(dir).saveSettings({ org: "acme", projects: { acme: "shop" } });
 
-  const t = await runCli(["project", "settings", "set", "packs.db-migrations.target", "15"], { api, configDir: dir });
+  const t = await runCli(["project", "settings", "set", "taskSets.db-migrations.target", "15"], { api, configDir: dir });
   assert.equal(t.code, 0, t.err);
-  assert.match(t.out, /Set packs\.db-migrations\.target = 15 in the settings of shop \(version 3\)/);
-  assert.deepEqual({ ...current }, { packs: { target: 10, "db-migrations": { target: 15 } }, agent: { model: "claude-sonnet-5-5" } });
+  assert.match(t.out, /Set taskSets\.db-migrations\.target = 15 in the settings of shop \(version 3\)/);
+  assert.deepEqual({ ...current }, { taskSets: { target: 10, "db-migrations": { target: 15 } }, agent: { model: "claude-sonnet-5-5" } });
 
-  await runCli(["project", "settings", "set", "packs.calibration", '{"runs":5,"min":0.3}'], { api, configDir: dir });
+  await runCli(["project", "settings", "set", "taskSets.calibration", '{"runs":5,"min":0.3}'], { api, configDir: dir });
   await runCli(["project", "settings", "set", "tests.command", "pnpm test --reporter junit"], { api, configDir: dir });
-  assert.deepEqual((current.packs as Record<string, unknown>).calibration, { runs: 5, min: 0.3 });
+  assert.deepEqual((current.taskSets as Record<string, unknown>).calibration, { runs: 5, min: 0.3 });
   assert.deepEqual(current.tests, { command: "pnpm test --reporter junit" });
   assert.equal("version" in current || "createdBy" in current, false);
 
-  const u = await runCli(["project", "settings", "unset", "packs.target"], { api, configDir: dir });
+  const u = await runCli(["project", "settings", "unset", "taskSets.target"], { api, configDir: dir });
   assert.equal(u.code, 0, u.err);
-  assert.match(u.out, /Removed packs\.target/);
-  assert.equal("target" in (current.packs as Record<string, unknown>), false);
-  const puts = api.find("PUT /v1/orgs/acme/projects/shop/settings").length;
-  const noop = await runCli(["project", "settings", "unset", "packs.nothing"], { api, configDir: dir });
+  assert.match(u.out, /Removed taskSets\.target/);
+  assert.equal("target" in (current.taskSets as Record<string, unknown>), false);
+  const puts = api.find("PUT /v2/orgs/acme/projects/shop/settings").length;
+  const noop = await runCli(["project", "settings", "unset", "taskSets.nothing"], { api, configDir: dir });
   assert.match(noop.out, /nothing changed/);
-  assert.equal(api.find("PUT /v1/orgs/acme/projects/shop/settings").length, puts);
+  assert.equal(api.find("PUT /v2/orgs/acme/projects/shop/settings").length, puts);
 
   const b = await runCli(["project", "settings", "set", "evalBudget", "25"], { api, configDir: dir });
   assert.equal(b.code, 0, b.err);
-  assert.deepEqual(api.find("PATCH /v1/orgs/acme/projects/shop")[0]!.json, { evalBudget: 25 });
+  assert.deepEqual(api.find("PATCH /v2/orgs/acme/projects/shop")[0]!.json, { evalBudget: 25 });
   // renamed keys with a unit in the name: refused before anything is sent, naming the new key
   const oldBudget = await runCli(["project", "settings", "set", "evalBudgetUsd", "25"], { api, configDir: dir });
   assert.equal(oldBudget.code, 3);
@@ -446,11 +446,11 @@ test("project settings set/unset: a new version with If-Match; values as JSON or
   assert.match(b.out, /Eval budget of shop: \$25\.00/);
   assert.equal((await runCli(["project", "settings", "set", "budget", "lots"], { api, configDir: dir })).code, 3);
   await runCli(["project", "settings", "unset", "budget"], { api, configDir: dir });
-  assert.deepEqual(api.find("PATCH /v1/orgs/acme/projects/shop").at(-1)!.json, { evalBudget: null });
+  assert.deepEqual(api.find("PATCH /v2/orgs/acme/projects/shop").at(-1)!.json, { evalBudget: null });
   assert.equal((await runCli(["project", "settings", "set", "version", "9"], { api, configDir: dir })).code, 3);
 
   // someone saved meanwhile: 412 is exit 3 with the API's message
-  api.on("GET /v1/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version: version - 1 }, headers: { etag: `"${version - 1}"` } }));
+  api.on("GET /v2/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version: version - 1 }, headers: { etag: `"${version - 1}"` } }));
   const stale = await runCli(["project", "settings", "set", "runs", "5"], { api, configDir: dir });
   assert.equal(stale.code, 3);
   assert.match(stale.err, /Settings changed meanwhile/);
@@ -458,11 +458,11 @@ test("project settings set/unset: a new version with If-Match; values as JSON or
 
 test("push: precheck, tarball with Idempotency-Key and the content hash", () => withApi(async (api) => {
   let sha = "";
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
     sha = (r.json as { sha256: string }).sha256;
     return { json: { status: "upload" } };
   })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       assert.equal(r.headers["content-type"], "application/gzip");
       assert.equal(r.headers["x-content-sha256"], sha);
       assert.equal(r.headers["x-source"], "cli-push");
@@ -470,7 +470,7 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
       assert.match(gunzipSync(r.body).toString("latin1"), /SKILL\.md/);
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(sha, /^[0-9a-f]{64}$/);
@@ -480,9 +480,9 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
 
 test("push: a new version whose rules may have changed asks for a top-up and prints the command; unchanged rule files carry the list over", () => withApi(async (api) => {
   let rules: Record<string, unknown> = { status: "missing", base: 2, topUp: true };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(3, 2), rules } } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(3, 2), rules } } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /The rules may have changed since v2 \(SKILL\.md or a file it references differs\), so the task set needs a top-up/);
@@ -505,10 +505,10 @@ test("push: the analysis of the rules runs in the background; --wait waits for i
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
   const answer = (status: string, more = {}, rules = {}) => ({ url, analysis: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });
   let answers: unknown[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations/versions/3/analysis", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/analysis", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   let now = 0;
   const go = (...args: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
   const plain = await go();
@@ -537,9 +537,9 @@ test("push: the analysis of the rules runs in the background; --wait waits for i
 
 test("push: likely secrets are named with file and line, on a new and on an unchanged version", () => withApi(async (api) => {
   const secrets = [{ path: "scripts/run.sh", line: 2, kind: "github_token" }, { path: "data.db", line: null, kind: "stripe_key" }];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null), secrets } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(1, null) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null), secrets } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(1, null) } });
   const run = () => runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   const check = (r: { code: number; err: string }) => {
     assert.equal(r.code, 0, r.err);
@@ -548,21 +548,21 @@ test("push: likely secrets are named with file and line, on a new and on an unch
     assert.match(r.err, /cannot be published to the Skill Registry\. Replace the key/);
   };
   check(await run());
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets } });
   check(await run());
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets: [] } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets: [] } });
   assert.doesNotMatch((await run()).err, /secret/);
 }));
 
 test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
   let tar = "", leftOut = "";
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       tar = gunzipSync(r.body).toString("latin1");
       leftOut = String(r.headers["x-left-out"]);
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const dir = skillDir();
   for (const [p, c] of [[".env", "API_KEY=supersecret"], [".git/config", "[remote]"], ["node_modules/x/index.js", "x"], ["notes.tmp", "tmp"], ["scripts/run.sh", "echo"]]) {
     mkdirSync(join(dir, p!, ".."), { recursive: true });
@@ -579,33 +579,33 @@ test("push: .env, .git and node_modules are not uploaded and the CLI says what i
 }));
 
 test("push: unchanged content uploads nothing; --project goes in X-Assign-Project", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(2, 1) } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(2, 1) } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       assert.equal(r.headers["x-assign-project"], "shop");
       return { json: { status: "unchanged", version: VERSION(2, 1) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } });
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /unchanged, db-migrations v2/);
   assert.match(r.out, /Project: default$/); // nothing about moving: the skill is not new
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 0);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/versions").length, 0);
 
   const p = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--json"], { api, configDir: dir });
   assert.equal(p.code, 0, p.err);
   assert.equal(JSON.parse(p.out).status, "unchanged");
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 1);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/versions").length, 1);
 }));
 
 test("push: a retried upload keeps its Idempotency-Key", () => withApi(async (api) => {
   const keys: string[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       keys.push(r.headers["idempotency-key"] as string);
       return keys.length === 1 ? { status: 503 } : { status: 201, json: { status: "created", version: VERSION(1, null) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } });
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.equal(keys.length, 2);
@@ -613,11 +613,11 @@ test("push: a retried upload keeps its Idempotency-Key", () => withApi(async (ap
 }));
 
 test("push: interactive offer to assign the git remote's project", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null) } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } })
-    .on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
-    .on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
-    .on("PUT /v1/orgs/acme/skills/db-migrations/project", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null) } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(1, null) } })
+    .on("GET /v2/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
+    .on("GET /v2/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
+    .on("PUT /v2/orgs/acme/skills/db-migrations/project", (r) => {
       assert.deepEqual(r.json, { project: "shop" });
       return { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(1, null) } };
     });
@@ -633,12 +633,12 @@ test("push: interactive offer to assign the git remote's project", () => withApi
 
 test("push: a new skill in the default project is offered the git remote's project; another project is left alone", () => withApi(async (api) => {
   let project = "default";
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null) } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", () => ({ json: { name: "db-migrations", kind: "skill", project, latestVersion: VERSION(1, null) } }))
-    .on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
-    .on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
-    .on("PUT /v1/orgs/acme/skills/db-migrations/project", () => ({ json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(1, null) } }));
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null) } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", () => ({ json: { name: "db-migrations", kind: "skill", project, latestVersion: VERSION(1, null) } }))
+    .on("GET /v2/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
+    .on("GET /v2/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
+    .on("PUT /v2/orgs/acme/skills/db-migrations/project", () => ({ json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(1, null) } }));
   const questions: string[] = [];
   const deps = { interactive: true, gitRepo: () => "acme-gh/shop", ask: async (q: string) => (questions.push(q), "n") };
   const dir = signedIn().with(api.url);
@@ -665,10 +665,10 @@ test("push --kind plugin: shared files, what changed, skills without tasks and t
     skills: [{ name: "fix", change: "changed", sharedFiles: ["shared/style.md"] }, { name: "api", change: null, sharedFiles: ["shared/style.md"] }],
     removedSkills: ["old"], sharedFiles: [{ path: "shared/style.md", skills: ["api", "fix"], change: "changed" }], pluginFiles: [{ path: "hooks/hooks.json", part: "hooks", change: "added" }] } };
   let noTasks = ["notes"];
-  api.on("POST /v1/orgs/acme/skills/kit/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/kit/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(2, 1), skill: "kit" }, contents, plugin: { ...plugin, noTasks } } }))
-    .on("POST /v1/orgs/acme/skills/kit/previews", () => ({ status: 201, json: { status: "created", project: "shop", contents, plugin, preview: { skill: "kit", label: "preview-pr7-abc", sha256: "x", pullRequest: 7, commit: null, createdAt: "", lastUsedAt: "", deletesAfter: "2027-01-30T00:00:00Z" } } }))
-    .on("GET /v1/orgs/acme/skills/kit", { json: { name: "kit", kind: "plugin", project: "shop", latestVersion: VERSION(2, 1) } });
+  api.on("POST /v2/orgs/acme/skills/kit/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/kit/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(2, 1), skill: "kit" }, contents, plugin: { ...plugin, noTasks } } }))
+    .on("POST /v2/orgs/acme/skills/kit/previews", () => ({ status: 201, json: { status: "created", project: "shop", contents, plugin, preview: { skill: "kit", label: "preview-pr7-abc", sha256: "x", pullRequest: 7, commit: null, createdAt: "", lastUsedAt: "", deletesAfter: "2027-01-30T00:00:00Z" } } }))
+    .on("GET /v2/orgs/acme/skills/kit", { json: { name: "kit", kind: "plugin", project: "shop", latestVersion: VERSION(2, 1) } });
   const run = (...more: string[]) => runCli(["push", dir, "--kind", "plugin", ...more], { api, configDir: signedIn().with(api.url) });
   const changes = ["  fix               changed", "  old               removed", "  shared/style.md   changed, used by api and fix", "  hooks/hooks.json  added", "No tasks: notes"].join("\n");
   const r = await run();
@@ -691,17 +691,17 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
     writeFileSync(join(dir, p), c);
   }
   const contents = { kind: "plugin", manifest: ".claude-plugin/plugin.json", skills: [{ name: "migrations", path: "skills/migrations/SKILL.md" }], agents: [], commands: [], hooks: ["hooks/hooks.json"], mcpServers: ["db"], other: [] };
-  api.on("POST /v1/orgs/acme/skills/acme-tools/versions/precheck", (r) => {
+  api.on("POST /v2/orgs/acme/skills/acme-tools/versions/precheck", (r) => {
     assert.deepEqual(Object.keys(r.json as object).sort(), ["kind", "sha256"]);
     assert.equal((r.json as { kind: string }).kind, "plugin");
     return { json: { status: "upload" } };
   })
-    .on("POST /v1/orgs/acme/skills/acme-tools/versions", (r) => {
+    .on("POST /v2/orgs/acme/skills/acme-tools/versions", (r) => {
       assert.equal(r.headers["x-kind"], "plugin");
       assert.match(gunzipSync(r.body).toString("latin1"), /\.claude-plugin\/plugin\.json/);
       return { status: 201, json: { status: "created", version: { ...VERSION(1, null), skill: "acme-tools" }, contents } };
     })
-    .on("GET /v1/orgs/acme/skills/acme-tools", { json: { name: "acme-tools", kind: "plugin", project: "shop", latestVersion: VERSION(1, null) } });
+    .on("GET /v2/orgs/acme/skills/acme-tools", { json: { name: "acme-tools", kind: "plugin", project: "shop", latestVersion: VERSION(1, null) } });
   const r = await runCli(["push", dir, "--kind", "plugin"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /new version: plugin acme-tools v1/);
@@ -711,7 +711,7 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   assert.match(r.out, /Next: its task sets \(orcanaut tasks generate --skill acme-tools/);
 
   // the API refuses a mismatch: exit 3 with its message
-  api.on("POST /v1/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));
+  api.on("POST /v2/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));
   const bad = await runCli(["push", dir, "--kind", "plugin"], { api, configDir: signedIn().with(api.url) });
   assert.equal(bad.code, 3);
   assert.match(bad.err, /Declared a plugin, but there is no plugin manifest/);
@@ -722,15 +722,15 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
 }));
 
 test("push --kind skill sends the kind in the precheck and as X-Kind", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", (r) => {
     assert.deepEqual(r.json, { sha256: (r.json as { sha256: string }).sha256, kind: "skill" });
     return { json: { status: "upload" } };
   })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", (r) => {
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       assert.equal(r.headers["x-kind"], "skill");
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.doesNotMatch(r.out, /plugin/i);
@@ -751,37 +751,37 @@ test("push: a folder without SKILL.md is exit 3 before any request", () => withA
 }));
 
 test("skill assign reports a move, and a skill that is there already; unassign is gone", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "old" } })
-    .on("PUT /v1/orgs/acme/skills/db-migrations/project", { json: { name: "db-migrations", project: "shop" } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "old" } })
+    .on("PUT /v2/orgs/acme/skills/db-migrations/project", { json: { name: "db-migrations", project: "shop" } });
   const dir = signedIn().with(api.url);
   const a = await runCli(["skill", "assign", "db-migrations", "--project", "shop"], { api, configDir: dir });
   assert.equal(a.code, 0, a.err);
   assert.match(a.out, /Moved db-migrations from old to shop\. Earlier evals stay with old\./);
-  api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop" } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop" } });
   assert.match((await runCli(["skill", "assign", "db-migrations", "--project", "shop"], { api, configDir: dir })).out, /db-migrations is in shop already/);
   assert.notEqual((await runCli(["skill", "unassign", "db-migrations"], { api, configDir: dir })).code, 0);
   assert.equal((await runCli(["skill", "assign", "db-migrations"], { api, configDir: dir })).code, 3);
 }));
 
 test("push: a skill in the Skill Registry says which version connected agents get now", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 3 } } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 3 } } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const run = (...more: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...more], { api, configDir: signedIn().with(api.url) });
   assert.match((await run()).out, /In the Skill Registry: connected agents get v3\.\n/);
   assert.deepEqual(JSON.parse((await run("--json")).out).registry, { version: 3 });
   const held = { enabled: true, policy: "latest_passing", publishedVersion: 2, latestVersion: 3, status: "held_back", reason: "Agents get v2, the latest version with a passing eval in this project." };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 2 }, registryStatus: held } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 2 }, registryStatus: held } });
   const pushed = (await run()).out;
   assert.ok(pushed.includes(held.reason));
   assert.doesNotMatch(pushed, /get v3|push them with a change/);
   for (const [status, reason] of [["waiting", "Waiting for a passing eval."], ["disabled", "The Skill Registry is off."]]) {
     const registryStatus = { ...held, status, reason, enabled: status !== "disabled", publishedVersion: null };
-    api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(3, 2), registry: null, registryStatus } });
+    api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(3, 2), registry: null, registryStatus } });
     assert.ok((await run()).out.includes(`Skill Registry: ${reason}`));
     assert.deepEqual(JSON.parse((await run("--json")).out).registryStatus, registryStatus);
   }
-  const unchanged = (n: number, registry: unknown) => api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(n, null), contents: null, secrets: [], registry } });
+  const unchanged = (n: number, registry: unknown) => api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(n, null), contents: null, secrets: [], registry } });
   unchanged(3, { version: 3 });
   assert.match((await run()).out, /connected agents get v3\.\n/);
   // An older response only tells us which version is served.
@@ -792,7 +792,7 @@ test("push: a skill in the Skill Registry says which version connected agents ge
 }));
 
 test("skill list says which skills are in the Skill Registry", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/skills", { json: { items: [
+  api.on("GET /v2/orgs/acme/skills", { json: { items: [
     { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2), published: { by: "dev", at: "2026-12-23T09:00:00Z" } },
     { name: "retries", kind: "skill", project: "default", latestVersion: VERSION(1, null), published: null },
   ], nextCursor: null } });
@@ -805,14 +805,14 @@ test("skill list says which skills are in the Skill Registry", () => withApi(asy
 
 test("skill show prints SKILL.md of a version, another file, the file list; a binary file is exit 3", () => withApi(async (api) => {
   const md = "---\nname: db-migrations\ndescription: Safe migrations\n---\n# DB migrations\n";
-  api.on("GET /v1/orgs/acme/skills/db-migrations/versions/latest/file", (r) => {
+  api.on("GET /v2/orgs/acme/skills/db-migrations/versions/latest/file", (r) => {
     assert.equal(r.query.get("path"), "SKILL.md");
     return { json: { skill: "db-migrations", version: 3, path: "SKILL.md", size: md.length, binary: false, omitted: null, content: md } };
   })
-    .on("GET /v1/orgs/acme/skills/db-migrations/versions/2/file", (r) => (r.query.get("path") === "logo.png"
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/2/file", (r) => (r.query.get("path") === "logo.png"
       ? { json: { skill: "db-migrations", version: 2, path: "logo.png", size: 2048, binary: true, omitted: "binary", content: null } }
       : { json: { skill: "db-migrations", version: 2, path: "scripts/run.sh", size: 8, binary: false, omitted: null, content: "echo hi\n" } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations/versions/2/files", { json: { skill: "db-migrations", version: 2, sha256: "a".repeat(64), files: [{ path: "SKILL.md", size: 1300, binary: false }, { path: "logo.png", size: 2048, binary: true }] } });
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/2/files", { json: { skill: "db-migrations", version: 2, sha256: "a".repeat(64), files: [{ path: "SKILL.md", size: 1300, binary: false }, { path: "logo.png", size: 2048, binary: true }] } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["skill", "show", "db-migrations"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -831,7 +831,7 @@ test("skill show prints SKILL.md of a version, another file, the file list; a bi
 
 test("skill diff prints the unified diff from vA to vB and a summary on stderr", () => withApi(async (api) => {
   const v = (n: number) => ({ skill: "db-migrations", version: n, sha256: "a".repeat(64), parent: n > 1 ? n - 1 : null, createdAt: "2026-12-15T09:00:00Z" });
-  api.on("GET /v1/orgs/acme/skills/db-migrations/diff", (r) => {
+  api.on("GET /v2/orgs/acme/skills/db-migrations/diff", (r) => {
     assert.equal(r.query.get("from"), "1");
     assert.equal(r.query.get("to"), "3");
     return { json: { skill: "db-migrations", from: v(1), to: v(3), unchanged: 1, files: [
@@ -846,7 +846,7 @@ test("skill diff prints the unified diff from vA to vB and a summary on stderr",
 }));
 
 test("eval: Idempotency-Key, version and baseline, prints estimate and link", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.deepEqual(r.json, { version: 3, against: "none", limit: 2 });
     assert.ok(r.headers["idempotency-key"]);
     return { status: 202, json: EVAL };
@@ -869,7 +869,7 @@ function prJob(): NodeJS.ProcessEnv {
 }
 
 test("push --preview: no precheck and no version; the pull request's number and head commit from the job; --json has the label", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/previews", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/previews", (r) => {
     assert.equal(r.headers["content-type"], "application/gzip");
     assert.match(r.headers["x-content-sha256"] as string, /^[0-9a-f]{64}$/);
     assert.equal(r.headers["x-pull-request"], "42");
@@ -885,8 +885,8 @@ test("push --preview: no precheck and no version; the pull request's number and 
   assert.match(r.out, /new preview: db-migrations preview-pr42-bbbbbbb \(pull request #42, commit ccccccc\)/);
   assert.match(r.out, /Next: orcanaut eval db-migrations --version preview-pr42-bbbbbbb/);
   assert.doesNotMatch(r.err, /warning/);
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions/precheck").length, 0);
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/versions").length, 0);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/versions/precheck").length, 0);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/versions").length, 0);
 
   const j = await runCli(["push", skillDir(), "--kind", "skill", "--project", "shop", "--preview", "--json"], { api, configDir: dir, env });
   assert.equal(j.code, 0, j.err);
@@ -895,7 +895,7 @@ test("push --preview: no precheck and no version; the pull request's number and 
 
 test("push --preview outside a pull request: no X-Pull-Request; the commit of a GitHub job if any", () => withApi(async (api) => {
   const seen: Recorded[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/previews", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/previews", (r) => {
     seen.push(r);
     return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null, secrets: [{ path: "scripts/a.sh", line: 3, kind: "github_token" }] } };
   });
@@ -912,9 +912,9 @@ test("push --preview outside a pull request: no X-Pull-Request; the commit of a 
 }));
 
 test("push in a pull_request job without --preview warns that it makes a version", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2) } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2) } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url), env: prJob() });
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /warning: this job runs for a pull request.*--preview/);
@@ -924,9 +924,9 @@ test("push in a pull_request job without --preview warns that it makes a version
 
 test("push: a version with the content of an evaluated preview shows its result, and says when it does not hold", () => withApi(async (api) => {
   const result = { label: "preview-pr42-bbbbbbb", evalId: "ev9", verdict: "pass", baseline: 2, settingsVersion: 7, finishedAt: "2026-12-21T10:00:00Z", pullRequest: 42, commit: HEAD, applies: true, differs: null as string | null };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: VERSION(3, 2), previewResult: result } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: VERSION(3, 2), previewResult: result } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: dir });
   assert.match(r.out, /Evaluated as preview preview-pr42-bbbbbbb \(pull request #42\): pass against v2 \(eval ev9, 2026-12-21, settings v7\)\. The same content, so the result holds for v3\./);
@@ -937,7 +937,7 @@ test("push: a version with the content of an evaluated preview shows its result,
 
 test("eval --version <preview label>: the label as the version; --against is refused; report takes a label", () => withApi(async (api) => {
   const ev = { ...EVAL, candidate: { version: null, sha256: "b".repeat(64), preview: "preview-pr42-bbbbbbb", pullRequest: 42, commit: HEAD } };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.deepEqual(r.json, { version: "preview-pr42-bbbbbbb" });
     return { status: 202, json: ev };
   });
@@ -950,9 +950,9 @@ test("eval --version <preview label>: the label as the version; --against is ref
   assert.match(against.err, /--against does not go with a preview/);
   const bad = await runCli(["eval", "db-migrations", "--version", "preview-xyz"], { api, configDir: dir });
   assert.equal(bad.code, 3);
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/evals").length, 1);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/evals").length, 1);
 
-  api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (q) => {
+  api.on("GET /v2/orgs/acme/skills/db-migrations/evals", (q) => {
     assert.equal(q.query.get("version"), "preview-pr42-bbbbbbb");
     return { json: { items: [] } };
   });
@@ -962,11 +962,11 @@ test("eval --version <preview label>: the label as the version; --against is ref
 }));
 
 test("eval --harness/--model: sent for this eval; harness · model printed; a harness the cloud does not run is refused here", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.deepEqual(r.json, { harness: "codex", model: "gpt-5.4" });
     return { status: 202, json: { ...EVAL, harness: "codex", model: "gpt-5.4" } };
   });
-  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, harness: "codex", model: "gpt-5.4", sandbox: { cpus: 8, memoryMb: 8192 } } }));
+  api.on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, harness: "codex", model: "gpt-5.4", sandbox: { cpus: 8, memoryMb: 8192 } } }));
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--harness", "codex", "--model", "gpt-5.4"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -980,7 +980,7 @@ test("eval --harness/--model: sent for this eval; harness · model printed; a ha
 }));
 
 test("skill settings: get says what applies and where it was set; only the required rules are set on a skill, the rest on the project", () => withApi(async (api) => {
-  const path = "/v1/orgs/acme/skills/db-migrations/settings";
+  const path = "/v2/orgs/acme/skills/db-migrations/settings";
   let version = 1;
   let settings: Record<string, unknown> = {};
   const effective = { evalBudget: { value: 12, from: "project" }, gate: { rulesScore: { value: { maxDrop: 20 }, from: "project" }, costPerRun: { value: { maxIncrease: 50 }, from: "organization" }, requiredRules: { value: [{ skill: "db-migrations", ruleId: "R1" }, { skill: "db-migrations", ruleId: "R4" }], from: "skill" } } };
@@ -1011,7 +1011,7 @@ test("skill settings: get says what applies and where it was set; only the requi
   assert.deepEqual(settings, {});
   const saves = version;
   assert.match((await cmd("unset", "db-migrations", "gate.requiredRules")).out, /nothing changed/);
-  assert.equal((await cmd("set", "db-migrations", "packs.target", "5")).code, 3);
+  assert.equal((await cmd("set", "db-migrations", "taskSets.target", "5")).code, 3);
   for (const args of [["set", "db-migrations", "evalBudget", "12"], ["set", "db-migrations", "gate.rulesScore.maxDrop", "10"], ["set", "db-migrations", "gate.costPerRun.maxIncrease", "20"], ["unset", "db-migrations", "gate.rulesFollowed.maxDrop"]]) {
     const no = await cmd(...args);
     assert.equal(no.code, 3);
@@ -1022,7 +1022,7 @@ test("skill settings: get says what applies and where it was set; only the requi
 
 test("eval --budget and --gate: the start carries them; a wrong limit starts nothing", () => withApi(async (api) => {
   const bodies: unknown[] = [];
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Rules score is 10% here; this eval can only be stricter."); });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return apiError(422, "limit_not_stricter", "Rules score is 10% here; this eval can only be stricter."); });
   const opts = { api, configDir: signedIn().with(api.url) };
   const r = await runCli(["eval", "--gate", "rulesScore=12", "--gate", "costPerRun=80.5", "--budget", "7", "db-migrations"], opts);
   assert.equal(r.code, 3);
@@ -1039,12 +1039,12 @@ test("eval --budget and --gate: the start carries them; a wrong limit starts not
 }));
 
 test("push: when only an admin may move the skill, the push succeeds and says so", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v1/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1) } })
-    .on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } })
-    .on("GET /v1/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
-    .on("GET /v1/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
-    .on("PUT /v1/orgs/acme/skills/db-migrations/project", apiError(403, "forbidden", "Only an admin moves a skill that has evals."));
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1) } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "default", latestVersion: VERSION(2, 1) } })
+    .on("GET /v2/orgs/acme", { json: { name: "acme", displayName: "Acme", defaultProject: "default" } })
+    .on("GET /v2/orgs/acme/projects", { json: { items: [{ name: "shop" }], nextCursor: null } })
+    .on("PUT /v2/orgs/acme/skills/db-migrations/project", apiError(403, "forbidden", "Only an admin moves a skill that has evals."));
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url), deps: { interactive: true, gitRepo: () => "acme-gh/shop", ask: async () => "" } });
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /db-migrations stays in default: Only an admin/);
@@ -1052,7 +1052,7 @@ test("push: when only an admin may move the skill, the push succeeds and says so
 }));
 
 test("eval: a refused start is exit 3 with the API's message", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", apiError(409, "repo_required", "Project default has no repository yet. Link one with `orcanaut project link <owner/repo> --project default`"));
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", apiError(409, "repo_required", "Project default has no repository yet. Link one with `orcanaut project link <owner/repo> --project default`"));
   const r = await runCli(["eval", "db-migrations"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /orcanaut project link <owner\/repo> --project default/);
@@ -1063,12 +1063,12 @@ test("eval: a refused start is exit 3 with the API's message", () => withApi(asy
 test("eval and eval resume: 409 concurrency_limit (the plan's evals at a time) prints the API's message and exits 3, without retrying", () => withApi(async (api) => {
   const msg = "The Developer plan runs one eval at a time. Wait for the running eval to finish (or cancel it), then start again. Paid plans (Team and Enterprise) are coming soon: https://docs.orcanaut.com/plans/#what-each-plan-allows";
   let starts = 0;
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", () => { starts++; return apiError(409, "concurrency_limit", msg, { limit: "concurrentEvals", plan: "free", allowed: 1, active: 1 }); });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", () => { starts++; return apiError(409, "concurrency_limit", msg, { limit: "concurrentEvals", plan: "free", allowed: 1, active: 1 }); });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.ok(r.err.includes("The Developer plan runs one eval at a time. Wait for the running eval to finish"), r.err);
   assert.equal(starts, 1);
-  api.on("POST /v1/orgs/acme/evals/e-paused/resume", apiError(409, "concurrency_limit", "Your Team plan runs up to 10 evals at a time, and 10 are queued or running. Wait for one to finish (or cancel one), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows"));
+  api.on("POST /v2/orgs/acme/evals/e-paused/resume", apiError(409, "concurrency_limit", "Your Team plan runs up to 10 evals at a time, and 10 are queued or running. Wait for one to finish (or cancel one), then start again. Plans: https://docs.orcanaut.com/plans/#what-each-plan-allows"));
   const resumed = await runCli(["eval", "resume", "e-paused"], { api, configDir: signedIn().with(api.url) });
   assert.equal(resumed.code, 3);
   assert.match(resumed.err, /runs up to 10 evals at a time/);
@@ -1080,28 +1080,28 @@ function sseEval(over: Record<string, unknown>) {
 
 test("eval: one started right after a push says that it waits for the analysis of the rules", () => withApi(async (api) => {
   const waiting = { ...EVAL, waitsForAnalysis: true };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: waiting })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: waiting });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: waiting })
+    .on("GET /v2/orgs/acme/evals/ev1", { json: waiting });
   const opts = { api, configDir: signedIn().with(api.url) };
   const started = await runCli(["eval", "db-migrations"], opts);
   assert.match(started.out, /Eval ev1 queued: .*\nIt is waiting for the analysis of the rules, at most 10 minutes\.\n/);
   const status = await runCli(["status", "--eval", "ev1"], opts);
   assert.match(status.out, /Status: queued \(waiting for the analysis of the rules, at most 10 minutes\)/);
   const done = { status: "done", verdict: "pass", waitsForAnalysis: false };
-  api.on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.write(`id: 1\nevent: status\ndata: ${sseEval({ waitsForAnalysis: true })}\n\n`);
     res.write(`id: 2\nevent: status\ndata: ${sseEval({ status: "running", waitsForAnalysis: false })}\n\n`);
     res.end(`id: 3\nevent: done\ndata: ${sseEval(done)}\n\n`);
-  }).on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, ...done } });
+  }).on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, ...done } });
   const waited = await runCli(["eval", "db-migrations", "--wait"], opts);
   assert.match(waited.err, /status: queued, waiting for the analysis of the rules, at most 10 minutes\n(.*\n)*.*status: running/);
 }));
 
 test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the gate's code", () => withApi(async (api) => {
   let streams = 0;
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (r, res) => {
       streams++;
       res.writeHead(200, { "content-type": "text/event-stream" });
       if (streams === 1) {
@@ -1115,7 +1115,7 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
       res.write(`id: 4\nevent: status\ndata: ${sseEval({ status: "done", progress: { phase: "verdict", tasksDone: 4, tasksTotal: 4, spentUsd: 2.1, message: "Storing the report" } })}\n\n`);
       res.end(`id: 5\nevent: done\ndata: ${sseEval({ status: "done" })}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", {
+    .on("GET /v2/orgs/acme/evals/ev1", {
       json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["kept rules dropped by 20 points"], exitCode: 1 },
         summary: { tasks: 4, runs: 12 } },
     });
@@ -1134,15 +1134,15 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
 }));
 
 const PH = (run: object, verify: object, verdict: object = { status: "waiting" }) => [
-  { id: "pack", status: "skipped", detail: "reused pack 5", reused: true, costUsd: 0 },
+  { id: "taskSet", status: "skipped", detail: "reused pack 5", reused: true, costUsd: 0 },
   { id: "prepare", status: "done", cached: true, detail: "cached", startedAt: "2026-12-16T10:00:00Z", finishedAt: "2026-12-16T10:02:05Z" },
   { id: "run", ...run }, { id: "verify", ...verify }, { id: "verdict", ...verdict },
 ];
 
 test("eval --wait: prints each phase as it changes ([1/5] Tasks, [3/5] Run agents 31/48), not the same line twice", () => withApi(async (api) => {
   const ev = (phases: unknown) => `event: progress\ndata: ${JSON.stringify({ phase: "run", phases })}\n\n`;
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`id: 1\n${ev(PH({ status: "running", done: 31, total: 48, arms: [{ arm: "candidate", done: 16, total: 24 }, { arm: "baseline", done: 15, total: 24 }], costUsd: 1.2 }, { status: "running", done: 31, total: 48, passed: 20 }))}`);
       res.write(`id: 2\n${ev(PH({ status: "running", done: 31, total: 48, arms: [{ arm: "candidate", done: 16, total: 24 }, { arm: "baseline", done: 15, total: 24 }], costUsd: 1.2 }, { status: "running", done: 31, total: 48, passed: 20 }))}`);
@@ -1153,7 +1153,7 @@ test("eval --wait: prints each phase as it changes ([1/5] Tasks, [3/5] Run agent
       const final = PH({ status: "done", done: 48, total: 48, costUsd: 2 }, { status: "done", done: 48, total: 48, passed: 30 }, { status: "done", verdict: "pass" });
       res.end(`id: 4\nevent: done\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "pass", reasons: [], exitCode: 0 } } });
+    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "pass", reasons: [], exitCode: 0 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /^\[1\/5\] Tasks  reused task set 5 \(skipped\)$/m);
@@ -1171,12 +1171,12 @@ test("eval --wait: prints each phase as it changes ([1/5] Tasks, [3/5] Run agent
 
 test("eval --wait: a terminal status event prints the last phase lines (the verdict) before the wait ends", () => withApi(async (api) => {
   const final = PH({ status: "done", done: 2, total: 2, costUsd: 0.23 }, { status: "done", done: 2, total: 2, passed: 1 }, { status: "done", verdict: "inconclusive" });
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 1\nevent: status\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", // production sends the engine gate's exitCode 1 for inconclusive (onInconclusive: fail); the CLI exits 2
+    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", // production sends the engine gate's exitCode 1 for inconclusive (onInconclusive: fail); the CLI exits 2
     verdict: { verdict: "inconclusive", reasons: ["a drop larger than 10 points cannot be ruled out"], exitCode: 1 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 2, r.err);
@@ -1194,13 +1194,13 @@ test("gate checks: print the API reasons and keep report units, only --wait exit
   const decision = { verdict: "fail", reasons, exitCode: 1 };
   const report = { verdict: { thresholds: { source: "project", values: { gate } }, decision } };
   const final = { ...EVAL, status: "done", verdict: decision };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: final }))
-    .on("GET /v1/orgs/acme/evals/ev1/report", { json: report });
+    .on("GET /v2/orgs/acme/evals/ev1", () => ({ json: final }))
+    .on("GET /v2/orgs/acme/evals/ev1/report", { json: report });
   const opts = { api, configDir: signedIn().with(api.url) };
   const text = await runCli(["report", "--eval", "ev1"], opts);
   assert.equal(text.code, 0, text.err);
@@ -1223,8 +1223,8 @@ test("a completed first-version trial keeps NO GATE and the without-skill compar
   const final = { ...EVAL, status: "done", baseline: { kind: "none" }, candidate: { version: 1 },
     gateRules: false, summary: {},
     verdict: { verdict: "no_gate", exitCode: 0, reasons: ["No gate: this trial measures fewer than three runs per task."] } };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: final })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: final });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: final })
+    .on("GET /v2/orgs/acme/evals/ev1", { json: final });
   const result = await runCli(["eval", "db-migrations", "--limit", "2", "--runs", "1", "--wait"],
     { api, configDir: signedIn().with(api.url) });
   assert.equal(result.code, 0, result.err);
@@ -1234,12 +1234,12 @@ test("a completed first-version trial keeps NO GATE and the without-skill compar
 
 test("eval --wait: an eval that ends in error is exit 4; pass without exitCode is 0", () => withApi(async (api) => {
   let final: Record<string, unknown> = { status: "error", verdict: null };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
+    .on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 4);
@@ -1251,9 +1251,9 @@ test("eval --wait: an eval that ends in error is exit 4; pass without exitCode i
 }));
 
 test("eval --dry-run: the estimate's runs, price per run and its basis; a warning when it does not fit", () => withApi(async (api) => {
-  const estimate = { usd: 7.2, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 5,
+  const estimate = { usd: 7.2, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 5,
     warnings: ["The estimate ($7.20) is above this eval's budget ($5.00). About 5 of the 8 tasks fit: use a task limit of 5, or raise the budget."] };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, id: "", estimateUsd: 7.2, budgetUsd: 5, estimate } });
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, id: "", estimateUsd: 7.2, budgetUsd: 5, estimate } });
   const r = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /Estimate: \$7\.20 for 48 runs \(8 tasks x 3 runs x 2 versions\) at about \$0\.15 a run \(from earlier runs of this skill on this project\); budget \$5\.00/);
@@ -1266,14 +1266,14 @@ test("a pack older than the project: the start warns, and the eval's end says wh
   const warning = "Dependencies changed since pack 3 was made on commit 9597d3a (package.json).";
   const shown = warning.replace("pack 3", "task set 3"); // stored before 26 Dec 2026, printed in the words of today
   const next = "Make the pack again on the current commit.";
-  const estimate = { usd: 1, perRunUsd: 0.15, basis: "project", tasks: 1, runs: 3, totalRuns: 6, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: null, warnings: [] };
-  const final = { status: "error", packWarnings: [warning], verdict: { verdict: "error", reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], exitCode: 4, next: { kind: "pack", text: next } } };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, estimate, packWarnings: [warning] } })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  const estimate = { usd: 1, perRunUsd: 0.15, basis: "project", tasks: 1, runs: 3, totalRuns: 6, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: null, warnings: [] };
+  const final = { status: "error", taskWarnings: [warning], verdict: { verdict: "error", reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], exitCode: 4, next: { kind: "taskSet", text: next } } };
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, estimate, taskWarnings: [warning] } })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, ...final } });
+    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, ...final } });
   const dir = signedIn().with(api.url);
   const dry = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: dir });
   assert.ok(dry.out.includes(`Warning: ${shown}\n`), dry.out);
@@ -1287,8 +1287,8 @@ test("a pack older than the project: the start warns, and the eval's end says wh
 
 test("eval --fresh sends reuse: false; the estimate says how many of the previous version's runs are reused", () => withApi(async (api) => {
   const bodies: unknown[] = [];
-  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, reusedRuns: 24, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return { status: 202, json: { ...EVAL, id: "", estimateUsd: 3.6, budgetUsd: 5, estimate } }; });
+  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, reusedRuns: 24, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return { status: 202, json: { ...EVAL, id: "", estimateUsd: 3.6, budgetUsd: 5, estimate } }; });
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--dry-run"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -1299,13 +1299,13 @@ test("eval --fresh sends reuse: false; the estimate says how many of the previou
 
 test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
   let final: Record<string, unknown> = { status: "paused", resume: {}, pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("POST /v1/orgs/acme/evals/ev1/resume", (r) => ({ status: 202, json: { ...EVAL, status: "queued", resumes: 1, echo: r.json } }))
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("POST /v2/orgs/acme/evals/ev1/resume", (r) => ({ status: 202, json: { ...EVAL, status: "queued", resumes: 1, echo: r.json } }))
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
+    .on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 2, r.err);
@@ -1314,17 +1314,17 @@ test("eval --wait: a paused eval is exit 2 and says how to resume; eval resume s
 
   const bad = await runCli(["eval", "resume", "ev1", "--budget", "-1"], { api, configDir: dir });
   assert.equal(bad.code, 3);
-  assert.equal(api.find("POST /v1/orgs/acme/evals/ev1/resume").length, 0);
+  assert.equal(api.find("POST /v2/orgs/acme/evals/ev1/resume").length, 0);
 
   const quick = await runCli(["eval", "resume", "ev1", "--budget", "3"], { api, configDir: dir });
   assert.equal(quick.code, 0, quick.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[0]!.json, { budget: 3 });
+  assert.deepEqual(api.find("POST /v2/orgs/acme/evals/ev1/resume")[0]!.json, { budget: 3 });
   assert.match(quick.out, /Eval ev1 queued again \(resume 1\)/);
 
   final = { status: "done", verdict: { verdict: "pass", reasons: [] } };
   const done = await runCli(["eval", "resume", "ev1", "--wait"], { api, configDir: dir });
   assert.equal(done.code, 0, done.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/evals/ev1/resume")[1]!.json, {});
+  assert.deepEqual(api.find("POST /v2/orgs/acme/evals/ev1/resume")[1]!.json, {});
   assert.match(done.out, /Verdict: PASS/);
 
   final = { status: "done", verdict: { verdict: "fail", reasons: ["Kept rules dropped"], exitCode: 1 } };
@@ -1338,13 +1338,13 @@ const NO_GATE = { verdict: "no_gate", reasons: ["No gate: the project has no gat
 test("eval --wait: no gate rules is NO GATE with the measured result, how to set rules, and exit 0", () => withApi(async (api) => {
   const final = { ...EVAL, status: "done", gateRules: false, verdict: NO_GATE, summary: {},
     phases: [{ id: "verdict", status: "done", verdict: "no_gate" }] };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: final })
-    .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [final], nextCursor: null } });
+    .on("GET /v2/orgs/acme/evals/ev1", { json: final })
+    .on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [final], nextCursor: null } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -1365,12 +1365,12 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
 
 test("eval --wait without gate rules: paused is partial and exit 2, error and cancelled are exit 4", () => withApi(async (api) => {
   let final: Record<string, unknown> = {};
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
-    .on("GET /v1/orgs/acme/evals/ev1/events", (_r, res) => {
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
+    .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 9\nevent: done\ndata: ${sseEval(final)}\n\n`);
     })
-    .on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
+    .on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
   const dir = signedIn().with(api.url);
   final = { status: "paused", resume: {}, gateRules: false, verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
   const paused = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
@@ -1391,9 +1391,9 @@ test("eval --wait without gate rules: paused is partial and exit 2, error and ca
 }));
 
 test("eval resume: the estimate says how many runs were kept before the eval paused", () => withApi(async (api) => {
-  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, packUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null,
+  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, tasksUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null,
     warnings: ["Skill help-text alone: each version gets $0.35 of this budget for its 2 runs. Give it at least $4.00, or start it with fewer tasks."] };
-  api.on("POST /v1/orgs/acme/evals/ev1/resume", { status: 202, json: { ...EVAL, status: "queued", resumes: 1, estimate } });
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", { status: 202, json: { ...EVAL, status: "queued", resumes: 1, estimate } });
   const r = await runCli(["eval", "resume", "ev1", "--budget", "3.5"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out + r.err, /for 60 runs \(10 tasks x 3 runs x 2 versions\) at about \$0\.07 a run \(from earlier runs of this skill on this project\), of which 21 were kept before the eval paused \(not run again\); budget \$3\.50/);
@@ -1401,8 +1401,8 @@ test("eval resume: the estimate says how many runs were kept before the eval pau
 }));
 
 test("eval resume --dry-run: asks for the estimate only and says the smallest budget; options resume cannot use are exit 3 before any request", () => withApi(async (api) => {
-  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, packUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null, warnings: [] };
-  api.on("POST /v1/orgs/acme/evals/ev1/resume", (r) => ((r.json as { dryRun?: boolean }).dryRun
+  const estimate = { usd: 2.61, perRunUsd: 0.067, basis: "project", tasks: 10, runs: 3, totalRuns: 60, keptRuns: 21, tasksUsd: 0, budgetUsd: 3.5, monthLeftUsd: 10, fitsTasks: null, warnings: [] };
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", (r) => ((r.json as { dryRun?: boolean }).dryRun
     ? { json: { ...EVAL, status: "paused", estimate, resume: { minBudgetUsd: 3 } } }
     : { status: 202, json: { ...EVAL, status: "queued", resumes: 1 } }));
   const dir = signedIn().with(api.url);
@@ -1425,7 +1425,7 @@ test("eval resume --dry-run: asks for the estimate only and says the smallest bu
 }));
 
 test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(402, "budget_exceeded", "The eval ($5) would take acme over its monthly budget"));
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", apiError(402, "budget_exceeded", "The eval ($5) would take acme over its monthly budget"));
   const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /monthly budget/);
@@ -1438,22 +1438,22 @@ const PACK = {
 };
 
 test("eval --runs: sent to the API; fewer than 3 only with --limit, else exit 3 before any request", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => ({ status: 202, json: { ...EVAL, echo: r.json } }));
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => ({ status: 202, json: { ...EVAL, echo: r.json } }));
   const dir = signedIn().with(api.url);
   const bad = await runCli(["eval", "db-migrations", "--runs", "1"], { api, configDir: dir });
   assert.equal(bad.code, 3);
   assert.match(bad.err, /--limit/);
-  assert.equal(api.find("POST /v1/orgs/acme/skills/db-migrations/evals").length, 0);
+  assert.equal(api.find("POST /v2/orgs/acme/skills/db-migrations/evals").length, 0);
   const ok = await runCli(["eval", "db-migrations", "--runs", "1", "--limit", "2"], { api, configDir: dir });
   assert.equal(ok.code, 0, ok.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/skills/db-migrations/evals")[0]!.json, { limit: 2, runs: 1 });
+  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/db-migrations/evals")[0]!.json, { limit: 2, runs: 1 });
   assert.equal((await runCli(["eval", "db-migrations", "--runs", "5"], { api, configDir: dir })).code, 0);
 }));
 
 test("tasks show and list: the current pack's tasks and commit, the one being made; a skill without a pack", () => withApi(async (api) => {
   let cur: unknown = PACK;
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", () => ({ json: { project: "shop", current: cur, inProgress: { ...PACK, id: "pk2", number: 2, status: "generating", current: false, progress: { phase: "pack", message: "writing tasks" } } } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations/packs", { json: { items: [{ ...PACK, id: "pk2", number: 2, status: "generating", current: false, taskCount: null, commit: null, sha256: null }, PACK], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", () => ({ json: { project: "shop", current: cur, inProgress: { ...PACK, id: "pk2", number: 2, status: "generating", current: false, progress: { phase: "taskSet", message: "writing tasks" } } } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations/task-sets", { json: { items: [{ ...PACK, id: "pk2", number: 2, status: "generating", current: false, taskCount: null, commit: null, sha256: null }, PACK], nextCursor: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
@@ -1473,7 +1473,7 @@ test("tasks show: a calibrated pack prints how it was calibrated and each task's
   const cal = { ...PACK, tasks: [{ id: "t1", title: "Add a column", difficulty: "hard", baseCommit: "abcdef1", solveRate: 0.6667, solved: { passed: 2, runs: 3 } }, { id: "t2", title: "Drop an index", baseCommit: "abcdef1" }],
     meta: { calibration: { runs: 3, band: { min: 0.2, max: 0.8 }, model: "claude-sonnet-5-5", rounds: 1, costUsd: 1.2, note: "round 1: 6 of 7 replacements",
       dropped: [{ id: "x", fit: "too-easy", passed: 3, runs: 3 }, { id: "y", fit: "too-easy", passed: 3, runs: 3 }, { id: "z", fit: "too-hard", passed: 0, runs: 3 }] } } };
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: cal, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: cal, inProgress: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
@@ -1485,33 +1485,33 @@ test("tasks show: a calibrated pack prints how it was calibrated and each task's
 }));
 
 test("tasks show: a generated pack says its instructions were checked against the skill's rules, and what the check sent back", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { rulesCheck: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { rulesCheck: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
   assert.match(show.out, /^Rules hidden from the tasks: every instruction checked against the skill's rules \(names, formats, rule phrases, LLM judge\); only the rule checks look at them\. 3 drafts rewritten and 1 task removed for revealing a rule\.$/m);
   // a pack made before the check says nothing about it
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: PACK, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: PACK, inProgress: null } });
   assert.doesNotMatch((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);
 }));
 
 test("tasks show: a pack written with retired instructions gives the command that writes it again; a current one does not", () => withApi(async (api) => {
   const gen = (status: string) => ({ instructions: "2", status, message: `made with generation instructions v2${status === "retired" ? ", retired on 2026-12-23" : ""}` });
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("retired") } }, inProgress: null } });
-  api.on("GET /v1/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "plugin", project: "shop", latestVersion: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("retired") } }, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "plugin", project: "shop", latestVersion: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(show.code, 0, show.err);
   assert.match(show.out, /^Generated on the developer's machine, made with generation instructions v2, retired on 2026-12-23 \(retired\)$/m);
   assert.match(show.out, /^Write it again with the current instructions: give your coding agent the output of orcanaut tasks instructions db-migrations --kind plugin, then orcanaut tasks push \(no credits\)\.$/m);
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("current") } }, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("current") } }, inProgress: null } });
   assert.doesNotMatch((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Write it again/);
 }));
 
 test("tasks show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
   const title = "Make resetOptionValues() clear every option value with source 'default' and keep the ones set on the command line";
   const one = { ...PACK, taskCount: 1, tasks: [{ id: "t1", title, difficulty: "easy", baseCommit: "abcdef1" }] };
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", { json: { project: "shop", current: one, inProgress: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: one, inProgress: null } });
   const dir = signedIn().with(api.url);
   const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
   assert.match(show.out, /: 1 task, generated/);
@@ -1523,8 +1523,8 @@ test("tasks show: one task is singular; a long title is cut in the table and who
 
 test("status: a finished eval shows no stale progress message", () => withApi(async (api) => {
   const done = { ...EVAL, status: "done", progress: { phase: "report", tasksDone: 2, tasksTotal: 2, spentUsd: 0.23, message: "Storing the report" }, verdict: { verdict: "pass", reasons: [], exitCode: 0 }, summary: { rulesFollowed: { previous: 0.8, new: 0.9, checked: 2, total: 2 }, conclusion: { kind: "not-worse", word: "Not worse", tone: "none", headline: "v2 is not worse" } } };
-  api.on("GET /v1/orgs/acme/evals/ev1", { json: done })
-    .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [done], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/evals/ev1", { json: done })
+    .on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [done], nextCursor: null } });
   const dir = signedIn().with(api.url);
   const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.match(one.out, /^Status: done$/m);
@@ -1535,46 +1535,46 @@ test("status: a finished eval shows no stale progress message", () => withApi(as
   assert.match(list.out, /done\s+PASS\s+\d{4}-/);
 }));
 
-test("tasks generate: --regenerate is sent; pack_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {
+test("tasks generate: --regenerate is sent; tasks_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {
   let exists = true;
-  api.on("POST /v1/orgs/acme/skills/db-migrations/packs", (r) => {
-    if (exists && !(r.json as { regenerate?: boolean } | undefined)?.regenerate) return apiError(409, "pack_exists", "db-migrations already has pack 1. Pass regenerate to make a new one");
+  api.on("POST /v2/orgs/acme/skills/db-migrations/task-sets", (r) => {
+    if (exists && !(r.json as { regenerate?: boolean } | undefined)?.regenerate) return apiError(409, "tasks_exists", "db-migrations already has pack 1. Pass regenerate to make a new one");
     return { status: 202, json: { ...PACK, id: "pk2", number: 2, status: "queued", current: false, commit: null, sha256: null, taskCount: null } };
   })
-    .on("GET /v1/orgs/acme/packs/pk2/events", (_r, res) => {
+    .on("GET /v2/orgs/acme/task-sets/pk2/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
-      res.write(`id: 1\nevent: progress\ndata: {"phase":"pack","message":"writing tasks"}\n\n`);
+      res.write(`id: 1\nevent: progress\ndata: {"phase":"taskSet","message":"writing tasks"}\n\n`);
       res.end(`id: 2\nevent: done\ndata: ${JSON.stringify({ ...PACK, id: "pk2", number: 2 })}\n\n`);
     })
-    .on("GET /v1/orgs/acme/packs/pk2", { json: { ...PACK, id: "pk2", number: 2 } });
+    .on("GET /v2/orgs/acme/task-sets/pk2", { json: { ...PACK, id: "pk2", number: 2 } });
   const dir = signedIn().with(api.url);
   const no = await runCli(["tasks", "generate", "--skill", "db-migrations"], { api, configDir: dir });
   assert.equal(no.code, 3);
   assert.match(no.err, /already has pack 1/);
   const yes = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate"], { api, configDir: dir });
   assert.equal(yes.code, 0, yes.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/skills/db-migrations/packs").at(-1)!.json, { regenerate: true });
+  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/db-migrations/task-sets").at(-1)!.json, { regenerate: true });
   assert.match(yes.out, /Task set 2 of db-migrations on project shop is queued/);
   const bad = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "0"], { api, configDir: dir });
   assert.equal(bad.code, 3);
   assert.match(bad.err, /--budget: a number of dollars above 0/);
   const cheap = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "12.5"], { api, configDir: dir });
   assert.equal(cheap.code, 0, cheap.err);
-  assert.deepEqual(api.find("POST /v1/orgs/acme/skills/db-migrations/packs").at(-1)!.json, { regenerate: true, budget: 12.5 });
+  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/db-migrations/task-sets").at(-1)!.json, { regenerate: true, budget: 12.5 });
   const wait = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
-  assert.match(wait.err, /pack, writing tasks/);
+  assert.match(wait.err, /Tasks, writing tasks/);
   assert.match(wait.out, /Task set 2 is ready: 2 tasks on commit abcdef1, SHA-256 cccccccccccc, \$1\.20 spent/);
 }));
 
 test("tasks generate of a plugin: one pack per skill, the verified parts kept; --wait follows each", () => withApi(async (api) => {
   const part = (id: string, number: number, partName: string, o: Record<string, unknown> = {}) => ({ ...PACK, id, number, part: partName, skill: "kit", status: "queued", budgetUsd: 2.5, current: false, commit: null, sha256: null, taskCount: null, ...o });
-  api.on("POST /v1/orgs/acme/skills/kit/packs", { status: 202, json: { kind: "plugin", packs: [part("pa", 2, "beta")], unchanged: [part("pk1", 1, "alpha", { status: "ready" })] } });
+  api.on("POST /v2/orgs/acme/skills/kit/task-sets", { status: 202, json: { kind: "plugin", taskSets: [part("pa", 2, "beta")], unchanged: [part("pk1", 1, "alpha", { status: "ready" })] } });
   for (const id of ["pa"]) {
-    api.on(`GET /v1/orgs/acme/packs/${id}/events`, (_r, res) => {
+    api.on(`GET /v2/orgs/acme/task-sets/${id}/events`, (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.end(`id: 1\nevent: done\ndata: ${JSON.stringify({ ...PACK, id, number: 2, part: "beta" })}\n\n`);
-    }).on(`GET /v1/orgs/acme/packs/${id}`, { json: { ...PACK, id, number: 2, part: "beta" } });
+    }).on(`GET /v2/orgs/acme/task-sets/${id}`, { json: { ...PACK, id, number: 2, part: "beta" } });
   }
   const dir = signedIn().with(api.url);
   const r = await runCli(["tasks", "generate", "--skill", "kit"], { api, configDir: dir });
@@ -1587,7 +1587,7 @@ test("tasks generate of a plugin: one pack per skill, the verified parts kept; -
 }));
 
 test("status: table of a skill's evals; --json", () => withApi(async (api) => {
-  api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  api.on("GET /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("limit"), "10");
     return { json: { items: [{ ...EVAL, status: "running", progress: { phase: "run", tasksDone: 2, tasksTotal: 5, spentUsd: 1 } }], nextCursor: null } };
   });
@@ -1603,8 +1603,8 @@ test("status: table of a skill's evals; --json", () => withApi(async (api) => {
 test("status: an eval's phases as [i/5] lines with --eval; the running phase in the table; nothing for an eval without phases", () => withApi(async (api) => {
   const phases = PH({ status: "running", done: 31, total: 48, arms: [{ arm: "candidate", done: 16, total: 24 }, { arm: "baseline", done: 15, total: 24 }] }, { status: "running", done: 31, total: 48, passed: 20 });
   let withPhases = true;
-  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "running", phases: withPhases ? phases : null } }))
-    .on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [{ ...EVAL, status: "running", phases }], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "running", phases: withPhases ? phases : null } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [{ ...EVAL, status: "running", phases }], nextCursor: null } });
   const dir = signedIn().with(api.url);
   const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.equal(one.code, 0, one.err);
@@ -1624,12 +1624,12 @@ test("report: latest finished eval of a version; text and --json", () => withApi
     verdict: { decision: { verdict: "pass", reasons: ["no regression"] } },
     environment: { hash: "env123", sandbox: { cpus: 2, memoryMb: 4096 } },
   };
-  api.on("GET /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  api.on("GET /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("version"), "3");
     assert.equal(r.query.get("status"), "done");
     return { json: { items: [{ ...EVAL, status: "done" }], nextCursor: null } };
   })
-    .on("GET /v1/orgs/acme/evals/ev1/report", { json: report });
+    .on("GET /v2/orgs/acme/evals/ev1/report", { json: report });
   const dir = signedIn().with(api.url);
   const r = await runCli(["report", "db-migrations", "v3"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -1640,7 +1640,7 @@ test("report: latest finished eval of a version; text and --json", () => withApi
   const j = await runCli(["report", "db-migrations", "3", "--json"], { api, configDir: dir });
   assert.deepEqual(JSON.parse(j.out), report);
 
-  api.on("GET /v1/orgs/acme/skills/db-migrations/evals", { json: { items: [], nextCursor: null } });
+  api.on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [], nextCursor: null } });
   const none = await runCli(["report", "db-migrations"], { api, configDir: dir });
   assert.equal(none.code, 3);
   assert.match(none.err, /No finished eval of db-migrations/);
@@ -1659,11 +1659,11 @@ test("the old names say the new ones and run nothing: orcanaut pack …", () => 
   const opts = { api, configDir: signedIn().with(api.url) };
   for (const [args, use] of [
     [["pack"], "<command>"], [["pack", "--help"], "<command>"], [["pack", "nope"], "<command>"], [["pack", "list", "--skill", "x", "--json"], "list"],
-    [["pack", "push", ".orcanaut/packs/skill/x", "--wait"], "push"], [["pack", "show", "--help"], "show"], [["--org", "acme", "pack", "resume", "p1", "--budget", "2"], "resume"],
+    [["pack", "push", ".orcanaut/tasks/skill/x", "--wait"], "push"], [["pack", "show", "--help"], "show"], [["--org", "acme", "pack", "resume", "p1", "--budget", "2"], "resume"],
   ] as const) {
     const r = await runCli([...args], opts);
     assert.equal(r.code, 3, args.join(" "));
-    assert.equal(r.err.trim(), `error: orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${use}`, args.join(" "));
+    assert.equal(r.err.trim(), `error: Use: orcanaut tasks ${use}`, args.join(" "));
     assert.equal(r.out, "");
   }
   assert.equal(api.requests.length, 0);
@@ -1682,9 +1682,9 @@ test("organization administration is not in the CLI: members, GitHub connection,
 
 test("login: stores defaultOrg from the API when no org is set, even with several orgs", () => withApi(async (api) => {
   const orgs = [{ name: "acme", displayName: "Acme", role: "member" }, { name: "ana", displayName: "ana", role: "admin" }];
-  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
-    .on("POST /v1/auth/device/token", { json: { token: "orc_u_new", user: ME.user, defaultOrg: "ana" } })
-    .on("GET /v1/me", { json: { user: ME.user, orgs, defaultOrg: "ana" } });
+  api.on("POST /v2/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
+    .on("POST /v2/auth/device/token", { json: { token: "orc_u_new", user: ME.user, defaultOrg: "ana" } })
+    .on("GET /v2/me", { json: { user: ME.user, orgs, defaultOrg: "ana" } });
   const dir = tempDir();
   const r = await runCli(["login"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -1698,9 +1698,9 @@ test("login: stores defaultOrg from the API when no org is set, even with severa
 }));
 
 test("login: a new user's auto-created org from the token answer", () => withApi(async (api) => {
-  api.on("POST /v1/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
-    .on("POST /v1/auth/device/token", { json: { token: "orc_u_new", user: ME.user, defaultOrg: "ana" } })
-    .on("GET /v1/me", { json: { user: ME.user, orgs: [{ name: "ana", displayName: "ana", role: "admin" }] } });
+  api.on("POST /v2/auth/device", { json: { deviceCode: "d", userCode: "U", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 60 } })
+    .on("POST /v2/auth/device/token", { json: { token: "orc_u_new", user: ME.user, defaultOrg: "ana" } })
+    .on("GET /v2/me", { json: { user: ME.user, orgs: [{ name: "ana", displayName: "ana", role: "admin" }] } });
   const dir = tempDir();
   const r = await runCli(["login"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
@@ -1710,8 +1710,8 @@ test("login: a new user's auto-created org from the token answer", () => withApi
 
 test("without a chosen org, whoami and commands use defaultOrg", () => withApi(async (api) => {
   const orgs = [{ name: "acme", displayName: "Acme", role: "member" }, { name: "ana", displayName: "ana", role: "admin" }];
-  api.on("GET /v1/me", { json: { user: ME.user, orgs, defaultOrg: "ana" } })
-    .on("GET /v1/orgs/ana/projects", { json: { items: [], nextCursor: null } });
+  api.on("GET /v2/me", { json: { user: ME.user, orgs, defaultOrg: "ana" } })
+    .on("GET /v2/orgs/ana/projects", { json: { items: [], nextCursor: null } });
   const dir = signedIn(null).with(api.url);
   const w = await runCli(["whoami"], { api, configDir: dir });
   assert.equal(w.code, 0, w.err);
@@ -1721,7 +1721,7 @@ test("without a chosen org, whoami and commands use defaultOrg", () => withApi(a
   assert.equal(JSON.parse(j.out).defaultOrg, "ana");
   const p = await runCli(["project", "list"], { api, configDir: dir });
   assert.equal(p.code, 0, p.err);
-  assert.equal(api.find("GET /v1/orgs/ana/projects").length, 1);
+  assert.equal(api.find("GET /v2/orgs/ana/projects").length, 1);
 }));
 
 test("report text: a report without gate rules says NO GATE", async () => {
@@ -1754,8 +1754,8 @@ test("terminalSafe strips CSI, OSC and C0/C1 controls but keeps newline and tab"
 
 test("eval --skill-start sends the mode; the dry run says how the runs reach the skill; a wrong value is a config error", () => withApi(async (api) => {
   const bodies: Record<string, unknown>[] = [];
-  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, packUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
-  api.on("POST /v1/orgs/acme/skills/db-migrations/evals", (r) => {
+  const estimate = { usd: 3.6, perRunUsd: 0.15, basis: "project", tasks: 8, runs: 3, totalRuns: 48, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [] };
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     const body = r.json as Record<string, unknown>;
     bodies.push(body);
     const skillStart = body.skillStart === "natural" ? { mode: "natural", reason: "Chosen at the start of this eval." } : { mode: "explicit" };
@@ -1774,9 +1774,9 @@ test("eval --skill-start sends the mode; the dry run says how the runs reach the
 }));
 
 test("eval rejects empty CI arguments before org discovery or a POST", () => withApi(async (api) => {
-  api.on("GET /v1/me", { json: ME })
-    .on("POST /v1/orgs/acme/skills/db-migrations/evals", { json: EVAL })
-    .on("POST /v1/orgs/acme/evals/ev1/resume", { json: EVAL });
+  api.on("GET /v2/me", { json: ME })
+    .on("POST /v2/orgs/acme/skills/db-migrations/evals", { json: EVAL })
+    .on("POST /v2/orgs/acme/evals/ev1/resume", { json: EVAL });
   const configDir = signedIn(null).with(api.url);
   for (const cmd of [["eval", "db-migrations"], ["eval", "resume", "ev1"]]) {
     const flags = ["--version", "--against", "--limit", "--runs", "--model", "--harness", "--skill-start", "--budget", "--timeout", "--org"];
@@ -1801,7 +1801,7 @@ test("plugin show and list identify each part, including a failure and pending v
     { part: "boundary", current: null, failed: { ...PACK, source: "pushed", status: "failed", error: "bad boundary" } },
   ];
   const json = { project: "shop", current: items[1], parts };
-  api.on("GET /v1/orgs/acme/skills/kit/pack", { json }).on("GET /v1/orgs/acme/skills/kit/packs", { json: { items } });
+  api.on("GET /v2/orgs/acme/skills/kit/tasks", { json }).on("GET /v2/orgs/acme/skills/kit/task-sets", { json: { items } });
   const opts = { api, configDir: signedIn().with(api.url) };
   const show = ["tasks", "show", "--skill", "kit"];
   assert.match((await runCli(show, opts)).out, /Part alpha.*Task set 2.*unverified.*Part beta.*Task set 3.*Part boundary.*verification failed.*bad boundary/s);
@@ -1810,7 +1810,7 @@ test("plugin show and list identify each part, including a failure and pending v
 }));
 
 test("project budget rejects amounts below the API minimum before PATCH and accepts null", () => withApi(async (api) => {
-  const path = "PATCH /v1/orgs/acme/projects/shop";
+  const path = "PATCH /v2/orgs/acme/projects/shop";
   api.on(path, { json: { name: "shop" } });
   const opts = { api, configDir: signedIn().with(api.url) };
   for (const [value, code] of [["1e999", 3], ["-1e999", 3], ["0", 3], ["0.00009", 3], ["0.0001", 0], ["null", 0]] as const) {
@@ -1822,13 +1822,13 @@ test("project budget rejects amounts below the API minimum before PATCH and acce
 
 test("project check caps its last sleep and does not poll after timeout", () => withApi(async (api) => {
   let time = 0;
-  api.on("POST /v1/orgs/acme/projects/shop/checks", { json: { id: "c", status: "queued" } });
+  api.on("POST /v2/orgs/acme/projects/shop/checks", { json: { id: "c", status: "queued" } });
   const r = await runCli(["project", "check", "--project", "shop", "--wait", "--timeout", "0.001"], {
     api, configDir: signedIn().with(api.url), deps: { now: () => time, sleep: async ms => { time += ms; } },
   });
   assert.equal(r.code, 4, r.err);
   assert.equal(time, 60);
-  assert.equal(api.find("GET /v1/orgs/acme/projects/shop/checks/c").length, 0);
+  assert.equal(api.find("GET /v2/orgs/acme/projects/shop/checks/c").length, 0);
 }));
 
 test("pack wait uses terminal SSE if the final read stalls, and shares the deadline between parts", () => withApi(async (api) => {
@@ -1839,7 +1839,7 @@ test("pack wait uses terminal SSE if the final read stalls, and shares the deadl
     const r = await runCli(args, { api, configDir: signedIn().with(api.url), deps: {
       now: () => time,
       fetch: async (url, init) => {
-        if (init?.method === "POST") return Response.json(plugin ? { kind: "plugin", packs: [queued, { ...queued, id: "pk2" }] } : queued);
+        if (init?.method === "POST") return Response.json(plugin ? { kind: "plugin", taskSets: [queued, { ...queued, id: "pk2" }] } : queued);
         if (String(url).endsWith("/events")) {
           streams++;
           return new Response("event: done\ndata: " + JSON.stringify(PACK) + "\n\n", { headers: { "content-type": "text/event-stream" } });
@@ -1860,7 +1860,7 @@ test("pack wait uses terminal SSE if the final read stalls, and shares the deadl
 }));
 
 test("eval resume minimum is inclusive, omission uses the project, conflicts stay visible", () => withApi(async (api) => {
-  const path = "POST /v1/orgs/acme/evals/ev1/resume";
+  const path = "POST /v2/orgs/acme/evals/ev1/resume";
   api.on(path, { json: EVAL });
   const opts = { api, configDir: signedIn().with(api.url) };
   const args = ["eval", "resume", "ev1", "--json"];
@@ -1877,7 +1877,7 @@ test("eval resume minimum is inclusive, omission uses the project, conflicts sta
 }));
 
 test("tasks list follows the cursor to a current pack on the next page", () => withApi(async (api) => {
-  const path = "GET /v1/orgs/acme/skills/kit/packs";
+  const path = "GET /v2/orgs/acme/skills/kit/task-sets";
   api.on(path, r => ({ json: r.query.get("cursor") === "older"
     ? { items: [PACK], nextCursor: null }
     : { items: [{ ...PACK, number: 2, current: false }], nextCursor: "older" } }));
@@ -1892,7 +1892,7 @@ test("status separates completed, valid and passed runs and excludes pauses from
   const prepare = { id: "prepare", status: "done", resumed: 1, startedAt: "2026-01-01T00:00:00Z", finishedAt: "2026-01-01T01:00:20Z" };
   const verify = { id: "verify", status: "done", done: 2, total: 2, passed: 1 };
   let phases: object[] = [{ ...prepare, pausedMs: 3600000 }, { ...verify, infraErrors: 1 }];
-  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", phases } }));
+  api.on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", phases } }));
   const read = async () => (await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) })).out;
   const current = await read();
   assert.match(current, /2\/2 completed, 1 infra error, 1 valid, 1 passed/);
@@ -1906,35 +1906,35 @@ test("status separates completed, valid and passed runs and excludes pauses from
 }));
 
 test("status points at the paused dependency first", () => withApi(async (api) => {
-  let blockedByPack: object = { packId: "p1", evalId: "ev2" };
-  api.on("GET /v1/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", blockedByPack, pauseReason: "budget" } }));
+  let blockedByTaskSet: object = { taskSetId: "p1", evalId: "ev2" };
+  api.on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "paused", blockedByTaskSet, pauseReason: "budget" } }));
   const read = async () => (await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) })).out;
   const owner = await read();
   assert.match(owner, /orcanaut eval resume ev2/);
   assert.ok(owner.includes("https://orcanaut.com/acme/evals/ev2"));
   assert.doesNotMatch(owner, /budget ran out|eval resume ev1/);
-  blockedByPack = { packId: "p1" };
+  blockedByTaskSet = { taskSetId: "p1" };
   const standalone = await read();
   assert.match(standalone, /orcanaut tasks resume p1/);
-  assert.ok(standalone.includes("https://orcanaut.com/acme/skills/db-migrations/pack"));
+  assert.ok(standalone.includes("https://orcanaut.com/acme/skills/db-migrations/tasks"));
 }));
 
 test("cancel a paused eval or separate pack and resume a pack with an explicit budget", () => withApi(async (api) => {
   const configDir = signedIn().with(api.url);
-  for (const [command, path] of [["eval", "evals"], ["tasks", "packs"]] as const) {
-    api.on(`POST /v1/orgs/acme/${path}/one/cancel`, { json: { id: "one", status: "cancelled" } });
+  for (const [command, path] of [["eval", "evals"], ["tasks", "task-sets"]] as const) {
+    api.on(`POST /v2/orgs/acme/${path}/one/cancel`, { json: { id: "one", status: "cancelled" } });
     const result = await runCli([command, "cancel", "one"], { api, configDir });
     assert.equal(result.code, 0, result.err);
     assert.match(result.out, /cancelled.*spent/i);
   }
-  api.on("POST /v1/orgs/acme/packs/one/resume", { json: { id: "one", status: "queued" } });
+  api.on("POST /v2/orgs/acme/task-sets/one/resume", { json: { id: "one", status: "queued" } });
   const result = await runCli(["tasks", "resume", "one", "--budget", "3"], { api, configDir });
   assert.equal(result.code, 0, result.err);
   assert.deepEqual(api.requests.at(-1)?.json, { budget: 3 });
 }));
 
 test("a direct resume conflict names the exact tasks command", () => withApi(async (api) => {
-  api.on("POST /v1/orgs/acme/evals/ev1/resume", apiError(409, "pack_paused", "Paused pack.", { packId: "p1" }));
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", apiError(409, "tasks_paused", "Paused pack.", { taskSetId: "p1" }));
   const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 3);
   assert.match(r.err, /orcanaut tasks resume p1/);
@@ -1947,9 +1947,9 @@ test("cancel never treats --dry-run as permission to stop an eval", () => withAp
 }));
 
 test("a queued retry does not repeat paused progress or its old conclusion", () => withApi(async (api) => {
-  const e = { ...EVAL, resumes: 1, progress: { message: "Old pause" }, phases: [{ id: "pack", status: "paused" }], summary: { conclusion: { word: "Old result" } } };
-  api.on("GET /v1/orgs/acme/evals/ev1", { json: e });
-  api.on("GET /v1/orgs/acme/evals", { json: { items: [e] } });
+  const e = { ...EVAL, resumes: 1, progress: { message: "Old pause" }, phases: [{ id: "taskSet", status: "paused" }], summary: { conclusion: { word: "Old result" } } };
+  api.on("GET /v2/orgs/acme/evals/ev1", { json: e });
+  api.on("GET /v2/orgs/acme/evals", { json: { items: [e] } });
   for (const args of [["status"], ["status", "--eval", "ev1"]]) {
     const r = await runCli(args, { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
@@ -1959,7 +1959,7 @@ test("a queued retry does not repeat paused progress or its old conclusion", () 
 
 test("tasks show directs a paused pack to its owner or its standalone actions", () => withApi(async (api) => {
   const p = { id: "p1", number: 2, status: "paused", evalId: null as string | null };
-  api.on("GET /v1/orgs/acme/skills/db-migrations/pack", () => ({ json: { project: "shop", inProgress: p } }));
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", () => ({ json: { project: "shop", inProgress: p } }));
   const read = async () => (await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) })).out;
   const standalone = await read();
   assert.match(standalone, /tasks resume p1/);
@@ -1997,7 +1997,7 @@ test("push merges local and API findings once on unchanged, preview and validati
   const dir = skillDir();
   writeFileSync(join(dir, "SKILL.md"), "---\nname: db-migrations\ndescription: test\n---\n");
   const opts = { api, configDir: signedIn().with(api.url) };
-  const path = "/v1/orgs/acme/skills/db-migrations";
+  const path = "/v2/orgs/acme/skills/db-migrations";
   const issue = { path: "SKILL.md", line: 3, severity: "warning", code: "generic_description", message: "Server wording" };
   const lint = { checked: 1, issues: [issue, { ...issue, code: "server_warning" }] };
   const version = { ...VERSION(1, null), lint: null };
@@ -2022,7 +2022,7 @@ test("push merges local and API findings once on unchanged, preview and validati
   assert.equal(JSON.parse(r.out).lint.issues.length, 2);
 }));
 
-const reverify = { sourceEvalId: "source", previousPackNumber: 1, packId: "p2", packNumber: 2, changedTasks: ["add"], tasks: 2, runs: 12, maxCostUsd: 0.54 };
+const reverify = { sourceEvalId: "source", previousTaskSetNumber: 1, taskSetId: "p2", taskSetNumber: 2, changedTasks: ["add"], tasks: 2, runs: 12, maxCostUsd: 0.54 };
 const reliability = { status: "unreliable", headline: "Check tests first.", count: 1 };
 
 test("eval re-verify was removed: every old form is refused in words and sends nothing; no help or option is left", () => withApi(async api => {
@@ -2044,9 +2044,9 @@ test("eval re-verify was removed: every old form is refused in words and sends n
 test("status of an earlier re-verification still shows its original, spend, gate and warning; the original points back", () => withApi(async api => {
   const opts = { api, configDir: signedIn().with(api.url) };
   const final = { ...EVAL, reverify, status: "done", verdict: { verdict: "fail", reasons: [] }, summary: { reliability, conclusion: { headline: "New result" } } };
-  api.on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.21 } })
-    .on("GET /v1/orgs/acme/evals/source", { json: { ...final, reverify: undefined, reverifiedBy: ["ev1"], id: "source" } })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: final });
+  api.on("GET /v2/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.21 } })
+    .on("GET /v2/orgs/acme/evals/source", { json: { ...final, reverify: undefined, reverifiedBy: ["ev1"], id: "source" } })
+    .on("GET /v2/orgs/acme/evals/ev1", { json: final });
   const status = await runCli(["status", "--eval", "ev1"], opts);
   assert.match(status.out, /spent \$0.21/);
   assert.match(status.out, /Original:[\s\S]*Reverified:[\s\S]*WARNING/);
@@ -2056,9 +2056,9 @@ test("status of an earlier re-verification still shows its original, spend, gate
 
 test("an earlier re-verification that stopped at its maximum says why and offers no way to go on", () => withApi(async api => {
   const why = "Re-verify stopped at its maximum cost of $0.54: 10 of 12 archived runs were checked.";
-  api.on("GET /v1/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
-    .on("GET /v1/orgs/acme/evals/source", { json: { ...EVAL, id: "source", status: "done" } })
-    .on("GET /v1/orgs/acme/evals/ev1", { json: { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null } });
+  api.on("GET /v2/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
+    .on("GET /v2/orgs/acme/evals/source", { json: { ...EVAL, id: "source", status: "done" } })
+    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null } });
   const r = await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) });
   assert.ok(r.out.includes(why), r.out);
   assert.match(r.out, /orcanaut report --eval source/);
@@ -2069,7 +2069,7 @@ test("report shows advisory findings before the comparison including plugin step
   const signal = { stepId: "whole", metric: "rulesFollowed", previous: { passed: 3, total: 6 }, new: { passed: 0, total: 6 },
     reason: "No new passes.", tasks: ["add"], limitation: "May be difficult.", recommendation: "Review tests." };
   const report = { reliability: { ...reliability, signals: [null, signal] }, plugin: { skills: [{ skill: "math", name: "math" }] } };
-  api.on("GET /v1/orgs/acme/evals/ev1/report", { json: report }).on("GET /v1/orgs/acme/evals/ev1", { json: EVAL });
+  api.on("GET /v2/orgs/acme/evals/ev1/report", { json: report }).on("GET /v2/orgs/acme/evals/ev1", { json: EVAL });
   const opts = { api, configDir: signedIn().with(api.url) };
   const args = ["report", "--eval", "ev1"];
   for (const a of [args, [...args, "--skill", "math"]]) {

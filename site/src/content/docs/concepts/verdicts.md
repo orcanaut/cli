@@ -29,7 +29,7 @@ partial and the exit code is 2, with or without gate rules.
   skill and push again. For a security finding, read the file and line it names first.
 - **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no tests for a required rule,
   or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
-  Otherwise the change is small compared with the noise. Add tasks (`packs.target`; see
+  Otherwise the change is small compared with the noise. Add tasks (`taskSets.target`; see
   [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs)), run more runs per task from 10 tasks on
   (`--runs 5`, on Team and Enterprise; a Developer eval always runs 3), or allow a larger change in the
   [gate](/concepts/gate/) if that is fine for you.

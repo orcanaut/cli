@@ -66,7 +66,7 @@ export const versionNames = (e: Pick<Eval, "candidate" | "baseline">): VersionNa
 export function progressText(p: Progress | undefined): string {
   if (!p) return "";
   const parts: string[] = [];
-  if (p.phase) parts.push(p.phase);
+  if (p.phase) parts.push(p.phase === "taskSet" ? "Tasks" : p.phase);
   // the counts are runs (every task × runs × versions), never tasks
   if (typeof p.tasksTotal === "number") parts.push(`${p.tasksDone ?? 0} of ${p.tasksTotal} runs`);
   if (typeof p.spentUsd === "number") parts.push(`${usd(p.spentUsd)} spent`);
@@ -84,7 +84,7 @@ export function endedText(status: string, p: Progress | undefined): string {
 }
 
 const PHASE_NAMES: Record<EvalPhase["id"], string> = {
-  pack: "Tasks", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
+  taskSet: "Tasks", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
 };
 const ARM = { candidate: "new", baseline: "previous", without: "without skill" } as const;
 /** The previous version first, then the new one. */
@@ -108,7 +108,7 @@ function verification(p: EvalPhase): string {
 }
 
 /**
- * The words of today for a message of the cloud: evals from before 26 Dec 2026 stored "pack" for a skill's eval tasks,
+ * The words of today for a message of the cloud: evals from before 26 Dec 2026 stored "taskSet" for a skill's eval tasks,
  * and a reason starts with the machine's label `pack: `. The same as Orcanaut Cloud's web shows (its app/web/src/lib/format.ts).
  */
 export const taskWords = (stored: string): string => stored
@@ -164,9 +164,9 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
-  const old = (e.packWarnings ?? []).map((w) => `Warning: ${taskWords(w)}`);
+  const old = (e.taskWarnings ?? []).map((w) => `Warning: ${taskWords(w)}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.packUsd > 0 ? ` plus ${usd(x.packUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.tasksUsd > 0 ? ` plus ${usd(x.tasksUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
@@ -225,7 +225,7 @@ function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.reviewUsd) rows.push(["AI review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
-  if (x.packUsd > 0) rows.push(["tasks", "", usd(x.packUsd), "made first"]);
+  if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
 }
@@ -343,13 +343,13 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     out.push("The re-verification stopped at its maximum cost.");
     for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
     out.push(`Original eval: orcanaut report --eval ${e.reverify.sourceEvalId}`);
-  } else if (e.status === "paused" || (e.status === "error" && e.blockedByPack)) {
-    const block = e.blockedByPack;
+  } else if (e.status === "paused" || (e.status === "error" && e.blockedByTaskSet)) {
+    const block = e.blockedByTaskSet;
     if (block) {
       const org = e.webUrl?.split("/evals/")[0];
-      if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/pack#pack-${block.packId}`);
-      const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.packId}`;
-      out.push(`Waiting for tasks whose making is paused (${block.packId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
+      if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/tasks#task-set-${block.taskSetId}`);
+      const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.taskSetId}`;
+      out.push(`Waiting for tasks whose making is paused (${block.taskSetId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
       out.push(`The eval paused. ${e.gateRules === false ? "The result is partial" : "The verdict is INCONCLUSIVE"} until it is resumed.`);
       for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);

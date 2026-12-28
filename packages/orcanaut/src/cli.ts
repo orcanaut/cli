@@ -81,8 +81,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(project.command("link [owner/repo]").description("link an existing project to a repository (default: this folder's GitHub remote); eval history stays")
     .option("--project <name>", "project"), projectLink, { json: true });
   run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
-  const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), packs, calibration, …; units are in the schema, never in a key's name");
-  run(settings.command("get [key]").description("print the settings, or one key (e.g. packs.target), numbers with their unit (USD, GB, percent)")
+  const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), eval tasks, calibration, …; units are in the schema, never in a key's name");
+  run(settings.command("get [key]").description("print the settings, or one key (e.g. taskSets.target), numbers with their unit (USD, GB, percent)")
     .option("--project <name>", "project"), settingsGet, { json: true });
   run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. environment.resources.memory 4, gate.rulesScore.maxDrop 20")
     .option("--project <name>", "project"), settingsSet, { json: true });
@@ -120,7 +120,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless packs.target says otherwise, subject to the generation limit, packs.budget and the project eval budget; to write them with your own agent, without credits: tasks instructions")
+  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless taskSets.target says otherwise, subject to the generation limit, taskSets.budget and the project eval budget; to write them with your own agent, without credits: tasks instructions")
     .requiredOption("--skill <skill>", "skill")
     .option("--regenerate", "make new tasks even though there are some (the current ones stay until the new ones are ready)")
     .option("--budget <usd>", "the most the tasks may cost, lower than that (a plugin: each skill's tasks)")
@@ -129,24 +129,24 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("instructions [name]").description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
     .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
-    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/packs/<kind>/<name> of the repository)")
+    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--target <n>", "tasks to aim for (default: the project's packs.target, else 20)")
-    .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
+    .option("--target <n>", "tasks to aim for (default: the project's taskSets.target, else 20)")
+    .option("--test-command <cmd>", "local test command (required to run without a saved tests.command; Cloud detection does not save it)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
     .option("--project <name>", "the project whose settings give the commands (default: the skill's project)")
     .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
   run(pack.command("pull <skill>").description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
-    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/packs/<kind>/<name> of the repository)")
+    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
-  run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of pack.yaml and task.yaml"), packSpec,
+  run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task's rule checks in a temporary worktree of your checkout (they accept every correct solution and refuse each broken rule)")
-    .option("--skill <skill>", "the skill the tasks are for (checked against pack.yaml)")
+  run(pack.command("validate <dir>").description("check trusted tasks on this machine: the format, then every task's rule checks in a temporary worktree of your checkout (they accept the reference and supplied alternatives and reject rule violations)")
+    .option("--skill <skill>", "the skill the tasks are for (checked against tasks.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--test-command <cmd>", "the test command (default: the project's tests.command)")
+    .option("--test-command <cmd>", "local test command (required to run without a saved tests.command; Cloud detection does not save it)")
     .option("--install-command <cmd>", "the install command (default: the project's tests.install)")
-    .option("--project <name>", "the project whose settings give the commands (default: the project of pack.yaml's repo)")
+    .option("--project <name>", "the project whose settings give the commands (default: the project of tasks.yaml's repo)")
     .option("--accept-commands", "run the project's commands without asking, this once (CI)")
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
@@ -156,7 +156,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
   run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
-    .option("--skill <skill>", "the skill or plugin (default: pack.yaml's skill)")
+    .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
     .option("--confirm-validation", "approve additional sandbox time for alternative checks (credits reserved per changed part, or the task budget with --calibrate)")
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")
@@ -166,7 +166,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   program.command("pack [args...]", { hidden: true }).description("the old name of orcanaut tasks").helpOption(false).allowUnknownOption()
     .action((args: string[]) => {
       const sub = args[0] !== undefined && pack.commands.some((c) => c.name() === args[0]) ? args[0] : "<command>";
-      throw new ExitError(EXIT.config, `orcanaut pack is now orcanaut tasks. Use: orcanaut tasks ${sub}`);
+      throw new ExitError(EXIT.config, `Use: orcanaut tasks ${sub}`);
     });
   const evalCmd = program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")

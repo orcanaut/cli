@@ -3,24 +3,15 @@ title: Skills page
 description: Skills, their versions, rules and eval tasks.
 ---
 
-**Skills** lists the skills with the mark **In Skill Registry** and the latest version, and with their project when several
-are in view. Choose the projects in the [top bar](/cloud/projects/) to narrow the list. **In Skill Registry** marks published skills.
+Open **Instructions → Skills** or **Plugins**. Filter by project in the top bar.
+**In Skill Registry** marks published skills.
 
 ## A skill's page
 
-The head has the latest version, who pushed it and when, **Changes since** the version before it and **Files**. The
-project is in the bar above. **Settings** changes the project (**change**
-moves the skill to another; every skill is in one) and has the skill's
-[required rules](/concepts/gate/#required-rules). The eval budget and the limits are the project's. A plugin has the same.
+Open a skill for its latest version, **Changes since** and **Files**. Use **Settings** for its project and [required rules](/concepts/gate/#required-rules).
 
-The page is about the newest version, from top to bottom:
-
-- **Latest eval**: the two versions compared, the older first, and the [gate](/concepts/gate/). Click the gate to open the
-  eval, which says why. While an eval waits or runs, or when it failed, **Last completed** leads to the last finished one, with
-  its own versions. **All evals** opens the skill's history. With no eval yet, **Go to Evals** is where you
-  [start one](/cloud/evals/#start-an-eval). A highlighted button is the next step.
-- **Rules**: each rule, how many tasks check it and its result in the last eval. Rules that got worse, are new or changed, or
-  have too few tasks come first. Open a rule to see its ID, its tasks and where the skill says it.
+- **Evals**. Open a result to see the [gate](/concepts/gate/) reason. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
+- **Rules**. Check the version above the list. Open a rule for its ID, tasks and source.
 
   | Result | It means |
   |---|---|
@@ -95,9 +86,9 @@ The page follows it while it runs. When it could not run, the page says why, the
 A version pushed before 27 December 2026 keeps its estimate until the next push or **Analyze again**.
 
 Each rule links to the words of this version that say it, such as `SKILL.md:11–12`; the link opens the file with those lines
-marked. **NO SOURCE** means the skill has no words that match the rule, for example because an older `pack.yaml` words it differently. The
+marked. **NO SOURCE** means the skill has no words that match the rule, for example because an older `tasks.yaml` words it differently. The
 rule still counts, and results do not change. To give it a place, add the skill's words as
-[`quote` in `pack.yaml`](/guides/write-a-pack-with-your-agent/#a-new-version).
+[`quote` in `tasks.yaml`](/guides/write-tasks-with-your-agent/#a-new-version).
 
 On the newest version you can correct the rules it found; the next analysis keeps your change:
 
@@ -105,7 +96,7 @@ On the newest version you can correct the rules it found; the next analysis keep
 - **Edit → Not a rule** takes it off the list. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
 - **Add rule** adds one that was missed. The skill must say it: when your wording differs, copy the skill's words into **Words in the skill**. It has no task yet, so no eval checks it until you add one.
 
-Rules from a `pack.yaml` are changed there.
+Rules from a `tasks.yaml` are changed there.
 
 ## A task
 

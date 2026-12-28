@@ -20,7 +20,7 @@ const checkWord = (k: ProjectCheck | null) => (!k ? "-" : k.status !== "done" ? 
 
 export async function projectList(ctx: Ctx, o: { json?: boolean }) {
   const org = await ctx.org();
-  const items = await ctx.api().all<Project>(`/v1/orgs/${seg(org)}/projects`);
+  const items = await ctx.api().all<Project>(`/v2/orgs/${seg(org)}/projects`);
   if (o.json) return ctx.json(items);
   if (!items.length) return ctx.out(`No projects in ${org}. Create one on the web: ${webUrl(`${seg(org)}/projects`)}`);
   ctx.out(table(["NAME", "REPO", "REPO STATUS", "CHECK", "BUDGET"],
@@ -31,7 +31,7 @@ export async function projectCheck(ctx: Ctx, o: { project?: string; wait?: boole
   const timeoutMs = minutes(o.timeout, 15) * 60_000; // before the check starts: a bad value starts nothing
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
-  const k = await ctx.api().request<ProjectCheck>("POST", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks`);
+  const k = await ctx.api().request<ProjectCheck>("POST", `/v2/orgs/${seg(org)}/projects/${seg(project)}/checks`);
   if (!o.wait) {
     if (o.json) return ctx.json(k);
     return ctx.out(`Check ${k.id} of ${project} is ${k.status}. See its result: orcanaut project list, or ${webUrl(`${seg(org)}/projects/${seg(project)}`)}`);
@@ -58,7 +58,7 @@ async function waitCheck(ctx: Ctx, org: string, project: string, k: ProjectCheck
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(expired), readMs);
     try {
-      k = await ctx.api().request<ProjectCheck>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/checks/${seg(k.id)}`, { signal: ac.signal });
+      k = await ctx.api().request<ProjectCheck>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/checks/${seg(k.id)}`, { signal: ac.signal });
     } finally {
       clearTimeout(timer);
     }
@@ -86,14 +86,14 @@ export async function projectLink(ctx: Ctx, repoArg: string | undefined, o: { pr
   const org = await ctx.org();
   if (!o.project && !ctx.deps.env.ORCANAUT_PROJECT && !ctx.chosenProject(org)) throw new ExitError(EXIT.config, "Name the project to link: --project <name> (or choose one with `orcanaut project use <name>`)");
   const project = await ctx.project(org, o.project);
-  const p = await ctx.api().request<Project>("PUT", `/v1/orgs/${seg(org)}/projects/${seg(project)}/repo`, { body: { repo } });
+  const p = await ctx.api().request<Project>("PUT", `/v2/orgs/${seg(org)}/projects/${seg(project)}/repo`, { body: { repo } });
   if (o.json) return ctx.json(p);
   ctx.out(`Project ${p.name} is linked to ${p.repo?.fullName ?? repo}; its eval history stays. A new repo check is ${p.latestCheck?.status ?? "queued"}.`);
 }
 
 export async function projectUse(ctx: Ctx, name: string) {
   const org = await ctx.org();
-  const p = await ctx.api().request<Project>("GET", `/v1/orgs/${seg(org)}/projects/${seg(name)}`);
+  const p = await ctx.api().request<Project>("GET", `/v2/orgs/${seg(org)}/projects/${seg(name)}`);
   const settings = ctx.store.settings();
   ctx.store.saveSettings({ ...settings, projects: { ...settings.projects, [org]: p.name } });
   ctx.out(`Using project ${p.name} in ${org}${p.repo ? ` (${p.repo.fullName})` : " (no repository yet)"}.`);
@@ -101,7 +101,7 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 // Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
 // else is the versioned settings document (GET/PUT …/settings with If-Match), addressed by dotted keys
-// such as `packs.target`, `packs.<skill>.difficulty` or `packs.calibration.runs`.
+// such as `taskSets.target`, `taskSets.<skill>.difficulty` or `taskSets.calibration.runs`.
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
@@ -132,7 +132,7 @@ export type Doc = { [k: string]: Json };
 
 export function keyPath(key: string): string[] {
   const parts = key.split(".");
-  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. packs.target, packs.<skill>.difficulty)`);
+  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. taskSets.target, taskSets.<skill>.difficulty)`);
   return parts;
 }
 
@@ -174,7 +174,7 @@ export function flatten(doc: Doc, prefix = ""): [string, Json][] {
 
 
 async function readSettings(ctx: Ctx, org: string, project: string) {
-  const r = await ctx.api().send<ProjectSettings>("GET", `/v1/orgs/${seg(org)}/projects/${seg(project)}/settings`);
+  const r = await ctx.api().send<ProjectSettings>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);
   const doc = { ...r.data } as Doc;
   for (const m of META) delete doc[m];
   return { doc, version: r.data.version, etag: r.headers.get("etag") ?? `"${r.data.version}"` };
@@ -183,7 +183,8 @@ async function readSettings(ctx: Ctx, org: string, project: string) {
 export async function settingsGet(ctx: Ctx, key: string | undefined, o: { project?: string; json?: boolean }) {
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
-  const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
+  const base = `/v2/orgs/${seg(org)}/projects/${seg(project)}`;
+  if (key) key = currentKey(key);
   if (key) refuseRenamed(key);
   if (key && BUDGET_KEYS.has(key)) {
     const p = await ctx.api().request<Project>("GET", base);
@@ -210,13 +211,18 @@ export async function settingsUnset(ctx: Ctx, key: string, o: { project?: string
   return changeSetting(ctx, key, undefined, o);
 }
 
+function currentKey(key: string) {
+  return key.replace(/^packs(?=\.|$)/, "taskSets");
+}
+
 async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: { project?: string; json?: boolean }) {
+  key = currentKey(key);
   refuseRenamed(key);
   const path = BUDGET_KEYS.has(key) ? null : keyPath(key);
   if (!path && value !== undefined && value !== null && (typeof value !== "number" || !Number.isFinite(value) || value < 0.0001)) throw new ExitError(EXIT.config, `${key}: at least 0.0001 US dollars, or null to unset`);
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
-  const base = `/v1/orgs/${seg(org)}/projects/${seg(project)}`;
+  const base = `/v2/orgs/${seg(org)}/projects/${seg(project)}`;
   if (!path) {
     const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudget: value ?? null } });
     if (o.json) return ctx.json(p);
@@ -237,7 +243,7 @@ async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: 
 
 /**
  * Checks a settings document against the project settings' JSON Schema: a file (JSON), or without one the project's
- * current settings. The schema is the API's (GET /v1/schemas/project-settings, no sign-in) unless --offline or the
+ * current settings. The schema is the API's (GET /v2/schemas/project-settings, no sign-in) unless --offline or the
  * API cannot be reached; then the one bundled with this CLI version.
  */
 export async function settingsValidate(ctx: Ctx, file: string | undefined, o: { project?: string; offline?: boolean; json?: boolean }) {
@@ -246,6 +252,11 @@ export async function settingsValidate(ctx: Ctx, file: string | undefined, o: { 
     let text: string;
     try { text = readFileSync(resolve(ctx.deps.cwd, file), "utf8"); } catch (e) { throw new ExitError(EXIT.config, `Cannot read ${file}: ${(e as Error).message}`); }
     try { doc = JSON.parse(text); } catch (e) { throw new ExitError(EXIT.config, `${file} is not valid JSON: ${(e as Error).message}`); }
+    if (doc && typeof doc === "object" && !Array.isArray(doc) && Object.hasOwn(doc, "packs")) {
+      if (Object.hasOwn(doc, "taskSets")) throw new ExitError(EXIT.config, "Duplicate task settings. Merge them under taskSets.");
+      const { packs: taskSets, ...other } = doc as Record<string, unknown>;
+      doc = { ...other, taskSets };
+    }
     source = file;
   } else {
     const org = await ctx.org();
@@ -257,7 +268,7 @@ export async function settingsValidate(ctx: Ctx, file: string | undefined, o: { 
   let schema: JsonSchema = bundledSettingsSchema(), from = `bundled with orcanaut ${ctx.deps.version}`;
   if (!o.offline) {
     try {
-      schema = await ctx.api(null).request<JsonSchema>("GET", "/v1/schemas/project-settings", { anonymous: true });
+      schema = await ctx.api(null).request<JsonSchema>("GET", "/v2/schemas/project-settings", { anonymous: true });
       from = "the API";
     } catch {
       ctx.info(`The API's schema could not be read; using the one bundled with orcanaut ${ctx.deps.version}.`);
