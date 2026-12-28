@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.40.1
+
+### Patch Changes
+
+- 3650967: A simple value in a skill's `metadata` that is not text, such as `version: 1.0` without quotes, is a warning now, not an error. A list or a mapping as a value stays an error.
+
 ## 0.40.0
 
 ### Minor Changes
