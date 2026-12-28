@@ -635,14 +635,14 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         {
           "type": "boolean",
           "const": false,
-          "description": "No AI review."
+          "description": "No AI Review."
         },
         {
           "type": "object",
           "properties": {
             "enabled": {
               "title": "Enabled",
-              "description": "false turns the AI review off (default on).",
+              "description": "false turns the AI Review off (default on).",
               "type": "boolean"
             },
             "compareSolutions": {
@@ -682,19 +682,19 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             }
           },
           "additionalProperties": false,
-          "title": "AI review",
-          "description": "The advisory AI review after an eval's runs."
+          "title": "AI Review",
+          "description": "The advisory AI Review after an eval's runs."
         }
       ],
-      "title": "AI review",
-      "description": "The advisory AI review after an eval's runs; false turns it off."
+      "title": "AI Review",
+      "description": "The advisory AI Review after an eval's runs; false turns it off."
     },
     "llm": {
       "type": "object",
       "properties": {
         "model": {
           "title": "Model",
-          "description": "The Claude model of Orcanaut's own LLM (task generation, the AI review). Default: the agent's model when it is Claude, else Orcanaut's default.",
+          "description": "The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default.",
           "type": "string",
           "minLength": 1
         }

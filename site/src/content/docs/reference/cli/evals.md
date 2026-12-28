@@ -155,7 +155,7 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [verdict](/concepts/verdicts/) with its reasons, [the Rules score](/concepts/reports/#the-rules-score), what was
 compared, the time per
-run, the AI review (the preference for the new version and the tally, or one line saying why there
+run, the AI Review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 

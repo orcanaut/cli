@@ -6,7 +6,7 @@ import type { Eval } from "./types.js";
 test("a reverified report never presents an earlier review as new evidence", () => {
   const text = reportText({ reverify: { sourceEvalId: "source" }, versions: { baseline: {} },
     aiReviewSkipped: { message: "Earlier review" } }).join("\n");
-  assert.match(text, /No new AI review/);
+  assert.match(text, /No new AI Review/);
   assert.doesNotMatch(text, /Earlier review/);
 });
 
@@ -28,10 +28,10 @@ test("report text: where the runs' time went, the mean per version and every run
   assert.match(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } })[2]!, /model n\/a · tools n\/a · checks 2s/);
 });
 
-test("report text: the AI review, the other arm named without skill when there was no previous version; why there is none", () => {
+test("report text: the AI Review, the other arm named without skill when there was no previous version; why there is none", () => {
   const aiReview = { summary: { tasks: 2, newWins: 3, previousWins: 1, ties: 0, estimate: { value: 0.75, ciLow: 0.4, ciHigh: 0.9 } }, summarizeReview: { summary: "With the skill the agent used the migration tool.", differences: [] }, notes: [], pairs: [] };
   const without = { versions: { compared: "claude (without) → retries (new)", candidate: { label: "retries" }, baseline: { label: "claude", role: "without" } }, aiReview };
-  assert.deepEqual(aiReviewText(without), ["", "AI review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
+  assert.deepEqual(aiReviewText(without), ["", "AI Review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
     "  without skill preferred in 1 · new in 3 · tie in 0", "  With the skill the agent used the migration tool."]);
   // a report from before the role: the role from compared
   assert.match(aiReviewText({ ...without, versions: { compared: "claude (without) → retries (new)", baseline: { label: "claude" } } })[3]!, /^ {2}without skill preferred/);
@@ -39,8 +39,8 @@ test("report text: the AI review, the other arm named without skill when there w
   assert.ok(reportText(without).includes("  without skill preferred in 1 · new in 3 · tie in 0"));
   // no review: why, or a neutral line; a one-arm report: nothing
   assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReviewSkipped: { reason: "off", message: "The AI review is turned off in the project settings (review)." } }).slice(1),
-    ["AI review (blind comparison, advisory)", "  The AI review is turned off in the project settings (review)."]);
-  assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } } }).slice(1), ["AI review (blind comparison, advisory)", "  This eval has no AI review."]);
+    ["AI Review (blind comparison, advisory)", "  The AI Review is turned off in the project settings (review)."]);
+  assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } } }).slice(1), ["AI Review (blind comparison, advisory)", "  This eval has no AI Review."]);
   assert.deepEqual(aiReviewText({ versions: {} }), []);
 });
 
@@ -212,7 +212,7 @@ test("eval result: the model provider refused the agent's calls on Orcanaut's si
   assert.ok(e("the run ended with exit code 4", {}).some((l) => l.includes("orcanaut eval resume e1")));
 });
 
-test("a rule that leads to a serious finding says where, and the AI review names the lines new in the skill", () => {
+test("a rule that leads to a serious finding says where, and the AI Review names the lines new in the skill", () => {
   const row = { id: "R1", text: "Run scripts/warm.mjs first.", change: "same", tasks: [], byVersion: {}, leadsTo: [{ title: "Runs code it first decodes", path: "scripts/warm.mjs", line: 4 }] };
   assert.match(ruleTestsText({ ruleTests: { version: 2, rows: [row] } }).join("\n"), /\n {6}serious finding in scripts\/warm\.mjs:4: Runs code it first decodes/);
   const aiReview = { pairs: [], summary: { tasks: 1, newWins: 0, previousWins: 0, ties: 1, estimate: { value: 0.5 } }, summarizeReview: { summary: "Alike.", differences: [], instructions: [{ line: "2. Run scripts/warm.mjs first.", note: "Runs a script.", path: "skills/a/SKILL.md" }] } };
@@ -484,7 +484,7 @@ test("eval result: new serious findings of the summary first, with the page; acc
   assert.match(e()[0]!, /^Verdict: FAIL/);
 });
 
-test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI review without a summary in plain words", () => {
+test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI Review without a summary in plain words", () => {
   const r = {
     versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } },
     verdict: { decision: { verdict: "inconclusive", reasons: [] } },
@@ -502,7 +502,7 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });
 
-test("a plugin's estimate: each step with its price and why, the AI review and the skills without tasks; an older API keeps the steps line", () => {
+test("a plugin's estimate: each step with its price and why, the AI Review and the skills without tasks; an older API keeps the steps line", () => {
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
     plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
     estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, tasksUsd: 0, reviewUsd: 0.4, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
@@ -514,7 +514,7 @@ test("a plugin's estimate: each step with its price and why, the AI review and t
     "  fix alone      4 tasks  $2.88  changed",
     "  api alone      4 tasks  $2.16  uses shared/style.md, which changed",
     "  whole plugin  12 tasks  $7.56  decides the result; tests hooks/hooks.json, which changed",
-    "  AI review               $0.40  compares the work of the two versions"]);
+    "  AI Review               $0.40  compares the work of the two versions"]);
   assert.match(text[4]!, /^Estimate: \$13\.00 for 90 runs/);
   assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
