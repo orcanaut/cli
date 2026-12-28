@@ -3832,7 +3832,7 @@ components:
           description: "A Stripe customer exists: Manage billing works"
         extraUsage:
           type: boolean
-          description: The subscription bills extra credits, the spend above the included credits, at model cost plus `extraCreditsMarkupPercent`
+          description: "The subscription bills extra credits: credits used above the included credits + `extraCreditsMarkupPercent`"
         extraCreditsMarkupPercent:
           type: integer
           description: Markup on extra credits, in percent
@@ -9256,16 +9256,22 @@ components:
                     type: string
                   status:
                     enum:
+                      - kept
+                      - broken
+                      - n/a
+                      - cannot tell
                       - Followed
                       - Violated
                       - Unclear
+                    description: Reports from before 28 Dec 2026 say Followed, Violated and Unclear.
                   reason:
                     enum:
-                      - insufficient
-                      - inapplicable
                       - skipped
                       - error
                       - budget
+                      - insufficient
+                      - inapplicable
+                    description: Why no reviewer read the rule. insufficient and inapplicable only in reports from before 28 Dec 2026.
                   evidence:
                     type: string
             runs:
