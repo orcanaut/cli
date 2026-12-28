@@ -3,8 +3,7 @@ title: CLI by command
 description: Every command, option, exit code and setting of the Orcanaut CLI.
 ---
 
-Most commands talk to the Orcanaut API (`https://api.orcanaut.com`); evals never run on your machine. Only
-[`tasks validate`](/reference/cli/tasks/#orcanaut-tasks-validate-dir) runs your project's install and test commands there.
+Evals run in Cloud. Local task validation reads definitions and Git metadata without running project code.
 `orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
 `login` and `logout`, before or after the command name; `--json` prints the API's answer as JSON on
 stdout (messages and progress always go to stderr).
@@ -96,7 +95,7 @@ settings; the CLI has no commands for it:
 | `ORCANAUT_CONFIG_DIR` | Config folder (default `$XDG_CONFIG_HOME/orcanaut`, else `~/.config/orcanaut`; `%APPDATA%\orcanaut` on Windows) |
 
 The config folder holds `config.json` (the organization from `login` or `org use`, the project
-from `project use`, the project commands you accepted for `tasks validate`) and
+from `project use`) and
 `credentials.json` (the token, mode 0600). Nothing is written into your repository. Every request
 sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it answers
 `426 client_too_old` and the CLI says which version to install.

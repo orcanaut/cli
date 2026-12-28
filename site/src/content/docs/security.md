@@ -18,7 +18,7 @@ and to the permissions they need, and can be revoked at once. See [API tokens](/
 ## The sandboxes
 
 Every run of the agent happens in its own isolated sandbox with a copy of the repository at the
-pinned commit. Cloud evals run there. Your coding agent and `orcanaut tasks validate` can run install and test commands on your machine. Review them first. Use `--no-run --no-rules-check` for offline format checks only.
+pinned commit. Task validation reads definitions without executing project code. The offline verifier captures changes. Advisory AI reads limited excerpts outside the sandbox.
 
 | While | The sandbox can reach |
 |---|---|

@@ -1,3 +1,4 @@
+import { assertChecks, CHECK_SCHEMA, migrateChecks, type ChangeCheck } from "./change-check.js";
 // The public task pack format (formatVersion 1), as Orcanaut Cloud defines it (served by GET /v2/pack-format and
 // published at https://docs.orcanaut.com/schemas/tasks-v1.json). The CLI keeps this copy to check a pack before it is pushed
 // (`tasks validate`, `tasks push`) and to print it (`tasks spec`) without the API; the API checks every push again.
@@ -6,14 +7,12 @@
 
 import { stepRuleShape } from "./step-rules.js";
 import { TASK_BRIEF_FORM, taskBriefCheck } from "./task-brief.js";
-import { evidence, type Validation } from "./validation.js";
+import { type Validation } from "./validation.js";
 import { parse, stringify } from "yaml";
 
 export const PACK_FORMAT_VERSION = 1;
 /** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
-const NO_RULES = "rules: required: copy the exact id and text of each skill rule this task checks and add rule-broken/<id>.patch for each "
-  + "(the reference solution with that one rule broken). A task set written before the per-rule check (V4) has none: regenerate it "
-  + "(orcanaut tasks instructions) or add them by hand";
+const NO_RULES = "rules: required. Copy the exact rule id and text from tasks.yaml and supply checks or ai: true.";
 
 const PACK_SCHEMA_ID = "https://docs.orcanaut.com/schemas/tasks-v1.json";
 
@@ -24,8 +23,7 @@ const COMMIT = { type: "string", pattern: "^[0-9a-f]{40}$", description: "A full
 const NAME = "^[a-z0-9][a-z0-9-]*$";
 const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
 const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
-/** The folder of a task's rule-broken answers: rule-broken/<rule id>.patch. */
-export const RULE_BROKEN_DIR = "rule-broken";
+
 
 /**
  * JSON Schema (draft 2020-12) of the task set's two YAML files: `tasks.yaml` ($defs.manifest) and every `<task>/task.yaml`
@@ -35,7 +33,7 @@ export const PACK_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: PACK_SCHEMA_ID,
   title: "Orcanaut eval tasks, format version 1",
-  description: "tasks.yaml is a manifest ($defs.manifest); each task folder has a task.yaml ($defs.task), instruction.md, tests/ and solution.patch.",
+  description: "tasks.yaml defines versions and rules. Each task folder contains task.yaml and instruction.md.",
   $defs: {
     manifest: {
       title: "tasks.yaml",
@@ -123,28 +121,20 @@ export const PACK_SCHEMA = {
         title: { type: "string", minLength: 1, maxLength: 200, description: "The title of a task whose instruction.md has none (written before the form of title, description and acceptance criteria). Otherwise leave it out: the title in instruction.md counts" },
         source: { enum: ["authored", "generated", "history"], description: "How the task was made" },
         difficulty: { enum: ["easy", "medium", "hard"] },
-        baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit, and the rule checks must fail there" },
+        baseCommit: { ...COMMIT, description: "The starting state: the agent starts from this commit" },
         skillVersion: { type: "integer", minimum: 1, description: "The uploaded version of the skill this task was written against" },
         sourceCommit: COMMIT,
-        testArgs: {
-          type: "array", items: { type: "string", minLength: 1 },
-          description: "Arguments appended to the project's test command that run only this task's rule checks",
-        },
         why: { type: "string", description: "Why the task exercises the skill" },
         rules: {
           type: "array", minItems: 1,
-          description: "The skill's rules this task checks, at least one (check V4). Each rule needs rule-broken/<id>.patch: the reference solution with that one rule broken and the work still done. "
-            + "With it applied, at least one of the rule's checks must fail and every other rule's checks must pass. Read from the JUnit report of the test command",
+          description: "Copy the exact rule id and text. Supply either checks or ai: true.",
           items: {
-            type: "object", required: ["id"],
+            type: "object", required: ["id", "text"], oneOf: [{required: ["checks"]}, {required: ["ai"]}],
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN, description: "The rule's id, as in the skill's rule list (R1, R2, …)" },
               text: { type: "string", minLength: 1, description: "The rule in plain words, for people" },
               skill: { type: "string", minLength: 1, description: "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)" },
-              tests: {
-                type: "array", items: { type: "string", minLength: 1 },
-                description: "Which JUnit test cases are this rule's checks: each a piece of text of the case's name (classname > name), case ignored. Default: Convention_<id>_",
-              },
+              checks: CHECK_SCHEMA, ai: { const: true },
             },
           },
         },
@@ -158,23 +148,14 @@ export const PACK_SCHEMA = {
 
 /** The folder layout, for people (orcanaut tasks spec prints it). */
 export const PACK_LAYOUT = `<tasks>/
-  tasks.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; optional kind (skill|plugin), skillVersion, name, source, generatedAt, target, author, generator (a generated task set: instructions version and SHA-256), rules
+  tasks.yaml            manifest: formatVersion 1, skill, repo (owner/name), commit; skillVersion (or on each task), optional kind (skill|plugin), name, source, generatedAt, target, author, generator (a generated task set: instructions version and SHA-256), rules
   brief.md             optional: what the skill is for, as the tasks see it
   <task-id>/           one folder per task, named after its id
-    task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, optional text, tests); optional title, difficulty (easy|medium|hard), testArgs, why, metadata
+    task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, text, checks); optional title, difficulty (easy|medium|hard), why, metadata
     instruction.md     what the agent is asked to do, all of it (it never sees the rest of the folder), in the form below
-    tests/…            the rule checks, as test files at their repository paths (tests/src/Foo.Tests/BarTests.cs → src/Foo.Tests/BarTests.cs)
-    solution.patch     the reference solution: a git diff that applies at baseCommit (production code only)
-    rule-broken/<rule>.patch  one per rule of task.yaml: the reference solution with that one rule broken, the work still done
-    alternatives/<id>.patch   one to three other correct solutions from baseCommit (id uses rule id syntax), built
-                              differently from the reference: other names, files and structure wherever the
-                              instruction leaves them open
-    review.json               optional local review with status, evidence, uncertainty and fix (advisory)
 
-A rule check relies only on what the rule or the instruction itself prescribes: a file, a name, a command, a format, a
-change that is forbidden. It never relies on what the agent was free to choose (function names, structure, wording).
-Every rule check must pass on the reference and on every alternative. A rule that cannot be checked this way gets no
-task: mark it testable: no, with the reason.
+Use only constraints the rule or task prescribes. For advisory review of a rule without a mechanical
+check, set ai: true instead of checks. Verify reads agent output after each run.
 
 instruction.md has a title, a description and, where they help, acceptance criteria:
 ${TASK_BRIEF_FORM.split("\n").map((l) => (l ? `  ${l}` : l)).join("\n")}
@@ -183,18 +164,13 @@ the description precise and add no work, and they never say how to do it or name
 as it is, the same with every version and without the skill. A text without a title and without the criteria heading, as tasks had before this form, still works:
 it is shown whole as the description, with a warning.
 
-A task checks at least one rule of the skill. It is valid when, at baseCommit with its tests/ copied in:
-- without a solution, the project's test command fails and no rule's checks pass;
-- with solution.patch applied, the whole suite passes;
-- with an alternative in its place, every rule's checks pass;
-- with rule-broken/<rule>.patch in its place, at least one check of that rule fails, and every other rule's checks pass.
-The test command must write a JUnit report to /logs/verifier/junit.xml (or TRX). A rule's checks are the test cases
-whose name contains Convention_<rule>_ (case ignored), or one of the texts in its tests list; other test cases are
-ignored. baseCommit must be pushed to the repository on GitHub: Orcanaut checks every task again in its sandbox before
-an eval may use it.
-A check that finds nothing to check (the run never reached the situation the rule is about) fails with a message
-that starts with "nothing to check": the run did not keep the rule, and the report says why.
-A run without any change must never pass a rule check.
+For each rule copy its exact id and text. Add checks in task.yaml:
+    checks:
+      - { path: "notes/*.md", op: startsWith, value: "- " }
+Each check reads added lines in the Git diff, including replacements. One * matches any text including /.
+Optionally set where to select lines containing a literal. Set op to contains, excludes, startsWith, endsWith
+or equals. Values are case sensitive. All selected lines must match unless mode is some. No evidence never passes.
+Push baseCommit to GitHub. Validation checks definitions without running project code.
 
 A rule about how the agent works (run the tests after the last change) has no such check. In tasks.yaml give it a check
 (kind command, notCommand or read, and a pattern) and steps that prove it: two records that keep the rule in different
@@ -214,11 +190,11 @@ tasks, which run only with the whole plugin; tasks.yaml lists them in parts:
   tasks.yaml            as above, with kind: plugin and parts: [<skill>, …, boundary]
   skills/<skill>/<task-id>/   the tasks of one skill of the plugin (its rules only)
   boundary/<task-id>/  tasks between two skills: the request looks like both, or needs both; every rule in task.yaml
-                       names its skill (rules: [{ id, skill }])
+                       names its skill alongside id, text and checks or ai: true
 Orcanaut stores and verifies each part as a task set of its own.`;
 
 export const PACK_FILE = "tasks.yaml";
-const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md", solution: "solution.patch", tests: "tests/" } as const;
+const TASK_FILES = { spec: "task.yaml", instruction: "instruction.md" } as const;
 
 // ------------------------------------------------------------------ a small JSON Schema validator (the subset above)
 
@@ -257,43 +233,17 @@ export function schemaProblems(schema: Schema, value: unknown, path = ""): strin
 // ------------------------------------------------------------------ rules (check V4)
 
 /** A task's rules as task.yaml lists them (the schema checks their shape; this reads what is usable). */
-export function taskRules(spec: Record<string, unknown> | undefined): { id: string; text?: string; tests?: string[] }[] {
+function taskRules(spec: Record<string, unknown> | undefined): { id: string; text?: string; skill?: string; ai?: true; checks?: ChangeCheck[] }[] {
   const raw = spec?.rules;
   if (!Array.isArray(raw)) return [];
   const ok = new RegExp(RULE_ID_PATTERN);
   // an id the pattern refuses is left out: it names files and goes into shell commands (the schema check reports it)
   return raw.filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && typeof (r as Record<string, unknown>).id === "string" && ok.test(String((r as Record<string, unknown>).id))).map((r) => ({
     id: String(r.id), ...(typeof r.text === "string" ? { text: r.text } : {}),
-    ...(Array.isArray(r.tests) && r.tests.length ? { tests: r.tests.map(String) } : {}),
+    ...(r.ai === true ? { ai: true as const } : {}), ...(typeof r.skill === "string" ? {skill:r.skill} : {}),
+    ...(Array.isArray(r.checks) ? { checks: r.checks as ChangeCheck[] } : {}),
   }));
 }
-
-/** The rule-broken answers of a task: one git diff per rule, none without a rule, none equal to the reference solution. */
-function ruleProblems(id: string, raw: unknown, files: Map<string, Buffer | string>, solution: string | undefined,
-  touchesTests: (file: string, body: string, what: string) => void): string[] {
-  const out: string[] = [];
-  const rules = taskRules(raw === undefined ? undefined : { rules: raw });
-  const seen = new Set<string>();
-  for (const r of rules) {
-    if (seen.has(r.id.toLowerCase())) { out.push(`${id}/task.yaml: rules: ${r.id} is listed twice`); continue; }
-    seen.add(r.id.toLowerCase());
-    const file = `${RULE_BROKEN_DIR}/${r.id}.patch`;
-    const body = text(files.get(`${id}/${file}`));
-    if (body === undefined) { out.push(`${id}/${file}: missing (the reference solution with rule ${r.id} broken, the work still done)`); continue; }
-    if (!/^diff --git a\/\S/m.test(body)) { out.push(`${id}/${file}: not a git diff (make it with git diff at the starting commit)`); continue; }
-    if (solution !== undefined && body.trim() === solution.trim()) out.push(`${id}/${file}: the same as solution.patch (it must break rule ${r.id})`);
-    touchesTests(file, body, "a rule-broken answer");
-  }
-  const prefix = `${id}/${RULE_BROKEN_DIR}/`;
-  for (const p of files.keys()) {
-    if (!p.startsWith(prefix)) continue;
-    const m = /^([^/]+)\.patch$/.exec(p.slice(prefix.length));
-    if (!m || !rules.some((r) => r.id === m[1])) out.push(`${p}: no rule of task.yaml's rules has this file (rule-broken/<rule id>.patch, one per rule)`);
-  }
-  return out;
-}
-
-// ------------------------------------------------------------------ the whole folder
 
 export interface PackFileCheck {
   /** problems that make the task set unusable, each naming its file */
@@ -368,23 +318,20 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
       errors.push(...brief.errors.map((p) => `${id}/instruction.md: ${p}`));
       warnings.push(...brief.warnings.map((p) => `${id}/instruction.md: ${p}`));
     }
-    const patch = text(files.get(`${id}/${TASK_FILES.solution}`));
-    if (patch === undefined) errors.push(`${id}/solution.patch: missing`);
-    else if (!/^diff --git a\/\S/m.test(patch)) errors.push(`${id}/solution.patch: not a git diff (make it with git diff at the starting commit)`);
-    const testFiles = [...files.keys()].filter((p) => p.startsWith(`${id}/${TASK_FILES.tests}`));
-    if (!testFiles.length) errors.push(`${id}/tests/: no rule checks`);
-    const touchesTests = (file: string, body: string, what: string) => {
-      const changed = new Set([...body.matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]!));
-      for (const f of testFiles) {
-        const repoPath = f.slice(`${id}/${TASK_FILES.tests}`.length);
-        if (changed.has(repoPath)) errors.push(`${id}/${file}: changes ${repoPath}, a file of the rule checks (${what} changes production code only)`);
-      }
-    };
-    validation[id] = evidence(id, files, errors, touchesTests, Array.isArray(specs[id]?.rules) && specs[id].rules.length > 0);
-    if (patch) touchesTests(TASK_FILES.solution, patch, "the solution");
-    errors.push(...ruleProblems(id, specs[id]?.rules, files, patch, touchesTests));
+    if ([...files.keys()].some(k => /^(?:tests|alternatives|rule-broken)\/|^solution\.patch$/.test(k.slice(id.length+1)) && k.startsWith(id + "/")) || specs[id]?.testArgs !== undefined)
+      errors.push(id + ": Legacy task files. Keep the original and copy only tasks.yaml, task.yaml and instruction.md into a new task set. " + migrateChecks);
+    try { assertChecks(specs[id]?.rules); } catch (e) { errors.push(id + "/task.yaml: " + (e as Error).message); }
+    const version = specs[id]?.skillVersion;
+    if (version !== undefined && manifest?.skillVersion !== undefined && version !== manifest.skillVersion) errors.push(id + ": skillVersion differs from tasks.yaml");
+    if (Array.isArray(manifest?.rules)) for (const r of taskRules(specs[id])) {
+      const part = manifest.part === "boundary" ? r.skill : manifest.part;
+      const defs = manifest.rules.filter(d => d?.id === r.id && d.skill === part && !d.removed);
+      const d = defs[0];
+      if (defs.length !== 1 || d.text !== r.text || r.skill && r.skill !== part) errors.push(id + ": " + r.id + " must match one active rule in tasks.yaml by skill, id and exact text");
+      else if (r.ai && (d.check || !["trajectory", "no"].includes(d.testable))) errors.push(id + ": " + r.id + " requires mechanical checks");
+    }
   }
-  if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml, instruction.md, tests/ and solution.patch)");
+  if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml and instruction.md)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
   return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, specs, validation };
 }

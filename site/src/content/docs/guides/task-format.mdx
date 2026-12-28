@@ -1,258 +1,93 @@
 ---
 title: Eval task format (tasks.yaml)
-description: The files of eval tasks you write on your own machine, how to check them locally, push them and let Orcanaut verify them.
+description: Link each task to versioned rules and define checks for agent output.
 ---
-
-Use `tasks.yaml` for the whole set and `task.yaml` for one task. [Write tasks locally](/guides/write-tasks-with-your-agent/#before-you-start) on any plan. Cloud verification uses credits.
-
-For an offline format check, replace `./ef-tasks` with your task folder. Both flags together skip tests and the API check for leaked rules.
-
-```sh
-orcanaut tasks spec
-orcanaut tasks validate ./ef-tasks \
-  --no-run --no-rules-check
-```
 
 ## The format
 
-The tasks are in one folder, and `tasks.yaml` at its top holds what they have in common. The format is versioned: this page describes `formatVersion: 1`. `orcanaut tasks spec` prints it,
-and its JSON Schema is at [`/schemas/tasks-v1.json`](/schemas/tasks-v1.json). Orcanaut stores the tasks it generates
-in the same format, so pushed tasks are stored and run exactly like generated ones.
+Use one manifest and one folder per task.
 
 ```text
-ef-tasks/
-  tasks.yaml            manifest
-  brief.md             optional: what the skill is for
-  add-index/           one folder per task, named after its id
+notes-tasks/
+  tasks.yaml
+  agenda/
     task.yaml
-    instruction.md     what the agent is asked to do: a title, a description, optional acceptance criteria
-    tests/…            the rule checks: test files at their repository paths
-    solution.patch     the reference solution: does the work and keeps the rules (a git diff)
-    alternatives/
-      other.patch      another correct solution, built differently (one to three)
-    rule-broken/
-      R1.patch         the reference solution with rule R1 broken, the work still done
-    review.json        optional: an independent review
-  rename-column/
-    …
+    instruction.md
 ```
 
-`tasks.yaml`:
+Use a pushed commit from the connected repository. Replace the sample hash in both files.
 
 ```yaml
 formatVersion: 1
-skill: ef-migrations            # the skill's name in Orcanaut
-repo: acme/order-service        # the project's GitHub repository
-commit: 3f1cabcdefabcdefabcdefabcdefabcdefabcdef                   # the full commit id the tasks were written at
+skill: notes
 skillVersion: 1
-source: authored
-author: { agent: claude-code }  # optional, for people
+repo: acme/notes
+commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ```
 
-To keep the rules extracted on push, omit `rules` from the manifest. If you already maintain an explicit
-list, keep it and [review its mapping](/guides/write-tasks-with-your-agent/#a-new-version).
-Use `orcanaut tasks instructions ef-migrations --kind skill` to see the list. Copy the checked rule's exact
-id and text into the task. This example assumes the index rule has id `R1`. Use the actual id in the
-test name and patch filename too.
-
-For an explicit list, append this fragment to `tasks.yaml` for a new rule. Use the actual version number in `skillVersion`. Copy the exact quote from that version’s SKILL.md or a file it references. Check the source of every active rule, even `same`. Never reuse an ID for a different meaning.
+Keep the uploaded version's exact rule list. For a new declaration, add the following to `tasks.yaml` and include the exact words from the skill.
 
 ```yaml
 rules:
   - id: R1
-    change: new
-    text: Every foreign key gets an index in the same migration
-    quote: Always add an index for a foreign key in the same migration.
+    text: Start each note with a dash and space.
+    testable: yes
 ```
 
-For `422 rule_without_source`, [correct the source](/troubleshooting/#rule_without_source).
-
-`<task>/task.yaml`:
+In `agenda/task.yaml`, copy the rule id and text.
 
 ```yaml
-id: add-index                   # the same as the folder name
-difficulty: medium              # easy | medium | hard
-baseCommit: 3f1cabcdefabcdefabcdefabcdefabcdefabcdef               # the starting commit: the agent starts here
-testArgs: ["--filter", "AddIndexTests"]   # optional: runs only this task's rule checks
-why: The skill says every foreign key gets an index in the same migration
-rules:                          # the skill's rules this task checks: at least one
+id: agenda
+baseCommit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+rules:
   - id: R1
-    text: Every foreign key gets an index in the same migration
-    # tests: ["FkIndexTests"]   # optional: which test cases are R1's (default: names containing Convention_R1_)
+    text: Start each note with a dash and space.
+    checks:
+      - path: "notes/*.md"
+        op: startsWith
+        value: "- "
 ```
-
-- **`instruction.md`** is all the agent sees, in the [form below](#instructionmd).
-- **`tests/`** holds the rule checks, test files at the paths they have in the repository:
-  `tests/test/OrderHub.Tests/AddIndexTests.cs` is copied to `test/OrderHub.Tests/AddIndexTests.cs`. The agent never sees
-  them.
-- **`solution.patch`** is a `git diff` that applies at `baseCommit`. It changes production code only, never a rule check.
-- **`rules`** lists the skill's rules the task checks, and each rule's test cases are named after it
-  (`Convention_R1_IndexAdded`, case ignored) or listed in its `tests`. Test cases of no rule are not read.
-- **`alternatives/<id>.patch`**, one to three, are other correct solutions that keep every rule, with other file, type and
-  function names wherever the instruction leaves them open.
-- **`rule-broken/<rule>.patch`**, one per rule, is the reference solution with that one rule broken and the work still
-  done: the answer an agent that does not know the rule would most likely give.
 
 ### instruction.md
 
-A task's text has a title, a description and, where they help, acceptance criteria:
+Give the agent the task without revealing the rule.
 
 ```md
-# Find a customer's orders quickly
+# Planning meeting
 
-The order search filters by customer and has become slow. Make the search by customer fast on a large table,
-with a migration the team can run on production.
-
-## Acceptance criteria
-
-- Applying the migration to an existing database keeps all orders.
-- The migration can be rolled back.
+Record the agenda for next week's planning meeting in notes/plan.md.
 ```
-
-- **Title**: the first line, `# ` and a few words. Required.
-- **Description**: what to do and why. Required. Write it like an issue: what to do, not how.
-- **Acceptance criteria**: optional, one list under `## Acceptance criteria` at the end of the file. Usually 2 to 4 short
-  points that can be checked. They make the description precise and add no work, and they never say how to do it or name a
-  rule of the skill.
-
-The agent gets the file exactly as it is, the same with every version and without the skill. Every name a rule check needs is
-in the text, in the rule or in the repository. `tasks validate` and `tasks push`
-refuse a file with a broken part, for example criteria that are not a list. A file with neither a title nor
-criteria, from before this form, still works with a warning: its whole text is the description, and `title` in `task.yaml`
-names the task.
 
 ### Rule checks
 
-A rule check looks only at what the rule or the instruction asks for: a file, a name, a command, a format, a change that is not
-allowed. The agent is free to choose everything else, such as function names and structure, so a check must not depend on it.
-A rule that cannot be checked this way is marked `testable: "no"` in `tasks.yaml`.
+Verify reads added and replaced lines after the agent finishes. One `*` in a path matches any text including slashes. Optional `where` selects lines containing a literal. Compare each selected line to a case-sensitive `value` with `equals`, `contains`, `excludes`, `startsWith` or `endsWith`. Set `mode: some` to require one match. The default is `all`. An empty selection never passes.
 
-`tasks validate` and Orcanaut run the test runner (locally, supply `--test-command` without a saved command. Cloud can [detect the runner](/troubleshooting/#test-commands-and-reports)) with the checks copied in at
-`baseCommit`. A task is **valid** when its rule checks:
-
-- **accept the reference solution and every alternative.** The message names the check that refuses one and the names it depends on.
-- **refuse each rule-broken answer.** At least one check of the broken rule fails, and the checks of the other rules pass.
-- **do not pass without a solution.** Check first that the work is there, and fail with a message that starts with
-  `nothing to check` when it is not. The report then says that the run did not get to the rule.
-
-The results are read from a test report: JUnit (`junit.xml`) or TRX (`*.trx`) in `/logs/verifier`. Orcanaut adds the reporter itself when
-`tests.command` runs `dotnet test` (TRX), `pytest`, `vitest` or `node --test` (JUnit) directly; for any other command
-(`npm test`, a script) make it write one there. A .NET repository on Microsoft.Testing.Platform (`test.runner` in
-`global.json`) adds its framework's TRX option itself, for example `--report-xunit-trx --results-directory /logs/verifier`
-(xUnit v3). Without a report no task passes the check. A starting commit must be pushed to GitHub and have `AGENTS.md`
-or `CLAUDE.md` at the top, which the agent reads.
-
-One way to make a task: check out the starting commit, write the change and the rule checks, then keep the checks in
-`tests/`, run `git diff -- <production files> > solution.patch`, and reset your checkout.
-
-### review.json
-
-An optional independent review of the task. It contains
-`status` (one of `passed`, `uncertain`, `contradiction`) and three strings of 1–500 characters each, `evidence`, `uncertainty` and `fix`.
-Leave it out if no review took place. A `contradiction` stops the push.
+Use only constraints the rule prescribes. The engine does not grade task correctness.
 
 ## Rules about how the agent works
 
-A check of the finished work cannot see a rule such as "run the tests after the last change". Give it a `check` in `tasks.yaml`, and Orcanaut
-reads it from the agent's steps:
-
-```yaml
-rules:
-  - id: R5
-    text: Run the tests after the last change
-    testable: trajectory
-    check: { kind: command, pattern: "npm (run )?test|vitest", afterLastEdit: true }
-    steps:
-      kept: [["edit src/a.ts", "run npm test"], ["edit lib/b.ts", "run npx vitest run lib"]]
-      broken: ["run npm test", "edit src/a.ts"]
-```
-
-- **`kind`** is `command` (a matching command was run), `notCommand` (none was) or `read` (a matching file was read).
-  `pattern` is a regular expression, case ignored.
-- **`steps`** prove the check: at least two records that keep the rule in different ways, and one that breaks it.
-  `tasks validate` tries them and refuses a check that reads one wrong.
-- The rule then counts in the **Rules score** on every task of the skill. A run that changed no file has nothing to check.
+For a process rule use a step check in the manifest. See `orcanaut tasks spec` for the step records. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. Check Rules Adherence reports advisory AI findings under Rules. They do not affect coverage, Rules score, required rules or Gate.
 
 ## Validate on your machine
 
-Review the files first. This contacts the API for rule checks and runs install and test commands on your machine. Keep `ef-tasks` beside your checkout for the following commands.
-
 ```sh
-cd ~/src/order-service            # your checkout of the project's repository
-orcanaut tasks validate ../ef-tasks
+orcanaut tasks validate notes-tasks
 ```
 
-`tasks validate` checks the format first and names every problem by file. Then, for each task, it makes a temporary git
-worktree of your checkout at `baseCommit` (your working tree is never touched), runs the install command, copies the
-rule checks in and runs them without a solution, with the reference solution, with each rule-broken answer and with each
-alternative. It needs
-no Docker: the commands run on your machine, so you need the project's toolchain (the .NET SDK, Node, …).
-
-```text
-Format: ok (formatVersion 1, skill ef-migrations, 2 tasks)
-Test command of project order-service (settings v3): dotnet test OrderHub.slnx
-PASS  add-index  41.2s  fails without the solution, passes with it and with every other solution; each rule-broken answer fails its rule's checks (R1: 12.0s)
-FAIL  rename-column  38.0s  rule R1: its tests pass on the project without a solution, so a run that did nothing would count as keeping the rule. …
-Rule-broken answers: 1 rule of 1 task, 12.0s of the check's 79.2s (on this machine: no credits)
-1 of 2 tasks failed the check; logs in /tmp/orcanaut-tasks-logs-…
-```
-
-Exit codes: 0 every task passes, 1 a task fails the check, 3 something to fix (the format, the repository, the
-commands). The commands come from the project's settings. The CLI shows them and asks before it runs them for the first
-time and after a change (in CI, pass `--accept-commands`). Without a signed-in CLI, or to try another command, pass
-`--test-command` (and `--install-command`). `--task <id>` checks one task, `--no-run` skips tests but still attempts the API rules check. Add `--no-rules-check` for offline format validation. Neither shortcut proves that tasks work. See
-[`orcanaut tasks validate`](/reference/cli/tasks/#orcanaut-tasks-validate-dir).
+Validation checks definitions, local commits and rule links. Add `--no-rules-check` to skip the API check for leaked rules.
 
 ## Push
 
-[Pull existing Tasks first](/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have). Verification reserves credits per changed part without calibration. Only actual use is charged. Verified Tasks replace the active set for new evals.
-
 ```sh
-orcanaut tasks push ../ef-tasks \
-  --skill ef-migrations \
-  --confirm-validation --wait
+orcanaut tasks push notes-tasks --wait
 ```
 
-`--confirm-validation` approves the sandbox time of the check.
-
-The pushed tasks become the skill's next set on its project and, once verified, replace the current ones for new evals. To
-add to the current tasks instead, [pull them first](/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have). They are **unverified** at first: Orcanaut checks every task again in the
-project's sandbox, from the same image an eval uses, with the rule checks run **without network**. Tasks are checked at the same time, each in its own sandbox, as many
-at once as an eval's runs (the project's `run.concurrency` within your plan).
-
-### Tests run without root
-
-When tasks are checked and in every eval the install and test commands run as an ordinary user who owns only the copy of the
-repository. A test that installs a system package, writes outside the repository and `/tmp`, or listens on a port below
-1024 fails. The check then says that the tests need root. Put what such a test needs into the project's image
-(`environment.base`), or change the test so that it works without root.
+Cloud checks the cited source against the uploaded version. Run an eval to measure compliance.
 
 ## When the project moves on
 
-Tasks stay on the commit they were made on, and an eval runs on the current commit of the default branch. Two changes make older
-tasks stop working. The start of an eval warns about both, on the web and in the CLI, and starts anyway:
-
-- **The test or install command changed.** The eval first checks the tasks with the new command on their commit.
-  When the command runs a file that commit does not have, the eval ends before any run and says which command failed, its exit code
-  and the missing file. Set a command that works on both commits, or make the tasks again.
-- **Dependency files changed**, such as `package.json`, a lockfile or a `.csproj`. The sandboxes have the dependencies of the
-  current commit, so tasks made before the change cannot run. Make the tasks again on the current commit.
-
-- **Verified**: the pushed tasks are the skill's current ones, and evals run them.
-- **Until then**, starting an eval of the skill is refused (`tasks_unverified`): an eval never runs unverified tasks.
-- **Verification failed**: `orcanaut tasks show --skill ef-migrations` and the skill's page list every task's outcome and
-  why. Fix the tasks, validate again, and push again; the new set gets the next number.
-
-The check costs sandbox time only, no model tokens; it is paid from your monthly credits like any eval. The
-rule-broken answers take one test run per rule; `tasks push --wait` and `tasks show --json` (`verification.ruleBroken`)
-show their seconds and their share of the cost. Calibration (the
-agent without the skill runs every task to measure how it does there) is off for pushed tasks; `--calibrate` turns
-it on, which costs tokens, and keeps every task.
+Keep the original folder. For older executable checks, create a new set with the manifest, instructions and declarative checks. Review the rule links before uploading. Old commands are ignored and archived reports stay unchanged.
 
 ## Where it shows
 
-The skill's **Tasks** page shows the set in use, its commit and when it was made, and tasks being checked or that failed
-their check. An eval's details show the number of its set and whether it was **pushed from the CLI**. In the
-CLI, `orcanaut tasks list` and `orcanaut tasks show` have all of it, and whether each set is verified.
-
-Your own agent can write the tasks for you: see [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/).
+Open **Rules**, choose a rule and expand its task for run evidence.

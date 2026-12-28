@@ -29,8 +29,8 @@ test("the validator accepts and refuses the API's fixtures as the published JSON
 });
 
 test("unknown keys name the path and the closest valid key, as the API does", () => {
-  assert.deepEqual(validateSettings({ tests: { comand: "npm test" } }, schema),
-    [{ path: "tests.comand", message: "unknown key; did you mean tests.command?", suggestion: "tests.command" }]);
+  assert.deepEqual(validateSettings({ tests: { instal: "npm test" } }, schema),
+    [{ path: "tests.instal", message: "unknown key; did you mean tests.install?", suggestion: "tests.install" }]);
   assert.equal(validateSettings({ taskSets: { budgetUSD: 3 } }, schema)[0]!.suggestion, "taskSets.budget");
   // renamed keys with a unit in the name: the new key, as the API says
   assert.deepEqual(validateSettings({ gate: { costPerRun: { maxIncreasePct: 20 } } }, schema)[0],
@@ -49,13 +49,13 @@ test("project settings validate: a file against the API's schema, offline agains
   api.on("GET /v2/schemas/project-settings", { json: schema });
   const dir = tempDir();
   const file = join(tempDir(), "settings.json");
-  writeFileSync(file, JSON.stringify({ $schema: SETTINGS_SCHEMA_URL, tests: { comand: "npm test" }, runs: 0 }));
+  writeFileSync(file, JSON.stringify({ $schema: SETTINGS_SCHEMA_URL, tests: { instal: "npm test" }, runs: 0 }));
   const bad = await runCli(["project", "settings", "validate", file], { api, configDir: dir });
   assert.equal(bad.code, 3, bad.err);
-  assert.match(bad.out, /2 problems \(schema from the API\):\n {2}tests\.comand: unknown key; did you mean tests\.command\?\n {2}runs: at least 1/);
+  assert.match(bad.out, /2 problems \(schema from the API\):\n {2}tests\.instal: unknown key; did you mean tests\.install\?\n {2}runs: at least 1/);
   assert.equal(api.find("GET /v2/schemas/project-settings")[0]!.headers.authorization, undefined);
 
-  writeFileSync(file, JSON.stringify({ tests: { command: "npm test" } }));
+  writeFileSync(file, JSON.stringify({ tests: { install: "npm test" } }));
   const ok = await runCli(["project", "settings", "validate", file, "--offline"], { api, configDir: dir });
   assert.equal(ok.code, 0, ok.err);
   assert.match(ok.out, /valid \(project settings https:\/\/docs\.orcanaut\.com\/schemas\/project-settings-v3\.json, schema from bundled with orcanaut/);
@@ -74,7 +74,7 @@ test("project settings validate: a file against the API's schema, offline agains
 }));
 
 test("project settings validate: without a file, the project's current settings; the API unreachable falls back to the bundled schema", () => withApi(async (api) => {
-  api.on("GET /v2/orgs/acme/projects/shop/settings", { json: { tests: { command: "t" }, legacy: 1, version: 5, createdAt: "2026-12-18T00:00:00Z", createdBy: "ana" }, headers: { etag: '"5"' } })
+  api.on("GET /v2/orgs/acme/projects/shop/settings", { json: { tests: { install: "t" }, legacy: 1, version: 5, createdAt: "2026-12-18T00:00:00Z", createdBy: "ana" }, headers: { etag: '"5"' } })
     .on("GET /v2/schemas/project-settings", { status: 503, json: { error: { code: "unavailable", message: "down" } } });
   const dir = tempDir();
   const s = new Store(dir);

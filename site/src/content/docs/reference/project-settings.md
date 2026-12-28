@@ -11,8 +11,8 @@ against the [project settings JSON Schema v3](https://docs.orcanaut.com/schemas/
 `422 settings_invalid`, naming the key and, for a likely typo, the key you probably meant:
 
 ```json
-{ "error": { "code": "settings_invalid", "message": "tests.comand: unknown key; did you mean tests.command?",
-  "details": { "issues": [{ "path": "tests.comand", "message": "unknown key; did you mean tests.command?", "suggestion": "tests.command" }] } } }
+{ "error": { "code": "settings_invalid", "message": "tests.instal: unknown key; did you mean tests.install?",
+  "details": { "issues": [{ "path": "tests.instal", "message": "unknown key; did you mean tests.install?", "suggestion": "tests.install" }] } } }
 ```
 
 Add `"$schema"` to a settings file to get completion, hover help and errors in your editor (VS Code and other
@@ -22,12 +22,11 @@ JSON Schema aware editors), and check a file before saving it with
 ```json
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json",
-  "tests": { "command": "node --test" },
   "gate": { "rulesScore": { "maxDrop": 20 } }
 }
 ```
 
-This example uses Node tests and the default relative Rules score limit of 20%. Check structure with `orcanaut project settings validate settings.json --offline`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify the runner.
+This example uses the default relative Rules score limit of 20%. Check structure with `orcanaut project settings validate settings.json --offline`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify access and settings.
 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
 rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
@@ -84,10 +83,9 @@ without it; the next save must remove it (the web's editor lists it).
 | `thresholds.analysis.minTasks` | integer (≥ 2) |  | With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked. |
 | `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate. |
 | `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked. |
-| `tests` | object |  | How the repository is installed and built, and how the rule checks run. |
-| `tests.command` | string |  | Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test. |
-| `tests.install` | string |  | Installs the dependencies, once per sandbox before the checks. |
-| `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command. |
+| `tests` | object |  | How the agent workspace is prepared. |
+| `tests.install` | string |  | Installs the dependencies, for the agent. |
+| `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. |
 | `environment` | object |  | The sandbox the agent and the rule checks run in. |
 | `environment.base` | string |  | The sandbox's base image, e.g. mcr.microsoft.com/dotnet/sdk:10.0. Default node:22-bookworm. |
 | `environment.resources` | object |  | The size of every sandbox of an eval or of making tasks. Default: the plan's (Developer 2 vCPU / 4 GB, paid 8 vCPU / 8 GB). |
@@ -124,7 +122,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI review off (default on). |
 | `review.pairwise` | boolean |  | The blind comparison of the two versions' changes (default true). |
-| `review.conformance` | boolean |  | Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score. |
+| `review.conformance` | boolean |  | Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.budget` | number | USD | Review budget in USD, subject to the eval budget. Set to zero to disable review. |
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |

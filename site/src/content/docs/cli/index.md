@@ -5,12 +5,11 @@ description: What the Orcanaut CLI does, how to install it and where everything 
 
 The Orcanaut CLI (`orcanaut`) is the command line client of Orcanaut Cloud: push skills, run
 evals, follow them and read reports, from a terminal or in CI. Evals run in Orcanaut Cloud, so it
-needs no Docker, no Python and no model keys, only Node.js 22 or later. The one command that runs your project's
-code on your machine is `orcanaut tasks validate`, which runs the tests of eval tasks you wrote. The [npm package `@orcanaut/cli`](https://www.npmjs.com/package/@orcanaut/cli) is MIT licensed.
+needs only Node.js 22 or later. Task validation runs no project code.
 
 Use Node.js 22+ and [connect a trusted repository](https://docs.orcanaut.com/get-started/quickstart/) to the **default** project as an admin.
-Start from the pushed default branch with tests, a tracked root `AGENTS.md` or `CLAUDE.md` and `skills/db-migrations/SKILL.md`.
-Cloud looks for one supported test runner. For local `tasks instructions` and `tasks validate`, pass `--test-command` if the project has no saved command.
+Start from the pushed default branch with `skills/db-migrations/SKILL.md`.
+Task validation checks definitions. Verify evaluates changed lines and recorded steps after each agent run.
 
 ```sh
 npm install -g @orcanaut/cli

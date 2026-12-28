@@ -297,28 +297,22 @@
     "tests": {
       "type": "object",
       "properties": {
-        "command": {
-          "title": "Test command",
-          "description": "Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test.",
-          "type": "string",
-          "minLength": 1
-        },
         "install": {
           "title": "Install command",
-          "description": "Installs the dependencies, once per sandbox before the checks.",
+          "description": "Installs the dependencies, for the agent.",
           "type": "string",
           "minLength": 1
         },
         "build": {
           "title": "Build command",
-          "description": "Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command.",
+          "description": "Run once at HEAD when the sandbox template is made, so every sandbox starts built.",
           "type": "string",
           "minLength": 1
         }
       },
       "additionalProperties": false,
       "title": "Commands",
-      "description": "How the repository is installed and built, and how the rule checks run."
+      "description": "How the agent workspace is prepared."
     },
     "environment": {
       "type": "object",
@@ -649,13 +643,13 @@
               "type": "boolean"
             },
             "pairwise": {
-              "title": "Pairwise comparison",
+              "title": "Compare Solutions",
               "description": "The blind comparison of the two versions' changes (default true).",
               "type": "boolean"
             },
             "conformance": {
-              "title": "Rules read by AI",
-              "description": "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score.",
+              "title": "Check Rules Adherence",
+              "description": "Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
               "type": "boolean"
             },
             "model": {

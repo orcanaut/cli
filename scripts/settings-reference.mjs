@@ -62,8 +62,8 @@ against the [project settings JSON Schema v${schema["x-orcanaut-settings-version
 \`422 settings_invalid\`, naming the key and, for a likely typo, the key you probably meant:
 
 \`\`\`json
-{ "error": { "code": "settings_invalid", "message": "tests.comand: unknown key; did you mean tests.command?",
-  "details": { "issues": [{ "path": "tests.comand", "message": "unknown key; did you mean tests.command?", "suggestion": "tests.command" }] } } }
+{ "error": { "code": "settings_invalid", "message": "tests.instal: unknown key; did you mean tests.install?",
+  "details": { "issues": [{ "path": "tests.instal", "message": "unknown key; did you mean tests.install?", "suggestion": "tests.install" }] } } }
 \`\`\`
 
 Add \`"$schema"\` to a settings file to get completion, hover help and errors in your editor (VS Code and other
@@ -73,12 +73,11 @@ JSON Schema aware editors), and check a file before saving it with
 \`\`\`json
 {
   "$schema": "${schema.$id}",
-  "tests": { "command": "node --test" },
   "gate": { "rulesScore": { "maxDrop": 20 } }
 }
 \`\`\`
 
-This example uses Node tests and the default relative Rules score limit of 20%. Check structure with \`orcanaut project settings validate settings.json --offline\`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify the runner.
+This example uses the default relative Rules score limit of 20%. Check structure with \`orcanaut project settings validate settings.json --offline\`. The API also checks plan limits (Developer memory up to 4 GB). Save and choose **Check again** to verify access and settings.
 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (\`environment.resources.memory: 4\`), and every gate and analysis
 rate in percent: \`gate.rulesFollowed.maxDrop: 20\` lets the kept, tested rules drop by at most 20 points,

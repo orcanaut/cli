@@ -12,15 +12,11 @@ import { apiError, FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const C = "a".repeat(40);
 const text = (path: string, content: string) => ({ path, encoding: "utf8" as const, content });
-const DIFF = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n";
 const FILES = [
   text("tasks.yaml", `formatVersion: 1\nskill: retries\nkind: skill\nrepo: acme/shop\ncommit: ${C}\n`),
-  text("retry-fetch/task.yaml", `id: retry-fetch\nbaseCommit: ${C}\nrules: [{ id: R1 }]\n`),
+  text("retry-fetch/task.yaml", `id: retry-fetch\nbaseCommit: ${C}\nrules: [{ id: R1, text: Retry, checks: [{ path: "*", op: excludes, value: c }] }]\n`),
   text("retry-fetch/instruction.md", "Retry é.\r\n"),
-  text("retry-fetch/solution.patch", `${DIFF}+b\n`),
-  text("retry-fetch/rule-broken/R1.patch", `${DIFF}+c\n`),
-  text("retry-fetch/alternatives/other.patch", `${DIFF}+d\n`),
-  { path: "retry-fetch/tests/data.bin", encoding: "base64" as const, content: Buffer.from([0, 255, 1]).toString("base64") },
+  { path: "retry-fetch/data.bin", encoding: "base64" as const, content: Buffer.from([0, 255, 1]).toString("base64") },
 ];
 const answer = (o: object = {}) => ({ skill: "retries", kind: "skill", project: "shop", sha256: "f".repeat(64), taskSets: [{ id: "pk3", number: 3, part: null, source: "pushed", taskCount: 1, sha256: "e".repeat(64) }], files: FILES, ...o });
 const ROUTE = "GET /v2/orgs/acme/skills/retries/tasks/files";
@@ -65,11 +61,10 @@ test("tasks pull writes the pack to the checkout's pack folder; a second pull ha
     return { status: 200, json: { id: "pk3", number: 3, project: "shop", status: "ready", source: "pushed", part: null, taskCount: 1, current: true } };
   });
   const configDir = signedIn(api.url);
-  writeFileSync(join(dir, "retry-fetch", "tests", "a.test.ts"), "x");
   const validate = await runCli(["tasks", "validate", dir, "--no-run", "--no-rules-check"], { api, configDir });
   assert.equal(validate.code, 0, validate.err);
   for (const wait of [[], ["--wait"]]) {
-    const p = await runCli(["tasks", "push", dir, "--confirm-validation", ...wait], { api, configDir });
+    const p = await runCli(["tasks", "push", dir, ...wait], { api, configDir });
     assert.equal(p.code, 0, p.err);
     assert.match(p.out, /^Nothing changed since task set 3 of retries: it stays/);
   }
@@ -81,7 +76,7 @@ test("tasks pull stops at local work; --replace takes a pack folder's place, and
   writeFileSync(join(dir, "my-task", "task.yaml"), "id: my-task\n");
   const stop = await pull();
   assert.equal(stop.code, 3);
-  assert.match(stop.err, /has other content than task set 3 of retries: my-task\/task\.yaml, retry-fetch\/alternatives\/other\.patch, .* and 3 more\. Nothing was written\./);
+  assert.match(stop.err, /has other content than task set 3 of retries: my-task.*Nothing was written\./);
   assert.match(stop.err, /--out <dir>.*--replace/);
   assert.equal(readFileSync(join(dir, "my-task", "task.yaml"), "utf8"), "id: my-task\n");
   assert.ok(!existsSync(join(dir, "retry-fetch")));

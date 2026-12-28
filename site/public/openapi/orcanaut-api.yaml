@@ -991,7 +991,7 @@ paths:
         `details.latestVersion`. A saved version checks the repository again (when the project has
         one), so the project's `latestCheck` follows the new settings. The body is checked against the project settings schema v1
         (`ProjectSettingsInput`): an unknown key or a wrong value is `422 settings_invalid`; the message names the
-        first problem (`tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one
+        first problem (`tests.instal: unknown key; did you mean tests.install?`), `details.issues` lists every one
         (`{ path, message, suggestion? }`) and `details.schema` is the schema's URL. Whether the agent's model exists
         and what the plan allows are checked on top.
       parameters:
@@ -2541,8 +2541,7 @@ paths:
         every problem by file in `details.errors`. Then the same checks as making a task set (`repo_unavailable`, `connection_lost`, `tasks_in_progress`; `402 budget_exceeded`). Of two
         pushes at the same time one is stored and the other is `409 tasks_in_progress`. The task set is stored as a new task set of project × skill (`source: pushed`, the
         next `number`, `commit` from `tasks.yaml`, the tasks from the task.yaml files) and is `unverified`: Orcanaut
-        checks every task in the project's sandbox (from the image of `environment.base`, as an eval): its hidden
-        tests fail at `baseCommit`, and the whole suite passes with `solution.patch`, the tests without network. Then it
+        validates each definition against the uploaded version and checks its starting commit. Then it
         is `ready` (verified) and replaces the skill's current task set for new evals, on every plan (the task set before stays
         stored for the evals that used it), or `error` with every task's outcome in `verification.tasks`, and the
         task set before stays in use. A push that is refused changes nothing. The
@@ -2559,13 +2558,6 @@ paths:
         again. A skill's task set without a change is not pushed again either: `200` with its current task set (with
         `calibrate=true` it is). Calibration is refused for a plugin (`409 plugin_not_supported`).
       parameters:
-        - name: confirmValidation
-          in: query
-          schema:
-            enum:
-              - "true"
-              - "false"
-          description: Required true for task sets with alternatives. Verification reserves credits per changed part. Without consent returns 422 validation_consent_required.
         - name: calibrate
           in: query
           schema:
@@ -4649,10 +4641,6 @@ components:
               step:
                 enum:
                   - clone
-                  - instructions
-                  - install
-                  - test-command
-                  - tests-at-head
                   - environment
               ok:
                 type: boolean
@@ -4665,7 +4653,7 @@ components:
           type: array
           items:
             type: string
-          description: "Always empty since 27 Dec 2026: no setting is required. Without `tests.command` Orcanaut finds the test runner in the repository; checks from before may hold `tests.command`"
+          description: No setting is required
         testsPassed:
           type:
             - integer
@@ -4909,24 +4897,19 @@ components:
         tests:
           type: object
           properties:
-            command:
-              title: Test command
-              description: "Optional. How the rule checks run: they are test files in the repository's own test framework. Default: the one test runner found in the repository (dotnet test, pytest, vitest or node --test). Needs a per-test report in /logs/verifier (JUnit junit.xml or TRX *.trx); Orcanaut adds it to dotnet test, pytest, vitest and node --test."
-              type: string
-              minLength: 1
             install:
               title: Install command
-              description: Installs the dependencies, once per sandbox before the checks.
+              description: Installs the dependencies, for the agent.
               type: string
               minLength: 1
             build:
               title: Build command
-              description: "Run once at HEAD when the sandbox template is made, so every sandbox starts built. Default: the test command."
+              description: Run once at HEAD when the sandbox template is made, so every sandbox starts built.
               type: string
               minLength: 1
           additionalProperties: false
           title: Commands
-          description: How the repository is installed and built, and how the rule checks run.
+          description: How the agent workspace is prepared.
         environment:
           type: object
           properties:
@@ -5183,12 +5166,12 @@ components:
                   description: false turns the AI review off (default on).
                   type: boolean
                 pairwise:
-                  title: Pairwise comparison
+                  title: Compare Solutions
                   description: The blind comparison of the two versions' changes (default true).
                   type: boolean
                 conformance:
-                  title: Rules read by AI
-                  description: "Also reads the skill's rules that no test and no step can check, in one run per task and version (default false). For information: it decides nothing and is not in the Rules score."
+                  title: Check Rules Adherence
+                  description: Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.
                   type: boolean
                 model:
                   title: Model
@@ -6239,7 +6222,7 @@ components:
               type:
                 - boolean
                 - "null"
-              description: "null without a list; false when the task set the list came from has tasks that name no rule (a generated task set whose test command writes no report the rule check can read, or one made before tasks were linked): read as tasks not linked to rules, never as rules without tasks"
+              description: Null without a list. False for older tasks without rule links.
             rules:
               type:
                 - array
@@ -7831,7 +7814,7 @@ components:
           type: array
           items:
             type: string
-          description: "What the start already knew about eval tasks that are older than the project: its test or install command changed after the task set was checked, or dependency files changed since the task set's commit. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
+          description: "What the start already knew about eval tasks that are older than the project: its dependencies or install settings changed. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
         waitsForAnalysis:
           type: boolean
           description: The eval is queued until the analysis of the skill's rules is over, at most 10 minutes after the push. Its rule lists are fixed when it starts
@@ -7891,15 +7874,13 @@ components:
                   description: Same numbers as `orcanaut eval --wait` (0, 1, 2, 3, 4)
                 next:
                   type: object
-                  description: "Only with `error`, when the project or the eval tasks have to change before an eval can run: what to do, and where (`test_command`: the project's settings, `taskSet`: the eval tasks)"
+                  description: "Only with `error`, when the project or the eval tasks have to change before an eval can run: how to repair the task definitions. Older records can retain an obsolete settings hint."
                   required:
                     - kind
                     - text
                   properties:
                     kind:
-                      enum:
-                        - test_command
-                        - taskSet
+                      type: string
                     text:
                       type: string
             - type: "null"
@@ -8891,11 +8872,56 @@ components:
           additionalProperties: true
         aiRules:
           type: object
-          description: "Rules that neither the result nor the agent's steps show, read by an AI model in one run per task and version. Only with `review.conformance: true`. For information: not part of the Rules score, and never decides the verdict"
+          description: Advisory AI findings for linked rules after the agent runs. Excluded from the Rules score and Gate.
           required:
             - runs
             - rows
           properties:
+            model:
+              type: string
+            assessments:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - text
+                  - arm
+                  - version
+                  - trial
+                  - taskId
+                  - status
+                properties:
+                  id:
+                    type: string
+                  skill:
+                    type: string
+                  text:
+                    type: string
+                  arm:
+                    type: string
+                  version:
+                    type:
+                      - integer
+                      - "null"
+                  trial:
+                    type: string
+                  taskId:
+                    type: string
+                  status:
+                    enum:
+                      - Followed
+                      - Violated
+                      - Unclear
+                  reason:
+                    enum:
+                      - insufficient
+                      - inapplicable
+                      - skipped
+                      - error
+                      - budget
+                  evidence:
+                    type: string
             runs:
               type: object
               required:
@@ -9371,7 +9397,7 @@ components:
       description: "`generated` in Orcanaut Cloud (default), imported from a folder of the repo, or `pushed` from the CLI (written on the user's machine)"
     TaskValidation:
       type: object
-      description: "Optional validation evidence. Missing means basic checks only, with no evidence of an alternative. Every task has alternatives/<id>.patch (one to three): other correct solutions, built differently, that its rule checks must accept. Optional review.json supplies a local review. Push never calls a model for this check. Generation uses the existing task set budget."
+      description: Definition validation. Historical reports may include additional evidence.
       required:
         - version
         - summary
@@ -9392,8 +9418,6 @@ components:
             required:
               - id
               - status
-              - alternatives
-              - review
             properties:
               id:
                 type: string
@@ -9407,32 +9431,9 @@ components:
                   - infra_error
                   - uncertain
                   - not_run
-              alternatives:
-                type: array
-                items:
-                  type: object
-                  required:
-                    - id
-                    - status
-                  properties:
-                    id:
-                      type: string
-                    status:
-                      enum:
-                        - passed
-                        - failed
-                        - not_run
-                        - infra_error
-                        - duplicate
-                        - invalid_patch
-              names:
-                type: array
-                items:
-                  type: string
-                description: "Names the rule checks use that the instruction leaves open and every solution shares: not proven independent of them"
               review:
                 type: object
-                description: Untrusted advisory text. A rejected alternative alone does not establish a contradiction.
+                description: Historical advisory text.
                 required:
                   - source
                   - status
@@ -9466,7 +9467,7 @@ components:
         - tasks
         - ruleBroken
         - sandbox
-      description: "Whether the task set's tasks were checked in Orcanaut's sandbox: their rule checks fail without the reference solution, pass with it and with other correct solutions, and each rule-broken answer fails its rule's checks (check V4)"
+      description: Validation of the task definitions and starting commits.
       properties:
         status:
           enum:
@@ -9503,10 +9504,10 @@ components:
                     type: array
                     items:
                       type: string
-                    description: The rules check V4 checked on the task
+                    description: The rule IDs linked to the task
             - type: "null"
         ruleBroken:
-          description: "What check V4 ran (pushed and imported task sets), else null: tasks and rules checked, the seconds of its test runs, and that sandbox time in dollars (part of the task set's sandbox usage, shown apart)"
+          description: Historical validation statistics.
           oneOf:
             - type: object
               required:
@@ -9729,7 +9730,7 @@ components:
               type:
                 - string
                 - "null"
-              description: The purpose brief the generator wrote (generated task sets)
+              description: The output of Create Purpose Brief (generated task sets)
     TaskSetPage:
       allOf:
         - $ref: "#/components/schemas/Page"

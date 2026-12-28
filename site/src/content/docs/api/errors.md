@@ -70,14 +70,13 @@ Every error has the same shape:
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `tasks_invalid` | Check the manifest and files with `orcanaut tasks validate`. Inspect `details.errors` when present. |
 | 422 | `generator_refused` | Refresh agent instructions before regenerating tasks. |
-| 422 | `validation_consent_required` | Review the verification cost. Only then pass `confirmValidation=true` or CLI `--confirm-validation`. |
 | 422 | `rules_mapping_invalid` | [Map each base rule once](/guides/write-tasks-with-your-agent/#a-new-version). |
 | 422 | `mcp_unsupported` | Check `details.problems` for files the agent cannot load. |
 | 422 | `secrets_found` | Remove the suspected secret before uploading. Rotate any exposed credential. |
 | 422 | `app_not_readable` | Cloud could not verify the connecting app. |
 | 422 | `tasks_budget_too_small` | The budget for tasks is below the minimum. `details.minUsd` has it |
 | 422 | `rule_without_source` | A rule has no verified source in this version. Check inherited rules and edits too. Copy the skill's exact words into `quote` in `tasks.yaml` or restore the original passage. For a task push, `details.errors` lists the affected rules |
-| 422 | `settings_invalid` | The project settings are invalid: the message names the first problem (an unknown key with the closest valid one, e.g. `tests.comand: unknown key; did you mean tests.command?`), `details.issues` lists every one (`path`, `message`, `suggestion`). See the [project settings reference](/reference/project-settings/) |
+| 422 | `settings_invalid` | Check the field named in the error against the settings schema. |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |

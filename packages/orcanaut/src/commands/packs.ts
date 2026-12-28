@@ -5,15 +5,13 @@
 import { describeValidation, type Validation } from "../validation.js";
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
-import type { ProjectCommands } from "../config.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { table, taskWords, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesCheck, type SkillPack, type LeakHit, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkLocalPack, checkTasks, packTarball, repoProblems, type LocalPack, type CheckOptions, type TaskOutcome } from "../pack-check.js";
 import { PACK_LAYOUT, PACK_SCHEMA } from "../pack-format.js";
@@ -29,7 +27,7 @@ const verified = (p: Pack) => {
 function showValidation(ctx: Ctx, p: Pack) {
   const tasks = (p.meta?.validation as { tasks?: Validation[] } | undefined)?.tasks;
   if (!Array.isArray(tasks) || !tasks.length) {
-    ctx.out("No extended validation recorded. Alternative solutions, functional controls and independent review are unverified.");
+    ctx.out("No validation recorded.");
     return;
   }
   for (const task of tasks) if (task?.id) ctx.out("  " + describeValidation(task));
@@ -157,7 +155,7 @@ export async function packSpec(ctx: Ctx, o: { json?: boolean }): Promise<void> {
   ctx.out(`Format of eval tasks (tasks.yaml), version 1 (JSON Schema: ${PACK_SCHEMA.$id})\n\n${PACK_LAYOUT}\n\nSchema of tasks.yaml ($defs.manifest) and task.yaml ($defs.task):\n${JSON.stringify(PACK_SCHEMA, null, 2)}`);
 }
 
-interface ValidateOptions { skill?: string; repo?: string; testCommand?: string; installCommand?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; acceptCommands?: boolean; timeout?: string; json?: boolean }
+interface ValidateOptions { skill?: string; repo?: string; project?: string; task?: string[]; run?: boolean; rulesCheck?: boolean; json?: boolean }
 
 const formatProblems = (errors: string[]) => `The tasks do not match the format (orcanaut tasks spec):\n${errors.map((e) => `  ${e}`).join("\n")}`;
 
@@ -209,27 +207,8 @@ async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { 
 }
 
 const leakReason = (hits: LeakHit[]) =>
-  `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in the hidden tests`;
+  `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in task.yaml`;
 
-/** A command on one line with every character visible, so that what a person accepts is what runs. */
-const shown = (command: string) => (/[\p{C}\p{Zl}\p{Zp}]/u.test(command) ? JSON.stringify(command).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`) : command);
-
-/**
- * The commands of a project's settings run on this machine, and other members can change them: they run only after the
- * user has seen and accepted them, and again after a change. Accepted commands are kept in config.json.
- */
-async function acceptCommands(ctx: Ctx, key: string, project: string, commands: ProjectCommands): Promise<void> {
-  const before = ctx.store.settings().acceptedCommands?.[key];
-  const isNew = (["install", "test"] as const).filter((k) => commands[k] !== undefined && commands[k] !== before?.[k]);
-  if (!isNew.length) return;
-  const why = isNew.some((k) => before?.[k] !== undefined) ? "changed since you accepted them" : "are not accepted on this computer yet";
-  ctx.info(`The commands of project ${project} ${why}. They run on this computer, with your rights:\n${isNew.map((k) => `  ${k}: ${shown(commands[k]!)}`).join("\n")}`);
-  if (!(await ctx.confirm("Run them?", { enter: false }))) {
-    throw new ExitError(EXIT.config, "Nothing was run. Read the commands above, then accept them in a terminal (run this again and answer y), pass --accept-commands to run them this once (CI), or pass your own with --test-command and --install-command");
-  }
-  const settings = ctx.store.settings();
-  ctx.store.saveSettings({ ...settings, acceptedCommands: { ...settings.acceptedCommands, [key]: { ...before, ...commands } } });
-}
 
 type SelectedTask = { part: LocalPack["parts"][number]; id: string; key: string; commit: string };
 type Say = (line: string) => void;
@@ -281,28 +260,8 @@ function formatWarnings(ctx: Ctx, chosen: SelectedTask[]): string[] {
   return all;
 }
 
-/** Only commands supplied by the project need confirmation. */
-async function validationCommands(ctx: Ctx, manifest: Record<string, unknown>, o: ValidateOptions, say: Say) {
-  let test = o.testCommand, install = o.installCommand;
-  if (!test) {
-    const org = await ctx.org();
-    const project = o.project ?? (await ctx.projectOfRepo(org, String(manifest.repo)));
-    if (!project) throw new ExitError(EXIT.config, `${String(manifest.repo)} is not linked to a project in ${org}: pass --project <name> or --test-command <cmd>`);
-    const s = await ctx.api().request<{ version: number; tests?: { command?: string; install?: string } }>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);
-    test = s.tests?.command;
-    const fetched: ProjectCommands = { ...(test ? { test } : {}), ...(!install && s.tests?.install ? { install: s.tests.install } : {}) };
-    install ??= s.tests?.install;
-    if (!test) throw new ExitError(EXIT.config, `Project ${project} has no tests.command in its settings (v${s.version}): set it, or pass --test-command <cmd>`);
-    say(`Test command of project ${project} (settings v${s.version}): ${shown(test)}${install ? `; install: ${shown(install)}` : ""}`);
-    if (!o.acceptCommands) await acceptCommands(ctx, `${ctx.apiUrl}/${org}/${project}`, project, fetched);
-  }
-  return { test, ...(install ? { install } : {}) };
-}
-
 async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
-  const { say, repo, logDir } = options;
-  say(`Checking ${plural(chosen.length, "task")} in a temporary worktree of ${repo} (your working tree is not touched): the rule checks must accept the reference solution and every alternative, `
-    + "and refuse the project without a solution and each answer that breaks a rule");
+  const { say } = options;
   const results: TaskOutcome[] = [];
   const byPart = new Map<SelectedTask["part"], string[]>();
   for (const { part, id } of chosen) {
@@ -312,7 +271,7 @@ async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
   }
   for (const [p, ids] of byPart) {
     if (p.part) say(`Part ${p.part} (${p.prefix}):`);
-    const r = await checkTasks(p.dir, p.check, { ...options, logDir: p.part ? join(logDir, p.part) : logDir, only: ids });
+    const r = await checkTasks(p.dir, p.check, { ...options, only: ids });
     results.push(...r.map((x) => ({ ...x, id: `${p.prefix}${x.id}` })));
   }
   return results;
@@ -329,25 +288,7 @@ function applyLeaks(results: TaskOutcome[], leaks: RulesCheckResult["leaks"], sa
   }
 }
 
-function ruleTimings(results: TaskOutcome[]) {
-  const checks = results.flatMap((task) => task.ruleBroken ? [task.ruleBroken] : []);
-  const seconds = (items: { seconds: number }[]) => Number(items.reduce((sum, item) => sum + item.seconds, 0).toFixed(1));
-  return {
-    tasks: checks.length,
-    rules: checks.reduce((sum, check) => sum + check.rules.length, 0),
-    seconds: seconds(checks),
-    totalSeconds: seconds(results),
-  };
-}
-
-/**
- * Checks a pack folder: the format first (exit 3 with every problem); then every instruction against the skill's rules
- * (the rule-text match, through the API, unless --no-rules-check); then, unless --no-run, every task in a temporary
- * worktree of the repository (exit 1 when a task fails a check). A plugin's pack is checked part by part. The test
- * command: --test-command, else the project's settings (tests.command, tests.install) from the API.
- */
 export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): Promise<number> {
-  const timeoutSec = minutes(o.timeout, 15) * 60;
   const folder = resolve(ctx.deps.cwd, dir);
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   const say = (l: string) => (o.json ? ctx.info(l) : ctx.out(l));
@@ -379,22 +320,12 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
   const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings };
 
   if (o.run === false) {
-    const validation = chosen.flatMap(({ part, key, id }) => {
-      const t = part.check.validation?.[id];
-      return t && t.status !== "basic" ? [{ ...t, id: key }] : [];
-    });
-    for (const t of validation) say(describeValidation(t));
     const failed = chosen.flatMap(({ key }) => {
       const hits = rules.leaks[key];
-      return hits ? [{ id: key, status: "failed", reason: leakReason(hits), seconds: 0, logs: "" }] : [];
+      return hits ? [{ id: key, status: "failed", reason: leakReason(hits), seconds: 0 }] : [];
     });
-    for (const t of validation) {
-      if (t.review.status === "contradiction" && !failed.some(f => f.id === t.id)) {
-        failed.push({ id: t.id, status: "failed", reason: "Resolve the independent review contradiction before pushing", seconds: 0, logs: "" });
-      }
-    }
     for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
-    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: failed, ...(validation.length ? { validation } : {}), rulesCheck: rulesJson });
+    if (o.json) ctx.json({ ok: failed.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: failed, rulesCheck: rulesJson });
     return failed.length ? EXIT.fail : EXIT.ok;
   }
   const rp = repoProblems(repo, chosen.map((t) => t.commit));
@@ -404,20 +335,15 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     else ctx.out(rp.errors.map((e) => `  ${e}`).join("\n"));
     return EXIT.config;
   }
-  const commands = await validationCommands(ctx, manifest, o, say);
-  const logDir = mkdtempSync(join(tmpdir(), "orcanaut-tasks-logs-"));
-  const results = await runSelectedTasks(chosen, { repo, ...commands, timeoutSec, logDir, say });
+  const results = await runSelectedTasks(chosen, { repo, say });
   applyLeaks(results, rules.leaks, say);
-  for (const task of results) if (task.validation) say(describeValidation({ ...task.validation, id: task.id }));
   const bad = results.filter((r) => r.status !== "passed");
-  const ruleBroken = ruleTimings(results);
-  if (ruleBroken.tasks) say(`Rule-broken answers (check V4): ${plural(ruleBroken.rules, "rule")} of ${plural(ruleBroken.tasks, "task")}, ${ruleBroken.seconds}s of the check's ${ruleBroken.totalSeconds}s (on this machine: no credits)`);
-  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: results, ruleBroken, rulesCheck: rulesJson, logs: logDir });
-  else ctx.out(bad.length ? `${bad.length} of ${plural(results.length, "task")} failed the check; logs in ${logDir}` : `All ${plural(results.length, "task")} pass the check; logs in ${logDir}. Push it: orcanaut tasks push ${dir}`);
+  if (o.json) ctx.json({ ok: bad.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: results, rulesCheck: rulesJson });
+  else ctx.out(bad.length ? `${bad.length} invalid definitions` : `Validated ${plural(results.length, "task")}. Upload with orcanaut tasks push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
 
-interface PushOptions { confirmValidation?: boolean; skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 /** What POST taskSets/push answers for a plugin: one pack per changed part, and the parts left as they were. */
 interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[] }
@@ -429,13 +355,6 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   const pack = checkLocalPack(folder, o.skill ? { skill: o.skill } : {});
   if (pack.errors.length) throw new ExitError(EXIT.config, `${formatProblems(pack.errors)}\nCheck it with: orcanaut tasks validate ${dir}`);
   formatWarnings(ctx, selectTasks(pack).chosen!);
-  const extended = pack.parts.flatMap(p => Object.values(p.check.validation ?? {}).filter(t => t.status !== "basic"));
-  if (extended.some(t => t.review.status === "contradiction")) {
-    throw new ExitError(EXIT.config, "Resolve the independent review contradiction before pushing: " + extended.filter(t => t.review.status === "contradiction").map(t => t.id).join(", "));
-  }
-  if (extended.length && !o.confirmValidation) {
-    throw new ExitError(EXIT.config, `Checking the tasks uses sandbox time. Per changed part, ${o.calibrate ? "calibration also uses model tokens within the budget for tasks (up to $30)" : "Orcanaut reserves $1 for verification, with no model calls"}. Review the cost and repeat with --confirm-validation to approve. Nothing uploaded.`);
-  }
   const skill = o.skill ?? String(pack.manifest!.skill);
   const org = await ctx.org();
   if (o.project) {
@@ -443,7 +362,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     if (s.project !== o.project) throw new ExitError(EXIT.config, `Skill ${skill} runs on project ${s.project}, not ${o.project}: assign it first with orcanaut skill assign ${skill} --project ${o.project}`);
   }
   const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/task-sets/push`, {
-    raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}), ...(o.confirmValidation ? { confirmValidation: "true" } : {}) },
+    raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}) },
   });
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
   const pushed = plugin ? plugin.taskSets : [answer as Pack];
@@ -474,9 +393,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     finals.push(final);
     if (!o.json) {
       if (final.status === "ready") {
-        const v4 = final.verification?.ruleBroken;
-        ctx.out(`Task set ${final.number} is verified: ${plural(final.taskCount ?? 0, "task")}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} of sandbox time` : ""}`
-          + `${v4 ? ` (rule-broken answers: ${plural(v4.rules, "rule")}, ${v4.seconds}s, ${usd(v4.usd)} of it)` : ""}. Evals of ${skill} run it now.`);
+        ctx.out(`Task set ${final.number} is ready for ${skill}.`);
       } else {
         ctx.out(`Task set ${final.number} ${final.status === "error" ? "failed verification" : final.status}${final.error ? `: ${final.error}` : ""}`);
         const lines = outcomes(final);

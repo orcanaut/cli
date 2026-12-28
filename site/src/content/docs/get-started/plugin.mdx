@@ -10,9 +10,7 @@ next:
 
 Run a plugin eval on Developer. You need GitHub, Node.js 22+ and a coding agent.
 
-- Use a clean clone of a trusted repository’s pushed default branch.
-- Commit `AGENTS.md` or `CLAUDE.md` at the root before you start.
-- This example uses a root `package.json` with `"test": "node --test"` in `scripts` and no dependencies.
+- Use a clean clone of a trusted repository’s pushed default branch. A folder of text files is enough.
 
 This example uses one skill in a plugin. Under `plugins/review-kit/`, include these files.
 
@@ -25,8 +23,6 @@ This example uses one skill in a plugin. Under `plugins/review-kit/`, include th
 4. Choose **Check repository** or **Check again**. This checks access and settings without running tests.
 
 In a shared organization, ask an admin to connect the repository.
-Leave the test command unset. Cloud detects a single supported runner during verification or evaluation.
-[Other runners and missing reports](/troubleshooting/#test-commands-and-reports)
 
 ## Install and sign in
 
@@ -52,7 +48,6 @@ orcanaut push ./plugins/review-kit \
 ## Write and check Tasks
 
 If you already have Tasks, [pull them first](/guides/write-tasks-with-your-agent/).
-Pass your local test command to both CLI steps. This leaves Cloud settings unchanged.
 
 Give the output to your coding agent. Ask for three tasks and stop before upload. Local writing uses your agent subscription.
 
@@ -60,27 +55,24 @@ Give the output to your coding agent. Ask for three tasks and stop before upload
 
 ```sh
 orcanaut tasks instructions review-kit \
-  --kind plugin --target 3 \
-  --test-command "node --test"
+  --kind plugin --target 3
 ```
 
-Review the files. Validation contacts the API and runs code locally. Approve only trusted commands.
+Review the checks in each `task.yaml`. Validation checks definitions and starting commits and contacts the API to check the instructions.
 Fix failures before uploading. Stay in the same shell.
 
 ```sh
 tasks=.orcanaut/tasks/plugin/review-kit
-orcanaut tasks validate "$tasks" \
-  --test-command "node --test"
+orcanaut tasks validate "$tasks"
 ```
 
-## Verify in Cloud
+## Upload Tasks
 
-Verification reserves credits per changed part without calibration. Each skill counts separately, as does a boundary set.
-You pay for actual use. Verified Tasks replace the active set for future evals. Wait for verification to finish.
+Cloud checks the source of each rule against the uploaded version. Wait for the set to become ready.
 
 ```sh
 orcanaut tasks push "$tasks" \
-  --confirm-validation --wait
+  --wait
 ```
 
 ## Check the estimate
@@ -113,3 +105,5 @@ orcanaut report --eval "$EVAL_ID" \
 ```
 
 [Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-tasks-with-your-agent/) for a stronger comparison.
+
+Verify checks the agent’s changes and steps. Open **Rules** for evidence. Advisory AI findings stay outside the Rules score and Gate. AI Review compares outputs once for **Whole plugin**, including cross-skill tasks.

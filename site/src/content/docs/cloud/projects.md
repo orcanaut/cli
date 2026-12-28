@@ -35,7 +35,7 @@ switcher says so; change the project's repository in its settings instead.
 
 Open the project gear in the top bar. Admins can save changes. Members can view settings.
 
-- **Repository**. Connect or change the repository. History stays available. **Check repository** or **Check again** verifies access and settings without running tests. [Runner detection](/troubleshooting/#test-commands-and-reports)
+- **Repository**. Connect a repository and check access and settings.
 - **General**. Set the name and eval budget. A blank budget uses the plan default.
 - **Gate**. New projects allow a 20% relative drop in Rules score. Cost and time limits start off. [Gate rules](/concepts/gate/)
 - **All settings as JSON**. Edit **Settings (JSON)** or open **History**. Press Ctrl+Space for suggestions. Choose **Save** to create a settings version.

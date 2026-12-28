@@ -29,12 +29,10 @@ connect your repository to it instead of adding a project.
 | Setting | What it is |
 |---|---|
 | Eval budget (`evalBudget`, USD) | Optional: the most **one eval** may spend, not the whole project. Without it the plan's default applies. It applies to every skill and plugin of the project |
-| `tests.command` | Optional in Cloud. By default Cloud looks for one supported test runner at the checked-out commit. Rule checks need a [per-test report](/troubleshooting/#test-commands-and-reports). |
-| `tests.install` | Optional with `tests.command`: installs dependencies before the tests. It runs as an ordinary user, like the tests |
-| `tests.build` | Optional: what Orcanaut runs once at the eval's commit to build the repository, so every sandbox (the agent's and the checks') starts with the build done. Default: `tests.command`. Set it to a plain build (for example `dotnet build`) when the tests are slow and a build is enough |
+| `tests.install` | Optional dependency installation for agent workspaces |
+| `tests.build` | Optional build for the agent workspace |
 
-**Check again**, in the project's settings under **Repository** (or `orcanaut project check`) confirms the repository is readable, the
-settings are valid and a saved command appears to support reports. It does not run tests or detect the runner.
+**Check again** validates repository access and settings.
 
 ## Settings
 
