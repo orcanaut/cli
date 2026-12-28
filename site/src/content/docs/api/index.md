@@ -38,7 +38,7 @@ percentage points. Treat missing or null values as unavailable.
 
 ## Versions
 
-Use **v2** for new clients. Each task set has a `taskSetId`. A `taskId` identifies one task within that set.
+Use **v2** for new clients. Pass the set’s `id` as `taskSetId` in the path. Pass the individual task’s `id` as `taskId`.
 Use the same API version for a complete workflow. Existing v1 clients can still access their data.
 
 Ignore unfamiliar optional fields. If the API returns `426 client_too_old`, check `details.minimum` and update with `npm install -g @orcanaut/cli@latest`.
@@ -46,7 +46,7 @@ Ignore unfamiliar optional fields. If the API returns `426 client_too_old`, chec
 | Page | What is there |
 |---|---|
 | [Authentication](/api/authentication/) | User tokens, API tokens, permissions |
-| [Errors](/api/errors/) | The error format and every error code |
+| [Errors](/api/errors/) | The error format and common error codes |
 | [API reference](/api/reference/) | Every endpoint with parameters, bodies and answers |
 
 The reference is generated from the API's OpenAPI document; download it as

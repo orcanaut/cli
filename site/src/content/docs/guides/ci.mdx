@@ -55,14 +55,14 @@ jobs:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
         run: |
           set -o pipefail
-          label=$(npx @orcanaut/cli@0.34.0 push \
+          label=$(npx @orcanaut/cli@0.35.0 push \
             ./skills/db-migrations --kind skill \
             --project default --preview --json |
             jq -er '.preview.label |
               select(type == "string" and length > 0)')
           code=0
           result="$RUNNER_TEMP/eval.json"
-          npx @orcanaut/cli@0.34.0 eval db-migrations \
+          npx @orcanaut/cli@0.35.0 eval db-migrations \
             --version "$label" --wait --json \
             > "$result" || code=$?
           if id=$(jq -ser 'select(length == 1) | .[0] |
@@ -80,27 +80,19 @@ jobs:
         env:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
           EVAL_ID: ${{ steps.preview.outputs.id }}
-        run: npx @orcanaut/cli@0.34.0 report --eval "$EVAL_ID"
+        run: npx @orcanaut/cli@0.35.0 report --eval "$EVAL_ID"
       - if: github.event_name == 'push'
         env:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
         run: |
-          npx @orcanaut/cli@0.34.0 push ./skills/db-migrations \
+          npx @orcanaut/cli@0.35.0 push ./skills/db-migrations \
             --kind skill --project default
 ```
 
-In the pull request, `push --preview` uploads the pull request's skill and takes the pull request's
-number and head commit from the job; `eval --version "$label"` evaluates exactly that preview
-against the latest version and waits for the verdict. Pass the label from `push` to `eval` as
-above: a bare `eval db-migrations` evaluates the latest version, and another pull request's preview
-never becomes one. The report step uses the ID from this run only when the eval finished, including a failed verdict. A paused or interrupted run has no report step. A new commit in the pull request pushes a new preview (other content, another
-label); the same content again is the same preview.
-
-On `main`, the merged skill becomes a new version. When it is the content of a preview that was
-evaluated against this version's parent, push shows that eval's verdict, so you need not run it again.
-Without the `push` job, push the version yourself after the merge (`orcanaut push`).
-
-A plain `push` in a `pull_request` job warns: it would make a version from an unmerged change.
+- **Pull request**. `push --preview` uses the PR number and head commit. Pass its exact label to `eval --version` to compare against the latest regular version. A plain push would publish an unmerged change.
+- **Report**. The report step uses the ID of this completed eval, even for FAIL. Paused and interrupted runs skip it.
+- **Updated PR**. Changed content gets a new preview label. Identical content reuses the label.
+- **Main**. Publish the merged skill. If the matching preview ran against its parent, push shows that verdict. Without this job, run `orcanaut push` after merging.
 
 ## Plugins
 
