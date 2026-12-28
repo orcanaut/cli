@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.43.2
+
+### Patch Changes
+
+- 98f0dad: `report`, `eval` and the settings schema write the name of the review one way: AI Review.
+
 ## 0.43.1
 
 ### Patch Changes
