@@ -651,8 +651,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "type": "boolean"
             },
             "conformance": {
-              "title": "Rules read by AI",
-              "description": "Advisory AI checks of linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
+              "title": "Check Rules Adherence",
+              "description": "Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
               "type": "boolean"
             },
             "model": {

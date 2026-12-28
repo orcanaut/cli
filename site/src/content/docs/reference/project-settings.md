@@ -122,7 +122,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `review` | `false` or object |  | The advisory AI review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI review off (default on). |
 | `review.pairwise` | boolean |  | The blind comparison of the two versions' changes (default true). |
-| `review.conformance` | boolean |  | Advisory AI checks of linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate. |
+| `review.conformance` | boolean |  | Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.budget` | number | USD | Review budget in USD, subject to the eval budget. Set to zero to disable review. |
 | `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
