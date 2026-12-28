@@ -108,14 +108,9 @@ before pushing. If the current list is unavailable, the document uses the neares
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
 
-Before anything is written the command checks what every task would fail on. It exits 3 when the commit
-you are on has no `AGENTS.md` or `CLAUDE.md` at the top, and it warns when that commit is on no remote
-branch or when the test command seems to write no test report (for example `npm test`).
+Missing root `AGENTS.md` or `CLAUDE.md` at this commit causes exit 3. An unpushed commit or a command unlikely to produce a report triggers a warning.
 
-The document then tells the agent to build every task in a temporary git worktree (your working
-tree is never touched), to run [`tasks validate --json`](/reference/cli/tasks/#orcanaut-tasks-validate-dir) and fix what
-it reports, and to upload the tasks with [`tasks push`](/reference/cli/tasks/#orcanaut-tasks-push-dir). The agent runs
-commands in the worktree (it builds and runs the tests), so use it only on a repository you trust.
+Use a trusted checkout. The agent runs code in temporary worktrees, validates tasks and fixes failures. Review changes and approve verification before [pushing](/reference/cli/tasks/#orcanaut-tasks-push-dir).
 
 | Option | Meaning |
 |---|---|
@@ -132,15 +127,9 @@ commands in the worktree (it builds and runs the tests), so use it only on a rep
 
 ### `orcanaut tasks pull <skill>`
 
-Write the current tasks of a skill or plugin, the ones new evals run, to their folder in this checkout, so that your
-agent can add more. Then run [`tasks instructions`](/reference/cli/tasks/#orcanaut-tasks-instructions-name), check with
-[`tasks validate`](/reference/cli/tasks/#orcanaut-tasks-validate-dir) and push with [`tasks push`](/reference/cli/tasks/#orcanaut-tasks-push-dir). A push replaces
-all the tasks, so pull first when they are not on your machine. It costs no credits and works with all eval tasks,
-also those Orcanaut generated. It needs the same permission as reading the tasks, and a token of one project
-reads only that project's tasks.
+Download the current tasks, including generated ones, before adding more. This requires read access to the project’s tasks and uses no credits. A later push replaces the active set once verified.
 
-Local work is never overwritten: when the folder has other content, the command names the files, writes nothing and
-exits 3. The command writes only inside that folder and refuses symbolic links.
+By default, conflicting files cause exit 3 without writes. Symbolic links are refused. Use `--out` for a separate copy. [Upgrade an existing folder](/troubleshooting/#existing-task-folders) before editing.
 
 | Option | Meaning |
 |---|---|
@@ -162,23 +151,14 @@ Print the format of eval tasks (version 1): the folder layout and the JSON Schem
 Use only trusted repositories and tasks. A temporary worktree runs code on your machine.
 To inspect unfamiliar tasks without running their tests or contacting the API, use `--no-run --no-rules-check`.
 
-Check eval tasks on your machine, with no Docker. First the format (every problem named by file, exit
-3; an `instruction.md` without a title is only a warning, also in `warnings` of `--json`). Then every task's instruction is matched against the text of the uploaded skill (its names,
-distinctive tokens, formats and rule phrases; a token or format your repository already has at the
-task's starting commit does not count): an instruction that gives a rule away fails its task. A plain
-name that the skill uses only in its example code (`HouseNumber` in an example migration) is only a
-warning that names it, since the task may well ask to build exactly that. This
-match runs in the API and costs no tokens; offline or signed out it is skipped with a warning, and
-Orcanaut runs it again on push. A request rejected for an invalid `kind` or missing version exits with code 3.
-The CLI checks YAML sizes before parsing (256 KiB for `tasks.yaml`, 64 KiB per `task.yaml`, 2 MiB combined across up to 200 plugin parts). Then, for every task, in a temporary git worktree of your checkout (your working tree is never
-touched): the install command, the task's rule checks copied in, then the project's test command, which must write a test
-report (JUnit `junit.xml` or TRX `*.trx` in `/logs/verifier`; the reporter is added to `dotnet test`, `pytest`,
-`vitest` and `node --test`, right after the runner). It must **fail** at `baseCommit`, where no rule may read as kept, and
-**pass** with `solution.patch` and with every patch in `alternatives/`; with each `rule-broken/<rule>.patch` a check of that rule must
-fail and the checks of the other rules pass. A task without rules
-fails. A missing or uncertain review stays visible even when everything passes. One line per task (`PASS` or `FAIL` with why) and the logs folder. The test and install
-commands come from the project's settings (`tests.command`, `tests.install`; the project of
-`tasks.yaml`'s `repo`), or from `--test-command`.
+Validation needs no Docker. For local execution without a saved `tests.command`, supply `--test-command`. See [commands and reports](/troubleshooting/#test-commands-and-reports).
+
+1. **Format**. Invalid files cause exit 3. A missing instruction title produces a warning. YAML limits are 256 KiB for `tasks.yaml`, 64 KiB per `task.yaml` and 2 MiB combined across up to 200 plugin parts.
+2. **Instruction review**. The API checks for leaked names, formats, tokens and rule phrases. It ignores tokens and formats already present at the starting commit. Names found only in example code produce a warning. Offline or signed out, the CLI warns and skips this review. Upload repeats it. Invalid kinds and missing versions can cause exit 3.
+3. **Local runs**. Each task gets a temporary worktree. The CLI installs dependencies, copies the checks and runs the tests. It needs a per-test JUnit or TRX report.
+4. **Results**. At `baseCommit` no rule may pass. All must pass with `solution.patch` and each alternative. For each `rule-broken/<rule>.patch`, the target rule must fail and other rules must pass. Tasks without rules fail.
+
+Read the PASS or FAIL line per task and the logs folder. Review warnings even if all checks pass.
 
 Commands from the project's settings run on your computer, so the CLI shows them and asks before the first run, and
 again when one has changed. It keeps what you accepted in `config.json`. Without a terminal (CI, a coding agent) it stops

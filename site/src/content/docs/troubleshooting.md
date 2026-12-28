@@ -13,6 +13,12 @@ For 401 or exit 3, check `orcanaut whoami` and the organization. An environment 
 
 For `409 tasks_unverified` or `403 plan_limit` on automatic generation, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-tasks-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
 
+## Existing task folders
+
+Older folders still validate and upload. Before editing, move the folder to `.orcanaut/tasks/<kind>/<name>` and rename its root manifest to `tasks.yaml`. Keep the individual `task.yaml` files.
+
+If two root manifests exist, back up both and reconcile them first. Keep only one root manifest. To compare with Cloud safely, pull into a separate empty folder with `--out`.
+
 ## rule_without_source
 
 For `422 rule_without_source`, read `details.errors`. Check every active rule against the uploaded version, including unchanged rules. Correct the exact [quote](/guides/task-format/#the-format) or restore the source and push a new version. Keep each ID tied to one meaning.
