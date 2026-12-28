@@ -7033,6 +7033,26 @@ components:
             skipped:
               const: true
               description: The eval's budget does not cover them beside the two versions, so they do not run
+        boundary:
+          type: object
+          required:
+            - tasks
+            - runs
+            - reusedRuns
+            - usd
+          description: The boundary tasks without rules, where the agent should not use the skill. Not in tasks and totalRuns; the cost is in usd. Absent when the task set has none, or a task limit leaves them out
+          properties:
+            tasks:
+              type: integer
+            runs:
+              type: integer
+              description: Of both versions, or of one when both have the same name and description, or there is no previous version
+            reusedRuns:
+              type: integer
+              description: Of runs, those taken from earlier evals, and on a resume those kept before the pause
+            usd:
+              type: number
+              description: What the others likely cost
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
@@ -8579,6 +8599,73 @@ components:
                     type: string
                     format: date-time
                     description: When that eval started
+        skillChoice:
+          type: object
+          description: "How often the agent used the skill, only from runs where it chose by itself. Information only: no score, gate or verdict reads it. Absent when no run says it"
+          required:
+            - skill
+            - byVersion
+          properties:
+            skill:
+              type: string
+            byVersion:
+              type: object
+              description: Per version label
+              additionalProperties:
+                type: object
+                properties:
+                  should:
+                    allOf:
+                      - $ref: "#/components/schemas/RunsUsed"
+                    description: "Used when it should: tasks with rules where the agent chose by itself"
+                  shouldNot:
+                    allOf:
+                      - $ref: "#/components/schemas/RunsUsed"
+                    description: "Used when it should not: boundary tasks without rules"
+            tasks:
+              type: array
+              description: The boundary tasks without rules
+              items:
+                type: object
+                required:
+                  - taskId
+                  - byVersion
+                properties:
+                  taskId:
+                    type: string
+                  title:
+                    type: string
+                  byVersion:
+                    type: object
+                    additionalProperties:
+                      $ref: "#/components/schemas/RunsUsed"
+            sameTrigger:
+              const: true
+              description: Both versions have the same name and description, so one set of runs counts for both
+            reused:
+              type: object
+              required:
+                - runs
+                - evals
+              description: Runs of boundary tasks without rules taken from earlier evals
+              properties:
+                runs:
+                  type: integer
+                evals:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - evalId
+                      - runs
+                    properties:
+                      evalId:
+                        type: string
+                      at:
+                        type: string
+                        format: date-time
+                      runs:
+                        type: integer
         withoutSkill:
           type: object
           description: "How the agent did without the skill on the same tasks. Information beside the two versions: neither the gate nor the conclusion reads it. Absent when it was not measured, and when the eval itself compares with no skill"
@@ -9656,6 +9743,11 @@ components:
           type: string
         source:
           type: string
+        boundary:
+          enum:
+            - use
+            - avoid
+          description: "A skill's boundary task (`boundary/` in the folder), where the agent chooses the skill by itself. use: it has rules, so the skill should be used. avoid: it has none, so the skill should not be used, and the task is never scored. Absent for the other tasks"
         rules:
           type: array
           items:

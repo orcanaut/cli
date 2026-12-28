@@ -18,6 +18,15 @@ Use your coding agent and its subscription to write [eval tasks](/concepts/tasks
 2. Give its output to your coding agent. Ask it to write the manifest, tickets and checks in the [task format](/guides/task-format/).
 3. Review the exact rule links and validate the definitions. Upload the set when ready.
 
+## When the skill should not be used
+
+For a skill, the instructions also ask your agent for 2 boundary tasks on top of the target. With a target of 20 you get 20
+tasks and 2 boundary tasks.
+
+A boundary task has no rules. Its request sounds like work for the skill but is not. In the eval the agent chooses by itself, so
+the report can say how often it used the skill where it should not. The number is a recommendation: a set without boundary
+tasks is valid. See [Boundary tasks](/guides/task-format/#boundary-tasks).
+
 ## Add tasks to the ones you have
 
 Pull an existing set before editing. For a new set, start with the instructions command.

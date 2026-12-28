@@ -57,8 +57,11 @@ Claude Code `/<skill>` and the task, for a plugin's skill `/<plugin>:<skill>`. T
 
 Such an eval does not measure whether the agent would find the skill by itself, and the report says so. When the
 skill did not load in some runs, one line gives the count ("The skill did not load in 2 of 18 runs"); when it loaded
-in none, the eval says nothing about the skill: the start failed or the agent ignored it. There is no skill usage
-section, because every run was told to use the skill; `--json` keeps the data.
+in none, the eval says nothing about the skill: the start failed or the agent ignored it. The report has no
+[skill usage](/concepts/reports/#skill-usage) then, unless the set has boundary tasks.
+
+[Boundary tasks](/concepts/tasks/#boundary-tasks) are the exception: there the agent always chooses by itself, also in an explicit
+eval.
 
 `natural` lets the agent choose, as it would by the skill's description. An eval is natural when you start it with
 `--skill-start natural` (in the web: **How the skill starts**, **Agent chooses**), when the project's setting
@@ -109,6 +112,18 @@ came from which eval, on the web and in `orcanaut report` (`120 runs of v1 reuse
 and names the tasks when only a part was reused. `--json` lists each run (task, run number, the eval it comes from and
 when that eval started). The new version always runs. To run both versions on every task, start with `--fresh` (in the web: untick **Reuse the
 previous version's runs**). **Run again** always runs both versions fresh.
+
+### Runs of boundary tasks
+
+A [boundary task](/concepts/tasks/#boundary-tasks) without rules runs with both versions, as often as any other task. Whether the agent
+picks a skill depends on its name and description, so these runs are reused more often:
+
+- When both versions have the same name and description, one set of runs counts for both.
+- When an earlier eval ran the same task with the same name and description, model and agent version, its runs are reused.
+- A change of the name, the description or another setting that decides when a skill is picked runs them again. So does `--fresh`,
+  a changed task or another model.
+
+The estimate says how many runs there are and how many are reused.
 
 ## Runs without the skill
 

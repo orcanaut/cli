@@ -161,12 +161,19 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
   return more > 0 ? ` plus ${more} runs without the skill, about ${usd(w.usd)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
 };
 
+/** The boundary tasks where the skill should not be used: they decide nothing. */
+const boundaryPrice = (b: NonNullable<Eval["estimate"]>["boundary"]): string => {
+  if (!b) return "";
+  const more = b.runs - b.reusedRuns, of = `${plural(b.tasks, "boundary task")} without rules`;
+  return more > 0 ? ` plus ${plural(more, "run")} of ${of}, about ${usd(b.usd)}${b.reusedRuns ? ` (${b.reusedRuns} more reused from earlier evals)` : ""}` : ` plus ${plural(b.runs, "run")} of ${of} reused from earlier evals (not paid again)`;
+};
+
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   const old = (e.taskWarnings ?? []).map((w) => `Warning: ${taskWords(w)}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.tasksUsd > 0 ? ` plus ${usd(x.tasksUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${boundaryPrice(x.boundary)}${withoutSkillPrice(x.withoutSkill)}${x.tasksUsd > 0 ? ` plus ${usd(x.tasksUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
@@ -178,12 +185,12 @@ export function estimateLines(e: Eval): string[] {
 }
 
 /** How the eval's runs reach the skill (eval.skillStart): one line; nothing for an eval without a recorded mode. */
-function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
+function skillStartLines(e: Pick<Eval, "skillStart" | "kind" | "estimate">): string[] {
   const s = e.skillStart;
   if (!s) return [];
   if (s.mode === "explicit") return [e.kind === "plugin"
     ? "Skill start: each changed skill's own step tells the runs to use that skill; the whole plugin lets the agent choose."
-    : "Skill start: every run of a version with the skill is told to use it. This eval does not measure whether the agent would find the skill by itself."];
+    : `Skill start: every run of a version with the skill is told to use it${e.estimate?.boundary ? ", except in boundary tasks, where the agent chooses by itself." : ". This eval does not measure whether the agent would find the skill by itself."}`];
   return [`Skill start: the agent chooses the skills itself.${s.reason ? ` ${s.reason}` : ""}`];
 }
 
@@ -194,7 +201,7 @@ function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
 function reportSkillStartText(r: Json): string[] {
   const s = obj(r.skillStart);
   if (s?.mode !== "explicit") return [`Skill start: the agent chose the skills itself.${typeof s?.reason === "string" ? ` ${s.reason}` : ""}`];
-  const out = [`Skill start: the agent was told to use the skill ${String(s.skill)}. This eval does not measure whether the agent would find the skill by itself.`];
+  const out = [`Skill start: the agent was told to use the skill ${String(s.skill)}${obj(r.skillChoice) ? ", except in boundary tasks, where it chose by itself." : ". This eval does not measure whether the agent would find the skill by itself."}`];
   const runs = typeof s.runs === "number" ? s.runs : 0, missed = typeof s.notLoaded === "number" ? s.notLoaded : 0;
   if (missed > 0 && missed < runs) out.push(`The skill did not load in ${missed} of ${runs} runs.`);
   return out;
@@ -299,6 +306,16 @@ function usedRunsOf(r: Json, s: Json, shown: (label: string) => string): { versi
     const x = typeof l === "string" ? obj(by?.[l]) : undefined;
     return x ? [{ version: hostile(shown(l as string)), own: runsUsed(x.ownTasks), other: runsUsed(x.otherSkillsTasks) }] : [];
   });
+}
+/** In how many runs the agent used the skill where it should and where it should not, only from runs where it chose by itself (skillChoice, from cloud 28 Dec 2026). */
+function skillChoiceText(r: Json, shown: (label: string) => string): string[] {
+  const by = obj(obj(r.skillChoice)?.byVersion), labels = reportLabels(r).filter((l) => obj(by?.[l]));
+  const rows = ([["Used when it should", "should"], ["Used when it should not", "shouldNot"]] as const)
+    .map(([name, key]) => [name, ...labels.map((l) => runsUsed(obj(by?.[l])?.[key]))]).filter((row) => row.slice(1).some((x) => x !== "-"));
+  if (!rows.length) return [];
+  const reused = Number(obj(obj(r.skillChoice)?.reused)?.runs);
+  return ["Skill usage:", ...table(["", ...labels.map((l) => hostile(shown(l)))], rows).split("\n").map((l) => `  ${l}`.trimEnd()),
+    ...(reused > 0 ? [`  ${plural(reused, "run")} of boundary tasks reused from earlier evals`] : [])];
 }
 function usedRunsLines(r: Json, skills: Json[], shown: (label: string) => string): string[] {
   const rows = skills.flatMap((s) => usedRunsOf(r, s, shown).map((x, i) => [i ? "" : hostile(s.skill), x.version, x.own, x.other]));
@@ -684,7 +701,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl));
-  out.push(...reportSkillStartText(r));
+  out.push(...reportSkillStartText(r), ...skillChoiceText(r, shown));
   const questions = obj(obj(r.verdict)?.questions);
   const gate = obj(questions?.gate);
   if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);

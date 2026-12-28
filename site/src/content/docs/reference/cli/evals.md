@@ -27,6 +27,9 @@ Check your estimate before starting. A dry run reserves no credits. If the estim
 orcanaut eval db-migrations --dry-run
 ```
 
+The estimate also names the runs of [boundary tasks](/concepts/tasks/#boundary-tasks) without rules and how many of them are reused. A
+`--limit` leaves these tasks out first.
+
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
 plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
 tasks come from the plugin's own, one part per skill (pushed, or generated with `tasks generate`). On the Developer plan each step runs
@@ -163,6 +166,15 @@ Measured (previous → new):
   Rules score: 41% → 62%, +51% (95% CI +12% to +95%) · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
   Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
   Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
+```
+
+With [boundary tasks](/concepts/tasks/#boundary-tasks), or when the agent chose the skill itself, it also prints how often the skill was used:
+
+```text
+Skill usage:
+                          v3                 v4
+  Used when it should     20 of 24 runs · 83%  22 of 24 runs · 92%
+  Used when it should not  2 of 6 runs · 33%    0 of 6 runs · 0%
 ```
 
 Before the verdict it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
