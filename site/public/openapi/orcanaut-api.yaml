@@ -1814,8 +1814,11 @@ paths:
                       - version
                       - contents
                       - secrets
+                      - fileCheck
                       - registry
                     properties:
+                      fileCheck:
+                        $ref: "#/components/schemas/FileCheck"
                       lint:
                         $ref: "#/components/schemas/SkillLint"
                       registryStatus:
@@ -1913,7 +1916,7 @@ paths:
           schema:
             type: string
             maxLength: 16384
-          description: "What the client left out of the upload, for the eval's security check: URI-encoded JSON `{ count, paths }`, at most 50 names, never content. Optional; a wrong header is ignored"
+          description: "What the client left out of the upload, for the security check: URI-encoded JSON `{ count, paths }`, at most 50 names, never content. Optional; a wrong header is ignored"
         - name: X-Assign-Project
           in: header
           schema:
@@ -2008,7 +2011,7 @@ paths:
           schema:
             type: string
             maxLength: 16384
-          description: "What the client left out of the upload, for the eval's security check: URI-encoded JSON `{ count, paths }`, at most 50 names, never content. Optional; a wrong header is ignored"
+          description: "What the client left out of the upload, for the security check: URI-encoded JSON `{ count, paths }`, at most 50 names, never content. Optional; a wrong header is ignored"
         - name: X-Assign-Project
           in: header
           schema:
@@ -5493,6 +5496,7 @@ components:
         - publishedSkills
         - distributedSkills
         - connectedAgents
+        - withheld
       properties:
         enabled:
           type: boolean
@@ -5514,6 +5518,32 @@ components:
         connectedAgents:
           type: integer
           description: Live sign-ins across the organization for admins and the caller's own for members
+        withheld:
+          type: array
+          description: Versions the policy allows and agents do not get, because the security check found something serious in their files that no admin accepted
+          items:
+            type: object
+            required:
+              - skill
+              - version
+              - serious
+              - agentsGet
+            properties:
+              skill:
+                type: string
+              version:
+                type: integer
+                description: The newest version that is withheld
+              serious:
+                type:
+                  - integer
+                  - "null"
+                description: "Its serious findings; null: its files could not be checked"
+              agentsGet:
+                type:
+                  - integer
+                  - "null"
+                description: "The earlier version agents get instead; null: none"
     RegistryStatus:
       type: object
       required:
@@ -5547,6 +5577,8 @@ components:
             - unsupported
             - active
             - held_back
+            - withheld
+          description: "held_back: agents get an earlier version than the latest. withheld: every version they could get has a serious security finding, so they get none"
         reason:
           type: string
     SkillPublished:
@@ -6154,6 +6186,8 @@ components:
                 type: string
                 description: The words as they stand in the file, with its line breaks
           description: Where this version of the skill says the rule, read from its files; every place, at most 10. Empty when noSource says why
+        leadsTo:
+          $ref: "#/components/schemas/RuleLeadsTo"
         noSource:
           enum:
             - gone
@@ -6329,6 +6363,10 @@ components:
               $ref: "#/components/schemas/SkillContentsOrNull"
             previewResult:
               $ref: "#/components/schemas/PreviewResultOrNull"
+            fileCheck:
+              oneOf:
+                - $ref: "#/components/schemas/FileCheck"
+              description: Only when one version is asked for
     PreviewLabel:
       type: string
       pattern: ^preview-(pr[1-9][0-9]{0,8}-)?[0-9a-f]{7,64}$
@@ -6561,6 +6599,7 @@ components:
         - preview
         - contents
         - secrets
+        - fileCheck
       properties:
         lint:
           $ref: "#/components/schemas/SkillLint"
@@ -6575,6 +6614,8 @@ components:
           $ref: "#/components/schemas/Preview"
         contents:
           $ref: "#/components/schemas/SkillContents"
+        fileCheck:
+          $ref: "#/components/schemas/FileCheck"
         secrets:
           $ref: "#/components/schemas/SecretFindings"
         plugin:
@@ -6954,6 +6995,99 @@ components:
         unchanged:
           type: integer
           description: Files that are the same on both sides
+    FileCheck:
+      type: object
+      description: "What the security check found in the files of the version, made at every push. It never refuses a push. The Skill Registry does not give agents a version with a serious finding an admin has not accepted. `title` and `path` come from the skill's files: show them as plain text only"
+      required:
+        - status
+        - previous
+        - new
+        - same
+        - findings
+        - more
+      properties:
+        status:
+          enum:
+            - checked
+            - failed
+          description: "failed: the check did not finish; it is made again later"
+        previous:
+          type:
+            - integer
+            - "null"
+          description: "The version compared with; null: none, so all are new"
+        new:
+          type: object
+          required:
+            - serious
+            - warning
+          properties:
+            serious:
+              type: integer
+            warning:
+              type: integer
+          description: Findings the previous version did not have
+        same:
+          type: integer
+          description: The previous version had them too
+        findings:
+          type: array
+          description: New ones and serious ones first, at most 20
+          items:
+            type: object
+            required:
+              - id
+              - level
+              - title
+              - path
+              - line
+              - state
+              - accepted
+            properties:
+              id:
+                type: string
+              level:
+                enum:
+                  - serious
+                  - warning
+              title:
+                type: string
+              path:
+                type: string
+              line:
+                type:
+                  - integer
+                  - "null"
+                description: "null: about a whole file or folder"
+              state:
+                enum:
+                  - new
+                  - same
+              accepted:
+                type: boolean
+                description: An admin accepted this serious finding
+        more:
+          type: integer
+          description: Findings that are not listed
+    RuleLeadsTo:
+      type: array
+      minItems: 1
+      description: "Serious findings in the files the rule's words send the agent to, without those an admin accepted; absent when there is none. For information: no result, score or gate reads it"
+      items:
+        type: object
+        required:
+          - title
+          - path
+          - line
+        properties:
+          title:
+            type: string
+          path:
+            type: string
+          line:
+            type:
+              - integer
+              - "null"
     PushResult:
       type: object
       required:
@@ -6961,6 +7095,7 @@ components:
         - version
         - contents
         - secrets
+        - fileCheck
       properties:
         lint:
           $ref: "#/components/schemas/SkillLint"
@@ -6975,6 +7110,8 @@ components:
           $ref: "#/components/schemas/SkillVersion"
         contents:
           $ref: "#/components/schemas/SkillContents"
+        fileCheck:
+          $ref: "#/components/schemas/FileCheck"
         secrets:
           $ref: "#/components/schemas/SecretFindings"
         plugin:
@@ -8916,6 +9053,8 @@ components:
                       - removed
                       - unknown
                     description: "Against the previous version's list; removed: only in the previous version"
+                  leadsTo:
+                    $ref: "#/components/schemas/RuleLeadsTo"
                   from:
                     type: string
                     description: "changed: the previous rule it replaces"
@@ -9180,6 +9319,22 @@ components:
                     type: string
                 caveat:
                   type: string
+                instructions:
+                  type: array
+                  description: Lines the new version added to its own instructions that are worth a look. Information only.
+                  items:
+                    type: object
+                    required:
+                      - line
+                      - note
+                    properties:
+                      line:
+                        type: string
+                      note:
+                        type: string
+                      path:
+                        type: string
+                        description: In a plugin
           additionalProperties: true
         taskSet:
           type: object
@@ -9433,64 +9588,6 @@ components:
                 type: number
               detail:
                 type: string
-              security:
-                type: object
-                description: "check_files: serious findings and warnings of the security check in the version's files. For information; only an eval's own check counts in the gate"
-                required:
-                  - new
-                  - same
-                  - previous
-                  - findings
-                properties:
-                  new:
-                    type: object
-                    required:
-                      - serious
-                      - warning
-                    properties:
-                      serious:
-                        type: integer
-                      warning:
-                        type: integer
-                  same:
-                    type: integer
-                    description: The previous version had them too
-                  previous:
-                    type:
-                      - integer
-                      - "null"
-                    description: "The version compared with; null: none, so all are new"
-                  findings:
-                    type: array
-                    description: New ones and serious ones first, at most 20
-                    items:
-                      type: object
-                      required:
-                        - level
-                        - title
-                        - path
-                        - line
-                        - state
-                      properties:
-                        level:
-                          enum:
-                            - serious
-                            - warning
-                        title:
-                          type: string
-                        path:
-                          type: string
-                        line:
-                          type:
-                            - integer
-                            - "null"
-                        state:
-                          enum:
-                            - new
-                            - same
-                  partly:
-                    type: boolean
-                    description: Not every file was read
         costUsd:
           type: number
           description: Taken from the credits; 0 for an analysis that failed
