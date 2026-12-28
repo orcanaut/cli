@@ -55,14 +55,14 @@ jobs:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
         run: |
           set -o pipefail
-          label=$(npx @orcanaut/cli@0.43.0 push \
+          label=$(npx @orcanaut/cli@0.43.1 push \
             ./skills/db-migrations --kind skill \
             --project default --preview --json |
             jq -er '.preview.label |
               select(type == "string" and length > 0)')
           code=0
           result="$RUNNER_TEMP/eval.json"
-          npx @orcanaut/cli@0.43.0 eval db-migrations \
+          npx @orcanaut/cli@0.43.1 eval db-migrations \
             --version "$label" --wait --json \
             > "$result" || code=$?
           if id=$(jq -ser 'select(length == 1) | .[0] |
@@ -80,12 +80,12 @@ jobs:
         env:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
           EVAL_ID: ${{ steps.preview.outputs.id }}
-        run: npx @orcanaut/cli@0.43.0 report --eval "$EVAL_ID"
+        run: npx @orcanaut/cli@0.43.1 report --eval "$EVAL_ID"
       - if: github.event_name == 'push'
         env:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
         run: |
-          npx @orcanaut/cli@0.43.0 push ./skills/db-migrations \
+          npx @orcanaut/cli@0.43.1 push ./skills/db-migrations \
             --kind skill --project default
 ```
 
