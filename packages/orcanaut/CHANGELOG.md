@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.43.3
+
+### Patch Changes
+
+- 0661ae6: `tasks instructions` shows the skill's own words under each rule. `report` says "cannot tell", the same word as the web, where a review could not decide about a rule.
+
 ## 0.43.2
 
 ### Patch Changes
