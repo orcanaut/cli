@@ -1300,8 +1300,8 @@ paths:
          queued and running ones by their whole budget. Checked under a lock per billing account, so
          concurrent starts cannot both pass. A running eval is never stopped by the month. `details`:
          `plan`, `planQuotaUsd`, `quotaPeriod`, `monthlyBudgetUsd`, `spentUsd`, `reservedUsd`, `budgetUsd`, `renewsOn`,
-         and on Developer `sharedSpentUsd`, `sharedReservedUsd`). Developer's credits renew on the first of each
-         month (`renewsOn`) and cannot be topped up: the message says what is left this month and that new evals
+         and on Developer `sharedSpentUsd`, `sharedReservedUsd`). Credits renew on `renewsOn`: on Team the end of the
+         subscription's billing period, else the first of the next month. Developer's cannot be topped up: the message says what is left this month and that new evals
          and task sets are refused until the credits renew, or until the organization moves to Team. A dry run answers the same;
         - `403 forbidden` — a project token for another project;
         - `404 not_found` (skill, or version; also a skill without any version), `422 settings_invalid`,
@@ -3453,7 +3453,7 @@ paths:
               - project
               - skill
       description: |
-        Users only. `from` defaults to the first day of this month, `to` to today (UTC, both
+        Users only. `from` defaults to the moment the credits last renewed (on Team the start of the billing period, else the first day of this month), `to` to today (UTC, both
         inclusive). Each start and each resume counts on its own day with what it spent; an eval or a
         task set made on its own counts once in a group, however often it was resumed.
       responses:
@@ -3478,8 +3478,8 @@ paths:
         cancelled; the verdicts (pass, fail, inconclusive, and noGate for evals without gate rules); spend (sum of
         `usage.totalUsd`); and the median and 90th percentile of the duration of done evals.
         Grouped by project, or by skill with one `?project=`. `series` has one entry per day (zero on
-        days without evals); `month` is this calendar month's spend of the whole organization next
-        to its monthly budget. A project token sees its own project only.
+        days without evals); `month` is the spend of the whole organization since its credits renewed (on Team its billing
+        period, else this calendar month) next to its monthly budget. A project token sees its own project only.
       parameters:
         - name: days
           in: query
@@ -3538,7 +3538,7 @@ paths:
       tags:
         - billing
       summary: Start Stripe Checkout for a paid plan (admins)
-      description: "Makes the organization's Stripe customer once and a Checkout Session in subscription mode: the plan's price (and the metered extra-usage price when that flag is on), billed per calendar month (the first month prorated), billing address required, tax ID collected. Open `url`; Stripe returns to `/{org}/settings/billing/success` or `/cancel` of the web."
+      description: "Makes the organization's Stripe customer once and a Checkout Session in subscription mode: the plan's price (and the metered extra-usage price when that flag is on), charged in full now and renewed on the same day of each month, billing address required, tax ID collected. Open `url`; Stripe returns to `/{org}/settings/billing/success` or `/cancel` of the web."
       requestBody:
         required: true
         content:
@@ -4053,7 +4053,7 @@ components:
             quotaPeriod:
               enum:
                 - month
-              description: Every plan's credits renew on the first of each month (UTC) and do not carry over
+              description: "Every plan's credits are monthly and do not carry over: on Team they renew with the subscription's billing period, on the other plans on the first of each month (UTC)"
             concurrentEvals:
               type:
                 - integer
@@ -9434,7 +9434,7 @@ components:
           description: The monthly budget that applies (never above the plan's quota)
         thisMonth:
           type: object
-          description: "What counts against the quota now: this month's spend; on Developer what the founder's Developer organizations spent and hold this month"
+          description: "What counts against the quota now: the spend since the credits renewed (on Team the billing period, else this calendar month); on Developer what the founder's Developer organizations spent and hold this month"
           required:
             - spentUsd
             - reservedUsd
@@ -9447,7 +9447,7 @@ components:
             renewsOn:
               type: string
               format: date
-              description: The first of next month, when the credits renew
+              description: "When the credits renew (UTC): on Team the end of the billing period (a cancelled Team ends then), else the first of next month"
         groups:
           type: array
           items:
@@ -10177,7 +10177,7 @@ components:
             - plan
             - quotaPeriod
             - renewsOn
-          description: "This calendar month's spend of the whole organization against the monthly budget that applies: evals and task sets made on their own, cancelled and crashed ones by their LLM keys' spend; `reservedUsd` is what running ones may still spend"
+          description: "The spend of the whole organization since its credits renewed (on Team the billing period, else this calendar month) against the monthly budget that applies: evals and task sets made on their own, cancelled and crashed ones by their LLM keys' spend; `reservedUsd` is what running ones may still spend"
           properties:
             totalUsd:
               type: number
@@ -10197,7 +10197,7 @@ components:
             renewsOn:
               type: string
               format: date
-              description: The first of next month, when the plan's credits renew
+              description: "When the plan's credits renew (UTC): on Team the end of the billing period (a cancelled Team ends then), else the first of next month"
             extraCreditsUsd:
               type: number
               description: "Only for an organization that buys extra credits: what this month's spend above the included credits is billed so far"
