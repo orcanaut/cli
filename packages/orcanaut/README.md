@@ -81,6 +81,7 @@ Run an eval on every pull request that changes a skill, and merge only on PASS. 
 - [Troubleshooting](https://docs.orcanaut.com/troubleshooting/)
 - [Plans and limits](https://docs.orcanaut.com/plans/)
 - [Changelog](https://docs.orcanaut.com/changelog/)
+- Questions and feedback: [join our Discord](https://discord.gg/kVtfrhUcHF)
 
 ## License
 
