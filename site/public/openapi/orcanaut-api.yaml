@@ -9284,6 +9284,48 @@ components:
                   type: integer
                 planned:
                   type: integer
+            tokens:
+              type: object
+              additionalProperties:
+                type:
+                  - integer
+                  - "null"
+              description: Tokens the readings used, by type. Absent in reports from before 29 Dec 2026, as are calls and budget.
+            calls:
+              type: integer
+            budget:
+              type: object
+              description: Its part of the AI Review's token budget and how far it got, in the same form as `review.budget`.
+              required:
+                - tokens
+                - used
+                - reached
+                - progress
+              properties:
+                tokens:
+                  type: integer
+                  description: Tokens given
+                used:
+                  type:
+                    - integer
+                    - "null"
+                reached:
+                  type: boolean
+                  description: The tokens ran out
+                stopped:
+                  enum:
+                    - tokens
+                    - time
+                    - payment
+                  description: What ended the readings early. Absent when every planned run was read or tried.
+                progress:
+                  type: array
+                  items:
+                    type: string
+            notes:
+              type: array
+              items:
+                type: string
             rows:
               type: array
               items:
