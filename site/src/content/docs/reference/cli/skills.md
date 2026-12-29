@@ -36,13 +36,16 @@ Push prints a link to the page where Extract Rules runs. With `--wait` it waits 
 
 ```text
 Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task
+NOT READ: scripts/check.sh. Only .md and .txt files are read.
 ```
+
+It also says when the list is INCOMPLETE. See the whole list with [`orcanaut skill rules`](#orcanaut-skill-rules-skill).
 
 When **Extract Rules after a push** is off in the [project settings](/concepts/projects/#rules-after-a-push), no rules are looked for. Push says so and prints the page with the button **Extract Rules**.
 
 When Extract Rules fails, the push does not: the exit code stays 0, a warning says why, and the version has no rules. In `--json`,
 `extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
-`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`, `unread`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
+`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`, `unread`, `incomplete`, `filesNotRead`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
 
 When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks instructions <name> --kind <kind> --version <n>` to check
 which rules still need tasks. A version whose rule files changed has no rules until Extract Rules is done.
@@ -182,6 +185,28 @@ change these settings.
 ### `orcanaut skill settings unset <skill> <key>`
 
 Remove the required rules (`gate.requiredRules`) and save a new version. Nothing is saved when none are set.
+
+### `orcanaut skill rules <skill>`
+
+The rules of a version: the id, what changed since the version before it, the place in the skill and the text.
+
+```text
+RULE  MARK           PLACE           TEXT
+R1    SCOPE CHANGED  SKILL.md:8      Back up first.
+R4    CHANGED        SKILL.md:9      Never drop a column.
+R5    NEW            reference.md:2  Name the table.
+
+NOT READ:
+  scripts/check.sh. Only .md and .txt files are read.
+```
+
+- **SCOPE CHANGED**: the rule's words are the same, but the headings above it, the sentence before its list or the header of its table changed.
+- **INCOMPLETE**: the list may lack a rule. The command says why.
+- **NOT READ**: Extract Rules did not look for rules in this file.
+
+| Option | Meaning |
+|---|---|
+| `--version <vN>` | The version (`v3`, `3` or `latest`; default `latest`) |
 
 ### `orcanaut skill show <skill>`
 

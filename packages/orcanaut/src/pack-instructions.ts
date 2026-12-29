@@ -131,7 +131,7 @@ function rulesText(list: VersionRules): string {
   const name = (r: { id: string; skill?: string }) => `${r.id}${r.skill ? ` (${r.skill})` : ""}`;
   const lines = [`Rules of v${list.version}:`];
   for (const r of list.rules ?? []) {
-    lines.push(`- ${name(r)}${r.change ? ` [${r.change}${r.from ? ` from ${r.from}` : ""}]` : ""}${r.testable ? ` [testable: ${r.testableBefore ? `${r.testableBefore} → ` : ""}${r.testable}]` : ""}: ${r.text ?? ""}`);
+    lines.push(`- ${name(r)}${r.change ? ` [${r.change}${r.from ? ` from ${r.from}` : ""}]` : ""}${r.scopeBefore ? " [scope changed]" : ""}${r.testable ? ` [testable: ${r.testableBefore ? `${r.testableBefore} → ` : ""}${r.testable}]` : ""}: ${r.text ?? ""}`);
     for (const q of r.quotes ?? []) lines.push(`  The skill says (${q.file}${q.line ? `:${q.line}` : ""}): "${q.quote.replace(/\s+/g, " ").trim()}"`);
   }
   lines.push("Check coverage even for unchanged rules, and add the missing tasks. In task.yaml copy the exact id and text of each rule a task checks. An id alone is not a match: compare the words before you link an existing task. In a plugin an id belongs to its skill.",

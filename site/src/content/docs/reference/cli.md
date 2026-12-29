@@ -50,6 +50,7 @@ settings; the CLI has no commands for it:
 - <a id="orcanaut-skill-settings-get-skill-key" href="/reference/cli/skills/#orcanaut-skill-settings-get-skill-key"><code>orcanaut skill settings get &lt;skill&gt; [key]</code></a>
 - <a id="orcanaut-skill-settings-set-skill-key-value" href="/reference/cli/skills/#orcanaut-skill-settings-set-skill-key-value"><code>orcanaut skill settings set &lt;skill&gt; &lt;key&gt; &lt;value&gt;</code></a>
 - <a id="orcanaut-skill-settings-unset-skill-key" href="/reference/cli/skills/#orcanaut-skill-settings-unset-skill-key"><code>orcanaut skill settings unset &lt;skill&gt; &lt;key&gt;</code></a>
+- <a id="orcanaut-skill-rules-skill" href="/reference/cli/skills/#orcanaut-skill-rules-skill"><code>orcanaut skill rules &lt;skill&gt;</code></a>
 - <a id="orcanaut-skill-show-skill" href="/reference/cli/skills/#orcanaut-skill-show-skill"><code>orcanaut skill show &lt;skill&gt;</code></a>
 - <a id="orcanaut-skill-diff-skill-va-vb" href="/reference/cli/skills/#orcanaut-skill-diff-skill-va-vb"><code>orcanaut skill diff &lt;skill&gt; &lt;vA&gt; &lt;vB&gt;</code></a>
 
