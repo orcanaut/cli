@@ -221,7 +221,7 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   const existing = existingPack(tasksDir);
   // the tasks check the version's rules: without a list there is nothing to write them for
   const list = version.rules && version.rules.status !== "missing" ? await api.request<VersionRules>("GET", `${vbase}/rules`) : null;
-  if (!list?.rules) throw new ExitError(EXIT.config, `${name} v${version.version} has no rules yet, so its tasks have nothing to check. Wait for them with orcanaut push <folder> --kind ${kind} --wait, or start Analyze on the version's page.`);
+  if (!list?.rules) throw new ExitError(EXIT.config, `${name} v${version.version} has no rules yet, so its tasks have nothing to check. Wait for them with orcanaut push <folder> --kind ${kind} --wait, or start Extract Rules on the version's page.`);
   const skills = kind === "plugin" ? pluginSkills(version.contents) : [];
   if (kind === "plugin" && !skills.length) throw new ExitError(EXIT.config, `${name} v${version.version} holds no skills, so its eval tasks have no parts`);
   const parts = kind === "plugin" ? [...skills.map((s) => s.name), BOUNDARY_PART] : undefined;

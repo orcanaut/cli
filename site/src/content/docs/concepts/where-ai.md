@@ -56,7 +56,7 @@ It never changes the Rules score or the gate. See [Read a result](/concepts/repo
 | To turn off | Do this | What happens |
 |---|---|---|
 | AI Review | Switch off **AI Review** in Project settings, or set `aiReview: false` | The eval has no AI Review. Nothing else changes |
-| Finding the rules | Switch off **Find Rules after a push** in Project settings, or set `findRules: false` | The rules are an estimate, and the gate is INCONCLUSIVE until you click **Analyze** on the page of the version |
+| Finding the rules | Switch off **Extract Rules after a push** in Project settings, or set `extractRules: false` | The rules are an estimate, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version |
 | Reading the runs | Set `review.checkRulesAdherence: false` | Rules no check can read count as having no task, so the Rules score can drop |
 
 All three are settings of the [project](/reference/project-settings/), and an admin changes them.

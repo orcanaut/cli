@@ -92,7 +92,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project (without a file)")
     .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
-  run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Rule analysis uses credits for each changed skill. No eval starts")
+  run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Extract Rules uses credits for each changed skill. No eval starts")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")
     .option("--name <name>", "skill or plugin name (default: name in SKILL.md, or in the plugin manifest)")
     .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")

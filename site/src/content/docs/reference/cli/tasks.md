@@ -73,7 +73,7 @@ or invalid manifest stops the command with exit code 3.
 
 The document lists existing tasks and the version's rules. Copy the exact id and text of each checked rule into `task.yaml`,
 and leave `rules` out of `tasks.yaml`. A version without rules stops the command with exit code 3: wait for them with
-`orcanaut push <folder> --kind <kind> --wait`, or start **Analyze** on the version's page.
+`orcanaut push <folder> --kind <kind> --wait`, or start **Extract Rules** on the version's page.
 For a skill it also asks for 2 [boundary tasks](/guides/task-format/#boundary-tasks) without rules, on top of the target.
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.

@@ -506,46 +506,46 @@ test("push: Find Rules is off for the project: one line says so and where to sta
   let asked = 0;
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } })
-    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/analysis", () => { asked++; return { json: { analysis: null, url } }; })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }));
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => { asked++; return { json: { extractRules: null, url } }; })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }));
   for (const args of [[], ["--wait"]]) {
     const r = await runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out.split("\n").filter((l) => /^Find Rules after a push is off for project shop\. To find the rules, click Analyze: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3$/.test(l)).length, 1, r.out);
+    assert.equal(r.out.split("\n").filter((l) => /^Extract Rules after a push is off for project shop\. To find the rules, click Extract Rules: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3$/.test(l)).length, 1, r.out);
   }
   assert.equal(asked, 0);
 }));
 
-test("push: the analysis of the rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
+test("push: Extract Rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
-  const answer = (status: string, more = {}, rules = {}) => ({ url, analysis: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });
+  const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });
   let answers: unknown[] = [];
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
-    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/analysis", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   let now = 0;
   const go = (...args: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
   const plain = await go();
-  assert.match(plain.out, /Analysis: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
+  assert.match(plain.out, /Extract Rules: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
   assert.doesNotMatch(plain.out, /Top up tasks/);
-  const over = answer("done", { costUsd: 0.0079 }, { source: "analysis", total: 17, new: 1, changed: 1, withoutTask: 2 });
+  const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, withoutTask: 2 });
   answers = [answer("queued"), answer("running"), over];
   const waited = await go("--wait");
   assert.equal(waited.code, 0, waited.err);
-  assert.match(waited.out, /Analysis: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
+  assert.match(waited.out, /Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
   assert.match(waited.out, /Add tasks for them: orcanaut tasks instructions db-migrations --kind skill --version 3/);
   answers = [over];
   const json = await go("--wait", "--json");
-  assert.deepEqual(JSON.parse(json.out).analysis, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.analysis.steps, rules: over.rules });
-  answers = [answer("skipped", { reason: "credits", error: "Not enough credits left for the analysis." })];
+  assert.deepEqual(JSON.parse(json.out).extractRules, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.extractRules.steps, rules: over.rules });
+  answers = [answer("skipped", { reason: "credits", error: "Not enough credits left for Extract Rules." })];
   const none = await go("--wait");
   assert.equal(none.code, 0);
-  assert.match(none.err, /warning: the rules are an estimate: Not enough credits left for the analysis\./);
+  assert.match(none.err, /warning: the rules are an estimate: Not enough credits left for Extract Rules\./);
   answers = [answer("running")];
   const long = await go("--wait");
   assert.equal(long.code, 0);
-  assert.match(long.out, /Analysis: still running/);
+  assert.match(long.out, /Extract Rules: still running/);
   assert.ok(now <= 11.5 * 60_000);
   assert.equal((await go("--wait", "--preview")).code, 3);
 }));
@@ -1092,24 +1092,24 @@ function sseEval(over: Record<string, unknown>) {
   return JSON.stringify({ ...EVAL, ...over });
 }
 
-test("eval: one started right after a push says that it waits for the analysis of the rules", () => withApi(async (api) => {
-  const waiting = { ...EVAL, waitsForAnalysis: true };
+test("eval: one started right after a push says that it waits for Extract Rules", () => withApi(async (api) => {
+  const waiting = { ...EVAL, waitsForExtractRules: true };
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: waiting })
     .on("GET /v2/orgs/acme/evals/ev1", { json: waiting });
   const opts = { api, configDir: signedIn().with(api.url) };
   const started = await runCli(["eval", "db-migrations"], opts);
-  assert.match(started.out, /Eval ev1 queued: .*\nIt is waiting for the analysis of the rules, at most 10 minutes\.\n/);
+  assert.match(started.out, /Eval ev1 queued: .*\nIt is waiting for Extract Rules, at most 10 minutes\.\n/);
   const status = await runCli(["status", "--eval", "ev1"], opts);
-  assert.match(status.out, /Status: queued \(waiting for the analysis of the rules, at most 10 minutes\)/);
-  const done = { status: "done", verdict: "pass", waitsForAnalysis: false };
+  assert.match(status.out, /Status: queued \(waiting for Extract Rules, at most 10 minutes\)/);
+  const done = { status: "done", verdict: "pass", waitsForExtractRules: false };
   api.on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
     res.writeHead(200, { "content-type": "text/event-stream" });
-    res.write(`id: 1\nevent: status\ndata: ${sseEval({ waitsForAnalysis: true })}\n\n`);
-    res.write(`id: 2\nevent: status\ndata: ${sseEval({ status: "running", waitsForAnalysis: false })}\n\n`);
+    res.write(`id: 1\nevent: status\ndata: ${sseEval({ waitsForExtractRules: true })}\n\n`);
+    res.write(`id: 2\nevent: status\ndata: ${sseEval({ status: "running", waitsForExtractRules: false })}\n\n`);
     res.end(`id: 3\nevent: done\ndata: ${sseEval(done)}\n\n`);
   }).on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, ...done } });
   const waited = await runCli(["eval", "db-migrations", "--wait"], opts);
-  assert.match(waited.err, /status: queued, waiting for the analysis of the rules, at most 10 minutes\n(.*\n)*.*status: running/);
+  assert.match(waited.err, /status: queued, waiting for Extract Rules, at most 10 minutes\n(.*\n)*.*status: running/);
 }));
 
 test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the gate's code", () => withApi(async (api) => {
