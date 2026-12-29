@@ -425,6 +425,12 @@ test("ruleTestsText: a rule whose text is too long for AI says so", () => {
   assert.ok(lines.includes("      AI · t1 · v3 · run1 · cannot tell · Not read: the rule has over 2,000 characters. Shorten its text"), lines.join("\n"));
 });
 
+test("ruleTestsText: a rule the task no longer matches says so", () => {
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [{ id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", reason: "not-readable" }] },
+    ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v3: { runs: 0, followed: 0, rate: null } }, result: "not-enough-tasks" }] } });
+  assert.ok(lines.includes("      AI · t1 · v3 · run1 · cannot tell · Not read: the task no longer matches the rule in this version. Update the task"), lines.join("\n"));
+});
+
 test("ruleTestsText: a run whose environment failed says why AI did not read it", () => {
   const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [{ id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", reason: "infra-error" }] },
     ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v3: { runs: 0, followed: 0, rate: null } }, result: "not-enough-tasks" }] } });
@@ -675,6 +681,8 @@ test("boundary tasks: their price before the start, and in the report how often 
 test("checkSampleText: only the runs where AI disagrees with a check; nothing when they agree or the report has no sample", () => {
   const checkSample = { runs: { planned: 2, read: 2 }, compared: 4, disagreements: [{ id: "R1", skill: "db", text: "Pin the version", taskId: "t1", run: 1, trial: "x", check: "kept", ai: "broken", lines: ["a.csproj:4 Version=\"*\""] }] };
   assert.deepEqual(checkSampleText({ checkSample }), ["", "AI disagrees with a rule check (not counted; the check may be wrong):", "  db · R1 Pin the version", "      t1 · Run 1 · check: kept · AI: broken", "        a.csproj:4 Version=\"*\""]);
+  // a break AI does not see has no line
+  assert.deepEqual(checkSampleText({ checkSample: { ...checkSample, disagreements: [{ ...checkSample.disagreements[0], check: "broken", ai: "n/a", lines: [] }] } }).slice(3), ["      t1 · Run 1 · check: broken · AI: not applicable"]);
   assert.ok(reportText({ checkSample }).includes("  db · R1 Pin the version"));
   assert.deepEqual([checkSampleText({ checkSample: { ...checkSample, disagreements: [] } }), checkSampleText({})], [[], []]);
 });

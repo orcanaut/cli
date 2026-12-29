@@ -495,6 +495,7 @@ const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gi
 const INFRA_ERROR = "Infrastructure error: the environment failed, so the run gives no result for its rules";
 /** Why AI did not read a rule, for its author. */
 const TOO_LONG = "Not read: the rule has over 2,000 characters. Shorten its text";
+const NOT_READABLE = "Not read: the task no longer matches the rule in this version. Update the task";
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
 
@@ -553,7 +554,7 @@ export function checkSampleText(r: Record<string, unknown>): string[] {
   if (!found.length) return [];
   return ["", "AI disagrees with a rule check (not counted; the check may be wrong):", ...found.flatMap((x) => [
     `  ${hostile(`${x.skill ? `${String(x.skill)} · ` : ""}${String(x.id)} ${String(x.text ?? "")}`, 300)}`,
-    `      ${hostile(String(x.taskId), 300)} · Run ${Number(x.run)} · check: ${x.check === "not-applicable" ? "not applicable" : hostile(String(x.check), 40)} · AI: ${hostile(String(x.ai), 40)}`,
+    `      ${hostile(String(x.taskId), 300)} · Run ${Number(x.run)} · check: ${x.check === "not-applicable" ? "not applicable" : hostile(String(x.check), 40)} · AI: ${x.ai === "n/a" ? "not applicable" : hostile(String(x.ai), 40)}`,
     ...(Array.isArray(x.lines) ? x.lines.map((l) => `        ${hostile(String(l), 300)}`) : []),
   ])];
 }
@@ -598,7 +599,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const assessments = adherence?.assessments;
     if (Array.isArray(assessments)) {
       for (const a of assessments) if (a && a.skill === x.skill && (counted ? byAi && (a.rule ?? a.id) === x.id : a.id === x.id || a.id === x.from)) {
-        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason === "timed-out" ? TIMED_OUT : a.reason === "too-long" ? TOO_LONG : a.reason === "infra-error" ? INFRA_ERROR : a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
+        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason === "timed-out" ? TIMED_OUT : a.reason === "too-long" ? TOO_LONG : a.reason === "infra-error" ? INFRA_ERROR : a.reason === "not-readable" ? NOT_READABLE : a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
         for (const line of Array.isArray(a.lines) ? a.lines : []) out.push(`        ${hostile(String(line), 300)}`);
         // read twice and not agreed: what each reading said
         if (!Array.isArray(a.lines) && Array.isArray(a.readings)) for (const [k, y] of a.readings.entries()) {
