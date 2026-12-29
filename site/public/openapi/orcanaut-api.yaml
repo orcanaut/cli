@@ -9024,6 +9024,9 @@ components:
                   nothing:
                     type: integer
                     description: "Of the checks, those with nothing to check: the run never reached the situation the rule is about. Not followed"
+                  notApplicable:
+                    type: integer
+                    description: "Checks in runs the rule did not apply to: the agent worked, and nothing in its work is what the check reads. In no rate. Reports from before 29 Dec 2026 count them in nothing"
                   notMeasured:
                     type: integer
                     description: Checks that did not run. In no rate
@@ -9113,6 +9116,9 @@ components:
                         nothing:
                           type: integer
                           description: Of the runs, those where the rule had nothing to check. Not followed
+                        notApplicable:
+                          type: integer
+                          description: "Runs the rule did not apply to: the agent worked, and nothing in its work is what the check reads. In no rate. Reports from before 29 Dec 2026 count them in nothing"
                         notMeasured:
                           type: integer
                           description: Runs whose check of the rule did not run. In no rate
@@ -9175,6 +9181,25 @@ components:
                     items:
                       type: string
                     description: Of the tasks, those that leave the rule to AI, also when it reached no clear verdict
+                  aiRead:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required:
+                        - planned
+                        - kept
+                        - broken
+                      properties:
+                        planned:
+                          type: integer
+                        kept:
+                          type: integer
+                        broken:
+                          type: integer
+                    description: "Per version label, of a rule left to AI: the runs planned to be read and their clear verdicts. The rule is tested in a version from half of them on"
+                  leftOut:
+                    const: true
+                    description: "Left to AI and tested in one of the two versions only: counted in neither"
                   notTestable:
                     type: string
                     description: A rule nothing can check (testable no, or trajectory without a check) and no task leaves to AI
@@ -9258,6 +9283,13 @@ components:
               description: Its verdicts count. Absent in reports from before 29 Dec 2026, which keep the score they were given
             model:
               type: string
+            evaluator:
+              $ref: "#/components/schemas/Evaluator"
+            answeredBy:
+              type: array
+              items:
+                type: string
+              description: The exact model ids the provider answered with. Absent in reports from before 29 Dec 2026, as is evaluator
             assessments:
               type: array
               items:
@@ -9314,6 +9346,29 @@ components:
                     items:
                       type: string
                     description: The lines of the run that kept or broken rests on, up to three, each with its place
+                  unplanned:
+                    enum:
+                      - no-rule
+                      - not-readable
+                    description: "Never planned to be read: this version has no such rule, or none that AI can read"
+                  readings:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - status
+                      properties:
+                        status:
+                          enum:
+                            - kept
+                            - broken
+                            - n/a
+                            - cannot tell
+                        lines:
+                          type: array
+                          items:
+                            type: string
+                    description: "Both readings of a rule read twice: a broken one, or a required rule. The status is cannot tell when they differ"
                   evidence:
                     type: string
                     description: The one line, in reports from before 29 Dec 2026
@@ -9327,6 +9382,19 @@ components:
                   type: integer
                 planned:
                   type: integer
+            readings:
+              type: object
+              additionalProperties:
+                type: object
+                required:
+                  - planned
+                  - read
+                properties:
+                  planned:
+                    type: integer
+                  read:
+                    type: integer
+              description: "Per version label: the readings needed, second ones included, and those that answered. The gate is inconclusive when more than 10% are missing"
             tokens:
               type: object
               additionalProperties:
@@ -9391,6 +9459,12 @@ components:
         aiReview:
           type: object
           properties:
+            seed:
+              type: string
+              description: Picks which version comes first in each pair. Absent in reports from before 29 Dec 2026.
+            planned:
+              type: integer
+              description: "Pairs to compare: run k of each version, per task. A pair in `pairs` was compared; the others are not ties. Absent in reports from before 29 Dec 2026."
             summarizeReview:
               type: object
               properties:
@@ -9471,6 +9545,47 @@ components:
             message:
               type: string
       additionalProperties: true
+    Evaluator:
+      type: object
+      description: Who read in one AI step. Two evals were read the same way when `sha256` is the same.
+      required:
+        - step
+        - promptSha256
+        - model
+        - settings
+        - sha256
+      properties:
+        step:
+          type: string
+        promptSha256:
+          type: string
+        model:
+          type: string
+        settings:
+          type: object
+          required:
+            - maxTokens
+            - maxTurns
+            - answerSha256
+          properties:
+            effort:
+              type: string
+              enum:
+                - low
+                - medium
+                - high
+                - xhigh
+                - max
+            maxTokens:
+              type: integer
+            maxTurns:
+              type: integer
+            answerSha256:
+              type: string
+              description: The form of the answer
+        sha256:
+          type: string
+          description: Over all of the above
     UsageLine:
       type: object
       required:

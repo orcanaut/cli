@@ -330,6 +330,9 @@ test("report text: the verdict first, never the conclusion's word, then the kept
   // a version without its own rule list counts not known and never says same
   assert.match(reportText({ ...base, conclusion: { ...conclusion, rules: { ...rules, same: 0, changed: 0, new_: 0, unknown: 6 } }, ruleTests: { overall: {}, rows: [] } })[2]!, /6 of 9 rules checked: 6 not known · 24 tasks$/);
   assert.match(reportText({ ...base, conclusion, ruleTests: { overall: {}, rows: [{ id: "R1", change: "same" }] } })[2]!, /6 of 9 rules checked · 24 tasks$/);
+  // the two kinds of runs without a result of a rule: one counts, the other does not
+  const beside = { ...base, conclusion, versions: { baseline: { label: "v1" }, candidate: { label: "v2" } }, ruleTests: { overall: { v1: { checks: 6, followed: 6, nothing: 0 }, v2: { checks: 6, followed: 5, nothing: 1, notApplicable: 3 } }, rows: [{ id: "R1", change: "same" }] } };
+  assert.match(reportText(beside).join("\n"), /Nothing to check: 0 → 1 rule checks .* count as not kept\n +Not applicable: 0 → 3 rule checks .* count neither way/);
   // Zero matched definitions does not erase the rate of checks on unmapped rules, even at 0%.
   for (const rate of [0, 0.75]) {
     const measured = { ...rules, previous: null, new: rate, change: null, reading: "not-enough-tasks", checked: 0, same: 0, changed: 0, new_: 0, unknown: 2 };

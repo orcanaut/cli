@@ -177,8 +177,10 @@ the description precise and add no work, and they never say how to do it or name
 as it is, the same with every version and without the skill. A text without a title and without the criteria heading, as tasks had before this form, still works:
 it is shown whole as the description, with a warning.
 
-For each rule copy its exact id and text and add checks in task.yaml. A rule is kept when all its checks pass; a check that
-finds nothing to read does not pass. Paths may have one *, which matches any text including /.
+For each rule copy its exact id and text and add checks in task.yaml. A rule is kept when all its checks pass. Where a
+check finds nothing to read, the rule does not apply to that run and the run counts neither way; a run that changed no file
+did not keep it. So when a file, a line or a value has to be there, ask for it, with file: exists or
+count. Paths may have one *, which matches any text including /.
 
 Values in a JSON, YAML or XML file, read as data: comments, formatting and order do not matter. Prefer this where the file
 has a structure. at is a path inside the root (the XML root is not named): a name, a list index, * for every child, @name for

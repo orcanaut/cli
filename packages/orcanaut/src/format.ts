@@ -626,8 +626,10 @@ function conclusionText(r: Json): string[] {
   // facts beside the numbers: they decide nothing
   const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused);
   if (plain && plain.runs) out.push(`  Without the skill: ${typeof alone === "number" ? `${pct(alone)} of the tested rules kept` : "no rule checked"} · ${count(plain.runs, "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""} · for information, does not decide`);
-  const labels = reportLabels(r), nothing = labels.map((l) => obj(obj(rt?.overall)?.[l])?.nothing).map((y) => (typeof y === "number" ? y : 0));
-  if (nothing.some((y) => y > 0)) out.push(`  Nothing to check: ${nothing.join(" → ")} rule checks where the agent did not get as far as the rule; they count as not kept`);
+  const labels = reportLabels(r), counted = (k: string) => labels.map((l) => obj(obj(rt?.overall)?.[l])?.[k]).map((y) => (typeof y === "number" ? y : 0));
+  const nothing = counted("nothing"), apart = counted("notApplicable");
+  if (nothing.some((y) => y > 0)) out.push(`  Nothing to check: ${nothing.join(" → ")} rule checks where the run had nothing the check reads; they count as not kept`);
+  if (apart.some((y) => y > 0)) out.push(`  Not applicable: ${apart.join(" → ")} rule checks in runs the rule does not apply to; they count neither way`);
   for (const p of (Array.isArray(c.alsoProven) ? c.alsoProven : []).map(obj)) {
     const e = obj(p?.change) as unknown as Est | undefined;
     if (!p || !e) continue;
