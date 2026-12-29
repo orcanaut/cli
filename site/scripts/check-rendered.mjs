@@ -13,7 +13,7 @@ const spec = YAML.parse(load('/openapi/orcanaut-api.yaml'));
 const paths = [...load('/sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => new URL(m[1]).pathname);
 const ids = new Map(), links = [], titles = new Set(), operations = new Set();
 const env = { PATH: '/nonexistent', ORCANAUT_TOKEN: 'api', USER_TOKEN: 'user', CONFIRM: 'yes',
-  BODY_FILE: 'fixture', REQUEST_KEY: 'fresh-key', ETAG: '3', KIND: 'skill', CONTENT_SHA256: 'a'.repeat(64), OUTPUT_FILE: 'out' };
+  BODY_FILE: 'fixture', REQUEST_KEY: 'fresh-key', ETAG: '3', KIND: 'skill', FOLDER: 'my-skill', CONTENT_SHA256: 'a'.repeat(64), OUTPUT_FILE: 'out' };
 
 function curl(source, page) {
   assert.doesNotMatch(source, /cookie|session=|<token>/i, page);
