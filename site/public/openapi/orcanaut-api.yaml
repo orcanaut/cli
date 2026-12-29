@@ -8413,6 +8413,8 @@ components:
                 - none
             headline:
               type: string
+        evaluator:
+          $ref: "#/components/schemas/EvalEvaluator"
         security:
           type: object
           required:
@@ -9344,7 +9346,7 @@ components:
                     type: array
                     items:
                       type: string
-                    description: The lines of the run that kept or broken rests on, up to three, each with its place
+                    description: "The lines of the run that kept or broken rests on, up to three, each with its place: `src/a.ts:12 <text>` is a line of the finished file, `src/a.ts:12 (removed) <text>` a line of the file before the change, `step 4 <command>` a step of the agent, `step 4 printed <text>` a line its command printed, `last message:2 <text>` a line of its last message"
                   unplanned:
                     enum:
                       - no-rule
@@ -9523,7 +9525,7 @@ components:
                     type: array
                     items:
                       type: string
-                    description: The lines of the run AI points to, each with its place
+                    description: The lines of the run AI points to, each with its place, as in checkRulesAdherence.assessments
             stopped:
               enum:
                 - budget
@@ -9632,6 +9634,68 @@ components:
             message:
               type: string
       additionalProperties: true
+    EvalEvaluator:
+      type: object
+      description: "Who evaluated: one stamp per build of Orcanaut that worked on the eval, the last one of the build that finished it. Absent on evals from before 29 Dec 2026."
+      required:
+        - stamps
+      properties:
+        mixed:
+          type: boolean
+          description: More than one build worked on the eval
+        stamps:
+          type: array
+          items:
+            type: object
+            required:
+              - steps
+              - rules
+              - ruleChecks
+              - rulesScore
+            properties:
+              orcanaut:
+                type: string
+                description: The build of Orcanaut
+              steps:
+                type: array
+                description: The AI steps that were on
+                items:
+                  $ref: "#/components/schemas/Evaluator"
+              rules:
+                type: array
+                description: The rule list of each version. The same version with another hash was measured on another list.
+                items:
+                  type: object
+                  required:
+                    - side
+                    - version
+                    - listSha256
+                  properties:
+                    side:
+                      type: string
+                      enum:
+                        - previous
+                        - new
+                    version:
+                      type:
+                        - integer
+                        - "null"
+                    listSha256:
+                      type: string
+              ruleChecks:
+                type: integer
+                description: The version of the checks without AI
+              rulesScore:
+                type: integer
+                description: The version of how the Rules score is counted
+              harness:
+                type: array
+                items:
+                  type: string
+                description: The versions of the agent's harness the runs reported
+              image:
+                type: string
+                description: The sandboxes' base image with its digest, when it is known
     Evaluator:
       type: object
       description: Who read in one AI step. Two evals were read the same way when `sha256` is the same.
