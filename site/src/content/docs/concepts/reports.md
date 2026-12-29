@@ -69,6 +69,8 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 - Each version is measured against its own rules; the agent without the skill against the new version's.
 - Rules no check can read are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
   In an eval from before 29 December 2026 they do not count, so compare its score with a newer one with care.
+- AI also reads up to 10 runs against rules a check already decided. **AI disagrees** marks a rule where the two differ:
+  open it and see if the check is wrong. It never changes the score or the gate.
 - Rules neither a check nor AI reads are left out.
 - When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
 - For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
