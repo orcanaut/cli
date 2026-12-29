@@ -92,7 +92,49 @@ Record the agenda for next week's planning meeting in notes/plan.md.
 
 ### Rule checks
 
-Verify reads added and replaced lines after the agent finishes. One `*` in a path matches any text including slashes. Optional `where` selects lines containing a literal. Compare each selected line to a case-sensitive `value` with `equals`, `contains`, `excludes`, `startsWith` or `endsWith`. Set `mode: some` to require one match. The default is `all`. An empty selection never passes.
+A check reads the agent's work after it finishes. It reads one of three things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
+
+**Values in a JSON, YAML or XML file.** Comments and formatting do not matter. `at` is the path to the value, starting inside the root element.
+
+```yaml
+checks:
+  - {path: config/app.yaml, at: server/port, op: equals, value: "8080"}
+  - {path: src/App.csproj, at: "ItemGroup/PackageReference[@Include=Acme.Log]/@Version", op: startsWith, value: "3."}
+  - {path: jobs.json, at: "jobs/*/id", unique: true}
+  - {path: package.json, at: dependencies, same: true}
+```
+
+| Field | The values at the path |
+| --- | --- |
+| `op` and `value` | match the text |
+| `count` | are exactly this many |
+| `among` | are all at this other path too |
+| `unique: true` | are each there once |
+| `same: true` | are as before the change |
+
+**Lines.** `in` says which lines: `added` (default, also replaced lines), `removed`, `file` (every line of the finished file) or `text` (the whole file as one text).
+
+```yaml
+checks:
+  - {path: "notes/*.md", op: startsWith, value: "- "}
+  - {path: src/app.ts, in: file, op: contains, value: "import { log }", mode: some}
+  - {path: src/app.ts, in: removed, op: contains, value: "legacyLog("}
+```
+
+`op` is `contains`, `excludes`, `startsWith`, `endsWith`, `equals` or `matches` (an [RE2](https://github.com/google/re2/wiki/Syntax) regular expression). `where` keeps only lines with a text. `mode: some` needs one match instead of all. `ignoreCase: true` ignores upper and lower case.
+
+**Files.** `file` is `exists`, `missing`, `changed` or `unchanged`.
+
+```yaml
+checks:
+  - {path: db/migrations/001.sql, file: unchanged}
+```
+
+A strong check:
+
+- names what must be there, not only what must not be there. A check that only forbids a text passes when the agent did nothing.
+- reads the value where the file has a structure.
+- fails in a run without the skill.
 
 Use only constraints the rule prescribes. The engine does not grade task correctness.
 

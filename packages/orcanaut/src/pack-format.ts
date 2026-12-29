@@ -176,12 +176,28 @@ the description precise and add no work, and they never say how to do it or name
 as it is, the same with every version and without the skill. A text without a title and without the criteria heading, as tasks had before this form, still works:
 it is shown whole as the description, with a warning.
 
-For each rule copy its exact id and text. Add checks in task.yaml:
+For each rule copy its exact id and text and add checks in task.yaml. A rule is kept when all its checks pass; a check that
+finds nothing to read does not pass. Paths may have one *, which matches any text including /.
+
+Values in a JSON, YAML or XML file, read as data: comments, formatting and order do not matter. Prefer this where the file
+has a structure. at is a path inside the root (the XML root is not named): a name, a list index, * for every child, @name for
+an XML attribute, [name=value] or [@name=value] to select; ~1 is a / in a name. Ask one of: op with value, count, among
+(another path that has every value), unique, or same (as before the change). split reads a value as a list:
     checks:
+      - { path: "config/app.yaml", at: "server/port", op: equals, value: "8080" }
+      - { path: "src/App.csproj", at: "ItemGroup/PackageReference[@Include=Acme.Log]/@Version", op: startsWith, value: "3." }
+      - { path: "jobs.json", at: "jobs/*/id", unique: true }
+      - { path: "package.json", at: "dependencies", same: true }
+Lines. in says which: added (the default, including replaced lines), removed, file (every line of the finished file) or text
+(the finished file as one text). where selects lines containing a literal. op is contains, excludes, startsWith, endsWith,
+equals or matches (an RE2 regular expression; ^ and $ are the ends of a line). All selected lines must match unless mode is
+some. Case matters unless ignoreCase is true:
       - { path: "notes/*.md", op: startsWith, value: "- " }
-Each check reads added lines in the Git diff, including replacements. One * matches any text including /.
-Optionally set where to select lines containing a literal. Set op to contains, excludes, startsWith, endsWith
-or equals. Values are case sensitive. All selected lines must match unless mode is some. No evidence never passes.
+      - { path: "src/app.ts", in: file, op: matches, value: '^import .* from .[.]/log', mode: some }
+      - { path: "src/app.ts", in: removed, op: contains, value: "legacyLog(" }
+Files. file is exists, missing, changed or unchanged after the run:
+      - { path: "db/migrations/001.sql", file: unchanged }
+With * in the path, in: file, in: text and at read the changed files; without it also a file the run left alone.
 Push baseCommit to GitHub. Validation checks definitions without running project code.
 
 A rule about how the agent works (run the tests after the last change) has no such check. In tasks.yaml give it a check
