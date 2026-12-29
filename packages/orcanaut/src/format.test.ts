@@ -392,6 +392,14 @@ test("ruleTestsText: a rule AI decided says so, with the lines of each run; a ru
   assert.ok(!lines.join("\n").includes("not counted"));
 });
 
+test("ruleTestsText: two readings that differ show what each said", () => {
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [
+      { id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", readings: [{ status: "broken", lines: ["a.ts:4 (removed) old"] }, { status: "n/a" }] },
+      { id: "R1", taskId: "t1", arm: "v3", trial: "run2", status: "broken", lines: ["a.ts:7 new"], readings: [{ status: "broken", lines: ["a.ts:7 new"] }, { status: "broken", lines: ["a.ts:9 other"] }] }] },
+    ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v3: { runs: 1, followed: 0, rate: 0, ai: 1 } }, result: "not-enough-tasks" }] } });
+  assert.deepEqual(lines.filter((x) => /^ +(AI ·|a\.ts|reading)/.test(x)), ["      AI · t1 · v3 · run1 · cannot tell", "        reading 1 · broken", "          a.ts:4 (removed) old", "        reading 2 · n/a", "      AI · t1 · v3 · run2 · broken", "        a.ts:7 new"]);
+});
+
 test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {
   const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 2, followed: 2, rate: 1 }, v1: { runs: 2, followed: 0, rate: 0 } },
     difference: { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, result: "no-difference", oneRun: true };
