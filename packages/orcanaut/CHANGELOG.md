@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.53.0
+
+### Minor Changes
+
+- be21a35: `orcanaut push` checks only the Agent Skills specification. It no longer warns about likely secrets and serious security findings, and `--json` has no `secrets` and `fileCheck`. An eval still reports them.
+
 ## 0.52.0
 
 ### Minor Changes
