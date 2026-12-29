@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.54.0
+
+### Minor Changes
+
+- 13fdf0e: `tasks.yaml` no longer defines rules, it only refers to the version's rules. `tasks push` names every rule that differs (`rules_mismatch`) and prints the version's rules. `tasks instructions` stops when the version has no rules yet. The fields `quote`, `testable`, `reason`, `removed`, `change` and `from` of a rule in `tasks.yaml` are gone from the format.
+
 ## 0.53.0
 
 ### Minor Changes
