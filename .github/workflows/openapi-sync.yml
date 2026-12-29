@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: site
       # the comparison lists what changed; the copy is written only when it is old
-      - run: node scripts/sync-openapi.mjs check || node scripts/sync-openapi.mjs
+      - run: npm run openapi:check || npm run openapi:sync
         working-directory: site
       - name: Open or update the pull request
         env:

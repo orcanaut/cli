@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "check": "node scripts/check-copy.mjs",
+    "openapi:check": "node scripts/sync-openapi.mjs check",
     "openapi:sync": "node scripts/sync-openapi.mjs",
     "changelog": "node scripts/sync-changelog.mjs"
   },
