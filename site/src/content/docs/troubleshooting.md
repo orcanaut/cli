@@ -19,9 +19,10 @@ The root manifest must be `tasks.yaml`. Keep one `task.yaml` per task. Upgrade t
 
 Back up local work first. If your manifest has another name, rename it yourself. If both files exist, reconcile them before continuing. To compare safely, pull into a separate empty folder with `--out`.
 
-## rule_without_source
+## rules_mismatch and rules_missing
 
-For `422 rule_without_source`, read `details.errors`. Check every active rule against the uploaded version, including unchanged rules. Correct the exact [quote](/guides/task-format/#the-format) or restore the source and push a new version. Keep each ID tied to one meaning.
+- `422 rules_mismatch`: `tasks.yaml` names a rule the version does not have, or with other words. Copy the id and text from the list that push prints, or leave `rules` out.
+- `409 rules_missing`: the version has no rules yet. Start **Analyze** on its page, then push the tasks again.
 
 ## Budget and budget_exceeded
 

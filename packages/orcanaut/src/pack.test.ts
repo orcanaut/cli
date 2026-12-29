@@ -219,11 +219,11 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
     const tar = gunzipSync(req.body).toString("latin1");
     for (const f of ["tasks.yaml", "add-fix/task.yaml", "already-ok/instruction.md"]) assert.ok(tar.includes(f), f);
 
-    assert.doesNotMatch(r.err, /archived/);
-    api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: { ...queued, rulesArchived: { message: "The rule has eval results, so it was archived, not removed.", rules: [{ id: "R2", text: "Keep a backup." }] } } });
-    const archived = await runCli(["tasks", "push", pack, "--skill", "shell-math"], { api, configDir: cfg });
-    assert.equal(archived.code, 0, archived.err);
-    assert.match(archived.err, /The rule has eval results, so it was archived, not removed\.\n\s+R2: Keep a backup\./);
+    api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 422, json: { error: { code: "rules_mismatch", message: "tasks.yaml names other rules than shell-math v2 has.",
+      details: { errors: ["rules: R9 is not a rule of this version: take it out"], rules: [{ id: "R1", text: "NaN for a word" }] } } } });
+    const mismatch = await runCli(["tasks", "push", pack, "--skill", "shell-math"], { api, configDir: cfg });
+    assert.equal(mismatch.code, 3);
+    assert.match(mismatch.err, /than shell-math v2 has\.\nIn tasks\.yaml:\n  rules: R9 is not a rule of this version: take it out\nThe version's rules:\n  R1: NaN for a word/);
     api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: queued });
 
     const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait", "--calibrate"], { api, configDir: cfg });
@@ -323,6 +323,8 @@ const INSTRUCTIONS = {
     vars: ["kind", "name", "skillVersion", "skillDir", "skills", "parts", "existing", "repo", "head", "target", "tasksDir"] } },
 };
 
+const STORED = { status: "stored", base: null, extracted: true, topUp: false };
+
 function skillApi(api: FakeApi, o: { fresh?: boolean; name?: string; project?: string; kind: "skill" | "plugin" }) {
   const name = o.name ?? (o.kind === "plugin" ? "toolbox" : "shell-math");
   const project = o.project ?? "math";
@@ -331,7 +333,8 @@ function skillApi(api: FakeApi, o: { fresh?: boolean; name?: string; project?: s
   const quickPlugin = o.kind === "plugin" && o.fresh;
   const files = quickPlugin ? { ".claude-plugin/plugin.json": JSON.stringify({ name }), "skills/db-migrations/SKILL.md": "# Migrations\nStart each note with a dash.\n" } : o.kind === "plugin" ? { "plugin.json": "{}", "skills/adder/SKILL.md": "# Adder\nSay NaN_WORD for a word.\n", "skills/muler/SKILL.md": "# Muler\n" } : o.fresh ? {"SKILL.md":"# Migrations\nStart each note with a dash.\n"} : { "SKILL.md": "# Shell math\nSay NaN for a word.\n", "logo.png": null };
   api.on(`GET ${base}`, { json: { name, kind: o.kind, project, latestVersion: { skill: name, version } } })
-    .on(`GET ${base}/versions/latest`, { json: { skill: name, version, sha256: "a".repeat(64), contents: o.kind === "plugin" ? { kind: "plugin", skills: quickPlugin ? [{ name: "db-migrations", path: "skills/db-migrations/SKILL.md" }] : [{ name: "adder", path: "skills/adder" }, { name: null, path: "skills/muler" }] } : null } })
+    .on(`GET ${base}/versions/latest`, { json: { skill: name, version, sha256: "a".repeat(64), rules: STORED, contents: o.kind === "plugin" ? { kind: "plugin", skills: quickPlugin ? [{ name: "db-migrations", path: "skills/db-migrations/SKILL.md" }] : [{ name: "adder", path: "skills/adder" }, { name: null, path: "skills/muler" }] } : null } })
+    .on(`GET ${base}/versions/${version}/rules`, { json: { ...STORED, version, rules: [{ id: "R1", text: "NaN for a word", change: "new" }], removed: [] } })
     .on(`GET ${base}/versions/${version}/files`, { json: { skill: name, version, files: Object.entries(files).map(([path, c]) => ({ path, size: 10, binary: c === null })) } })
     .on(`GET ${base}/versions/${version}/file`, (r) => ({ json: { path: r.query.get("path"), content: (files as unknown as Record<string, string | null>)[r.query.get("path")!] ?? null, omitted: null } }))
     .on(`GET /v2/orgs/acme/projects/${project}/settings`, { json: { version: 4, tests: o.fresh ? {} : { command: TEST }, taskSets: { target: 3 } } })
@@ -368,74 +371,62 @@ test("tasks instructions: checks the kind, downloads the version, writes tasks.y
     // the developer's checkout is untouched apart from the pack folder
     assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }).trim(), "?? .orcanaut/");
 
-    // the agent wrote rules and a task: the next run shows them and keeps the rules
-    writeFileSync(join(tasksDir, "tasks.yaml"), `${manifest}rules:\n  - { id: R1, text: NaN for a word, testable: "yes" }\n  - { id: R2, text: gone, removed: true }\n`);
+    // tasks.yaml names rules and holds a task: the next run shows them and keeps the rules
+    writeFileSync(join(tasksDir, "tasks.yaml"), `${manifest}rules:\n  - { id: R1, text: NaN for a word }\n  - { id: R2, text: gone }\n`);
     mkdirSync(join(tasksDir, "add-fix"));
     writeFileSync(join(tasksDir, "add-fix", "task.yaml"), "id: add-fix\nskillVersion: 1\nrules: [{ id: R1 }]\n");
     const again = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
     assert.equal(again.code, 0, again.err);
     assert.notEqual(JSON.parse(again.out).skillDir, skillDir);
     const doc = (JSON.parse(again.out) as { document: string }).document;
-    assert.match(doc, /- R1: NaN for a word\n- R2 \[removed\]: gone/);
+    assert.match(doc, /- R1: NaN for a word\n- R2: gone/);
     assert.match(doc, /- add-fix: rules R1; written against version 1/);
-    assert.match(readFileSync(join(tasksDir, "tasks.yaml"), "utf8"), /id: R2[\s\S]*removed: true/);
+    assert.match(readFileSync(join(tasksDir, "tasks.yaml"), "utf8"), /id: R2/);
   } finally { await api.stop(); }
 });
 
-test("tasks instructions v3: the base version's stored rules go into previousRules, with the ids not to use again", async () => {
+test("tasks instructions: a version without a rule list stops before anything is written, and says how to get one", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo } = fixture();
-    skillApi(api, { kind: "skill" });
-    const v3 = { ...INSTRUCTIONS, version: "3", prompts: { agent: { ...INSTRUCTIONS.prompts.agent, text: `${INSTRUCTIONS.prompts.agent.text}PREVIOUS\n{{previousRules}}\n`, vars: [...INSTRUCTIONS.prompts.agent.vars, "previousRules"] } } };
-    api.on("GET /v2/generation-instructions", { json: v3 });
-    const cfg = signedIn(api.url);
-    const deps = { gitRepo: () => "acme/math" };
-    // no base: every rule is new
-    const first = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
-    assert.equal(first.code, 0, first.err);
-    assert.match((JSON.parse(first.out) as { document: string }).document, /PREVIOUS\nNo rule list available for v2 or its base/);
-    // v2 is mapped onto v1's stored list
-    api.on("GET /v2/orgs/acme/skills/shell-math/versions/latest", { json: { skill: "shell-math", version: 2, sha256: "a".repeat(64), contents: null, rules: { status: "missing", base: 1, topUp: true } } })
-      .on("GET /v2/orgs/acme/skills/shell-math/versions/1/rules", { json: { skill: "shell-math", version: 1, status: "stored", base: null, topUp: false, storedAt: "2026-12-23T00:00:00Z",
-        rules: [{ id: "R1", text: "NaN for a word", testable: "yes", change: "new", quotes: [{ file: "SKILL.md", quote: "Say NaN\n  for a word.", line: 7 }] }, { id: "R3", text: "exit 2 on bad input", change: "changed", from: "R2" }], removed: [{ id: "R4" }] } });
-    const r = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
-    assert.equal(r.code, 0, r.err);
-    const doc = (JSON.parse(r.out) as { document: string }).document;
-    assert.match(doc, /Base version: v1 \(stored from its task set\)\. Its rules:\n- R1 \[testable: yes\]: NaN for a word\n  The skill says \(SKILL\.md:7\): "Say NaN for a word\."\n- R3: exit 2 on bad input\nRemoved through v1 \(ids not to use again\): R4\nMap every rule of v2 onto these/);
+    const name = skillApi(api, { kind: "skill" });
+    api.on(`GET /v2/orgs/acme/skills/${name}/versions/latest`, { json: { skill: name, version: 2, contents: null, rules: { status: "missing", base: 1, topUp: true } } });
+    const out = join(tempDir(), "tasks");
+    const r = await runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out], { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
+    assert.equal(r.code, 3);
+    assert.match(r.err, /shell-math v2 has no rules yet, so its tasks have nothing to check\. Wait for them with orcanaut push <folder> --kind skill --wait, or start Analyze/);
+    assert.ok(!existsSync(out));
   } finally { await api.stop(); }
 });
 
-test("a rule left to AI that a rule check can read is refused with what to change", () => {
+test("a rule left to AI that has a check of the agent's steps is refused with what to change", () => {
   const refused = (rule: string) => checkPackFiles(new Map([
-    ["tasks.yaml", `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1, text: Ask first, ${rule}}\n`],
+    ["tasks.yaml", `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1${rule}}\n`],
     ["t/task.yaml", `id: t\nbaseCommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1, text: Ask first, ai: true}\n`],
     ["t/instruction.md", "# T\n\nDo it.\n\n## Acceptance criteria\n\n- Done.\n"],
-  ]), {}).errors.filter((e) => e.includes("ai: true"));
-  assert.match(refused('testable: "yes"').join(), /^t: R1 cannot have ai: true: it is marked as seen in the result.*testable: trajectory \(seen only in the steps\) or testable: no/);
-  assert.deepEqual(refused("testable: trajectory"), []);
+  ]), {}).errors.filter((e) => e.includes("R1"));
+  assert.match(refused(", check: {kind: read, pattern: x}, steps: {kept: [[read x], [read xx]], broken: [read y]}").join(), /^t: R1 cannot have ai: true: it has a check of the agent's steps/);
+  assert.deepEqual(refused(", text: Ask first"), []);
+  assert.deepEqual(refused(""), [], "a rule may be named by its id alone");
+  assert.match(refused(", text: Ask later").join(), /must match one rule in tasks\.yaml/);
 });
 
-test("tasks instructions uses the uploaded list on first extraction and keeps explicit files byte for byte", async () => {
+test("tasks instructions gives the version's rules with their words, and leaves existing files byte for byte", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo, pack } = fixture();
     const name = skillApi(api, { kind: "skill" });
     const versions = `/v2/orgs/acme/skills/${name}/versions`;
-    const status = { status: "stored", base: null, extracted: true, topUp: false };
-    api.on(`GET ${versions}/latest`, { json: { version: 2, rules: status } })
-      .on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, rules: [{ id: "R78", text: "Keep {{head}} literal", change: "new" }, { id: "R79", text: "Ask first", change: "same", testable: "trajectory", testableBefore: "yes" }] } })
+    api.on(`GET ${versions}/2/rules`, { json: { ...STORED, version: 2, rules: [{ id: "R78", text: "Keep {{head}} literal", change: "new", quotes: [{ file: "SKILL.md", quote: "Say NaN\n  for a word.", line: 7 }] }, { id: "R79", text: "Ask first", change: "same", testable: "trajectory", testableBefore: "yes" }] } })
       .on("GET /v2/generation-instructions", { json: { ...INSTRUCTIONS, prompts: { agent: { text: "{{previousRules}}\n{{existing}}", vars: ["previousRules", "existing"] } } } });
     const run = (out: string) => runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out],
       { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
     const dir = tempDir(), first = await run(dir);
     assert.equal(first.code, 0, first.err);
-    assert.match(first.out, /Current version: v2 \(extracted from the uploaded files\)/);
-    assert.ok(first.out.includes("R78 [new]: Keep {{head}} literal"));
+    assert.match(first.out, /Rules of v2:\n- R78 \[new\]: Keep \{\{head\}\} literal\n  The skill says \(SKILL\.md:7\): "Say NaN for a word\."/);
     // a kept rule with another kind than in the version before says both, previous first
     assert.ok(first.out.includes("R79 [same] [testable: yes → trajectory]: Ask first"));
-    assert.match(first.out, /Leave rules out of tasks.yaml/);
-    assert.doesNotMatch(first.out, /number them|stored from its task set|Every rule is new/);
+    assert.match(first.out, /tasks\.yaml never changes this list/);
     assert.doesNotMatch(readFileSync(join(dir, "tasks.yaml"), "utf8"), /^rules:/m);
     const file = join(pack, "tasks.yaml"), task = join(pack, "add-fix", "task.yaml");
     const authored = readFileSync(file, "utf8") + "# reviewed\nrules: [{ id: R55, text: Custom }]\n";
@@ -443,57 +434,19 @@ test("tasks instructions uses the uploaded list on first extraction and keeps ex
     const before = readFileSync(task);
     const next = await run(pack);
     assert.equal(next.code, 0, next.err);
-    assert.match(next.out, /Keep the author's explicit/);
     assert.match(next.out, /R55: Custom/);
     assert.match(next.out, /add-fix: rules R1 "add says NaN for a word"/);
-    assert.match(next.out, /An id alone cannot establish a match/);
-    assert.doesNotMatch(next.out, /Leave rules out/);
+    assert.match(next.out, /keep only those listed here/);
     assert.equal(readFileSync(file, "utf8"), authored);
     assert.deepEqual(readFileSync(task), before);
-    // A missing list falls back to the base, including its provenance and retired ids.
-    api.on(`GET ${versions}/latest`, { json: { version: 2, rules: { status: "missing", base: 1, topUp: true } } })
-      .on(`GET ${versions}/1/rules`, { json: { ...status, version: 1, rules: [{ id: "R67", text: "Old rule" }], removed: [{ id: "R20" }] } });
-    const fallback = await run(dir);
-    assert.equal(fallback.code, 0, fallback.err);
-    assert.match(fallback.out, /Base version: v1 \(extracted from the uploaded files\)/);
-    assert.match(fallback.out, /R67: Old rule/);
-    assert.match(fallback.out, /ids not to use again\): R20/);
+    // a version whose text has no rules: nothing is asked for but boundary tasks
+    api.on(`GET ${versions}/2/rules`, { json: { ...STORED, version: 2, rules: [], removed: [] } });
+    const none = await run(tempDir());
+    assert.match(none.out, /Rules of v2: none\.\nA task has no rule to check, so write only boundary tasks\./);
   } finally { await api.stop(); }
 });
 
-test("tasks instructions asks for new rules when the stored list is empty, and names the withdrawn ids", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo } = fixture();
-    const name = skillApi(api, { kind: "skill" });
-    const versions = `/v2/orgs/acme/skills/${name}/versions`;
-    const status = { status: "stored", base: 1, topUp: false };
-    const list = (rules: object[], more: object = {}) => api.on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, rules, removed: [], ...more } });
-    api.on(`GET ${versions}/latest`, { json: { version: 2, rules: status } })
-      .on("GET /v2/generation-instructions", { json: { ...INSTRUCTIONS, prompts: { agent: { text: "{{previousRules}}", vars: ["previousRules"] } } } });
-    const run = async () => {
-      const r = await runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", tempDir()], { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
-      assert.equal(r.code, 0, r.err);
-      return r.out;
-    };
-    list([], { retired: [{ id: "R1" }, { id: "R2", skill: "adder" }] });
-    const empty = await run();
-    assert.match(empty, /Its rules: none\.\nWithdrawn \(ids not to use again\): R1, R2 \(adder\)\n/);
-    assert.match(empty, /Write the rules of v2 into tasks\.yaml/);
-    assert.doesNotMatch(empty, /Use the current stored list|Do not generate a replacement|Check coverage even/);
-    // an API that does not send them yet
-    list([]);
-    const older = await run();
-    assert.match(older, /Write the rules of v2 into tasks\.yaml/);
-    assert.doesNotMatch(older, /Withdrawn/);
-    // rules left: the list stands, the ids are still named
-    list([{ id: "R7", text: "Read first", change: "new" }], { retired: [{ id: "R1" }] });
-    const some = await run();
-    assert.match(some, /- R7 \[new\]: Read first\nWithdrawn \(ids not to use again\): R1\nUse the current stored list/);
-  } finally { await api.stop(); }
-});
-
-test("tasks instructions preserves inherited extraction, scoped plugin ids and removed rules with an older template", async () => {
+test("tasks instructions names a plugin rule with its skill", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo } = fixture();
@@ -508,10 +461,8 @@ test("tasks instructions preserves inherited extraction, scoped plugin ids and r
       { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
     assert.equal(r.code, 0, r.err);
     const doc = JSON.parse(r.out).document;
-    assert.match(doc, /inherited from v1, extracted/);
     assert.match(doc, /R7 \(adder\) \[same\]: adder\n- R7 \(muler\) \[same\]: muler/);
-    assert.match(doc, /R9 \(adder\)/);
-    assert.match(doc, /split tasks if ids collide/);
+    assert.match(doc, /split a task if two skills use the same id/);
     assert.equal(api.find(`GET ${versions}/1/rules`).length, 0);
   } finally { await api.stop(); }
 });
@@ -528,8 +479,7 @@ test("tasks instructions --bootstrap prints a SKILL.md for Claude Code or an AGE
     const bad = await runCli(["tasks", "instructions", "--bootstrap", "cursor"], { api });
     assert.equal(bad.code, 3);
     for (const doc of [x.out, c.out]) {
-      assert.match(doc, /Keep explicit rule lists/);
-      assert.match(doc, /Include the exact version and rule list/);
+      assert.match(doc, /never write rules of your own/);
     }
     assert.equal(api.requests.length, 0);
   } finally { await api.stop(); }
@@ -637,9 +587,9 @@ test("tasks instructions leaves invalid and unreadable manifests untouched", asy
       try { assert.equal((await run()).code, 3); } finally { chmodSync(file, 0o600); }
       assert.equal(readFileSync(file, "utf8"), valid);
     }
-    // A user edits the file while the CLI fetches the base rules.
-    api.on("GET /v2/orgs/acme/skills/shell-math/versions/latest", { json: { version: 2, rules: { base: 1 } } })
-      .on("GET /v2/orgs/acme/skills/shell-math/versions/1/rules", () => {
+    // A user edits the file while the CLI fetches the rules.
+    api.on("GET /v2/orgs/acme/skills/shell-math/versions/latest", { json: { version: 2, rules: STORED } })
+      .on("GET /v2/orgs/acme/skills/shell-math/versions/2/rules", () => {
         writeFileSync(file, "editing");
         return { json: { rules: [] } };
       });
@@ -792,7 +742,7 @@ test("a rule checked by the agent's steps: tasks validate tries its check on its
     const { pack } = fixture();
     const file = join(pack, "tasks.yaml"), top = readFileSync(file, "utf8");
     const run = async (pattern: string) => {
-      writeFileSync(file, `${top}rules:\n  - { id: R1, text: add says NaN for a word }\n  - { id: R5, text: Run the tests after the last change, testable: trajectory, check: { kind: command, pattern: "${pattern}", afterLastEdit: true },\n      steps: { kept: [["edit a.ts", "run npm test"], ["edit b.ts", "run npx vitest run"]], broken: ["run npm test", "edit a.ts"] } }\n`);
+      writeFileSync(file, `${top}rules:\n  - { id: R1, text: add says NaN for a word }\n  - { id: R5, text: Run the tests after the last change, check: { kind: command, pattern: "${pattern}", afterLastEdit: true },\n      steps: { kept: [["edit a.ts", "run npm test"], ["edit b.ts", "run npx vitest run"]], broken: ["run npm test", "edit a.ts"] } }\n`);
       return runCli(["tasks", "validate", pack, "--no-run", "--no-rules-check"], { api });
     };
     assert.equal((await run("npm test|vitest")).code, 0);
@@ -876,7 +826,7 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
         assert.equal(folder, `.orcanaut/tasks/${kind}/${skill}`);
         const target = plugin ? join(repo, folder, "skills/db-migrations") : join(repo, folder);
         const manifest = join(repo,folder,"tasks.yaml");
-        writeFileSync(manifest,readFileSync(manifest,"utf8")+`rules:\n  - { id: R1, ${plugin ? "skill: db-migrations, " : ""}text: Start each note with a dash., testable: "yes" }\n`);
+        writeFileSync(manifest,readFileSync(manifest,"utf8")+`rules:\n  - { id: R1, ${plugin ? "skill: db-migrations, " : ""}text: Start each note with a dash. }\n`);
         for (const id of ["one", "two", "three"]) {
           mkdirSync(join(target,id),{recursive:true});
           writeFileSync(join(target,id,"instruction.md"),"# Add a migration note\n\nRecord migration "+id+" in notes/"+id+".md.\n");

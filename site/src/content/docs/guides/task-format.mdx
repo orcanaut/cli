@@ -25,16 +25,7 @@ repo: acme/notes
 commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ```
 
-Keep the uploaded version's exact rule list. For a new declaration, add the following to `tasks.yaml` and include the exact words from the skill.
-
-```yaml
-rules:
-  - id: R1
-    text: Start each note with a dash and space.
-    testable: yes
-```
-
-In `agenda/task.yaml`, copy the rule id and text.
+In `agenda/task.yaml`, copy the id and text of a rule from the version's page. `tasks.yaml` needs no rules: they come from the skill's text.
 
 ```yaml
 id: agenda
@@ -186,7 +177,7 @@ Use only constraints the rule prescribes. The engine does not grade task correct
 
 ## Rules about how the agent works
 
-For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule no check can read, use `ai: true` in place of `checks`. It works only when the manifest says `testable: no`, with its reason, or `testable: trajectory` for the rule, and the rule has no check there. A rule the finished work shows (`testable: yes`) needs checks. AI then [reads the runs](/concepts/where-ai/#reading-the-runs) for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
+For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule no check can read, use `ai: true` in place of `checks`. The rule must have no check in the manifest. AI then [reads the runs](/concepts/where-ai/#reading-the-runs) for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
 
 ## Validate on your machine
 

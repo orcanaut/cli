@@ -137,7 +137,7 @@
         },
         "rules": {
           "type": "array",
-          "description": "The skill's rules as the generator read them (the tasks' rules refer to these ids)",
+          "description": "Optional: the version's rules the tasks check, each by its id and its exact text. The list itself comes from the skill's text (Analyze); tasks.yaml never changes it. Leave rules out unless one needs a check of the agent's steps",
           "items": {
             "type": "object",
             "required": [
@@ -150,20 +150,6 @@
               },
               "text": {
                 "type": "string"
-              },
-              "quote": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000,
-                "description": "The skill's own words the rule comes from, copied from SKILL.md or a file it names. Required for a new or changed rule whose text is not in the skill word for word; Orcanaut checks it on push"
-              },
-              "testable": {
-                "type": "string",
-                "description": "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does"
-              },
-              "reason": {
-                "type": "string",
-                "description": "Why the rule cannot be checked"
               },
               "check": {
                 "type": "object",
@@ -228,23 +214,6 @@
               "skill": {
                 "type": "string",
                 "description": "A plugin's task set: the skill of the plugin the rule is from"
-              },
-              "removed": {
-                "type": "boolean",
-                "description": "The rule is no longer in the version the task set was last written against; its tasks stay"
-              },
-              "change": {
-                "enum": [
-                  "same",
-                  "changed",
-                  "new"
-                ],
-                "description": "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push"
-              },
-              "from": {
-                "type": "string",
-                "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$",
-                "description": "change: changed: the base version's rule this one replaces"
               }
             }
           }

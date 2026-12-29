@@ -71,10 +71,9 @@ the tasks' folder, `.orcanaut/tasks/<kind>/<name>` by default. Existing files st
 the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
 or invalid manifest stops the command with exit code 3.
 
-The document lists existing tasks and the current version's rules when available. To keep the extracted
-list, omit `rules` from `tasks.yaml`. Copy the exact id and text of each checked rule into `task.yaml`
-and set `skillVersion` for each task you write. Keep explicit lists and review [their mapping](/guides/write-tasks-with-your-agent/#a-new-version)
-before pushing. If the current list is unavailable, the document uses the nearest earlier list when supplied.
+The document lists existing tasks and the version's rules. Copy the exact id and text of each checked rule into `task.yaml`,
+and leave `rules` out of `tasks.yaml`. A version without rules stops the command with exit code 3: wait for them with
+`orcanaut push <folder> --kind <kind> --wait`, or start **Analyze** on the version's page.
 For a skill it also asks for 2 [boundary tasks](/guides/task-format/#boundary-tasks) without rules, on top of the target.
 A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
 `boundary/` for tasks between two skills.
@@ -135,7 +134,7 @@ its `repo` is the skill's project, and matches every instruction against the ski
 a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
 the next set after Cloud checks the rule source and starting commits. The previous set stays available if validation fails.
 
-A rule with eval results that `tasks.yaml` no longer lists is [archived](/cloud/skills/#archived-rules), not deleted, and push names it.
+The tasks check the [rules of the version](/guides/write-tasks-with-your-agent/#a-new-version). When `tasks.yaml` names a rule the version does not have, or with other words, push stops, lists each difference and prints the version's rules.
 
 | Option | Meaning |
 |---|---|

@@ -80,14 +80,11 @@ export const PACK_SCHEMA = {
           },
         },
         rules: {
-          type: "array", description: "The skill's rules as the generator read them (the tasks' rules refer to these ids)",
+          type: "array", description: "Optional: the version's rules the tasks check, each by its id and its exact text. The list itself comes from the skill's text (Analyze); tasks.yaml never changes it. Leave rules out unless one needs a check of the agent's steps",
           items: {
             type: "object", required: ["id"],
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN }, text: { type: "string" },
-              quote: { type: "string", minLength: 1, maxLength: 2000, description: "The skill's own words the rule comes from, copied from SKILL.md or a file it names. Required for a new or changed rule whose text is not in the skill word for word; Orcanaut checks it on push" },
-              testable: { type: "string", description: "yes: a check of the finished work can see it; trajectory: only the agent's steps show it (give it a check); no: neither does" },
-              reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {
                 type: "object", required: ["kind", "pattern"],
                 description: "The older place of a check of the agent's steps; prefer checks with step in task.yaml. How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
@@ -106,12 +103,6 @@ export const PACK_SCHEMA = {
                 },
               },
               skill: { type: "string", description: "A plugin's task set: the skill of the plugin the rule is from" },
-              removed: { type: "boolean", description: "The rule is no longer in the version the task set was last written against; its tasks stay" },
-              change: {
-                enum: ["same", "changed", "new"],
-                description: "How the rule relates to the base version's rules (the nearest earlier version with a stored rule list): same (it says the same, the same id), changed (it asks for something else now: a new id, from names the old one) or new. Required when a base exists; Orcanaut checks and stores the list on push",
-              },
-              from: { type: "string", pattern: RULE_ID_PATTERN, description: "change: changed: the base version's rule this one replaces" },
             },
           },
         },
@@ -398,21 +389,16 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
     if (version !== undefined && manifest?.skillVersion !== undefined && version !== manifest.skillVersion) errors.push(at + ": skillVersion differs from tasks.yaml");
     if (Array.isArray(manifest?.rules)) for (const r of taskRules(specs[id])) {
       const part = manifest.part === "boundary" ? r.skill : manifest.part;
-      const defs = manifest.rules.filter(d => d?.id === r.id && d.skill === part && !d.removed);
+      const defs = manifest.rules.filter(d => d?.id === r.id && d.skill === part);
       const d = defs[0];
-      if (defs.length !== 1 || d.text !== r.text || r.skill && r.skill !== part) errors.push(at + ": " + r.id + " must match one active rule in tasks.yaml by skill, id and exact text");
-      else if (r.ai && (d.check || !["trajectory", "no"].includes(d.testable))) errors.push(at + ": " + aiRefused(r.id, d));
+      if (defs.length !== 1 || d.text !== undefined && d.text !== r.text || r.skill && r.skill !== part) errors.push(at + ": " + r.id + " must match one rule in tasks.yaml by skill, id and exact text");
+      else if (r.ai && d.check) errors.push(`${at}: ${r.id} cannot have ai: true: it has a check of the agent's steps in tasks.yaml. Write checks for it, or take that check out`);
     }
   }
   if (!own.length && files.has(PACK_FILE)) errors.push(`no task folders (each task is a folder with task.yaml and instruction.md${boundary.length ? `; ${BOUNDARY_PART}/ alone is not enough` : ""})`);
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
   return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, boundary, specs, validation };
 }
-
-/** Why a rule may not be left to AI, and what its author can do; the API says the same. */
-const aiRefused = (id: string, d: { check?: unknown }) => d.check
-  ? `${id} cannot have ai: true: it has a check of the agent's steps in tasks.yaml. Write checks for it, or take that check out`
-  : `${id} cannot have ai: true: it is marked as seen in the result, where a rule check can read it. Write checks for it. If no check can, change the mark: Edit at the rule on the version's page, or in tasks.yaml testable: trajectory (seen only in the steps) or testable: no (seen in neither)`;
 
 // ------------------------------------------------------------------ a plugin's task set: one part per skill, and boundary
 
