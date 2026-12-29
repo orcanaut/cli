@@ -1,5 +1,21 @@
 # @orcanaut/cli
 
+## 0.50.0
+
+### Minor Changes
+
+- 3501267: `orcanaut report` names the rule checks AI disagrees with. AI reads up to 10 runs of an eval against rules a check already decided. It is a hint that a check may be wrong, and it never counts.
+- 8e7b3c3: `orcanaut project settings validate --offline` knows `aiReview`, the switch of the AI Review, and refuses `review.model`, which the API no longer takes.
+- 0a4c08b: `orcanaut tasks validate` and `orcanaut tasks push` say what to add to a check that only forbids: when the rule applies. A refused `ai: true` says why and what to change. `orcanaut tasks instructions` shows a rule whose kind changed since the version before, as `[testable: yes → trajectory]`.
+- e07238b: `orcanaut report` shows the AI Review by criterion, with the new criterion "Follows the skill", and the differences and the caveat of its summary.
+- b77c67b: `orcanaut report` says how many runs of a rule timed out, per version. A run that reaches its time limit gives no result for its rules; the counting stays as it was.
+- dc7ed9c: `orcanaut report`: when AI read a run twice and the two readings differ, it prints what each one said with its lines.
+
+### Patch Changes
+
+- 1593058: `orcanaut report` says when AI did not read a run because its environment failed.
+- 711e7d6: `orcanaut report` says why AI did not read a rule with over 2,000 characters.
+
 ## 0.49.0
 
 ### Minor Changes
