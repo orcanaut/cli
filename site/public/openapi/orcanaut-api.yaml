@@ -2494,7 +2494,7 @@ paths:
               properties:
                 regenerate:
                   type: boolean
-                  description: Make a new task set even when the project × skill has one
+                  description: "`source: repo` only: import even when the project × skill has tasks; the imported ones replace them"
                 source:
                   const: repo
                   description: Import a folder of the repository; may be left out when `dir` is given
@@ -7447,6 +7447,33 @@ components:
         round:
           type: integer
           description: Its calibration round or round of replacement tasks
+        steps:
+          type: array
+          description: The steps of Generate Tasks in the order they run; one with nothing to do is `skipped`
+          items:
+            type: object
+            required:
+              - id
+              - status
+            properties:
+              id:
+                enum:
+                  - exploreRepository
+                  - planTasks
+                  - writeTask
+                  - writeRuleChecks
+              status:
+                enum:
+                  - waiting
+                  - running
+                  - done
+                  - skipped
+              done:
+                type: integer
+                description: How many tasks have passed the step
+              of:
+                type: integer
+                description: Of how many tasks
         phases:
           type: array
           description: The four phases, the whole list in every event (events of evals from before phases have none)
@@ -9237,7 +9264,9 @@ components:
                           type: integer
                         broken:
                           type: integer
-                    description: "Per version label, of a rule left to AI: the runs planned to be read and their clear verdicts. The rule is tested in a version from half of them on"
+                        notApplicable:
+                          type: integer
+                    description: "Per version label, of a rule left to AI: the runs planned to be read and their clear verdicts. The rule is tested in a version from half of them on. notApplicable: the runs it does not apply to; they count nowhere, so they are not in planned (in reports from before 30 Dec 2026 they are)"
                   leftOut:
                     const: true
                     description: "Left to AI and tested in one of the two versions only: counted in neither"
@@ -9507,91 +9536,6 @@ components:
                               quote:
                                 type: string
           additionalProperties: true
-        checkSample:
-          type: object
-          description: "A few runs of the tested version that AI read against rules their checks had already decided, and where it says otherwise. The checks' results stand: nothing in the score, the coverage or the gate reads it. Absent in reports from before 29 Dec 2026, when AI Review is off and no rule is left to AI, and when the eval is paused."
-          required:
-            - runs
-            - compared
-            - disagreements
-          properties:
-            runs:
-              type: object
-              required:
-                - planned
-                - read
-              properties:
-                planned:
-                  type: integer
-                read:
-                  type: integer
-              description: One run of at most ten tasks
-            compared:
-              type: integer
-              description: Results where both the check and AI said something
-            disagreements:
-              type: array
-              items:
-                type: object
-                required:
-                  - id
-                  - text
-                  - taskId
-                  - run
-                  - trial
-                  - check
-                  - ai
-                  - lines
-                properties:
-                  id:
-                    type: string
-                  skill:
-                    type: string
-                  text:
-                    type: string
-                  taskId:
-                    type: string
-                  run:
-                    type: integer
-                    description: Which run of the task, from 1
-                  trial:
-                    type: string
-                  check:
-                    enum:
-                      - kept
-                      - broken
-                      - not-applicable
-                  found:
-                    type: string
-                    description: What the check said
-                  ai:
-                    enum:
-                      - kept
-                      - broken
-                  lines:
-                    type: array
-                    items:
-                      type: string
-                    description: The lines of the run AI points to, each with its place, as in checkRulesAdherence.assessments
-            stopped:
-              enum:
-                - budget
-                - time
-                - error
-              description: Why fewer runs were read than planned. The eval ends as usual
-            model:
-              type: string
-            evaluator:
-              $ref: "#/components/schemas/Evaluator"
-            tokens:
-              type: object
-              additionalProperties:
-                type:
-                  - integer
-                  - "null"
-            calls:
-              type: integer
-          additionalProperties: true
         aiReview:
           type: object
           properties:
@@ -9662,6 +9606,8 @@ components:
                       - createPurposeBrief
                       - exploreRepository
                       - planTasks
+                      - writeTask
+                      - writeRuleChecks
                       - generateTasks
                       - checkRulesLeakage
                       - extraction
@@ -10512,11 +10458,11 @@ components:
           properties:
             validation:
               $ref: "#/components/schemas/TaskValidation"
-            checkRulesLeakage:
+            leakCheck:
               type: object
               additionalProperties: true
           additionalProperties: true
-          description: "The generator's facts: model, skill version aimed at, difficulty mix, target, the imported folder (`dir`)"
+          description: "The generator's facts: model, skill version aimed at, complexity, target, the imported folder (`dir`)"
         progress:
           $ref: "#/components/schemas/EvalProgress"
         error:
