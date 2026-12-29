@@ -314,3 +314,46 @@ main .expressive-code .frame pre {
     overflow-wrap: anywhere;
   }
 }
+
+/* The path of an eval (concepts/where-ai): a row for each phase, its steps as links; AI has a tag, what only informs is dashed. */
+.sl-markdown-content .eval-flow p {
+	position: relative;
+	display: grid;
+	grid-template-columns: 9rem 1fr;
+	align-items: baseline;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 1rem 0;
+	border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content .eval-flow p:last-child { border-bottom: 1px solid var(--sl-color-hairline); }
+.eval-flow p:not(:last-child)::after {
+	content: '↓' / '';
+	position: absolute;
+	bottom: -0.8em;
+	left: 0;
+	padding-right: 0.5rem;
+	background: var(--sl-color-bg);
+	color: var(--sl-color-gray-3);
+}
+.eval-flow span {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+.sl-markdown-content .eval-flow a {
+	padding: 0.25rem 0.625rem;
+	border: 1px solid var(--sl-color-gray-4);
+	border-radius: 4px;
+	color: var(--sl-color-white);
+	text-decoration: none;
+}
+.sl-markdown-content .eval-flow a:hover { border-color: var(--sl-color-accent); }
+.eval-flow a[data-ai] { background: var(--sl-color-accent-low); }
+.eval-flow b {
+	font: 500 0.8125em var(--sl-font-mono);
+	color: var(--sl-color-accent-high);
+}
+.eval-flow a[data-informs] { border-style: dashed; }
+@media (max-width: 40rem) { .sl-markdown-content .eval-flow p { grid-template-columns: 1fr; } }
