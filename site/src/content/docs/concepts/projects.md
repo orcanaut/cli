@@ -39,7 +39,7 @@ connect your repository to it instead of adding a project.
 When a push changes the rule files of a skill, AI finds the skill's rules. This is paid from your credits.
 An admin can turn it off with the switch **Find Rules after a push** in Project settings, or with `findRules: false`.
 The rules are then an estimate, and the gate is INCONCLUSIVE until you click **Analyze** on the page of the version.
-The [lint](/reference/cli/skills/#skill-lint) and the security check are free and always run. The eval of a preview still finds its rules.
+The [lint](/reference/cli/skills/#skill-lint) is free and always runs. The eval of a preview still finds its rules.
 
 ## Settings
 
