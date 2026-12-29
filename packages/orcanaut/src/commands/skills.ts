@@ -171,7 +171,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   const server = result.lint ?? result.version.lint;
   const found = o.wait && result.extractRules?.status !== "off" && (result.extractRules || result.status === "unchanged") ? await extractRulesOf(ctx, `${base}/versions/${result.version.version}/extract-rules`) : null;
   // what Extract Rules found replaces what the push knew
-  const extractRules = found?.extractRules ? { status: found.extractRules.status, url: found.url, reason: found.extractRules.reason, costUsd: found.extractRules.costUsd, steps: found.extractRules.steps, rules: found.rules } : result.extractRules;
+  const extractRules = found?.extractRules ? { status: found.extractRules.status, url: found.url, reason: found.extractRules.reason, costUsd: found.extractRules.costUsd, steps: found.extractRules.steps, rules: found.rules, noRules: found.noRules } : result.extractRules;
   if (o.json) return ctx.json({ ...result, ...(extractRules === undefined ? {} : { extractRules }), lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
   for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));
   const v = result.version;
@@ -221,9 +221,9 @@ async function extractRulesOf(ctx: Ctx, path: string): Promise<ExtractRulesAnswe
   }
 }
 
-function extractRulesLines({ extractRules: a, rules: r, url }: ExtractRulesAnswer, name: string, kind: string, version: number): string[] {
+function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractRulesAnswer, name: string, kind: string, version: number): string[] {
   if (a!.status === "queued" || a!.status === "running") return [`Extract Rules: still running: ${url}`];
-  if (a!.status !== "done") return [`warning: ${r.source === "estimate" ? "the rules are an estimate" : "the rules were not read"}: ${a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
+  if (a!.status !== "done") return [`warning: ${noRules ? `v${version} has no rule list` : "the rules were not read again"}: ${noRules?.message ?? a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
   const first = r.new === r.total;
   const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
   return [`Extract Rules: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
@@ -358,16 +358,7 @@ const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 10
 function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
   const r = v.rules;
   if (!r) return [];
-  if (r.extracted) {
-    const source = r.status === "inherited" ? `inherited the extracted list${r.base == null ? "" : ` from v${r.base}`}` : "extracted from the uploaded files";
-    const action = r.topUp ? "Top up tasks for new or changed rules with" : "Check task coverage with";
-    return [`Rules: ${source}. ${action} orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`];
-  }
-  if (r.status === "inherited") return [`Rules: the rule files are v${r.base}'s, so v${r.base}'s rule list carries over (every rule the same); the task set needs no top-up.`];
-  if (!r.topUp) return [];
-  return [
-    `The rules may have changed since v${r.base} (SKILL.md or a file it references differs), so the task set needs a top-up: tasks for new and changed rules.`,
-    `Give your coding agent the output of: orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`,
-    "If the rules turn out the same, pushing the tasks with every rule marked same clears this without new tasks.",
-  ];
+  if (r.status === "missing") return [`Rules: v${v.version} has no rule list.`];
+  const source = r.status === "inherited" ? `the rule files are v${r.base}'s, so its rule list carries over` : "found by Extract Rules before, in a preview with the same files";
+  return [`Rules: ${source}. ${r.topUp ? "Add tasks for new or changed rules with" : "Check task coverage with"} orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`];
 }
