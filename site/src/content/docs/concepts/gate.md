@@ -73,6 +73,9 @@ Some rules no check can read. In the Verify phase, an AI model reads the runs fo
 Its **kept** and **broken** count in the Rules score like a rule check, so the gate reads them too. AI must name the lines of the run
 its answer rests on. An answer without them, **n/a** and **cannot tell** do not count. AI never decides a rule that a check reads.
 
+AI has 5 to 15 minutes to read the runs, more when there are more of them. A run it did not reach
+does not count, and the report says how many runs it read.
+
 AI can be wrong. Open the rule in the report to see the lines. This is on by default. Turn it off with `review.checkRulesAdherence: false`;
 these rules then count as having no task.
 
