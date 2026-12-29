@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.52.0
+
+### Minor Changes
+
+- 14862fd: `orcanaut push` sends the name of the folder, so Orcanaut checks it against the skill's `name` too, not only the CLI. Older versions of the CLI can no longer push a skill or plugin.
+- 76c3630: `orcanaut validate <folder> --kind skill|plugin` checks a skill or plugin against the Agent Skills specification, as `push` does, without uploading it. It needs a sign-in. Errors end with exit code 1, warnings alone with 0.
+
 ## 0.51.2
 
 ### Patch Changes
