@@ -148,7 +148,7 @@ checks:
 | `result` | is a command that ended `ok` or `failed` |
 | `output` | is a command that printed text matching this RE2 pattern |
 
-Nobody answers the agent during an eval. A question can only be asked with a tool or left in the final message.
+Nobody answers the agent during an eval. A question counts when the agent asks it with a tool, writes it between its steps or leaves it in the final message. In the final message `before` and `after` do not count.
 
 **Which files changed.** `only` lists the paths every changed file has to be at. `dependencies: unchanged` compares the lists of dependencies in files such as `package.json`, `*.csproj` or `requirements.txt`.
 
@@ -178,7 +178,7 @@ checks:
 
 A strong check:
 
-- names what must be there, not only what must not be there. A check that only forbids a text passes when the agent did nothing.
+- names what must be there, not only what must not be there. A check that only forbids never counts as kept until it says when the rule applies: `when` and `then`, `where`, `after` or `before`. `file: unchanged` needs none of these. A required rule whose checks all only forbid is refused.
 - reads the value where the file has a structure.
 - fails in a run without the skill.
 
@@ -201,7 +201,7 @@ Validation checks definitions, local commits and rule links. Add `--no-rules-che
 `orcanaut tasks validate` and `orcanaut tasks push` warn about a rule whose checks prove little:
 
 - They pass when the agent changes nothing.
-- They only say what must not be there. Add a check of what must be there.
+- They only forbid, so no run can keep the rule. Add when it applies: `when` and `then`, `where`, `after` or `before`.
 - They found nothing to read in any run.
 - They passed in every run without the skill.
 

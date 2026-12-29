@@ -406,6 +406,16 @@ test("tasks instructions v3: the base version's stored rules go into previousRul
   } finally { await api.stop(); }
 });
 
+test("a rule left to AI that a rule check can read is refused with what to change", () => {
+  const refused = (rule: string) => checkPackFiles(new Map([
+    ["tasks.yaml", `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1, text: Ask first, ${rule}}\n`],
+    ["t/task.yaml", `id: t\nbaseCommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1, text: Ask first, ai: true}\n`],
+    ["t/instruction.md", "# T\n\nDo it.\n\n## Acceptance criteria\n\n- Done.\n"],
+  ]), {}).errors.filter((e) => e.includes("ai: true"));
+  assert.match(refused('testable: "yes"').join(), /^t: R1 cannot have ai: true: it is marked as seen in the result.*testable: trajectory \(seen only in the steps\) or testable: no/);
+  assert.deepEqual(refused("testable: trajectory"), []);
+});
+
 test("tasks instructions uses the uploaded list on first extraction and keeps explicit files byte for byte", async () => {
   const api = await new FakeApi().start();
   try {
@@ -414,7 +424,7 @@ test("tasks instructions uses the uploaded list on first extraction and keeps ex
     const versions = `/v2/orgs/acme/skills/${name}/versions`;
     const status = { status: "stored", base: null, extracted: true, topUp: false };
     api.on(`GET ${versions}/latest`, { json: { version: 2, rules: status } })
-      .on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, rules: [{ id: "R78", text: "Keep {{head}} literal", change: "new" }] } })
+      .on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, rules: [{ id: "R78", text: "Keep {{head}} literal", change: "new" }, { id: "R79", text: "Ask first", change: "same", testable: "trajectory", testableBefore: "yes" }] } })
       .on("GET /v2/generation-instructions", { json: { ...INSTRUCTIONS, prompts: { agent: { text: "{{previousRules}}\n{{existing}}", vars: ["previousRules", "existing"] } } } });
     const run = (out: string) => runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out],
       { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
@@ -422,6 +432,8 @@ test("tasks instructions uses the uploaded list on first extraction and keeps ex
     assert.equal(first.code, 0, first.err);
     assert.match(first.out, /Current version: v2 \(extracted from the uploaded files\)/);
     assert.ok(first.out.includes("R78 [new]: Keep {{head}} literal"));
+    // a kept rule with another kind than in the version before says both, previous first
+    assert.ok(first.out.includes("R79 [same] [testable: yes → trajectory]: Ask first"));
     assert.match(first.out, /Leave rules out of tasks.yaml/);
     assert.doesNotMatch(first.out, /number them|stored from its task set|Every rule is new/);
     assert.doesNotMatch(readFileSync(join(dir, "tasks.yaml"), "utf8"), /^rules:/m);
@@ -683,7 +695,7 @@ test("tasks validate: a check that can never pass fails its task, one that prove
     const opts = { api, configDir: signedIn(api.url) };
     const r = await runCli(["tasks", "validate", pack, "--no-run", "--json"], opts);
     assert.equal(r.code, 1, r.out + r.err);
-    assert.match(r.err, /warning: already-ok: the checks of R2 only say what must not be there and passed in every run without the skill and a-later-reason/);
+    assert.match(r.err, /warning: already-ok: the checks of R2 only forbid, so no run can keep the rule \(add when it applies: when and then, where, after or before\) and passed in every run without the skill and a-later-reason/);
     const out = JSON.parse(r.out) as { tasks: { id: string; reason: string }[]; rulesCheck: { checks: { weak: Record<string, unknown> } } };
     assert.deepEqual(out.tasks.map((t) => [t.id, t.reason]), [["add-fix", "R1: check 1 can never pass: where selects the lines with the text it forbids"]]);
     assert.deepEqual(Object.keys(out.rulesCheck.checks.weak), ["already-ok"]);

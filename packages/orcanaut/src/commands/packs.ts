@@ -184,7 +184,7 @@ interface ChecksAnswer { errors: Record<string, string[]>; weak: Record<string, 
 /** Why a rule's checks prove little, in words; a reason this version does not know is shown as it came. */
 const WEAK_WHY: Record<string, string> = {
   "nothing-done": "pass when the agent changes nothing",
-  "only-forbids": "only say what must not be there",
+  "only-forbids": "only forbid, so no run can keep the rule (add when it applies: when and then, where, after or before)",
   "never-read": "found nothing to read in any run",
   "kept-without": "passed in every run without the skill",
 };
