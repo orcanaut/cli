@@ -73,7 +73,7 @@ of a published skill with one is refused.
 
 Right after a push, **Extract Rules** sends the text of the skill to a model, which finds its rules. This applies on every plan and starts by itself.
 
-- **What is sent:** `SKILL.md` and the text files in the skill that it names directly. No other file of the upload and nothing from your repository.
+- **What is sent:** `SKILL.md` and the text files in the skill that it names, also through another file. No other file of the upload and nothing from your repository.
 - **To whom:** Anthropic, the provider of the model.
 - **When nothing is sent:** the rule files did not change, a file likely holds a secret, the organization does not
   have enough credits, or the [project's switch](/concepts/projects/#rules-after-a-push) is off.

@@ -29,7 +29,7 @@ project (with a project-scoped `ORCANAUT_TOKEN`, to the token's project); in a t
 starts an eval.
 
 Push does not wait for the skill's rules, unless you add `--wait`. **Extract Rules** finds them in the background after the push: it sends `SKILL.md` and the text
-files it names to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
+files it names, also through another file, to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
 waits because of credits. [What is sent](/security/#extract-rules-after-a-push) says exactly which files and when none.
 
 Push prints a link to the page where Extract Rules runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
