@@ -1,7 +1,7 @@
 # Orcanaut CLI
 
 [![CI](https://github.com/orcanaut/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/orcanaut/cli/actions/workflows/ci.yml)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/xHMKGfGkd)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/kVtfrhUcHF)
 
 Orcanaut tests the skills you give your coding agent. It runs the agent on tasks from your own repository and shows whether a new version of a skill made the agent better or worse.
 
@@ -84,7 +84,7 @@ Run an eval on every pull request that changes a skill, and merge only on PASS. 
 - [Troubleshooting](https://docs.orcanaut.com/troubleshooting/)
 - [Plans and limits](https://docs.orcanaut.com/plans/)
 - [Changelog](https://docs.orcanaut.com/changelog/)
-- Questions and feedback: [join our Discord](https://discord.gg/xHMKGfGkd)
+- Questions and feedback: [join our Discord](https://discord.gg/kVtfrhUcHF)
 
 ## License
 
