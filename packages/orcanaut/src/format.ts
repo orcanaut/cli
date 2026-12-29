@@ -584,6 +584,11 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
       for (const a of assessments) if (a && a.skill === x.skill && (counted ? byAi && (a.rule ?? a.id) === x.id : a.id === x.id || a.id === x.from)) {
         out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
         for (const line of Array.isArray(a.lines) ? a.lines : []) out.push(`        ${hostile(String(line), 300)}`);
+        // read twice and not agreed: what each reading said
+        if (!Array.isArray(a.lines) && Array.isArray(a.readings)) for (const [k, y] of a.readings.entries()) {
+          out.push(`        reading ${k + 1} · ${hostile(String(y?.status), 300)}`);
+          for (const line of Array.isArray(y?.lines) ? y.lines : []) out.push(`          ${hostile(String(line), 300)}`);
+        }
       }
     } else if (said.length) out.push(`      by AI, not counted: ${said.join(" · ")}`);
   });
