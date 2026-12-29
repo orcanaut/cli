@@ -70,7 +70,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 
 #### Skill lint
 
-Before any network request, push checks the files left after ignore rules. [`orcanaut validate`](#orcanaut-validate-folder) runs the same check without a push.
+Before any network request, push checks the files left after ignore rules. Orcanaut checks them again before it stores anything. [`orcanaut validate`](#orcanaut-validate-folder) runs the same check without a push.
 This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
 each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
 or agents, uses no sandbox and costs no credits. It is separate from secret scanning,

@@ -17,7 +17,9 @@ skills/db-migrations/
 
 ## Versions
 
-`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. The CLI first [checks the skill locally](/reference/cli/skills/#skill-lint), even for a preview. Orcanaut hashes its content:
+`orcanaut push <folder> --kind skill` uploads the folder; `--kind` is required. Every `SKILL.md` must follow the
+[Agent Skills specification](https://agentskills.io/specification), or the push is refused, also for a preview. To check a skill without a push, run
+[`orcanaut validate`](/reference/cli/skills/#orcanaut-validate-folder). Orcanaut then hashes the content:
 
 - **New content** becomes the next version (`v1`, `v2`, …), with the version before it as its parent.
 - **The same content** reuses the version (`unchanged`). With `--project`, the CLI still sends the archive. Without it, a matching precheck can skip the transfer.
