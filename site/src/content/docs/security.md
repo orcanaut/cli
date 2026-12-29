@@ -98,7 +98,7 @@ check does not say whether a version is better or worse.
 
 ### After a push
 
-- **A push is never refused.** The CLI prints each serious finding with its file and line, and the exit code stays `0`.
+- **A finding never refuses a push.** The CLI prints each serious finding with its file and line, and the exit code stays `0`.
 - **Agents do not get a version with a serious finding** from the [Skill Registry](/cloud/skills/#skill-registry), until an admin [accepts it](/cloud/evals/#accept-a-serious-finding).
 - **Serious finding** beside a rule means that the rule sends the agent to a file with one. The rule's result does not change.
 
