@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, checkSampleText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -678,11 +678,8 @@ test("boundary tasks: their price before the start, and in the report how often 
   assert.doesNotMatch(reportText(base).join("\n"), /Skill usage/);
 });
 
-test("checkSampleText: only the runs where AI disagrees with a check; nothing when they agree or the report has no sample", () => {
-  const checkSample = { runs: { planned: 2, read: 2 }, compared: 4, disagreements: [{ id: "R1", skill: "db", text: "Pin the version", taskId: "t1", run: 1, trial: "x", check: "kept", ai: "broken", lines: ["a.csproj:4 Version=\"*\""] }] };
-  assert.deepEqual(checkSampleText({ checkSample }), ["", "AI disagrees with a rule check (not counted; the check may be wrong):", "  db · R1 Pin the version", "      t1 · Run 1 · check: kept · AI: broken", "        a.csproj:4 Version=\"*\""]);
-  // a break AI does not see has no line
-  assert.deepEqual(checkSampleText({ checkSample: { ...checkSample, disagreements: [{ ...checkSample.disagreements[0], check: "broken", ai: "n/a", lines: [] }] } }).slice(3), ["      t1 · Run 1 · check: broken · AI: not applicable"]);
-  assert.ok(reportText({ checkSample }).includes("  db · R1 Pin the version"));
-  assert.deepEqual([checkSampleText({ checkSample: { ...checkSample, disagreements: [] } }), checkSampleText({})], [[], []]);
+test("reportText: a report that still has the check sample of before shows nothing of it", () => {
+  const base = { versions: { candidate: { label: "v2" } } };
+  const checkSample = { runs: { planned: 1, read: 1 }, compared: 1, disagreements: [{ id: "R1", text: "Pin the version", taskId: "t1", run: 1, trial: "x", check: "kept", ai: "broken", lines: ["a.csproj:4"] }] };
+  assert.deepEqual(reportText({ ...base, checkSample }), reportText(base));
 });

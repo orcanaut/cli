@@ -46,8 +46,6 @@ For a task that [asks for it](/guides/task-format/#rules-about-how-the-agent-wor
 
 How these answers reach the gate is in [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
 
-AI also reads a few runs for rules that a check decided. When it sees a rule differently, the rule has the tag **AI disagrees**. The check's result stays.
-
 ## AI Review
 
 AI compares the changes the two versions made in the same task and says which it prefers and why. It is not told which version is which.
