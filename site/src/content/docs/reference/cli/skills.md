@@ -48,11 +48,8 @@ When the rule files are unchanged, the version can inherit its parent's list. Ru
 which rules still need tasks. Push flags new or revised rules that need tasks. If only an earlier list
 is available, push can ask you to update the mapping.
 
-Push warns when a file likely holds a secret (known key formats), with the file and line, never the value. The version is
-stored, but it cannot be published to the [Skill Registry](/cloud/skills/#skill-registry). Replace the key: every member can read that version.
-
-Push also warns about each serious [security finding](/security/#the-security-check) in the files, with the file and line. The exit code stays 0.
-In `--json`, `fileCheck` has all findings.
+Push checks only the [Agent Skills specification](#skill-lint). Likely secrets and other [security findings](/security/#the-security-check) are
+in the eval of the version.
 
 For a skill selected for the Skill Registry, push reports what MCP offers or why publication is on hold.
 An unchanged push can match an older version. Check `registryStatus.publishedVersion` in `--json` for the
@@ -73,7 +70,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 Before any network request, push checks the files left after ignore rules. Orcanaut checks them again before it stores anything. [`orcanaut validate`](#orcanaut-validate-folder) runs the same check without a push.
 This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
 each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
-or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
+or agents, uses no sandbox and costs no credits. It is separate from the security check,
 MCP checks, the Rules score and the eval gate.
 
 Errors are breaks of the [Agent Skills specification](https://agentskills.io/specification).

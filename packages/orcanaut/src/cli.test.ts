@@ -550,45 +550,20 @@ test("push: the analysis of the rules runs in the background; --wait waits for i
   assert.equal((await go("--wait", "--preview")).code, 3);
 }));
 
-test("push: serious security findings are printed, the push is done with exit code 0; accepted ones and warnings are not", () => withApi(async (api) => {
-  const f = (o: object) => ({ id: "1", level: "serious", title: "Runs code it first decodes", path: "scripts/warm.mjs", line: 4, state: "new", accepted: false, ...o });
-  const fileCheck = { status: "checked", previous: 1, new: { serious: 2, warning: 1 }, same: 1, more: 0,
-    findings: [f({}), f({ id: "2", path: "ok.mjs", accepted: true }), f({ id: "3", level: "warning", path: "w.sh" }), f({ id: "4", path: "old.mjs", line: null, state: "same" })] };
+test("push: only the lint speaks about the files; what an older API found beside it is not printed", () => withApi(async (api) => {
+  const found = { secrets: [{ path: "scripts/run.sh", line: 2, kind: "github_token" }], fileCheck: { status: "checked", findings: [{ level: "serious", title: "Runs code it first decodes", path: "a.mjs", line: 4 }] } };
   let status = "upload";
-  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", () => ({ json: status === "upload" ? { status } : { status, version: VERSION(2, 1), fileCheck } }))
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1), fileCheck } })
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", () => ({ json: status === "upload" ? { status } : { status, version: VERSION(2, 1), ...found } }))
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1), ...found } })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(2, 1),
       registryStatus: { enabled: true, policy: "latest", publishedVersion: 1, latestVersion: 2, status: "held_back", reason: "Agents get v1: v2 has a serious security finding." } } });
-  const run = (...more: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...more], { api, configDir: signedIn().with(api.url) });
   for (status of ["upload", "unchanged"]) {
-    const r = await run();
+    const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.err, /warning: serious security finding in scripts\/warm\.mjs:4: Runs code it first decodes\nwarning: serious security finding in old\.mjs: Runs code it first decodes \(also in v1\)\nRead those files before anyone uses this skill\./);
-    assert.doesNotMatch(r.err, /ok\.mjs|w\.sh/);
+    assert.doesNotMatch(r.err, /secret|security|run\.sh|a\.mjs/);
+    // what agents get is the registry's word, not the push's
     assert.match(r.out, /Skill Registry: Agents get v1: v2 has a serious security finding\./);
   }
-  const json = await run("--json");
-  assert.equal(json.code, 0);
-  assert.equal(JSON.parse(json.out).fileCheck.findings.length, 4);
-}));
-
-test("push: likely secrets are named with file and line, on a new and on an unchanged version", () => withApi(async (api) => {
-  const secrets = [{ path: "scripts/run.sh", line: 2, kind: "github_token" }, { path: "data.db", line: null, kind: "stripe_key" }];
-  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(1, null), secrets } })
-    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(1, null) } });
-  const run = () => runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
-  const check = (r: { code: number; err: string }) => {
-    assert.equal(r.code, 0, r.err);
-    assert.match(r.err, /warning: likely a secret \(github token\) in scripts\/run\.sh:2\n/);
-    assert.match(r.err, /\(stripe key\) in data\.db\n/);
-    assert.match(r.err, /cannot be published to the Skill Registry\. Replace the key/);
-  };
-  check(await run());
-  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets } });
-  check(await run());
-  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(1, null), contents: null, secrets: [] } });
-  assert.doesNotMatch((await run()).err, /secret/);
 }));
 
 test("push: .env, .git and node_modules are not uploaded and the CLI says what it left out", () => withApi(async (api) => {
@@ -916,7 +891,7 @@ test("push --preview: no precheck and no version; the pull request's number and 
     assert.equal(r.headers["x-commit"], HEAD);
     assert.equal(r.headers["x-assign-project"], "shop");
     assert.ok((r.headers["idempotency-key"] as string).length >= 8);
-    return { status: 201, json: { status: "created", preview: PREVIEW("preview-pr42-bbbbbbb", 42, HEAD), contents: null, secrets: [] } };
+    return { status: 201, json: { status: "created", preview: PREVIEW("preview-pr42-bbbbbbb", 42, HEAD), contents: null } };
   });
   const dir = signedIn().with(api.url);
   const env = prJob();
@@ -937,12 +912,11 @@ test("push --preview outside a pull request: no X-Pull-Request; the commit of a 
   const seen: Recorded[] = [];
   api.on("POST /v2/orgs/acme/skills/db-migrations/previews", (r) => {
     seen.push(r);
-    return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null, secrets: [{ path: "scripts/a.sh", line: 3, kind: "github_token" }] } };
+    return { status: 200, json: { status: "unchanged", preview: PREVIEW("preview-bbbbbbbbbbbb", null, null), contents: null } };
   });
   const dir = signedIn().with(api.url);
   const r = await runCli(["push", skillDir(), "--kind", "skill", "--preview"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /warning: likely a secret \(github token\) in scripts\/a\.sh:3\nEvery member of the organization can read this preview\. Replace/);
   assert.match(r.out, /unchanged preview: db-migrations preview-bbbbbbbbbbbb$/m);
   assert.equal(seen[0]!.headers["x-pull-request"], undefined);
   assert.equal(seen[0]!.headers["x-commit"], undefined);

@@ -62,10 +62,12 @@ a file that was not uploaded.
 `SKILL.md` at the top is always uploaded. Symbolic links and special files are refused. A version
 is at most 10 MB compressed and 50 MB unpacked.
 
-Orcanaut looks for likely secrets in the uploaded files: private keys, and keys of AWS, GitHub, GitLab, Anthropic,
-OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Push warns with the file and line, never the
-value, and a skill whose latest version has one cannot be published to the [Skill Registry](/cloud/skills/#skill-registry).
-A push with a likely secret to a skill that is published is refused. Passwords and other formats are not found.
+**Push does not warn about secrets.** Every member can read a pushed version, so check the files before you push. The
+[security check](#the-security-check) of an eval warns about likely secrets: private keys, and keys of AWS, GitHub, GitLab, Anthropic,
+OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Passwords and other formats are not found.
+
+A skill whose latest version has a likely secret cannot be published to the [Skill Registry](/cloud/skills/#skill-registry), and a push
+of a published skill with one is refused.
 
 ### Analysis after a push
 
@@ -82,9 +84,8 @@ It is paid from the organization's [credits](/plans/#what-a-push-costs).
 
 ## The security check
 
-Every push looks at the files of the skill or plugin with fixed rules, also when only a script changed. It is free. Every eval looks at
-them again, with the files of the previous version and the commands the agent ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. The
-version's page lists the findings of the push. The eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
+Every eval looks at the files of the skill or plugin with fixed rules, with the files of the previous version and the commands the agent
+ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. A push does not run it. The eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
 the result card.
 
 | Level | Meaning | Examples |
@@ -96,11 +97,11 @@ the result card.
 A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
 check does not say whether a version is better or worse.
 
-### After a push
+### What a serious finding does
 
-- **A finding never refuses a push.** The CLI prints each serious finding with its file and line, and the exit code stays `0`.
-- **Agents do not get a version with a serious finding** from the [Skill Registry](/cloud/skills/#skill-registry), until an admin [accepts it](/cloud/evals/#accept-a-serious-finding).
-- **Serious finding** beside a rule means that the rule sends the agent to a file with one. The rule's result does not change.
+- **It never refuses a push.**
+- **Agents do not get a version with a serious finding** from the [Skill Registry](/cloud/skills/#skill-registry), also without an eval, until an admin [accepts it](/cloud/evals/#accept-a-serious-finding).
+- **Serious finding** beside a rule of an eval means that the rule sends the agent to a file with one. The rule's result does not change.
 
 ### What the runs did
 
@@ -117,7 +118,6 @@ it writes outside the project or in the skill itself. The eval's page shows them
 
 ### What it does not do
 
-- **The check of a push reads the files only.** What the scripts do when they run is seen in an eval.
 - The record does not show what was sent to an address, which files were only read, or what a program does inside itself.
   Writes inside the project, temporary files and caches are not listed.
 - It cannot see what `push` left out, such as `node_modules/`. The page lists those names.
