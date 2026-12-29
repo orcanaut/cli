@@ -7187,10 +7187,11 @@ components:
         - monthLeftUsd
         - fitsTasks
         - warnings
+        - verifyUsd
       properties:
         usd:
           type: number
-          description: "The whole eval: its runs, the AI Review, and the task set when it makes it first; the middle of the range"
+          description: "The whole eval: its runs, Verify, the AI Review, and the task set when it makes it first; the middle of the range"
         lowUsd:
           type: number
           description: The low end of what the eval likely costs
@@ -7217,9 +7218,12 @@ components:
             - organization
             - default
           description: "Where perRunUsd comes from: earlier runs of this project and skill, the task set's calibration, earlier runs of the organization, or a typical run at the model's prices"
+        verifyUsd:
+          type: number
+          description: "Verify's part: the runs AI reads for the rules no check can read"
         reviewUsd:
           type: number
-          description: The AI Review's part
+          description: The AI Review's part, without Verify's
         tasks:
           type: integer
         runs:
@@ -7368,7 +7372,8 @@ components:
             - repo
             - environment
             - taskSet
-            - run
+            - execute
+            - verify
             - score
             - report
         tasksDone:
@@ -7402,8 +7407,8 @@ components:
       type: object
       description: |
         One of the five phases of an eval, in this order: `taskSet` (Tasks), `prepare` (clone, dependency install,
-        sandbox templates, task checks), `run` (Run agents), `verify` (the rule checks of each run, then the
-        rules only AI can read), `verdict` (the gate and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
+        sandbox templates, task checks), `execute` (the agents run the tasks), `verify` (its steps: Run Rule Checks, then
+        Check Rules Adherence), `verdict` (the gate and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
       required:
         - id
         - status
@@ -7412,7 +7417,7 @@ components:
           enum:
             - taskSet
             - prepare
-            - run
+            - execute
             - verify
             - verdict
         status:
@@ -7435,7 +7440,7 @@ components:
           format: date-time
         costUsd:
           type: number
-          description: "USD the phase spent: task set (generating and calibrating it; 0 when reused), run (the arms' LLM calls so far), verify (rules read by AI; absent when none was, the rule checks are part of run)"
+          description: "USD the phase spent: task set (generating and calibrating it; 0 when reused), execute (the arms' LLM calls so far), verify (what its steps cost; absent when no rule was read by AI)"
         detail:
           type: string
           description: 'A short line: "reused task set 5", "calibration round 2", "cached", "made task set 6"'
@@ -7461,10 +7466,10 @@ components:
           description: "prepare: the sandbox templates existed (nothing built)"
         done:
           type: integer
-          description: "run: runs done; verify: completed results including infrastructure errors"
+          description: "execute: runs done; verify: completed results including infrastructure errors"
         total:
           type: integer
-          description: "run and verify: runs in all (tasks × runs × arms)"
+          description: "execute and verify: runs in all (tasks × runs × arms)"
         infraErrors:
           type: integer
           minimum: 0
@@ -7475,7 +7480,7 @@ components:
           description: Cumulative pause time in milliseconds to subtract from elapsed phase time. Without it, resumed phases show elapsed time including pauses.
         arms:
           type: array
-          description: "run: per arm, candidate (the new version) and baseline (the previous one)"
+          description: "execute: per arm, candidate (the new version) and baseline (the previous one)"
           items:
             type: object
             required:
@@ -7493,6 +7498,11 @@ components:
                 type: integer
               total:
                 type: integer
+        steps:
+          type: array
+          description: "verify: its steps, in order. In a plugin's eval a step waits between the plugin's parts and keeps its time. Absent in evals from before 29 Dec 2026"
+          items:
+            $ref: "#/components/schemas/EvalPhaseStep"
         verdict:
           enum:
             - pass
@@ -7501,6 +7511,48 @@ components:
             - no_gate
             - error
           description: "verdict: the word once decided"
+    EvalPhaseStep:
+      type: object
+      required:
+        - id
+        - name
+        - status
+      properties:
+        id:
+          enum:
+            - runRuleChecks
+            - checkRulesAdherence
+          description: "`runRuleChecks`: the checks a program can do on every run. `checkRulesAdherence`: AI reads the runs for the rules no check can read; `skipped` when there is nothing to read"
+        name:
+          type: string
+          description: The step's name as the web and the CLI show it
+        status:
+          enum:
+            - waiting
+            - running
+            - done
+            - skipped
+            - failed
+            - paused
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        pausedMs:
+          type: integer
+          minimum: 0
+          description: Milliseconds to subtract from the time between start and end
+        costUsd:
+          type: number
+          description: USD the step spent; absent when it spends nothing
+        done:
+          type: integer
+          description: "checkRulesAdherence: runs read"
+        total:
+          type: integer
+          description: "checkRulesAdherence: runs it plans to read"
     Reverify:
       type: object
       description: "Read only, in results from before 27 Dec 2026: archived runs of another eval were checked again with corrected tests. No new ones are made"
