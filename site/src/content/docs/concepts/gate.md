@@ -100,6 +100,8 @@ version alone, so a violation can fail it even if the previous version did worse
 - **A rule only AI can read** fails with one **broken** that a second reading confirmed. AI reads every run of a required rule twice, and an answer counts
   only when both readings agree. When fewer than half of the new runs have a clear answer, the check is **INCONCLUSIVE**.
 - A run the rule [does not apply to](/concepts/reports/) counts neither way. When it applied to no new run, the check is **INCONCLUSIVE**.
+- **A file that must stay as it is.** When a rule of the skill says so, a task can check it with [`file: unchanged`](/guides/task-format/#rule-checks).
+  A run that changes the file breaks the rule.
 
 A verified violation still fails a valid, completed eval when the sample is too small
 for statistical comparisons. An inconclusive check does not cancel a failure.
@@ -124,7 +126,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 ## Broken evals
 
-A run that changed protected files is always **Fail**. An eval is **invalid** (exit code `4`) when more than 10% of the
+An eval is **invalid** (exit code `4`) when more than 10% of the
 runs of either version, the new one or the one it is compared with, ended in an infrastructure error;
 `gate.maxInfraErrorRate` sets another limit.
 
