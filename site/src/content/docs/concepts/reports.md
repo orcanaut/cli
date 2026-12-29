@@ -105,6 +105,7 @@ change paired by task.
   broken, for either version. A rule that applied to no run is not tested.
 - **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken,
   and a [required rule](/concepts/gate/#required-rules) without a violation is then **INCONCLUSIVE**.
+- **Not read**: AI does not read a rule with over 2,000 characters. Shorten its text.
 
 In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 
