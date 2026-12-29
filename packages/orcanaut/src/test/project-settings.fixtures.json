@@ -124,8 +124,6 @@
     },
     {
       "review": {
-        "enabled": true,
-        "compareSolutions": true,
         "checkRulesAdherence": true,
         "limit": 10
       }
@@ -134,9 +132,6 @@
       "llm": {
         "model": "claude-sonnet-5-5"
       }
-    },
-    {
-      "review": false
     },
     {
       "taskSets": {
@@ -277,6 +272,19 @@
     },
     {
       "review": true
+    },
+    {
+      "review": false
+    },
+    {
+      "review": {
+        "enabled": true
+      }
+    },
+    {
+      "review": {
+        "compareSolutions": false
+      }
     },
     {
       "review": {

@@ -38,8 +38,10 @@ Push prints a link to the page where the analysis runs. With `--wait` it waits f
 Analysis: 17 rules, 1 new, 1 changed, 2 without a task
 ```
 
+When **Find Rules after a push** is off in the [project settings](/concepts/projects/#rules-after-a-push), nothing is analyzed. Push says so and prints the page with **Analyze**.
+
 An analysis that fails does not fail the push: the exit code stays 0, a warning says why, and the rules are an estimate. In `--json`,
-`analysis` has `status` (`queued`, `running`, `done`, `failed` or `skipped`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
+`analysis` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
 `rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`). It is `null` when no analysis was needed.
 
 When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks instructions <name> --kind <kind> --version <n>` to check

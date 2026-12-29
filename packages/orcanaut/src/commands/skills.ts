@@ -165,7 +165,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
 
   for (const l of [...secretLines(result.secrets), ...findingLines(result.fileCheck)]) ctx.info(l);
   const server = result.lint ?? result.version.lint;
-  const found = o.wait && (result.analysis || result.status === "unchanged") ? await analysisOf(ctx, `${base}/versions/${result.version.version}/analysis`) : null;
+  const found = o.wait && result.analysis?.status !== "off" && (result.analysis || result.status === "unchanged") ? await analysisOf(ctx, `${base}/versions/${result.version.version}/analysis`) : null;
   // what the analysis found replaces what the push knew
   const analysis = found?.analysis ? { status: found.analysis.status, url: found.url, reason: found.analysis.reason, costUsd: found.analysis.costUsd, steps: found.analysis.steps, rules: found.rules } : result.analysis;
   if (o.json) return ctx.json({ ...result, ...(analysis === undefined ? {} : { analysis }), lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
@@ -184,6 +184,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
   if (found?.analysis) for (const l of analysisLines(found, s.name, kind, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
   else if (result.analysis && ["queued", "running"].includes(result.analysis.status)) ctx.out(`Analysis: running in the background: ${result.analysis.url}`);
   else for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
+  if (!found?.analysis && result.analysis?.status === "off") ctx.out(`Find Rules after a push is off for project ${skill.project}. To find the rules, click Analyze: ${result.analysis.url}`);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents, result.plugin?.sharedFiles)) ctx.out(l);

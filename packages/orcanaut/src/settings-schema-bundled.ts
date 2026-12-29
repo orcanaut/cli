@@ -630,50 +630,34 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         ]
       }
     },
+    "findRules": {
+      "title": "Find Rules",
+      "description": "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Analyze on the page of the version.",
+      "type": "boolean"
+    },
     "aiReview": {
       "title": "AI Review",
-      "description": "false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default.",
+      "description": "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read.",
       "type": "boolean"
     },
     "review": {
-      "anyOf": [
-        {
-          "type": "boolean",
-          "const": false,
-          "description": "No AI Review and no Check Rules Adherence."
+      "type": "object",
+      "properties": {
+        "checkRulesAdherence": {
+          "title": "Check Rules Adherence",
+          "description": "AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.",
+          "type": "boolean"
         },
-        {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "title": "Enabled",
-              "description": "false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview.",
-              "type": "boolean"
-            },
-            "compareSolutions": {
-              "title": "Compare Solutions",
-              "description": "false: the same as aiReview: false.",
-              "type": "boolean"
-            },
-            "checkRulesAdherence": {
-              "title": "Check Rules Adherence",
-              "description": "AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.",
-              "type": "boolean"
-            },
-            "limit": {
-              "title": "Tasks",
-              "description": "How many tasks the review reads at most.",
-              "type": "integer",
-              "minimum": 1
-            }
-          },
-          "additionalProperties": false,
-          "title": "Reading by AI",
-          "description": "How AI reads an eval's runs."
+        "limit": {
+          "title": "Tasks",
+          "description": "How many tasks the review reads at most.",
+          "type": "integer",
+          "minimum": 1
         }
-      ],
+      },
+      "additionalProperties": false,
       "title": "Reading by AI",
-      "description": "How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview."
+      "description": "How AI reads an eval's runs. The AI Review has its own switch, aiReview."
     },
     "llm": {
       "type": "object",

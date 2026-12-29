@@ -119,10 +119,9 @@ without it; the next save must remove it (the web's editor lists it).
 | `taskSets.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
 | `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
 | `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
-| `aiReview` | boolean |  | false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default. |
-| `review` | `false` or object |  | How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview. |
-| `review.enabled` | boolean |  | false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview. |
-| `review.compareSolutions` | boolean |  | false: the same as aiReview: false. |
+| `findRules` | boolean |  | After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Analyze on the page of the version. |
+| `aiReview` | boolean |  | The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read. |
+| `review` | object |  | How AI reads an eval's runs. The AI Review has its own switch, aiReview. |
 | `review.checkRulesAdherence` | boolean |  | AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
