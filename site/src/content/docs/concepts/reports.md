@@ -61,7 +61,7 @@ The part of the skill's rules that is tested and that the agent kept. Its parts 
 |---|---|
 | Agent kept the rule | The score |
 | Agent broke the rule | A task tests the rule and the agent did not keep it |
-| Nothing to check | The run never got as far as the rule. Shown only when it happened |
+| Nothing to check | The agent changed no file. Shown only when it happened |
 | No task tests the rule | [Add a task](/guides/write-tasks-with-your-agent/) for it |
 
 Example: a skill has 10 rules a task can test, and 8 of them have one. The agent kept 90% of the checks. The score is 72%
@@ -98,8 +98,12 @@ change paired by task.
   holds on the ones that did not change.
 - **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
-- **Nothing to check**: rule checks where the run never got as far as the rule. In the score they
+- **Nothing to check**: rule checks in runs where the agent changed no file. In the score they
   have a row of their own. The gate counts them as not kept.
+- **Not applicable**: the agent did work, and the check found nothing in it to read. These runs count neither as kept nor as
+  broken, for either version. A rule that applied to no run is not tested.
+
+In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 
 The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
 The [gate](/concepts/gate/) can check the tested rules, time, cost and individual required rules.

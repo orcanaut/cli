@@ -94,6 +94,7 @@ version alone, so a violation can fail it even if the previous version did worse
 - The check passes only with evidence that every scored run on the linked tasks followed the rule.
 - **A rule only AI can read** fails with one **broken**. Runs where AI cannot tell do not count. If it has no clear answer in any
   new run, the check is INCONCLUSIVE.
+- A run the rule [does not apply to](/concepts/reports/) counts neither way. When it applied to no new run, the check is **INCONCLUSIVE**.
 
 A verified violation still fails a valid, completed eval when the sample is too small
 for statistical comparisons. An inconclusive check does not cancel a failure.
