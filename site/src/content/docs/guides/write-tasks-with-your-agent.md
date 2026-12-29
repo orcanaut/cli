@@ -9,7 +9,7 @@ Use your coding agent and its subscription to write [eval tasks](/concepts/tasks
 
 - [Connect the repository and install the CLI](/get-started/quickstart/). Use only a trusted checkout.
 - Push the starting commit to GitHub.
-- Upload the skill or plugin first. Rule analysis uses credits per changed skill.
+- Upload the skill or plugin first. Extract Rules uses credits per changed skill.
 - [Pull existing Tasks](#add-tasks-to-the-ones-you-have) before editing. Verified Tasks replace the active set for future evals.
 
 ## How it works

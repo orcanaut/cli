@@ -394,7 +394,7 @@ test("tasks instructions: a version without a rule list stops before anything is
     const out = join(tempDir(), "tasks");
     const r = await runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out], { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
     assert.equal(r.code, 3);
-    assert.match(r.err, /shell-math v2 has no rules yet, so its tasks have nothing to check\. Wait for them with orcanaut push <folder> --kind skill --wait, or start Analyze/);
+    assert.match(r.err, /shell-math v2 has no rules yet, so its tasks have nothing to check\. Wait for them with orcanaut push <folder> --kind skill --wait, or start Extract Rules/);
     assert.ok(!existsSync(out));
   } finally { await api.stop(); }
 });

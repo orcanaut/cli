@@ -9,11 +9,11 @@ import { table } from "../format.js";
 import { checkFolder, leftOutHeader, MAX_COMPRESSED, readFolder, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
-import type { AnalysisAnswer, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { ExtractRulesAnswer, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; wait?: boolean; json?: boolean }
-/** Orcanaut ends an analysis after 10 minutes; a little longer, so its own end is seen. */
-const ANALYSIS_WAIT_MS = 10.5 * 60_000;
+/** Orcanaut ends Extract Rules after 10 minutes; a little longer, so its own end is seen. */
+const EXTRACT_WAIT_MS = 10.5 * 60_000;
 
 
 /** The parts the API found in a plugin, one per line. */
@@ -169,10 +169,10 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   }
 
   const server = result.lint ?? result.version.lint;
-  const found = o.wait && result.analysis?.status !== "off" && (result.analysis || result.status === "unchanged") ? await analysisOf(ctx, `${base}/versions/${result.version.version}/analysis`) : null;
-  // what the analysis found replaces what the push knew
-  const analysis = found?.analysis ? { status: found.analysis.status, url: found.url, reason: found.analysis.reason, costUsd: found.analysis.costUsd, steps: found.analysis.steps, rules: found.rules } : result.analysis;
-  if (o.json) return ctx.json({ ...result, ...(analysis === undefined ? {} : { analysis }), lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
+  const found = o.wait && result.extractRules?.status !== "off" && (result.extractRules || result.status === "unchanged") ? await extractRulesOf(ctx, `${base}/versions/${result.version.version}/extract-rules`) : null;
+  // what Extract Rules found replaces what the push knew
+  const extractRules = found?.extractRules ? { status: found.extractRules.status, url: found.url, reason: found.extractRules.reason, costUsd: found.extractRules.costUsd, steps: found.extractRules.steps, rules: found.rules } : result.extractRules;
+  if (o.json) return ctx.json({ ...result, ...(extractRules === undefined ? {} : { extractRules }), lint: mergeLint(s.lint, server), skill, ignored: s.ignored });
   for (const issue of additionalIssues(s.lint, server)) ctx.info(formatIssue(issue));
   const v = result.version;
   const what = kind === "plugin" ? "plugin " : "";
@@ -185,10 +185,10 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   } else if (!registry && result.registry) {
     ctx.out(`In the Skill Registry: connected agents get v${result.registry.version}.`);
   }
-  if (found?.analysis) for (const l of analysisLines(found, s.name, kind, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
-  else if (result.analysis && ["queued", "running"].includes(result.analysis.status)) ctx.out(`Analysis: running in the background: ${result.analysis.url}`);
+  if (found?.extractRules) for (const l of extractRulesLines(found, s.name, kind, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
+  else if (result.extractRules && ["queued", "running"].includes(result.extractRules.status)) ctx.out(`Extract Rules: running in the background: ${result.extractRules.url}`);
   else for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
-  if (!found?.analysis && result.analysis?.status === "off") ctx.out(`Find Rules after a push is off for project ${skill.project}. To find the rules, click Analyze: ${result.analysis.url}`);
+  if (!found?.extractRules && result.extractRules?.status === "off") ctx.out(`Extract Rules after a push is off for project ${skill.project}. To find the rules, click Extract Rules: ${result.extractRules.url}`);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
     if (result.contents) for (const l of contentsLines(result.contents, result.plugin?.sharedFiles)) ctx.out(l);
@@ -202,31 +202,31 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   if (!o.project && v.version === 1 && result.status !== "unchanged") ctx.out(`Another project: orcanaut skill assign ${s.name} --project <project>`);
 }
 
-/** `push --wait`: the analysis once it is over; the last state seen when it takes too long or cannot be read. The push is done either way. */
-async function analysisOf(ctx: Ctx, path: string): Promise<AnalysisAnswer | null> {
-  const until = ctx.now() + ANALYSIS_WAIT_MS;
-  let seen: AnalysisAnswer | null = null, said = false;
+/** `push --wait`: Extract Rules once it is over; the last state seen when it takes too long or cannot be read. The push is done either way. */
+async function extractRulesOf(ctx: Ctx, path: string): Promise<ExtractRulesAnswer | null> {
+  const until = ctx.now() + EXTRACT_WAIT_MS;
+  let seen: ExtractRulesAnswer | null = null, said = false;
   try {
     for (;;) {
-      seen = await ctx.api().request<AnalysisAnswer>("GET", path);
-      if (!seen.analysis || !["queued", "running"].includes(seen.analysis.status) || ctx.now() >= until) return seen;
+      seen = await ctx.api().request<ExtractRulesAnswer>("GET", path);
+      if (!seen.extractRules || !["queued", "running"].includes(seen.extractRules.status) || ctx.now() >= until) return seen;
       if (!said) ctx.info("Finding the skill's rules…");
       said = true;
       await ctx.sleep(3000);
     }
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return null; // an older API
-    ctx.info(`warning: the analysis could not be read: ${(e as Error).message}`);
+    ctx.info(`warning: Extract Rules could not be read: ${(e as Error).message}`);
     return seen;
   }
 }
 
-function analysisLines({ analysis: a, rules: r, url }: AnalysisAnswer, name: string, kind: string, version: number): string[] {
-  if (a!.status === "queued" || a!.status === "running") return [`Analysis: still running: ${url}`];
-  if (a!.status !== "done") return [`warning: ${r.source === "estimate" ? "the rules are an estimate" : "the rules were not analyzed"}: ${a!.error ?? "the analysis failed."}`, `Analysis: ${url}`];
+function extractRulesLines({ extractRules: a, rules: r, url }: ExtractRulesAnswer, name: string, kind: string, version: number): string[] {
+  if (a!.status === "queued" || a!.status === "running") return [`Extract Rules: still running: ${url}`];
+  if (a!.status !== "done") return [`warning: ${r.source === "estimate" ? "the rules are an estimate" : "the rules were not read"}: ${a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
   const first = r.new === r.total;
   const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
-  return [`Analysis: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
+  return [`Extract Rules: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {

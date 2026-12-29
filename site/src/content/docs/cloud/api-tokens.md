@@ -17,7 +17,7 @@ counts toward the organization's credits and limits, such as evals at a time.
 
    | Permission | Allows |
    |---|---|
-   | `skills:push` | Upload versions and previews, and start analysis |
+   | `skills:push` | Upload versions and previews, and start Extract Rules |
    | `evals:start` | Start and read evals and Tasks |
    | `evals:read` | Read evals, Tasks, statistics and reports |
 

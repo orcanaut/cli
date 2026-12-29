@@ -80,7 +80,7 @@ export const PACK_SCHEMA = {
           },
         },
         rules: {
-          type: "array", description: "Optional: the version's rules the tasks check, each by its id and its exact text. The list itself comes from the skill's text (Analyze); tasks.yaml never changes it. Leave rules out unless one needs a check of the agent's steps",
+          type: "array", description: "Optional: the version's rules the tasks check, each by its id and its exact text. The list itself comes from the skill's text (Extract Rules); tasks.yaml never changes it. Leave rules out unless one needs a check of the agent's steps",
           items: {
             type: "object", required: ["id"],
             properties: {

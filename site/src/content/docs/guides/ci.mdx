@@ -6,7 +6,7 @@ description: Run an eval on every pull request that changes a skill, and fail th
 Use a trusted repository with [verified Tasks](/get-started/quickstart/), a regular version of the skill and enough credits. This workflow starts paid evals. Check the estimate with `--dry-run` before enabling it. Replace `acme` with your organization.
 
 Run only for trusted changes with access to the secret. Fork PRs normally lack it. Never expose it to untrusted code or switch to `pull_request_target` to bypass that restriction.
-The PR check requires **PASS**. The separate push on main publishes the version and can incur analysis charges.
+The PR check requires **PASS**. The separate push on main publishes the version and can incur charges for Extract Rules.
 
 ## 1. Create an API token
 

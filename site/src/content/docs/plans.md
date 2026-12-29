@@ -3,7 +3,7 @@ title: Plans and limits
 description: Developer, Team and Enterprise; included credits, budgets and what happens when a budget runs out.
 ---
 
-Each organization has a plan. Check [Billing](/cloud/billing/) for available credits, current reservations and usage. Rule analysis, task verification and evals can spend credits. Use `orcanaut eval db-migrations --dry-run` for an estimate before starting an eval.
+Each organization has a plan. Check [Billing](/cloud/billing/) for available credits, current reservations and usage. Extract Rules, task verification and evals can spend credits. Use `orcanaut eval db-migrations --dry-run` for an estimate before starting an eval.
 
 Sign in with GitHub and you get a Developer organization. To move it to Team, an admin opens
 **Organization settings → Billing → Subscription** and chooses **Upgrade to Team**; the price is shown there
@@ -37,7 +37,7 @@ that month's credits for the rest.
 
 ### What a push costs
 
-When rules change, analysis reserves credits for each affected skill. Unused credits are released afterward. Without enough credits, the push still works. Run **Analyze again** when credits renew. Check remaining credits before you start an eval.
+When rules change, Extract Rules reserves credits for each affected skill. Unused credits are released afterward. Without enough credits, the push still works. Run **Extract Rules again** when credits renew. Check remaining credits before you start an eval.
 
 **Developer credits belong to your GitHub account**, not to an organization: each month's credits
 are shared by every Developer organization you founded (deleted ones too), and a GitHub account can

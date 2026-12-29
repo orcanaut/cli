@@ -41,9 +41,8 @@ Every error has the same shape:
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Add tasks](/guides/write-tasks-with-your-agent/) first. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
-| 409 | `analysis_off` | Analysis is unavailable for this skill. |
-| 409 | `analysis_running` | Wait for the running analysis to finish. |
-| 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Analyze** on its page, then push the tasks again. |
+| 409 | `extract_rules_off` | Extract Rules is unavailable for this skill. |
+| 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Extract Rules** on its page, then push the tasks again. |
 | 409 | `no_version` | Push a regular version first. |
 | 409 | `registry_full` | The registry has reached its limit. |
 | 409 | `conflict` | It conflicts with the current state (a name taken, the last admin) |

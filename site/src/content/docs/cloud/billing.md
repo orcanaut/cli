@@ -5,7 +5,7 @@ description: What you spent, the plan, the budget and project budgets. Cloud onl
 
 **Organization settings → Billing** shows:
 
-- **Used**: what the organization spent since its credits last renewed, and what running evals, task checks and [analyses of pushed versions](/plans/#what-a-push-costs) hold, against the
+- **Used**: what the organization spent since its credits last renewed, and what running evals, task checks and [Extract Rules](/plans/#what-a-push-costs) hold, against the
   monthly budget that applies, and when the credits renew. On Developer, what your Developer organizations spent
   of this month's credits; the Developer plan cannot buy extra credits, so when they are used up new evals
   are refused until the next month or until the organization moves to Team.

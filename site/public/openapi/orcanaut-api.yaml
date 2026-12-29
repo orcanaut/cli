@@ -2189,92 +2189,7 @@ paths:
                 $ref: "#/components/schemas/VersionRules"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/versions/{version}/rules/edits:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-      - $ref: "#/components/parameters/version"
-    post:
-      tags:
-        - skills
-      summary: Change one rule of the list an analysis found; later analyses keep the change
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - op
-              properties:
-                op:
-                  enum:
-                    - text
-                    - not_a_rule
-                    - restore
-                    - add
-                  description: "text: another wording, results stay with the rule; not_a_rule: takes it off the list, a rule with eval results is archived; restore: puts an archived rule back, in any version; add: a rule the analysis missed"
-                id:
-                  type: string
-                  description: "text, not_a_rule and restore: the rule"
-                skill:
-                  type: string
-                  description: "A plugin's rule: the skill of the plugin it is from"
-                text:
-                  type: string
-                  minLength: 1
-                  maxLength: 1000
-                  description: "text and add: the rule's words"
-                quote:
-                  type: string
-                  minLength: 1
-                  maxLength: 4000
-                  description: "text and add: the skill's own words that say the rule, when text has other words. Every place of them is stored, at most 10"
-                place:
-                  type: object
-                  required:
-                    - file
-                    - line
-                  additionalProperties: false
-                  properties:
-                    file:
-                      type: string
-                    line:
-                      type: integer
-                      minimum: 1
-                    endLine:
-                      type: integer
-                      minimum: 1
-                      description: The last line; without it only line
-                  description: "text and add, instead of quote: the lines of the version's file the rule stands on. The skill's own words are read from them"
-                testable:
-                  enum:
-                    - yes
-                    - trajectory
-                    - no
-                  description: "text and add: where one can see that the rule was kept. yes: in the result; trajectory: only in the agent's steps; no: in neither. Without it the rule keeps its mark, and an added one is yes"
-      responses:
-        "200":
-          description: The version's rules
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VersionRules"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          description: "`analysis_off`, `analysis_running`, `rules_estimated` (not analyzed yet), `rules_from_tasks`, `not_latest`, `rules_changed` (meanwhile), `rule_exists` (the same words) or `rule_required` (the gate requires the rule)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          description: "`rule_without_source`: an added or edited rule has no verified words in the skill's files, or place has none"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /orgs/{org}/skills/{skill}/versions/{version}/analysis:
+  /orgs/{org}/skills/{skill}/versions/{version}/extract-rules:
     parameters:
       - $ref: "#/components/parameters/org"
       - $ref: "#/components/parameters/skill"
@@ -2282,31 +2197,31 @@ paths:
     get:
       tags:
         - skills
-      summary: The latest analysis of a version (its rules read by a model after the push)
+      summary: The latest Extract Rules of a version (a model reads its rules after the push)
       responses:
         "200":
-          description: The analysis; null when none was needed
+          description: Extract Rules of the version; null when none was needed
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SkillAnalysisAnswer"
+                $ref: "#/components/schemas/ExtractRulesAnswer"
         "404":
           $ref: "#/components/responses/Error"
     post:
       tags:
         - skills
-      summary: Analyze a version again; answers with the analysis that waits or runs when there is one
+      summary: Start Extract Rules of a version again; answers with the one that waits or runs when there is one
       responses:
         "202":
           description: Queued
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SkillAnalysisAnswer"
+                $ref: "#/components/schemas/ExtractRulesAnswer"
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`analysis_off`: not switched on for the skill; `rules_from_tasks`: the rules come from tasks.yaml"
+          description: "`extract_rules_off`: not switched on for the skill"
           content:
             application/json:
               schema:
@@ -2532,8 +2447,6 @@ paths:
                     properties:
                       kind:
                         const: plugin
-                      rulesArchived:
-                        $ref: "#/components/schemas/RulesArchived"
                       taskSets:
                         type: array
                         items:
@@ -2648,7 +2561,7 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`tasks_invalid` (the format, or a check that can never pass), `generator_refused`, or `rules_mapping_invalid`: tasks.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`), and `rulesArchived` names rules with eval results the new list leaves out"
+          description: "`tasks_invalid` (the format, or a check that can never pass), `generator_refused`, or `rules_mismatch`: tasks.yaml names a rule the version does not have, or with other words (`details.errors`, and the version's rules in `details.rules`). The push never changes the version's rule list. `409 rules_missing`: the tasks check rules and the version has none yet"
           content:
             application/json:
               schema:
@@ -4000,8 +3913,8 @@ components:
                 - hash_mismatch
                 - kind_mismatch
                 - kind_conflict
-                - analysis_off
-                - rules_from_tasks
+                - extract_rules_off
+                - rules_missing
                 - plugin_not_supported
                 - payload_too_large
                 - precondition_required
@@ -5221,9 +5134,9 @@ components:
                   - difficulty
                   - calibration
               - pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
-        findRules:
-          title: Find Rules
-          description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Analyze on the page of the version."
+        extractRules:
+          title: Extract Rules
+          description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
         aiReview:
           title: AI Review
@@ -6166,8 +6079,8 @@ components:
     VersionRulesStatus:
       type: object
       description: |
-        Whether the version has a rule list, with each rule's identity across versions. `stored`: extracted at upload or from a task set's
-        tasks.yaml (`orcanaut tasks push`); `inherited`: the parent's list, because the version's rule files (every
+        Whether the version has a rule list, with each rule's identity across versions. `stored`: read from this
+        version's files; `inherited`: the parent's list, because the version's rule files (every
         SKILL.md and each file a SKILL.md names) match the parent's bytes and the same plugin skills are active; `missing`: no list (also every version
         uploaded before 23 Dec 2026). Missing never means "no rules changed".
       required:
@@ -6189,8 +6102,8 @@ components:
           const: true
           description: Local extraction from uploaded instructions, also when inherited. A supplied rule list can replace it.
         origin:
-          const: analysis
-          description: An analysis of the skill's text found the list; absent for an estimate and for a list from tasks.yaml
+          const: extractRules
+          description: Extract Rules found the list in the skill's text; absent for an estimate and for a list from tasks.yaml
         topUp:
           type: boolean
           description: "New or revised extracted rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut tasks instructions)"
@@ -6246,7 +6159,7 @@ components:
         addedBy:
           enum:
             - person
-          description: "A person added the rule: no analysis proposed it. Not known of rules added before 29 Dec 2026"
+          description: "A person added the rule: Extract Rules did not propose it. Not known of rules added before 29 Dec 2026"
         testable:
           type: string
           description: "Where one can see that the rule was kept. yes: in the result; trajectory: only in the agent's steps; no: in neither"
@@ -6339,7 +6252,7 @@ components:
                 - pushed
                 - imported
                 - generated
-              description: "stored: where the list came from (a pushed task set, a repository's task set, tasks Orcanaut made)"
+              description: "Only on a list stored before 29 Dec 2026: the tasks it came from (a pushed task set, a repository's task set, tasks Orcanaut made)"
             tasksLinked:
               type:
                 - boolean
@@ -6368,7 +6281,7 @@ components:
                     type: string
             archived:
               type: array
-              description: Rules with eval results that left the list. They keep their results, no new eval counts them, and they can be restored
+              description: Rules with eval results that left the list. They keep their results, no new eval counts them, and one comes back when its words are found again
               items:
                 allOf:
                   - $ref: "#/components/schemas/VersionRule"
@@ -6396,30 +6309,6 @@ components:
                     type: string
                   skill:
                     type: string
-            rulesArchived:
-              $ref: "#/components/schemas/RulesArchived"
-    RulesArchived:
-      type: object
-      description: "Only after a change: the rules it archived instead of removing, because evals have results of them"
-      required:
-        - message
-        - rules
-      properties:
-        message:
-          type: string
-        rules:
-          type: array
-          items:
-            type: object
-            required:
-              - id
-            properties:
-              id:
-                type: string
-              skill:
-                type: string
-              text:
-                type: string
     SkillVersionWithContents:
       allOf:
         - $ref: "#/components/schemas/SkillVersion"
@@ -6832,7 +6721,7 @@ components:
                       - contents
                       - latestEval
                       - evals
-                      - analysis
+                      - extractRules
                     properties:
                       contents:
                         $ref: "#/components/schemas/SkillContentsOrNull"
@@ -6841,8 +6730,8 @@ components:
                       evals:
                         type: integer
                         description: How many evals of the version the evals list has (`GET /orgs/{org}/evals?skill=&version=`)
-                      analysis:
-                        $ref: "#/components/schemas/AnalysisLine"
+                      extractRules:
+                        $ref: "#/components/schemas/ExtractRulesLine"
     SkillFileEntry:
       type: object
       required:
@@ -7057,8 +6946,8 @@ components:
           $ref: "#/components/schemas/PluginPushed"
         previewResult:
           $ref: "#/components/schemas/PreviewResultOrNull"
-        analysis:
-          description: "The analysis of the version's rules, which runs after the push; `off`: `findRules` is false in the project settings, start it with `POST …/analysis`; null when none was needed or it is not available to the organization yet"
+        extractRules:
+          description: "Extract Rules of the version, which runs after the push; `off`: `extractRules` is false in the project settings, start it with `POST …/extract-rules`; null when none was needed or it is not available to the organization yet"
           type:
             - object
             - "null"
@@ -7339,7 +7228,6 @@ components:
                   - exploreRepository
                   - planTasks
                   - writeTask
-                  - writeRuleChecks
               status:
                 enum:
                   - waiting
@@ -8020,14 +7908,14 @@ components:
           items:
             type: string
           description: "What the start already knew about eval tasks that are older than the project: its dependencies or install settings changed. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
-        waitsForAnalysis:
+        waitsForExtractRules:
           type: boolean
-          description: The eval is queued until the analysis of the skill's rules is over, at most 10 minutes after the push. Its rule lists are fixed when it starts
+          description: The eval is queued until Extract Rules is over, at most 10 minutes after the push. Its rule lists are fixed when it starts
         rulesNote:
           type:
             - string
             - "null"
-          description: Why the rules of the tested version or of the one it is compared with are only an estimate, such as a failed analysis; the gate is inconclusive then. Null when they are not
+          description: Why the rules of the tested version or of the one it is compared with are only an estimate, such as a failed Extract Rules; the gate is inconclusive then. Null when they are not
         blockedByTaskSet:
           type: object
           description: Eval detail only, instead of resume while another paused task set blocks this eval. Continue its owning eval if present, otherwise the task set.
@@ -9290,7 +9178,7 @@ components:
                       - not-readable
                       - insufficient
                       - inapplicable
-                    description: "Why the rule has no answer. timed-out: the run reached its time limit, so nobody read it. too-long: the text of the rule has over 2,000 characters, so nobody read it; shorten it. infra-error: the run ended with an error of its environment, so nobody read it. not-readable: the task says the rule in words it never had, or this version's list says the finished work shows it, so nobody read it; update the task. no-line: AI said kept or broken twice without a line of the run. insufficient and inapplicable only in reports from before 28 Dec 2026."
+                    description: "Why the rule has no answer. timed-out: the run reached its time limit, so nobody read it. too-long: the text of the rule has over 2,000 characters, so nobody read it; shorten it. infra-error: the run ended with an error of its environment, so nobody read it. not-readable: the task says the rule in words it never had, so nobody read it; update the task. no-line: AI said kept or broken twice without a line of the run. insufficient and inapplicable only in reports from before 28 Dec 2026."
                   rule:
                     type: string
                     description: The rule's id in the tested version, when this version has it under another
@@ -9588,7 +9476,7 @@ components:
                             type: string
                           listSha256:
                             type: string
-                            description: The rules as they were found; a person can have changed the list since
+                            description: The rules as they were found
               ruleChecks:
                 type: integer
                 description: The version of the checks without AI
@@ -9694,8 +9582,8 @@ components:
           description: Roles include candidate, baseline, checkRulesAdherence, aiReview (combined proxy spend), sandbox, task set and calibration.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
-    AnalysisLine:
-      description: The analysis of the version's rules after its push; null when it had none
+    ExtractRulesLine:
+      description: Extract Rules of the version after its push; null when it had none
       oneOf:
         - type: object
           required:
@@ -9709,7 +9597,7 @@ components:
                 - running
                 - done
                 - estimate
-              description: "estimate: the analysis gave no list, so the rules are only estimated"
+              description: "estimate: Extract Rules gave no list, so the rules are only estimated"
             total:
               type: integer
             new:
@@ -9717,11 +9605,11 @@ components:
             changed:
               type: integer
         - type: "null"
-    SkillAnalysisAnswer:
+    ExtractRulesAnswer:
       type: object
       required:
-        - analysis
-        - canAnalyze
+        - extractRules
+        - canExtractRules
         - url
         - rules
       properties:
@@ -9741,7 +9629,7 @@ components:
           properties:
             source:
               enum:
-                - analysis
+                - extractRules
                 - estimate
                 - taskSet
                 - none
@@ -9758,14 +9646,14 @@ components:
                 - integer
                 - "null"
               description: Rules no task of the current tasks checks; null without tasks
-        canAnalyze:
+        canExtractRules:
           type: boolean
-          description: "Whether to offer Analyze again: switched on for the skill, and the rules do not come from tasks.yaml"
-        analysis:
+          description: "Whether to offer Extract Rules: switched on for the skill"
+        extractRules:
           oneOf:
-            - $ref: "#/components/schemas/SkillAnalysis"
+            - $ref: "#/components/schemas/ExtractRules"
             - type: "null"
-    SkillAnalysis:
+    ExtractRules:
       type: object
       required:
         - id
@@ -9889,7 +9777,7 @@ components:
                     description: "The parts that are no rule, by reason: example, explanation, background, when to use, not answered"
         costUsd:
           type: number
-          description: Taken from the credits; 0 for an analysis that failed
+          description: Taken from the credits; 0 when it failed
         spentUsd:
           type: number
           description: What the model calls cost, failed tries included. Only costUsd is charged
@@ -9961,11 +9849,11 @@ components:
           format: date
         totalUsd:
           type: number
-          description: "What evals, task sets made on their own and analyses of pushed versions spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
+          description: "What evals, task sets made on their own and Extract Rules spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
         reservedUsd:
           type: number
           description: What evals
-        analyses:
+        extractRules:
           type: object
           required:
             - count
@@ -9975,7 +9863,7 @@ components:
               type: integer
             totalUsd:
               type: number
-          description: "Analyses of pushed versions: how many, and their part of `totalUsd`"
+          description: "Extract Rules: how many times, and its part of `totalUsd`"
         plan:
           enum:
             - free
@@ -10025,11 +9913,11 @@ components:
                 type: integer
               taskSets:
                 type: integer
-              analyses:
+              extractRules:
                 type: integer
-              analysesUsd:
+              extractRulesUsd:
                 type: number
-                description: The analyses' part of `totalUsd`
+                description: The part of `totalUsd` Extract Rules took
     TaskSetSource:
       enum:
         - generated
@@ -10225,6 +10113,11 @@ components:
           items:
             type: string
           description: The rule ids it checks (task.yaml `rules`); absent when it names none
+        aiRules:
+          type: array
+          items:
+            type: string
+          description: "Of `rules`, those the task leaves to AI (`ai: true`): the Evaluator reads them in every run. Absent on a set stored before 30 Dec 2026"
         weakChecks:
           type: array
           items:
@@ -10413,8 +10306,6 @@ components:
                 - string
                 - "null"
               description: "What the skill is for: the brief.md of the task set. Null without one, and in sets generated since 29 December 2026"
-            rulesArchived:
-              $ref: "#/components/schemas/RulesArchived"
     TaskSetPage:
       allOf:
         - $ref: "#/components/schemas/Page"

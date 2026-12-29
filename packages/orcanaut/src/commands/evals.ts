@@ -123,9 +123,9 @@ const sandboxOf = (e: Eval, report?: unknown): { cpus: number; memoryMb: number 
   const ok = (x: unknown) => { const s = x as { cpus?: unknown; memoryMb?: unknown } | null | undefined; return typeof s?.cpus === "number" && typeof s.memoryMb === "number" ? { cpus: s.cpus, memoryMb: s.memoryMb } : undefined; };
   return ok(e.sandbox) ?? ok((report as { environment?: { sandbox?: unknown } } | null)?.environment?.sandbox);
 };
-/** Why a queued eval does not start yet: its rule lists are fixed only after the analysis. */
-const WAITS = "waiting for the analysis of the rules, at most 10 minutes";
-const waits = (e: Eval) => e.status === "queued" && e.waitsForAnalysis === true;
+/** Why a queued eval does not start yet: its rule lists are fixed only after Extract Rules. */
+const WAITS = "waiting for Extract Rules, at most 10 minutes";
+const waits = (e: Eval) => e.status === "queued" && e.waitsForExtractRules === true;
 const agentText = (e: Eval) => (e.harness || e.model ? ` with ${agentLabel(e)}` : "");
 
 async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<number | void> {

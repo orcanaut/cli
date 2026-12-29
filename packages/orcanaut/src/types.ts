@@ -104,14 +104,14 @@ export interface PluginInfo {
   /** its skills no task tests */
   noTasks: string[];
 }
-export interface PushResult { /** the analysis of the version's rules after the push; off: the project's switch findRules stopped it, the user can start it; null or absent: none was needed, or an older API */ analysis?: { status: AnalysisStatus | "off"; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+export interface PushResult { /** Extract Rules after the push; off: the project's switch extractRules stopped it, the user can start it; null or absent: none was needed, or an older API */ extractRules?: { status: ExtractRulesStatus | "off"; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
 
-export type AnalysisStatus = "queued" | "running" | "done" | "failed" | "skipped";
-/** `GET …/versions/{version}/analysis`: how the version's rules were found, and the list it has now. */
-export interface AnalysisAnswer {
-  analysis: { status: AnalysisStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
+export type ExtractRulesStatus = "queued" | "running" | "done" | "failed" | "skipped";
+/** `GET …/versions/{version}/extract-rules`: how the version's rules were found, and the list it has now. */
+export interface ExtractRulesAnswer {
+  extractRules: { status: ExtractRulesStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
-  rules: { source: "analysis" | "estimate" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
+  rules: { source: "extractRules" | "estimate" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
 }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */
@@ -205,8 +205,8 @@ export interface Eval {
   baseline: { kind: "version"; version: number } | { kind: "none" };
   commit?: string;
   status: EvalStatus;
-  /** queued until the analysis of the skill's rules is over (absent from an older API) */
-  waitsForAnalysis?: boolean;
+  /** queued until Extract Rules is over (absent from an older API) */
+  waitsForExtractRules?: boolean;
   /** a cancelled eval that was paused: the report of its finished runs still opens, without a verdict (absent from an older API) */
   partialReport?: boolean;
   /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */

@@ -69,14 +69,14 @@ OpenAI, Google, Stripe, Slack, npm and Orcanaut in their known formats. Password
 A skill whose latest version has a likely secret cannot be published to the [Skill Registry](/cloud/skills/#skill-registry), and a push
 of a published skill with one is refused.
 
-### Analysis after a push
+### Extract Rules after a push
 
-Right after a push, Orcanaut sends the text of the skill to a model, which finds its rules. This applies on every plan and starts by itself.
+Right after a push, **Extract Rules** sends the text of the skill to a model, which finds its rules. This applies on every plan and starts by itself.
 
-- **What is sent:** `SKILL.md` and the text files in the skill that it names directly. No other file of the upload and nothing from your repository.
+- **What is sent:** `SKILL.md` and the text files in the skill that it names, also through another file. No other file of the upload and nothing from your repository.
 - **To whom:** Anthropic, the provider of the model.
-- **When nothing is sent:** the rule files did not change, the version has its own rule list from `tasks.yaml`, a file likely
-  holds a secret, or the organization does not have enough credits.
+- **When nothing is sent:** the rule files did not change, a file likely holds a secret, the organization does not
+  have enough credits, or the [project's switch](/concepts/projects/#rules-after-a-push) is off.
 - **Secrets:** Orcanaut recognizes known key formats only. A password written in a sentence is not recognized, so do not put one in a skill.
 - **Previews:** `push --preview` uploads the archive without sending it to a model. Starting an eval of a preview with changed rules does.
 
