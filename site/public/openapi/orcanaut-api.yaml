@@ -2502,8 +2502,8 @@ paths:
         `skillVersion` (the version the task set was last written against; the task set belongs to the skill) an uploaded
         version (`404`; default the newest). Before any sandbox, every instruction is matched
         against that version's text for its rules (no tokens): a task that gives a rule away fails the task set.
-        A plugin's task set (`kind: plugin`) has one task set per skill of the plugin (`skills/<skill>/`) and boundary tasks
-        (`boundary/`), listed in `parts`; it is stored as one task set per part (`part`), and the answer is
+        A plugin's task set (`kind: plugin`) has one task set per skill of the plugin (`skills/<skill>/`),
+        listed in `parts`; it is stored as one task set per part (`part`), and the answer is
         `{ kind: plugin, task sets, unchanged }`: a part whose files did not change since its current task set is not pushed
         again. A skill's task set without a change is not pushed again either: `200` with its current task set (with
         `calibrate=true` it is). Calibration is refused for a plugin (`409 plugin_not_supported`).
@@ -2920,7 +2920,7 @@ paths:
                           type:
                             - string
                             - "null"
-                          description: The skill of the plugin, or `boundary`; null for a skill's task set
+                          description: The skill of the plugin; null for a skill's task set
                         source:
                           enum:
                             - generated
@@ -4287,7 +4287,7 @@ components:
           type:
             - integer
             - "null"
-          description: "Tasks per skill (and of the boundary tasks) in a plugin's eval; null: every task (Developer 4)"
+          description: "Tasks per skill in a plugin's eval; null: every task (Developer 4)"
         apiTokens:
           type: boolean
           description: "May create CI and API tokens: true on every plan"
@@ -6133,6 +6133,7 @@ components:
               - line
               - endLine
               - quote
+              - scope
             properties:
               file:
                 type: string
@@ -6145,6 +6146,22 @@ components:
               quote:
                 type: string
                 description: The words as they stand in the file, with its line breaks
+              scope:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - kind
+                    - text
+                  properties:
+                    kind:
+                      enum:
+                        - heading
+                        - introduction
+                        - table header
+                    text:
+                      type: string
+                description: "The rule's scope: what stands over this place in the file. Every heading above it, the outermost first; then the header row of its table, or the sentence that introduces its list and the items it stands under. Empty when nothing does"
           description: Where this version of the skill says the rule, read from its files; every place, at most 10. Empty when noSource says why
         noSource:
           enum:
@@ -6168,6 +6185,22 @@ components:
           enum:
             - person
           description: A person set testable
+        scopeBefore:
+          type: array
+          items:
+            type: object
+            required:
+              - kind
+              - text
+            properties:
+              kind:
+                enum:
+                  - heading
+                  - introduction
+                  - table header
+              text:
+                type: string
+          description: "The rule kept its id and its words in the skill, and what stands over them changed (quotes[].scope): what stood there in the version the list is compared with (base). Empty when nothing did"
         testableBefore:
           type: string
           description: testable of the same rule in the version the list is compared with (base), when it was another one
@@ -6219,6 +6252,46 @@ components:
         from:
           type: string
           description: "change changed: the base version's rule it replaces; absent when only the rule's sentence was edited, the id then stays"
+    RuleGap:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          enum:
+            - not_read
+            - not_answered
+            - refused
+            - places
+            - rules
+          description: "not_read: a skill of the plugin could not be read. not_answered: a part of a file (a sentence, a list item, a table row) that no rule names, and Extract Rules did not say why. refused: a rule that failed a check, so it is not in the list. places: a rule has 10 places, the most it can have. rules: the skill has 256 rules, the most a list can have"
+        skill:
+          type: string
+          description: "A plugin: the skill it is in"
+        file:
+          type: string
+        line:
+          type: integer
+        quote:
+          type: string
+          description: "not_answered: the first words of the part"
+        id:
+          type: string
+          description: "places: the rule"
+        text:
+          type: string
+          description: "refused, places: the rule's sentence"
+        reason:
+          type: string
+          description: "refused: the check it failed"
+    NotRead:
+      enum:
+        - not_text
+        - not_document
+        - not_named
+        - too_large
+        - failed
+      description: "not_text: a binary file. not_document: no .md or .txt file, such as a script. not_named: neither SKILL.md nor a file it leads to names it. too_large: the skill is over a limit of Extract Rules. failed: Extract Rules could not read the plugin's skill"
     VersionRules:
       allOf:
         - $ref: "#/components/schemas/VersionRulesStatus"
@@ -6229,6 +6302,9 @@ components:
             - storedAt
             - rules
             - removed
+            - gaps
+            - files
+            - unlisted
             - archived
             - retired
             - tasksLinked
@@ -6280,6 +6356,80 @@ components:
                     type: string
                   skill:
                     type: string
+                  quotes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - file
+                        - line
+                        - quote
+                      properties:
+                        file:
+                          type: string
+                        line:
+                          type: integer
+                        quote:
+                          type: string
+                    description: The rule's words still stand in these places of this version, but Extract Rules says they are no rule. Look at them
+            gaps:
+              type:
+                - array
+                - "null"
+              description: "Why the list may lack a rule: it is INCOMPLETE. Empty when nothing is known to be missing, and for a list from before 29 Dec 2026; null without a list"
+              items:
+                $ref: "#/components/schemas/RuleGap"
+            files:
+              type:
+                - array
+                - "null"
+              description: "Every file of the version: how many rules stand in it, or why Extract Rules did not read it (NOT READ). Null without a list, for a list Extract Rules did not make, and when the files could not be read"
+              items:
+                type: object
+                required:
+                  - path
+                  - rules
+                  - notRead
+                properties:
+                  path:
+                    type: string
+                  skill:
+                    type: string
+                    description: "A plugin's file: the skill it belongs to"
+                  rules:
+                    type: integer
+                  notRead:
+                    oneOf:
+                      - $ref: "#/components/schemas/NotRead"
+                      - type: "null"
+            unlisted:
+              type:
+                - array
+                - "null"
+              description: What Extract Rules read and made no rule of, by its first words, and why. Null when that is not known
+              items:
+                type: object
+                required:
+                  - file
+                  - line
+                  - quote
+                  - why
+                properties:
+                  skill:
+                    type: string
+                  file:
+                    type: string
+                  line:
+                    type: integer
+                  quote:
+                    type: string
+                  why:
+                    enum:
+                      - example
+                      - explanation
+                      - background
+                      - when to use
+                      - not answered
             archived:
               type: array
               description: Rules with eval results that left the list. They keep their results, no new eval counts them, and one comes back when its words are found again
@@ -7071,26 +7221,6 @@ components:
             skipped:
               const: true
               description: The eval's budget does not cover them beside the two versions, so they do not run
-        boundary:
-          type: object
-          required:
-            - tasks
-            - runs
-            - reusedRuns
-            - usd
-          description: The boundary tasks without rules, where the agent should not use the skill. Not in tasks and totalRuns; the cost is in usd. Absent when the task set has none, or a task limit leaves them out
-          properties:
-            tasks:
-              type: integer
-            runs:
-              type: integer
-              description: Of both versions, or of one when both have the same name and description, or there is no previous version
-            reusedRuns:
-              type: integer
-              description: Of runs, those taken from earlier evals, and on a resume those kept before the pause
-            usd:
-              type: number
-              description: What the others likely cost
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
@@ -8669,73 +8799,6 @@ components:
                     type: string
                     format: date-time
                     description: When that eval started
-        skillChoice:
-          type: object
-          description: "How often the agent used the skill, only from runs where it chose by itself. Information only: no score, gate or verdict reads it. Absent when no run says it"
-          required:
-            - skill
-            - byVersion
-          properties:
-            skill:
-              type: string
-            byVersion:
-              type: object
-              description: Per version label
-              additionalProperties:
-                type: object
-                properties:
-                  should:
-                    allOf:
-                      - $ref: "#/components/schemas/RunsUsed"
-                    description: "Used when it should: tasks with rules where the agent chose by itself"
-                  shouldNot:
-                    allOf:
-                      - $ref: "#/components/schemas/RunsUsed"
-                    description: "Used when it should not: boundary tasks without rules"
-            tasks:
-              type: array
-              description: The boundary tasks without rules
-              items:
-                type: object
-                required:
-                  - taskId
-                  - byVersion
-                properties:
-                  taskId:
-                    type: string
-                  title:
-                    type: string
-                  byVersion:
-                    type: object
-                    additionalProperties:
-                      $ref: "#/components/schemas/RunsUsed"
-            sameTrigger:
-              const: true
-              description: Both versions have the same name and description, so one set of runs counts for both
-            reused:
-              type: object
-              required:
-                - runs
-                - evals
-              description: Runs of boundary tasks without rules taken from earlier evals
-              properties:
-                runs:
-                  type: integer
-                evals:
-                  type: array
-                  items:
-                    type: object
-                    required:
-                      - evalId
-                      - runs
-                    properties:
-                      evalId:
-                        type: string
-                      at:
-                        type: string
-                        format: date-time
-                      runs:
-                        type: integer
         withoutSkill:
           type: object
           description: "How the agent did without the skill on the same tasks. Information beside the two versions: neither the gate nor the conclusion reads it. Absent when it was not measured, and when the eval itself compares with no skill"
@@ -9631,6 +9694,8 @@ components:
             - removed
             - withoutTask
             - unread
+            - incomplete
+            - filesNotRead
           properties:
             source:
               enum:
@@ -9655,6 +9720,24 @@ components:
               items:
                 type: string
               description: "Skills of a plugin Extract Rules could not read: their part of the list is not whole"
+            incomplete:
+              type: boolean
+              description: "The list may lack a rule: `gaps` of `/rules` says why"
+            filesNotRead:
+              type: array
+              items:
+                type: object
+                required:
+                  - path
+                  - reason
+                properties:
+                  path:
+                    type: string
+                  skill:
+                    type: string
+                  reason:
+                    $ref: "#/components/schemas/NotRead"
+              description: Files Extract Rules did not read, so no rule stands in them. Empty when it made no list
         canExtractRules:
           type: boolean
           description: "Whether to offer Extract Rules: switched on for the skill"
@@ -9666,7 +9749,7 @@ components:
           type:
             - object
             - "null"
-          description: Why the version has no rule list; null when it has one
+          description: Why the version has no rules; null when it has some
           required:
             - reason
             - message
@@ -9677,12 +9760,13 @@ components:
                 - off
                 - not_read
                 - withdrawn
+                - none_found
                 - credits
                 - secret
                 - too_large
                 - failed
                 - timeout
-              description: "waiting: Extract Rules is on it; off: it does not start after a push in this project; not_read: it never read this version; withdrawn: the skill's rules were taken away. The others: why it ended without a list"
+              description: "waiting: Extract Rules is on it; off: it does not start after a push in this project; not_read: it never read this version; withdrawn: the skill's rules were taken away; none_found: Extract Rules read the skill and its list is empty. The others: why it ended without a list"
             message:
               type: string
     ExtractRules:
@@ -10132,11 +10216,6 @@ components:
           type: string
         source:
           type: string
-        boundary:
-          enum:
-            - use
-            - avoid
-          description: "A skill's boundary task (`boundary/` in the folder), where the agent chooses the skill by itself. use: it has rules, so the skill should be used. avoid: it has none, so the skill should not be used, and the task is never scored. Absent for the other tasks"
         rules:
           type: array
           items:
@@ -10164,7 +10243,7 @@ components:
           description: The rule's id
         skill:
           type: string
-          description: "A boundary task of a plugin: the skill the rule is from"
+          description: "In a plugin: the skill the rule is from"
         why:
           type: array
           minItems: 1
@@ -10225,7 +10304,7 @@ components:
           type:
             - string
             - "null"
-          description: "A plugin's task set: the part it holds (a skill of the plugin, or boundary); null for a skill's task set"
+          description: "A plugin's task set: the part it holds (a skill of the plugin); null for a skill's task set"
         origin:
           enum:
             - generated by Orcanaut
@@ -10379,7 +10458,7 @@ components:
           type:
             - array
             - "null"
-          description: "A plugin's tasks per skill: every skill of its newest version, also one without tasks, then `boundary` when it has such tasks; null for a skill. For a plugin the same selection above spans all parts"
+          description: "A plugin's tasks per skill: every skill of its newest version, also one without tasks; null for a skill. For a plugin the same selection above spans all parts"
           items:
             type: object
             required:
@@ -10390,7 +10469,7 @@ components:
             properties:
               part:
                 type: string
-                description: The skill inside the plugin, or `boundary`
+                description: The skill inside the plugin
               current:
                 oneOf:
                   - $ref: "#/components/schemas/TaskSetDetail"

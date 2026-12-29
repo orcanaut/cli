@@ -64,7 +64,7 @@ test("a plugin's eval: the estimate lists the steps and the tasks per skill; the
 
 test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", () => {
   const text = reportText({ verdict: { decision: { verdict: "fail", reasons: [] } },
-    plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", verdict: "fail", rulesChange: null, tasks: { alpha: ["a1"], boundary: ["n1", "n2"] } }] },
+    plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", verdict: "fail", rulesChange: null, tasks: { alpha: ["a1"], beta: ["n1", "n2"] } }] },
     skillUsage: [{ name: "kit:alpha", tasks: ["a1", "n1"] }, { name: "kit:beta", tasks: ["n1"] }, { name: "other", tasks: ["n2"] }],
     plugins: { byVersion: { "kit.v2": [{ name: "kit", runs: 6, notLoaded: 1,
       servers: [{ name: "plugin:kit:probe", started: 5, notRun: [] }, { name: "plugin:kit:sec", started: 0, notRun: [{ reason: "its runtime uvx is not in the sandbox", runs: 5 }] }],
@@ -92,8 +92,7 @@ const pluginReport = {
         ownScores: scores(4, [0.75, 0.5, est(-0.25, -0.6, 0.1, 4)]),
         wholeScores: scores(4, [0.6, 0.6, est(0, -0.2, 0.2, 4)]),
         ownRules: { rows: [{ id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1", "b2"], byVersion: { v1: { runs: 6, followed: 6, rate: 1 }, v2: { runs: 6, followed: 3, rate: 0.5 } }, result: "inconclusive" }] } },
-    ],
-    across: scores(11, [0.6, 0.62, est(0.02, -0.1, 0.14, 11)]) },
+    ] },
   ruleTests: { rows: [
     { id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1"], byVersion: { v1: { runs: 3, followed: 3, rate: 1 }, v2: { runs: 3, followed: 3, rate: 1 } }, result: "inconclusive" },
     { id: "A1", skill: "kit:alpha", text: "Name the file", tasks: ["a1", "a2"], byVersion: { v1: { runs: 6, followed: 5, rate: 0.83 }, v2: { runs: 6, followed: 6, rate: 1 } }, result: "inconclusive" },
@@ -109,7 +108,6 @@ test("a plugin's skills (168): changed first; own step and the whole plugin as s
   assert.match(text[at + 3]!, /^ {4}in the whole plugin: no clear change · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
   assert.equal(text[at + 4], "  kit:gamma (unchanged)");
   assert.match(text[at + 5]!, /^ {4}in the whole plugin: needs 1 more task · 1 task · /, "one task: no reading, whatever the change");
-  assert.ok(text.includes("  across skills"));
   assert.ok(!text.slice(at, at + 8).some((l) => /CI/.test(l)), "the skills lines carry no intervals");
   const rules = text.indexOf("  kit:alpha:");
   assert.ok(rules > 0 && text.indexOf("  kit:beta:") > rules, "rules grouped by skill, by name");
@@ -457,12 +455,12 @@ test("ruleTestsText: with 1 run per task a rule held back by the stricter limit 
   assert.ok(text.includes(line), text.join("\n"));
   // the skill's rates and the whole plugin's result by the same limit (oneRun, the engine's)
   const held = { ...scores, rules: { ...m, oneRun: true } };
-  const plugin = { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: held, wholeScores: held }], across: held };
+  const plugin = { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: held, wholeScores: held }] };
   const page = pluginSkillText({ versions, plugin }, "a")!.join("\n");
   assert.equal(page.match(/points\) {2}not proven: 1 run per task needs stronger proof/g)?.length, 2);
   assert.doesNotMatch(page, /proven (gain|higher)/);
   const all = reportText({ versions, plugin }).join("\n");
-  assert.equal(all.match(/in the whole plugin: gain, not proven: 1 run per task needs stronger proof/g)?.length, 2);
+  assert.equal(all.match(/in the whole plugin: gain, not proven: 1 run per task needs stronger proof/g)?.length, 1);
   assert.doesNotMatch(all, /proven gain/);
 });
 
@@ -664,18 +662,12 @@ test("a cancelled eval has its partial report and no verdict", () => {
   assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));
 });
 
-test("boundary tasks: their price before the start, and in the report how often the skill was used when it should and when it should not", () => {
-  const e = (boundary: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, tasksUsd: 0, budgetUsd: 10, warnings: [], boundary } }) as unknown as Eval;
-  assert.match(estimateLines(e({ tasks: 2, runs: 12, reusedRuns: 0, usd: 0.06 }))[0]!, / plus 12 runs of 2 boundary tasks without rules, about \$0\.06; budget/);
-  assert.match(estimateLines(e({ tasks: 2, runs: 12, reusedRuns: 6, usd: 0.03 }))[0]!, / plus 6 runs of 2 boundary tasks without rules, about \$0\.03 \(6 more reused from earlier evals\); budget/);
-  assert.match(estimateLines(e({ tasks: 1, runs: 3, reusedRuns: 3, usd: 0 }))[0]!, / plus 3 runs of 1 boundary task without rules reused from earlier evals \(not paid again\); budget/);
-  assert.ok(estimateLines({ ...e({ tasks: 2, runs: 12, reusedRuns: 0, usd: 0.06 }), skillStart: { mode: "explicit" } } as Eval).includes("Skill start: every run of a version with the skill is told to use it, except in boundary tasks, where the agent chooses by itself."));
-  const base = { versions: { candidate: { label: "v4" }, baseline: { label: "v3" } }, skillStart: { mode: "explicit", skill: "s", runs: 9, notLoaded: 0 } }, u = (runs: number, runsUsed: number) => ({ runs, runsUsed });
-  const text = reportText({ ...base, skillChoice: { skill: "s", byVersion: { v4: { should: u(24, 22), shouldNot: u(24, 0) }, v3: { should: u(24, 20), shouldNot: u(24, 2) } }, reused: { runs: 3, evals: [] } } }).join("\n");
-  assert.match(text, /told to use the skill s, except in boundary tasks, where it chose by itself\./);
-  assert.match(text, /Skill usage:\n +v3 +v4\n  Used when it should +20 of 24 runs · 83% +22 of 24 runs · 92%\n  Used when it should not +2 of 24 runs · 8% +0 of 24 runs · 0%\n  3 runs of boundary tasks reused from earlier evals/);
-  assert.doesNotMatch(reportText({ ...base, skillChoice: { skill: "s", byVersion: { v4: { shouldNot: u(3, 0) } } } }).join("\n"), /Used when it should  /);
-  assert.doesNotMatch(reportText(base).join("\n"), /Skill usage/);
+test("a stored report's numbers of boundary tasks are not printed", () => {
+  const u = { runs: 24, runsUsed: 22 };
+  const text = reportText({ versions: { candidate: { label: "v4" }, baseline: { label: "v3" } }, skillStart: { mode: "explicit", skill: "s", runs: 9, notLoaded: 0 },
+    skillChoice: { skill: "s", byVersion: { v4: { should: u, shouldNot: u }, v3: { should: u, shouldNot: u } } } }).join("\n");
+  assert.match(text, /told to use the skill s\. This eval does not measure/);
+  assert.doesNotMatch(text, /Used when|boundary/);
 });
 
 test("reportText: a report that still has the check sample of before shows nothing of it", () => {

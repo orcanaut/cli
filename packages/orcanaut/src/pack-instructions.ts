@@ -15,7 +15,7 @@ import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
 import { originRepo } from "./git.js";
 import { repoProblems } from "./pack-check.js";
-import { BOUNDARY_PART, PACK_FILE, PACK_FORMAT_VERSION, PACK_SCHEMA, schemaProblems } from "./pack-format.js";
+import { OLD_BOUNDARY, PACK_FILE, PACK_FORMAT_VERSION, PACK_SCHEMA, schemaProblems } from "./pack-format.js";
 import type { Skill, SkillContents, SkillFile, SkillFiles, SkillVersion, VersionRules } from "./types.js";
 
 /** What GET /v2/generation-instructions answers (the fields the CLI reads). */
@@ -118,11 +118,10 @@ function existingPack(dir: string) {
   const folders = (rel: string) => readdirSync(join(dir, rel), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
   if (manifest.kind === "plugin") {
     if (existsSync(join(dir, "skills"))) for (const s of folders("skills")) for (const t of folders(`skills/${s}`)) taskLine(`skills/${s}/${t}`);
-    if (existsSync(join(dir, BOUNDARY_PART))) for (const t of folders(BOUNDARY_PART)) taskLine(`${BOUNDARY_PART}/${t}`);
   } else {
     for (const t of folders("")) if (existsSync(join(dir, t, "task.yaml"))) taskLine(t);
-    if (existsSync(join(dir, BOUNDARY_PART))) for (const t of folders(BOUNDARY_PART)) taskLine(`${BOUNDARY_PART}/${t}`);
   }
+  if (existsSync(join(dir, OLD_BOUNDARY))) lines.push(`${OLD_BOUNDARY}/: such tasks are no longer part of a task set. Ask the developer to delete the folder: an upload with it is refused.`);
   lines.push(tasks.length ? `Tasks:\n${tasks.join("\n")}` : "No tasks yet.");
   return { text: lines.join("\n"), manifest, original };
 }
@@ -130,13 +129,12 @@ function existingPack(dir: string) {
 /** The version's rule list for the document's {{previousRules}}: the one source of the rules its tasks check. */
 function rulesText(list: VersionRules): string {
   const name = (r: { id: string; skill?: string }) => `${r.id}${r.skill ? ` (${r.skill})` : ""}`;
-  const lines = [`Rules of v${list.version}:${list.rules?.length ? "" : " none."}`];
+  const lines = [`Rules of v${list.version}:`];
   for (const r of list.rules ?? []) {
     lines.push(`- ${name(r)}${r.change ? ` [${r.change}${r.from ? ` from ${r.from}` : ""}]` : ""}${r.testable ? ` [testable: ${r.testableBefore ? `${r.testableBefore} → ` : ""}${r.testable}]` : ""}: ${r.text ?? ""}`);
     for (const q of r.quotes ?? []) lines.push(`  The skill says (${q.file}${q.line ? `:${q.line}` : ""}): "${q.quote.replace(/\s+/g, " ").trim()}"`);
   }
-  if (!list.rules?.length) lines.push("A task has no rule to check, so write only boundary tasks.");
-  else lines.push("Check coverage even for unchanged rules, and add the missing tasks. In task.yaml copy the exact id and text of each rule a task checks. An id alone is not a match: compare the words before you link an existing task. In a plugin an id belongs to its skill: name the skill in boundary tasks, and split a task if two skills use the same id.",
+  lines.push("Check coverage even for unchanged rules, and add the missing tasks. In task.yaml copy the exact id and text of each rule a task checks. An id alone is not a match: compare the words before you link an existing task. In a plugin an id belongs to its skill.",
     "tasks.yaml never changes this list. Leave rules out of it. If it names rules already, keep only those listed here, with these ids and words.");
   return lines.join("\n");
 }
@@ -222,14 +220,15 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   // the tasks check the version's rules: without a list there is nothing to write them for
   const list = version.rules && version.rules.status !== "missing" ? await api.request<VersionRules>("GET", `${vbase}/rules`) : null;
   if (!list?.rules) throw new ExitError(EXIT.config, `${name} v${version.version} has no rules yet, so its tasks have nothing to check. Wait for them with orcanaut push <folder> --kind ${kind} --wait, or start Extract Rules on the version's page.`);
+  if (!list.rules.length) throw new ExitError(EXIT.config, `${name} v${version.version} has no rules, so its tasks have nothing to check. Nothing was written.`);
   const skills = kind === "plugin" ? pluginSkills(version.contents) : [];
   if (kind === "plugin" && !skills.length) throw new ExitError(EXIT.config, `${name} v${version.version} holds no skills, so its eval tasks have no parts`);
-  const parts = kind === "plugin" ? [...skills.map((s) => s.name), BOUNDARY_PART] : undefined;
+  const parts = kind === "plugin" ? skills.map((s) => s.name) : undefined;
   const prev = existing.manifest ?? {};
   if (prev.skill !== undefined && prev.skill !== name) throw new ExitError(EXIT.config, `${join(tasksDir, PACK_FILE)} holds the tasks of ${String(prev.skill)}, not ${name}: pass --out <dir>`);
   const manifest: Record<string, unknown> = {
     formatVersion: PACK_FORMAT_VERSION, skill: name, kind, skillVersion: version.version, repo: slug, commit: head,
-    ...(parts ? { parts: [...new Set([...(Array.isArray(prev.parts) ? prev.parts.map(String) : []), ...parts])] } : {}),
+    ...(parts ? { parts: [...new Set([...(Array.isArray(prev.parts) ? prev.parts.map(String).filter((p) => p !== OLD_BOUNDARY) : []), ...parts])] } : {}),
     source: "authored", target,
     generator: { instructions: instructions.version, sha256: instructions.sha256, where: "local", cli: ctx.deps.version },
   };
@@ -244,8 +243,8 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
       ? skills.map((s) => `- \`${s.name}\`: \`${join(skillDir, s.path)}\` (its SKILL.md is there)`).join("\n")
       : `- \`${name}\`: \`${skillDir}\` (SKILL.md at its top)`;
     const partsText = kind === "plugin"
-      ? `The task set has ${parts!.length} parts (tasks.yaml \`parts\`): one per skill, its tasks in \`${tasksDir}/skills/<skill>/<task-id>/\`, and the boundary tasks in \`${tasksDir}/${BOUNDARY_PART}/<task-id>/\`.`
-      : `The task set has one part: every task goes into \`${tasksDir}/<task-id>/\`, a boundary task into \`${tasksDir}/${BOUNDARY_PART}/<task-id>/\`.`;
+      ? `The task set has ${parts!.length} parts (tasks.yaml \`parts\`): one per skill, its tasks in \`${tasksDir}/skills/<skill>/<task-id>/\`.`
+      : `The task set has one part: every task goes into \`${tasksDir}/<task-id>/\`.`;
     const rules = rulesText(list);
     const rendered = renderPrompt(doc, {
       kind, name, skillVersion: String(version.version), skillDir, skills: skillsText, parts: partsText, existing: existing.text,

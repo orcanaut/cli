@@ -28,7 +28,7 @@
             "skill",
             "plugin"
           ],
-          "description": "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin and boundary tasks (parts)"
+          "description": "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin (parts)"
         },
         "skillVersion": {
           "type": "integer",
@@ -41,12 +41,12 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)"
+          "description": "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/, one per skill of the plugin"
         },
         "part": {
           "type": "string",
           "minLength": 1,
-          "description": "Set by Orcanaut on each part of a plugin's task set it stores: the skill, or boundary"
+          "description": "Set by Orcanaut on each part of a plugin's task set it stores: the skill"
         },
         "repo": {
           "type": "string",
@@ -276,7 +276,7 @@
         "rules": {
           "type": "array",
           "minItems": 1,
-          "description": "Required, except in a skill's boundary/<task>/: without rules there, the skill should not be used. Copy the exact rule id and text. Supply either checks or ai: true.",
+          "description": "Required. Copy the exact rule id and text. Supply either checks or ai: true.",
           "items": {
             "type": "object",
             "required": [
@@ -305,11 +305,6 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "The rule in plain words, for people"
-              },
-              "skill": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)"
               },
               "checks": {
                 "type": "array",
