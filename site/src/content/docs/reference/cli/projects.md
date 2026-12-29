@@ -61,7 +61,7 @@ read as JSON when it parses (`12`, `true`, `{"runs":5}`), else as text. The save
 again. `evalBudget` (or `budget`) sets the eval budget in US dollars instead: the
 most one eval may spend. Only admins change a project's settings (exit 3 for a member). Keys carry no unit in their names; a key with one, such as `taskSets.budgetUsd`, is refused (exit 3) with the key to use.
 
-The API checks every save against the [project settings schema v1](/reference/project-settings/): an
+The API checks every save against the [project settings schema v3](/reference/project-settings/): an
 unknown key is refused (exit 3) with the key you probably meant. Every key is in the
 [project settings reference](/reference/project-settings/); the common ones:
 
