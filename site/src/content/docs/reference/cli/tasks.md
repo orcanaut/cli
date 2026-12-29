@@ -84,8 +84,7 @@ Use a pushed commit. Review the generated files before upload.
 | `--version <vN>` | The uploaded version to write against (default: latest) |
 | `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Total across all parts, 1 to 100 (default: the project's `taskSets.target`, else 20) |
-| `--project <name>` | The project that sets the default target |
+| `--target <n>` | Total across all parts, 1 to 100 (default: 20) |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
 | `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
 

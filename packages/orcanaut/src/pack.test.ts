@@ -55,8 +55,6 @@ function fixture() {
   return { repo, pack, base, patch };
 }
 
-const TEST = "sh run-tests.sh /logs/verifier/junit.xml";
-
 function signedIn(url: string) {
   const dir = tempDir();
   const s = new Store(dir);
@@ -337,7 +335,6 @@ function skillApi(api: FakeApi, o: { fresh?: boolean; name?: string; project?: s
     .on(`GET ${base}/versions/${version}/rules`, { json: { ...STORED, version, rules: [{ id: "R1", text: "NaN for a word", change: "new" }], removed: [] } })
     .on(`GET ${base}/versions/${version}/files`, { json: { skill: name, version, files: Object.entries(files).map(([path, c]) => ({ path, size: 10, binary: c === null })) } })
     .on(`GET ${base}/versions/${version}/file`, (r) => ({ json: { path: r.query.get("path"), content: (files as unknown as Record<string, string | null>)[r.query.get("path")!] ?? null, omitted: null } }))
-    .on(`GET /v2/orgs/acme/projects/${project}/settings`, { json: { version: 4, tests: o.fresh ? {} : { command: TEST }, taskSets: { target: 3 } } })
     .on("GET /v2/generation-instructions", { json: o.fresh ? { ...INSTRUCTIONS, version: "12" } : INSTRUCTIONS });
   return name;
 }
@@ -362,7 +359,7 @@ test("tasks instructions: checks the kind, downloads the version, writes tasks.y
     assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+\\.`));
     assert.match(r.out, /PARTS The task set has one part: every task goes into `.*\/\.orcanaut\/tasks\/skill\/shell-math\/<task-id>\/`/);
     assert.match(r.out, /EXISTING\nNothing: there are no tasks yet/);
-    assert.ok(r.out.endsWith(`repo acme/math at ${base}; 3 tasks; into ${tasksDir}`), r.out);
+    assert.ok(r.out.endsWith(`repo acme/math at ${base}; 20 tasks; into ${tasksDir}`), r.out);
     assert.match(r.err, /left out: logo\.png \(binary\)/);
     const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+)\./.exec(r.out)![1]!;
     assert.match(readFileSync(join(skillDir, "SKILL.md"), "utf8"), /Say NaN for a word/);

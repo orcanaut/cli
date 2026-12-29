@@ -127,15 +127,7 @@ the previous one. `gate.security` says what a **new serious** finding does:
 ## Broken evals
 
 An eval is **invalid** (exit code `4`) when more than 10% of the
-runs of either version, the new one or the one it is compared with, ended in an infrastructure error;
-**Infrastructure errors** under **Gate** in the project's settings sets another limit.
-
-Two more limits are checked only when you set them there:
-
-| Limit | Effect |
-|---|---|
-| **Tasks measured in both versions** | Too few tasks with scored runs on both sides make statistical checks inconclusive. A verified required rule violation still fails. Without gate rules this is only a warning |
-| **Difference in infrastructure errors between versions** | A larger difference between the versions in the share of runs without an infrastructure error, in percentage points, makes the eval **invalid** |
+runs of either version, the new one or the one it is compared with, ended in an infrastructure error.
 
 ## Set it
 
@@ -145,7 +137,6 @@ organization is on already; the project can set its own number over it.
 
 Settings apply one rule at a time. The project's `gate` overrides its older `thresholds.gate`,
 which overrides the organization's settings. Omitted entries inherit their values.
-`gate.maxInfraErrorRate` alone only sets the limit for an invalid eval.
 An eval keeps the settings version it ran with.
 
 ### One place for the limits

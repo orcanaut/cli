@@ -9,7 +9,7 @@ Each set has one `tasks.yaml` and a folder per task with its own `task.yaml`.
 ## Where tasks come from
 
 - **Your coding agent writes them** on your machine. Open a connected skill, then **All tasks** and **Add tasks**, and [use your coding agent](/guides/write-tasks-with-your-agent/). Verification in Cloud uses credits.
-- **[Import from the repository](#importing-your-own-tasks)** if the tasks are already committed.
+- **[Push your own](#pushing-your-own-tasks)** if you already have tasks, for example committed in the repository.
 
 ## What a task is
 
@@ -31,20 +31,17 @@ Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was mad
   push without a change stay as they are, and nothing is checked again.
 
 An eval of a skill without tasks is refused (`tasks_required`): add tasks first. Aim for 20, about what a
-[gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20% needs (`taskSets.target` sets another number).
+[gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20% needs.
 
 ## Calibration
 
 A task whose rules the agent already keeps without the skill cannot show whether the skill helps. On Team and Enterprise,
-`orcanaut tasks push --calibrate` runs the agent **without the skill** on every task, up to 2 times by default. No task is
+`orcanaut tasks push --calibrate` runs the agent **without the skill** on every task, up to 2 times. No task is
 removed. This uses credits.
 
-The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`. Change the number of runs with the
-project setting `taskSets.calibration`, for example `{"runs": 3}`.
+The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`.
 
-## Importing your own tasks
-
-Tasks can come from a folder of the repository: set `taskSets.<skill>.dir`, and the first eval imports them. Imported tasks get the same check.
+## Pushing your own tasks
 
 Tasks written on your own machine are checked there with `orcanaut tasks validate` and pushed with
 `orcanaut tasks push`: see [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/) and, for the format,

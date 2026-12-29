@@ -42,13 +42,13 @@ For a task that [asks for it](/guides/task-format/#rules-about-how-the-agent-wor
 - **Every broken is read a second time**, without the first answer. When the two readings differ, the result is **cannot tell**.
   For a [required rule](/concepts/gate/#required-rules) every answer is read twice.
 - AI is not told which version it reads.
-- In one eval AI reads at most 20 tasks with such rules. **Most tasks AI reads** in Project settings changes that.
+- AI reads every task with such rules, within the eval budget.
 
 How these answers reach the gate is in [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
 
 ## AI Review
 
-AI compares the changes the two versions made in the same task and says which it prefers and why. It is not told which version is which.
+AI compares the changes the two versions made in the same task and says which it prefers and why. It is not told which version is which. It compares the first 20 tasks.
 It never changes the Rules score or the gate. See [Read a result](/concepts/reports/#in-orcanaut-cloud).
 
 ## Turn it off

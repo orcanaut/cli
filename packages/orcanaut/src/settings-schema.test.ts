@@ -14,12 +14,11 @@ test("the bundled schema is v3 and the same file the docs site publishes", () =>
   assert.match(redirects, /^\/schemas\/project-settings-v2\.json \/schemas\/project-settings-v1\.json 301$/m);
 });
 
-test("a value is printed with its unit from the schema, also under a skill's name", () => {
+test("a value is printed with its unit from the schema", () => {
   const shown = (key: string, v: unknown) => withUnit(v, unitAt(key.split(".")));
   assert.equal(shown("environment.resources.memory", 4), "4 GB");
   assert.equal(shown("gate.rulesScore.maxDrop", 20), "20%");
-  assert.equal(shown("taskSets.budget", 5), "$5");
-  assert.equal(shown("taskSets.shop.calibration.min", 10), "10%");
+  assert.equal(shown("gate.rulesFollowed.maxDrop", 5), "5 points");
   assert.equal(shown("runs", 3), "3");
   assert.equal(shown("tests.install", "npm ci"), "npm ci");
 });

@@ -80,15 +80,13 @@ This example uses the default relative Rules score limit of 20%. The API also ch
 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (\`environment.resources.memory: 4\`), and every gate and analysis
 rate in percent: \`gate.rulesFollowed.maxDrop: 20\` lets the kept, tested rules drop by at most 20 points,
-\`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
-calibration band (\`taskSets.calibration.min: 20\`) and the difficulty mix (\`{"easy": 20, "medium": 40, "hard": 40}\`,
-adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
+\`gate.costPerRun.maxIncrease: 20\` lets cost per run grow by at most 20%.
 
-A key with a unit in its name (\`taskSets.budgetUsd\`, \`environment.resources.memoryMb\`, \`gate.costPerRun.maxIncreasePct\`)
+A key with a unit in its name (\`environment.resources.memoryMb\`, \`gate.costPerRun.maxIncreasePct\`)
 is refused with the key to use. Pre-registered \`questions\` are not a setting: use the gate's limits.
 
-The eval budget is not a setting: it is a field of the project (on the web under Eval budget, in US dollars). Some values are also held to your plan (runs per task, the
-sandbox's size, difficulty and calibration): see [Plans and limits](/plans/). Stored settings with an unknown key run
+The eval budget is not a setting: it is a field of the project (on the web under Eval budget, in US dollars). Some values are also held to your plan (runs per task and the
+sandbox's size): see [Plans and limits](/plans/). Stored settings with an unknown key run
 without it; the next save must remove it (the web names it, with **Remove**).
 
 ## Keys
