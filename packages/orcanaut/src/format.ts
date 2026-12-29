@@ -548,17 +548,6 @@ function reportLabels(r: Json): string[] {
   return [obj(versions?.baseline)?.label, obj(versions?.candidate)?.label].filter((x): x is string => typeof x === "string");
 }
 
-/** The runs AI read to audit the rule checks: only where it disagrees with a check. Information, never counted. */
-export function checkSampleText(r: Record<string, unknown>): string[] {
-  const s = obj(r.checkSample), found = Array.isArray(s?.disagreements) ? s.disagreements.map((x) => obj(x) ?? {}) : [];
-  if (!found.length) return [];
-  return ["", "AI disagrees with a rule check (not counted; the check may be wrong):", ...found.flatMap((x) => [
-    `  ${hostile(`${x.skill ? `${String(x.skill)} · ` : ""}${String(x.id)} ${String(x.text ?? "")}`, 300)}`,
-    `      ${hostile(String(x.taskId), 300)} · Run ${Number(x.run)} · check: ${x.check === "not-applicable" ? "not applicable" : hostile(String(x.check), 40)} · AI: ${x.ai === "n/a" ? "not applicable" : hostile(String(x.ai), 40)}`,
-    ...(Array.isArray(x.lines) ? x.lines.map((l) => `        ${hostile(String(l), 300)}`) : []),
-  ])];
-}
-
 export function ruleTestsText(r: Record<string, unknown>, title?: string, shown: (label: string) => string = (l) => l): string[] {
   const t = obj(r.ruleTests);
   if (!t) return [];
@@ -740,7 +729,6 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const gate = obj(questions?.gate);
   if (typeof gate?.summary === "string") out.push(`Questions: ${gate.summary}`);
   out.push(...ruleTestsText(r, undefined, shown));
-  out.push(...checkSampleText(r));
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
   if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Review was performed.");
