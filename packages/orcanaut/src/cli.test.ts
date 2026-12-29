@@ -718,7 +718,7 @@ test("push --kind plugin: shared files, what changed, skills without tasks and t
 }));
 
 test("push --kind plugin: kind in the precheck and X-Kind, the parts the API found, no eval yet", () => withApi(async (api) => {
-  const dir = join(tempDir(), "acme-tools");
+  const dir = join(tempDir(), "Nástroje 1");
   const files: Record<string, string> = {
     ".claude-plugin/plugin.json": JSON.stringify({ name: "acme-tools" }),
     "skills/migrations/SKILL.md": "---\nname: migrations\ndescription: Safe migrations\n---\n",
@@ -735,6 +735,7 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   })
     .on("POST /v2/orgs/acme/skills/acme-tools/versions", (r) => {
       assert.equal(r.headers["x-kind"], "plugin");
+      assert.equal(r.headers["x-folder"], "N%C3%A1stroje%201");
       assert.match(gunzipSync(r.body).toString("latin1"), /\.claude-plugin\/plugin\.json/);
       return { status: 201, json: { status: "created", version: { ...VERSION(1, null), skill: "acme-tools" }, contents } };
     })
@@ -765,6 +766,7 @@ test("push --kind skill sends the kind in the precheck and as X-Kind", () => wit
   })
     .on("POST /v2/orgs/acme/skills/db-migrations/versions", (r) => {
       assert.equal(r.headers["x-kind"], "skill");
+      assert.equal(r.headers["x-folder"], "db-migrations");
       return { status: 201, json: { status: "created", version: VERSION(3, 2) } };
     })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
@@ -910,6 +912,7 @@ test("push --preview: no precheck and no version; the pull request's number and 
     assert.equal(r.headers["content-type"], "application/gzip");
     assert.match(r.headers["x-content-sha256"] as string, /^[0-9a-f]{64}$/);
     assert.equal(r.headers["x-pull-request"], "42");
+    assert.equal(r.headers["x-folder"], "db-migrations");
     assert.equal(r.headers["x-commit"], HEAD);
     assert.equal(r.headers["x-assign-project"], "shop");
     assert.ok((r.headers["idempotency-key"] as string).length >= 8);

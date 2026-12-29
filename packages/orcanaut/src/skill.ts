@@ -186,6 +186,8 @@ export const tarGz = (files: SkillFile[]) => gzipSync(tarFiles(files));
 
 interface SkillFolder {
   name: string;
+  /** The folder's own name: a skill has the same one, and an upload does not carry it. */
+  folder: string;
   files: SkillFile[];
   sha256: string;
   warnings: string[];
@@ -288,5 +290,5 @@ export function readFolder(dir: string, kind: UploadKind, nameOverride?: string)
   if (!name) throw new ExitError(EXIT.config, `${source} has no name; add one or pass --name`);
   checkName(name, kind === "plugin" ? "Plugin" : "Skill");
   const warnings = nameOverride && declared && declared !== nameOverride ? [`--name differs from the name in ${source}`] : [];
-  return { name, files, lint, sha256: hashFiles(files), warnings, ignored };
+  return { name, folder: basename(dir), files, lint, sha256: hashFiles(files), warnings, ignored };
 }
