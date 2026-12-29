@@ -90,7 +90,7 @@ export const PACK_SCHEMA = {
               reason: { type: "string", description: "Why the rule cannot be checked" },
               check: {
                 type: "object", required: ["kind", "pattern"],
-                description: "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
+                description: "The older place of a check of the agent's steps; prefer checks with step in task.yaml. How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
                 properties: {
                   kind: { enum: ["command", "notCommand", "read"], description: "command: a shell command matching pattern was run; notCommand: none was; read: a file whose path matches pattern was read" },
                   pattern: { type: "string", minLength: 1, maxLength: 200, description: "A regular expression, case ignored. It must accept every right way to keep the rule" },
@@ -200,17 +200,20 @@ Files. file is exists, missing, changed or unchanged after the run:
 With * in the path, in: file, in: text and at read the changed files; without it also a file the run left alone.
 Push baseCommit to GitHub. Validation checks definitions without running project code.
 
-A rule about how the agent works (run the tests after the last change) has no such check. In tasks.yaml give it a check
-(kind command, notCommand or read, and a pattern) and steps that prove it: two records that keep the rule in different
-ways and one that breaks it. It then counts on every task of the task set:
-  rules:
-    - id: R5
-      text: Run the tests after the last change
-      testable: trajectory
-      check: { kind: command, pattern: "npm (run )?test|vitest", afterLastEdit: true }
-      steps:
-        kept: [["edit src/a.ts", "run npm test"], ["edit lib/b.ts", "run npx vitest run lib"]]
-        broken: ["run npm test", "edit src/a.ts"]
+How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user, also one the
+final message ends with) or say (the final message). op and value compare the command, the path, the question or the message;
+edit and ask may go without. The step has to be there once; min and max say how often, max: 0 is never. after and before name
+another step: after the last such step, before the first; a max: 0 counts from the first one. The same command may be both.
+result (ok or failed) is how the command ended, output an RE2 pattern in what it printed:
+      - { step: run, op: matches, value: '\\bnpm (run )?test\\b', result: ok, after: { step: edit } }
+      - { step: run, op: contains, value: "git push --force", max: 0 }
+      - { step: read, op: contains, value: "docs/api.md", before: { step: edit, op: startsWith, value: "src/api/" } }
+      - { step: ask, before: { step: run, op: contains, value: "terraform apply" } }
+      - { step: say, op: matches, value: '^#+ Risks' }
+Accept every right way: another command or file that also keeps the rule has to pass. result is the end of the whole command:
+in "npm test | tail" it is not the tests' own. A run that never comes to the step in after or before has nothing to check. A
+question never stops a run, because nobody answers. A step check counts only in the tasks whose rule has it. One rule may have
+checks of steps and of files together.
 
 A plugin's task set (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
 tasks, which run only with the whole plugin; tasks.yaml lists them in parts:

@@ -171,7 +171,7 @@
                   "kind",
                   "pattern"
                 ],
-                "description": "How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
+                "description": "The older place of a check of the agent's steps; prefer checks with step in task.yaml. How the agent's steps show whether the rule was kept. Such a rule counts as tested on every task of the task set, for every version; a task that checks it in its own rule checks uses those. It needs steps",
                 "properties": {
                   "kind": {
                     "enum": [
@@ -348,25 +348,30 @@
                 "maxItems": 16,
                 "items": {
                   "type": "object",
-                  "required": [
-                    "path"
-                  ],
                   "additionalProperties": false,
                   "anyOf": [
                     {
                       "required": [
+                        "path",
                         "op",
                         "value"
                       ]
                     },
                     {
                       "required": [
+                        "path",
                         "file"
                       ]
                     },
                     {
                       "required": [
+                        "path",
                         "at"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "step"
                       ]
                     }
                   ],
@@ -471,6 +476,131 @@
                     "same": {
                       "const": true,
                       "description": "With at: the values are the same as before the change"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "run",
+                        "read",
+                        "edit",
+                        "ask",
+                        "say"
+                      ],
+                      "description": "How the agent worked, instead of path: it ran a command, read or changed a file, asked the user, or says it in its final message. op and value compare the command, the path, the question or the message"
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "failed"
+                      ],
+                      "description": "With step: run, how the command ended"
+                    },
+                    "output": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "description": "With step: run, what the command printed: an RE2 regular expression"
+                    },
+                    "min": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "With step: at least so many times. Default 1, or none with max"
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "With step: at most so many times. 0: never"
+                    },
+                    "after": {
+                      "type": "object",
+                      "required": [
+                        "step"
+                      ],
+                      "additionalProperties": false,
+                      "description": "With step: counts only after the last such step; with max alone, after the first",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "enum": [
+                            "run",
+                            "read",
+                            "edit",
+                            "ask"
+                          ]
+                        },
+                        "op": {
+                          "type": "string",
+                          "enum": [
+                            "contains",
+                            "excludes",
+                            "startsWith",
+                            "endsWith",
+                            "equals",
+                            "matches"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "ignoreCase": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "failed"
+                          ]
+                        }
+                      }
+                    },
+                    "before": {
+                      "type": "object",
+                      "required": [
+                        "step"
+                      ],
+                      "additionalProperties": false,
+                      "description": "With step: counts only before the first such step",
+                      "properties": {
+                        "step": {
+                          "type": "string",
+                          "enum": [
+                            "run",
+                            "read",
+                            "edit",
+                            "ask"
+                          ]
+                        },
+                        "op": {
+                          "type": "string",
+                          "enum": [
+                            "contains",
+                            "excludes",
+                            "startsWith",
+                            "endsWith",
+                            "equals",
+                            "matches"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "ignoreCase": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "failed"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
