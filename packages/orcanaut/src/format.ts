@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, verdicts and the text form of a report.
-import type { EstimateStep, Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
+import type { EstimateStep, Estimate, Eval, EvalPhase, PhaseStep, Progress, EvalSummary, Verdict } from "./types.js";
 
 /**
  * Text that is safe to write to a terminal: escape sequences (CSI, OSC such as the clipboard write
@@ -84,7 +84,7 @@ export function endedText(status: string, p: Progress | undefined): string {
 }
 
 const PHASE_NAMES: Record<EvalPhase["id"], string> = {
-  taskSet: "Tasks", prepare: "Prepare", run: "Run agents", verify: "Verify", verdict: "Verdict",
+  taskSet: "Tasks", prepare: "Prepare", execute: "Execute", verify: "Verify", verdict: "Verdict",
 };
 const ARM = { candidate: "new", baseline: "previous", without: "without skill" } as const;
 /** The previous version first, then the new one. */
@@ -118,31 +118,41 @@ export const taskWords = (stored: string): string => stored
   .replace(/changed since pack (\d+) was/, "changed since task set $1 was").replace(/changed since pack \S+ was made/, "changed since the tasks were made").replace("The pack was made", "The tasks were made")
   .replace(/\borcanaut pack (?=[a-z])/g, "orcanaut tasks ").replace(/([Mm])ake the pack again/, "$1ake the tasks again").replace("runs the pack's hidden tests", "runs their rule checks");
 
+/** How long a phase or a step took, once it ended. */
+const took = (p: Pick<EvalPhase, "status" | "startedAt" | "finishedAt" | "pausedMs">): string => ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt
+  ? seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt) - (p.pausedMs ?? 0)) : "");
+
+/** A step of Verify as a line under it: `      Check Rules Adherence  111/141 (done, $0.07, 2m 31s)`. */
+export function stepLine(s: PhaseStep): string {
+  const extra = [s.status === "running" ? "" : s.status, s.costUsd ? usd(s.costUsd) : "", took(s)].filter(Boolean);
+  const tail = [s.total ? `${s.done ?? 0}/${s.total}` : "", extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
+  return `      ${hostile(s.name)}${tail ? `  ${tail}` : ""}`;
+}
+
 /**
- * One phase as a line: `[1/5] Tasks  reused task set 5 (skipped)`, `[3/5] Run agents  31/48 (previous 15/24, new
+ * One phase as a line: `[1/5] Tasks  reused task set 5 (skipped)`, `[3/5] Execute  31/48 (previous 15/24, new
  * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
  * ended phase took.
  */
 export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNames): string {
-  const what = p.id === "run" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
+  const what = p.id === "execute" && typeof p.total === "number" ? `${p.done ?? 0}/${p.total}`
     : p.id === "verify" && typeof p.total === "number" && p.status !== "waiting" ? verification(p)
     : p.id === "verdict" && p.verdict ? verdictText(p.verdict)
     : taskWords(p.detail ?? "");
   const extra: string[] = [];
   if (p.status !== "running") extra.push(p.status);
-  if (p.id === "run" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev, without: ARM.without }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
+  if (p.id === "execute" && p.arms?.length) extra.push([...p.arms].sort((a, b) => ARM_ORDER[a.arm] - ARM_ORDER[b.arm]).map((a) => `${(names ? { candidate: names.cand, baseline: names.prev, without: ARM.without }[a.arm] : undefined) ?? ARM[a.arm] ?? a.arm} ${a.done}/${a.total}`).join(", "));
   if (typeof p.costUsd === "number" && p.costUsd > 0) extra.push(usd(p.costUsd));
   if (p.resumed) extra.push(p.resumed === 1 ? "resumed" : `resumed ${p.resumed}x`);
-  if ((p.status === "done" || p.status === "failed") && p.startedAt && p.finishedAt) {
-    extra.push(seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt) - (p.pausedMs ?? 0)) + (p.resumed && p.pausedMs == null ? " including pauses" : ""));
-  }
+  const time = took(p);
+  if (time) extra.push(time + (p.resumed && p.pausedMs == null ? " including pauses" : ""));
   const tail = [what, extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
 }
 
-export const phaseLines = (phases: EvalPhase[] | null | undefined, names?: VersionNames): string[] => (phases ?? []).map((p, i, all) => phaseLine(p, i, all.length, names));
+export const phaseLines = (phases: EvalPhase[] | null | undefined, names?: VersionNames): string[] => (phases ?? []).flatMap((p, i, all) => [phaseLine(p, i, all.length, names), ...(p.steps ?? []).map(stepLine)]);
 
-/** The phase that runs now as a short cell for lists: `3/5 Run agents 31/48`; the last ended one when none runs. */
+/** The phase that runs now as a short cell for lists: `3/5 Execute 31/48`; the last ended one when none runs. */
 export function currentPhase(phases: EvalPhase[] | null | undefined): string {
   if (!phases?.length) return "";
   let i = phases.findIndex((p) => p.status === "running");
@@ -227,10 +237,11 @@ function stepWhy(s: EstimateStep): string {
   return s.why === "first" ? "no previous version" : s.why;
 }
 
-/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with the AI Review they add up to the estimate. */
+/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with Verify and the AI Review they add up to the estimate. */
 function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
+  if (x.verifyUsd) rows.push(["Verify", "", usd(x.verifyUsd), "AI reads the rules no check can read"]);
   if (x.reviewUsd) rows.push(["AI Review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));

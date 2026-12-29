@@ -32,19 +32,23 @@ one line per change:
 |---|---|
 | **1. Tasks** | The current tasks are reused (`skipped`), or the first ones are made |
 | **2. Prepare** | Clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
-| **3. Run agents** | The agent works on every task with each version, in separate sandboxes |
-| **4. Verify** | The rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built) |
+| **3. Execute** | The agent works on every task with each version, in separate sandboxes |
+| **4. Verify** | Two steps, once all runs are over. **Run Rule Checks**: the rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built). **Check Rules Adherence**: AI reads the runs for the rules no check can read; `skipped` when there is nothing to read |
 | **5. Verdict** | The gate decides and the report is written |
 
 ```text
 [1/5] Tasks  reused task set 5 (skipped)
 [2/5] Prepare  cached (done, 2m 05s)
-[3/5] Run agents  31/48 (v2 15/24, v3 16/24)
-[4/5] Verify  31/48 completed, 1 infra error, 30 valid, 20 passed
+[3/5] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
+[4/5] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
+      Run Rule Checks  (done, 4s)
+      Check Rules Adherence  141/141 (done, 2m 31s)
 [5/5] Verdict  PASS (done)
 ```
 
-Verify includes infrastructure errors in completed runs. Valid results exclude those errors. Passed runs are a subset of valid results.
+Verify includes infrastructure errors in completed runs. Valid results exclude those errors.
+The numbers at Check Rules Adherence are the runs it read and the runs it planned to read.
+Older evals have no steps under Verify.
 Older measurements omit the error count and valid count. Phase durations exclude recorded pauses.
 Resumed phases with no pause measurement show elapsed time including pauses.
 
