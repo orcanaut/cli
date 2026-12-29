@@ -103,6 +103,8 @@ change paired by task.
   have a row of their own. The gate counts them as not kept.
 - **Not applicable**: the agent did work, and the check found nothing in it to read. These runs count neither as kept nor as
   broken, for either version. A rule that applied to no run is not tested.
+- **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken,
+  and a [required rule](/concepts/gate/#required-rules) without a violation is then **INCONCLUSIVE**.
 
 In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 

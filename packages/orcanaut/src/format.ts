@@ -490,6 +490,8 @@ const ruleNote = (x: Json): string | null => {
 type HeldBack = { oneRun?: unknown; sideBySide?: unknown };
 /** Why such a change is not proven, the engine's words (heldBackReason); "" when nothing holds it back. */
 const heldBack = (x: HeldBack | undefined) => (x?.oneRun === true ? ": 1 run per task needs stronger proof" : x?.sideBySide === true ? ": numbers read side by side need stronger proof" : "");
+/** The web app's words at a run that reached its time limit. */
+const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gives no result for its rules";
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 const points = (e: Estimate) => `${e.value >= 0 ? "+" : ""}${Math.round(e.value * 100)} points${interval(e, (n) => String(Math.round(n * 100)))}`;
 
@@ -583,7 +585,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
-    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : []), ...(Array.isArray(x.aiTasks) && x.aiTasks.length ? ["by AI"] : [])] : [];
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...labels.flatMap((l) => { const n = Number(obj(by?.[l])?.timedOut); return n > 0 ? [`${labels.length > 1 ? `${shown(l)}: ` : ""}${n} run${n === 1 ? "" : "s"} timed out`] : []; }), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : []), ...(Array.isArray(x.aiTasks) && x.aiTasks.length ? ["by AI"] : [])] : [];
     out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (nothing can check it: ${notTestableText(x.notTestable)})` : ""}`);
     for (const f of Array.isArray(x.leadsTo) ? x.leadsTo.map((y) => obj(y) ?? {}) : []) out.push(`      serious finding in ${hostile(f.path)}${typeof f.line === "number" ? `:${f.line}` : ""}: ${hostile(f.title)}`);
     // what an AI model read about a rule nothing else can check: it counts in the numbers above, except in a report from before 29 Dec 2026
@@ -593,7 +595,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const assessments = adherence?.assessments;
     if (Array.isArray(assessments)) {
       for (const a of assessments) if (a && a.skill === x.skill && (counted ? byAi && (a.rule ?? a.id) === x.id : a.id === x.id || a.id === x.from)) {
-        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
+        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason === "timed-out" ? TIMED_OUT : a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
         for (const line of Array.isArray(a.lines) ? a.lines : []) out.push(`        ${hostile(String(line), 300)}`);
         // read twice and not agreed: what each reading said
         if (!Array.isArray(a.lines) && Array.isArray(a.readings)) for (const [k, y] of a.readings.entries()) {

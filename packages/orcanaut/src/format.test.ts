@@ -392,6 +392,17 @@ test("ruleTestsText: a rule AI decided says so, with the lines of each run; a ru
   assert.ok(!lines.join("\n").includes("not counted"));
 });
 
+test("ruleTestsText: a run that timed out is named in the rule's row and beside AI's answer", () => {
+  const v = (runs: number, more = {}) => ({ runs, followed: runs, rate: 1, ...more });
+  const report = (byVersion: object, versions: object) => ruleTestsText({ versions, checkRulesAdherence: { counted: true, rows: [], assessments: [{ id: "R1", taskId: "t1", arm: "v3", trial: "run2", status: "cannot tell", reason: "timed-out" }] },
+    ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion, result: "not-enough-tasks" }] } });
+  const two = report({ v2: v(3, { timedOut: 0 }), v3: v(1, { timedOut: 2 }) }, { candidate: { label: "v3" }, baseline: { label: "v2" } });
+  assert.ok(two.some((x) => / · v3: 2 runs timed out · by AI/.test(x) && !x.includes("v2: ")), two.join("\n"));
+  assert.ok(two.includes("      AI · t1 · v3 · run2 · cannot tell · Timed out: a run has a time limit, and one that reaches it gives no result for its rules"));
+  const one = report({ v3: v(2, { timedOut: 1 }) }, { candidate: { label: "v3" } });
+  assert.ok(one.some((x) => / · 1 run timed out · by AI/.test(x)), one.join("\n"));
+});
+
 test("ruleTestsText: two readings that differ show what each said", () => {
   const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [
       { id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", readings: [{ status: "broken", lines: ["a.ts:4 (removed) old"] }, { status: "n/a" }] },
