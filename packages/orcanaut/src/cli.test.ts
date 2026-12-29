@@ -1474,6 +1474,76 @@ const PACK = {
   budgetUsd: 5, usage: { totalUsd: 1.2 }, evalId: null, webUrl: "https://orcanaut.com/acme/skills/db-migrations", createdAt: "2026-12-15T09:00:00Z", finishedAt: "2026-12-15T09:20:00Z",
 };
 
+const GENERATE = "POST /v2/orgs/acme/skills/db-migrations/task-sets";
+const ESTIMATE = { tasks: 5, boundaryTasks: 2, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 30, mayPause: false };
+
+test("tasks generate: not in the help; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
+  const made = { ...PACK, id: "pk2", number: 2, meta: { ruleLinks: { rules: 2, covered: ["R1"], without: [{ id: "R2", text: "Name the index", why: "No table has one" }] } } };
+  api.on(GENERATE, (r) => (r.json as { dryRun?: boolean }).dryRun ? { status: 202, json: { dryRun: true, estimate: ESTIMATE } }
+    : { status: 202, json: { ...PACK, id: "pk2", number: 2, status: "queued", current: false, commit: null, sha256: null, taskCount: null } })
+    .on("GET /v2/orgs/acme/task-sets/pk2/events", (_r, res) => {
+      const steps = (write: object, checks: string) => JSON.stringify({ phase: "taskSet", step: "writing", message: "Write Task", steps: [
+        { id: "exploreRepository", status: "skipped" }, { id: "planTasks", status: "done" }, { id: "writeTask", ...write }, { id: "writeRuleChecks", status: checks }] });
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`id: 1\nevent: progress\ndata: ${steps({ status: "running", done: 1, of: 7 }, "waiting")}\n\n`);
+      res.write(`id: 2\nevent: progress\ndata: ${steps({ status: "done" }, "done")}\n\n`);
+      res.end(`id: 3\nevent: done\ndata: ${JSON.stringify(made)}\n\n`);
+    })
+    .on("GET /v2/orgs/acme/task-sets/pk2", { json: made });
+  const dir = signedIn().with(api.url);
+  assert.doesNotMatch((await runCli(["tasks", "--help"], { api, configDir: dir })).out, /generate/);
+
+  const args = ["tasks", "generate", "db-migrations", "--count", "5", "--complexity", "simple"];
+  const dry = await runCli([...args, "--dry-run"], { api, configDir: dir });
+  assert.equal(dry.code, 0, dry.err);
+  assert.equal(dry.out.trim(), "Estimate: $1.45 to $10.55, at most $30.00 (5 tasks and 2 boundary tasks, simple)");
+  assert.deepEqual(api.find(GENERATE).map((r) => r.json), [{ count: 5, complexity: "simple", dryRun: true }]);
+
+  const start = await runCli(args, { api, configDir: dir });
+  assert.equal(start.code, 0, start.err);
+  assert.match(start.err, /Estimate: \$1\.45 to \$10\.55/);
+  assert.match(start.out, /Task set 2 of db-migrations on project shop is queued\./);
+  assert.deepEqual(api.find(GENERATE).at(-1)!.json, { count: 5, complexity: "simple", budget: 30 });
+
+  const wait = await runCli([...args, "--wait"], { api, configDir: dir });
+  assert.equal(wait.code, 0, wait.err);
+  assert.match(wait.err, /\[1\/4\] Explore Repository  skipped\n\[2\/4\] Plan Tasks  done\n\[3\/4\] Write Task  1\/7\n\[3\/4\] Write Task  done\n\[4\/4\] Write Rule Checks  done/);
+  assert.match(wait.out, /Task set 2 of db-migrations is ready: 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
+}));
+
+test("tasks generate: a bad option asks nothing; too few credits or generation switched off starts nothing, with the API's words", () => withApi(async (api) => {
+  const dir = signedIn().with(api.url);
+  for (const [option, value, why] of [["--count", "0", /1 to 50/], ["--count", "51", /1 to 50/], ["--complexity", "hard", /simple, medium, complex/], ["--budget", "0", /above 0/], ["--timeout", "soon", /timeout/]] as const) {
+    const r = await runCli(["tasks", "generate", "db-migrations", option, value], { api, configDir: dir });
+    assert.equal(r.code, 3);
+    assert.match(r.err, why);
+  }
+  assert.equal(api.find(GENERATE).length, 0);
+  for (const [status, code, message] of [[402, "estimate_exceeds_credits", "These tasks are estimated at $4.45 to $30.00, but $10.00 of credits are left. At most 4 tasks fit."],
+    [409, "tasks_required", "Orcanaut does not make tasks. Write them with `orcanaut tasks instructions db-migrations --kind skill`"]] as const) {
+    const before = api.find(GENERATE).length;
+    api.on(GENERATE, () => apiError(status, code, message));
+    const r = await runCli(["tasks", "generate", "db-migrations"], { api, configDir: dir });
+    assert.notEqual(r.code, 0);
+    assert.ok(r.err.includes(message), r.err);
+    assert.equal(api.find(GENERATE).length, before + 1); // the estimate only
+  }
+}));
+
+test("tasks generate of a plugin: a set per skill, or one part; --json is the API's answer", () => withApi(async (api) => {
+  const part = { ...PACK, id: "pa", number: 2, part: "beta", skill: "kit", status: "queued", taskCount: null };
+  api.on("POST /v2/orgs/acme/skills/kit/task-sets", (r) => (r.json as { dryRun?: boolean }).dryRun
+    ? { status: 202, json: { dryRun: true, estimate: { ...ESTIMATE, boundaryTasks: 0, parts: ["alpha", "beta"] } } }
+    : { status: 202, json: { kind: "plugin", taskSets: [part], unchanged: [] } });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["tasks", "generate", "kit", "--part", "beta"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /at most \$60\.00 \(5 tasks per skill, simple, for alpha, beta\)/);
+  assert.match(r.out, /Task set 2 of part beta of kit on project shop is queued\./);
+  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/kit/task-sets").at(-1)!.json, { part: "beta", budget: 30 });
+  assert.equal(JSON.parse((await runCli(["tasks", "generate", "kit", "--json"], { api, configDir: dir })).out).taskSets[0].id, "pa");
+}));
+
 test("eval --runs: sent to the API; fewer than 3 only with --limit, else exit 3 before any request", () => withApi(async (api) => {
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => ({ status: 202, json: { ...EVAL, echo: r.json } }));
   const dir = signedIn().with(api.url);

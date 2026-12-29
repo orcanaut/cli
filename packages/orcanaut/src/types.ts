@@ -175,7 +175,9 @@ export interface EvalPhase {
   arms?: { arm: "candidate" | "baseline" | "without"; done: number; total: number }[];
   verdict?: string;
 }
-export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
+export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[];
+  /** tasks being generated: the four steps, one with nothing to do is skipped */ steps?: GenerateStep[] }
+export interface GenerateStep { id: string; status: "waiting" | "running" | "done" | "skipped"; done?: number; of?: number }
 export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number;
   /** verdict error that the project's settings or its task pack cause: what to do (absent otherwise, and from an older API) */
   next?: { kind: string; text: string } }
@@ -322,7 +324,8 @@ export interface Pack {
    */
   tasks?: { id: string; title: string; difficulty?: string; /** a boundary task, where the agent chooses by itself: use has rules, avoid has none */ boundary?: "use" | "avoid"; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number }; weakChecks?: WeakCheck[] }[];
   createPurposeBrief?: string | null;
-  meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
+  meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck;
+    /** of a generated set: the rules it has no task for (a set from before 29 Dec 2026 has no text) */ ruleLinks?: { without?: { id: string; text?: string; why: string }[] }; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
   budgetUsd?: number | null;
@@ -332,6 +335,8 @@ export interface Pack {
   createdAt: string;
   finishedAt?: string | null;
 }
+/** What generating tasks would cost (POST task-sets with dryRun). `budgetUsd` is the most one set may spend; a plugin has one per part. */
+export interface GenerationEstimate { tasks: number; boundaryTasks: number; complexity: string; parts?: string[]; lowUsd: number; highUsd: number; budgetUsd: number; mayPause: boolean }
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
 /** meta.checkRulesLeakage of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
 export interface PackRulesLeakageCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }

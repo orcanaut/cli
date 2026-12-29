@@ -4,7 +4,7 @@
 import { followEvents } from "./api.js";
 import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
-import { phaseLine, progressText, type VersionNames } from "./format.js";
+import { phaseLine, progressText, stepLine, type VersionNames } from "./format.js";
 import type { Progress } from "./types.js";
 
 interface Followed {
@@ -54,6 +54,17 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
     });
     return true;
   };
+  // the steps of tasks being generated, the same way
+  const steps = (p: Progress): boolean => {
+    if (!Array.isArray(p.steps) || !p.steps.length) return false;
+    p.steps.forEach((s, i) => {
+      if (s.status === "waiting" || ended.has(s.id)) return;
+      const line = stepLine(s, i, p.steps!.length);
+      if (shown.get(s.id) !== line) ctx.info(line);
+      shown.set(s.id, line);
+    });
+    return true;
+  };
   try {
     await followEvents(ctx.api(), `${o.path}/events`, {
       signal: ac.signal,
@@ -82,7 +93,7 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
             return true;
           }
         } else if (ev.event === "progress") {
-          if (!phases(data as Progress)) say(progressText(data as Progress));
+          if (!phases(data as Progress) && !steps(data as Progress)) say(progressText(data as Progress));
         }
         return false;
       },
