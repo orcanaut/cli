@@ -1475,7 +1475,7 @@ const PACK = {
 };
 
 const GENERATE = "POST /v2/orgs/acme/skills/db-migrations/task-sets";
-const ESTIMATE = { tasks: 5, boundaryTasks: 2, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 30, mayPause: false };
+const ESTIMATE = { tasks: 5, boundaryTasks: 2, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 10.55, maxBudgetUsd: 30 };
 
 test("tasks generate: not in the help; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
   const made = { ...PACK, id: "pk2", number: 2, meta: { ruleLinks: { rules: 2, covered: ["R1"], without: [{ id: "R2", text: "Name the index", why: "No table has one" }] } } };
@@ -1496,14 +1496,14 @@ test("tasks generate: not in the help; the estimate comes first and its limit go
   const args = ["tasks", "generate", "db-migrations", "--count", "5", "--complexity", "simple"];
   const dry = await runCli([...args, "--dry-run"], { api, configDir: dir });
   assert.equal(dry.code, 0, dry.err);
-  assert.equal(dry.out.trim(), "Estimate: $1.45 to $10.55, at most $30.00 (5 tasks and 2 boundary tasks, simple)");
+  assert.equal(dry.out.trim(), "Estimate: $1.45 to $10.55, at most $10.55 (5 tasks and 2 boundary tasks, simple)");
   assert.deepEqual(api.find(GENERATE).map((r) => r.json), [{ count: 5, complexity: "simple", dryRun: true }]);
 
   const start = await runCli(args, { api, configDir: dir });
   assert.equal(start.code, 0, start.err);
   assert.match(start.err, /Estimate: \$1\.45 to \$10\.55/);
   assert.match(start.out, /Task set 2 of db-migrations on project shop is queued\./);
-  assert.deepEqual(api.find(GENERATE).at(-1)!.json, { count: 5, complexity: "simple", budget: 30 });
+  assert.deepEqual(api.find(GENERATE).at(-1)!.json, { count: 5, complexity: "simple", budget: 10.55 });
 
   const wait = await runCli([...args, "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
@@ -1538,9 +1538,9 @@ test("tasks generate of a plugin: a set per skill, or one part; --json is the AP
   const dir = signedIn().with(api.url);
   const r = await runCli(["tasks", "generate", "kit", "--part", "beta"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /at most \$60\.00 \(5 tasks per skill, simple, for alpha, beta\)/);
+  assert.match(r.err, /at most \$10\.55 \(5 tasks per skill, simple, for alpha, beta\)/);
   assert.match(r.out, /Task set 2 of part beta of kit on project shop is queued\./);
-  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/kit/task-sets").at(-1)!.json, { part: "beta", budget: 30 });
+  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/kit/task-sets").at(-1)!.json, { part: "beta", budget: 10.55 });
   assert.equal(JSON.parse((await runCli(["tasks", "generate", "kit", "--json"], { api, configDir: dir })).out).taskSets[0].id, "pa");
 }));
 
@@ -1962,6 +1962,20 @@ test("cancel a paused eval or separate pack and resume a pack with an explicit b
   const result = await runCli(["tasks", "resume", "one", "--budget", "3"], { api, configDir });
   assert.equal(result.code, 0, result.err);
   assert.deepEqual(api.requests.at(-1)?.json, { budget: 3 });
+}));
+
+test("tasks resume of tasks Orcanaut writes: the rest is estimated first when asked; a paused set says why", () => withApi(async (api) => {
+  const configDir = signedIn().with(api.url), path = "POST /v2/orgs/acme/task-sets/pk2/resume";
+  api.on(path, (r) => (r.json as { dryRun?: boolean }).dryRun ? { json: { dryRun: true, estimate: { tasks: 12, finished: 10, lowUsd: 1.2, highUsd: 6, basis: "default", budgetUsd: 6, maxBudgetUsd: 30 } } } : { status: 202, json: { ...PACK, id: "pk2", status: "queued" } });
+  const dry = await runCli(["tasks", "resume", "pk2", "--dry-run"], { api, configDir });
+  assert.equal(dry.out.trim(), "Estimate of the rest: $1.20 to $6.00, at most $6.00 (10 of 22 tasks finished)", dry.err);
+  assert.deepEqual(api.find(path).map((r) => r.json), [{ dryRun: true }]);
+  assert.doesNotMatch((await runCli(["tasks", "resume", "--help"], { api, configDir })).out, /dry-run/);
+  for (const [more, why] of [[{ pauseReason: "budget" }, /Task set 2 paused: the limit is used up\. Continue: orcanaut tasks resume pk2 \[--budget <usd>\]/],
+    [{ pauseReason: "failed", error: "Stopped after 10 of 22: the model did not answer." }, /Task set 2 paused: Stopped after 10 of 22: the model did not answer\. Continue:/]] as const) {
+    api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: null, inProgress: { ...PACK, id: "pk2", number: 2, status: "paused", current: false, ...more }, failed: null } });
+    assert.match((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir })).out, why);
+  }
 }));
 
 test("a direct resume conflict names the exact tasks command", () => withApi(async (api) => {

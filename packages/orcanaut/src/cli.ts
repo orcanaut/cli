@@ -1,7 +1,7 @@
 // The command line: commands, options and exit codes. `main` takes its dependencies (environment,
 // output, fetch, clock) so tests run it in-process against a fake API; `program` builds the command
 // tree (the docs test walks it).
-import { Command, CommanderError } from "commander";
+import { Command, CommanderError, Option } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
@@ -144,13 +144,14 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--count <n>", "how many tasks, 1 to 50 (default: taskSets.target, else 20)")
     .option("--complexity <level>", "simple (one place), medium (several files, the default) or complex (a feature across modules)")
     .option("--part <skill>", "a plugin: the skill to write tasks for (default: every skill without tasks)")
-    .option("--budget <usd>", "the most it may cost (a plugin: each skill's tasks)")
+    .option("--budget <usd>", "the most it may cost; at the limit it pauses and keeps the finished tasks (default: the upper end of the estimate)")
     .option("--dry-run", "estimate only; start nothing")
     .option("--wait", "follow the steps until the tasks are ready")
     .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
   run(pack.command("cancel <id>").description("permanently stop checking a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
   run(pack.command("resume <id>").description("go on checking a paused set of tasks that no eval started")
-    .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
+    .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)")
+    .addOption(new Option("--dry-run", "tasks Orcanaut writes: estimate the rest only; nothing goes on").hideHelp()), packResume, { json: true });
   run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
