@@ -73,10 +73,15 @@ Some rules no check can read. In the Verify phase, an AI model reads the runs fo
 Its **kept** and **broken** count in the Rules score like a rule check, so the gate reads them too. AI must name the lines of the run
 its answer rests on. An answer without them, **n/a** and **cannot tell** do not count. AI never decides a rule that a check reads.
 
+- **Every broken needs a second reading that agrees.** Otherwise the result is **cannot tell**.
+- **Half of the runs must have a clear answer.** A rule counts as tested in a version when at least half of its planned runs are kept or broken.
+  When that is so in only one of the two versions, the rule is left out of both, so the versions are compared on the same rules.
+- **Too many missing readings make the gate INCONCLUSIVE**: more than 10% of the readings of a version.
+
 AI has 5 to 15 minutes to read the runs, more when there are more of them. A run it did not reach
 does not count, and the report says how many runs it read.
 
-AI can be wrong. Open the rule in the report to see the lines. This is on by default. Turn it off with `review.checkRulesAdherence: false`;
+AI can be wrong. Open the rule in the report to see the lines. [Where an eval uses AI](/concepts/where-ai/) shows every place. This is on by default. Turn it off with `review.checkRulesAdherence: false`;
 these rules then count as having no task.
 
 ## Required rules
@@ -92,8 +97,8 @@ version alone, so a violation can fail it even if the previous version did worse
 - **INCONCLUSIVE** if the ID is missing or ambiguous, the rule was removed or cannot be tested,
   or some scored runs on the linked tasks lack evidence.
 - The check passes only with evidence that every scored run on the linked tasks followed the rule.
-- **A rule only AI can read** fails with one **broken**. Runs where AI cannot tell do not count. If it has no clear answer in any
-  new run, the check is INCONCLUSIVE.
+- **A rule only AI can read** fails with one **broken** that a second reading confirmed. AI reads every run of a required rule twice, and an answer counts
+  only when both readings agree. When fewer than half of the new runs have a clear answer, the check is **INCONCLUSIVE**.
 - A run the rule [does not apply to](/concepts/reports/) counts neither way. When it applied to no new run, the check is **INCONCLUSIVE**.
 
 A verified violation still fails a valid, completed eval when the sample is too small

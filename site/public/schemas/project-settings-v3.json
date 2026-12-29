@@ -627,36 +627,35 @@
         ]
       }
     },
+    "aiReview": {
+      "title": "AI Review",
+      "description": "false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default.",
+      "type": "boolean"
+    },
     "review": {
       "anyOf": [
         {
           "type": "boolean",
           "const": false,
-          "description": "No AI Review."
+          "description": "No AI Review and no Check Rules Adherence."
         },
         {
           "type": "object",
           "properties": {
             "enabled": {
               "title": "Enabled",
-              "description": "false turns the AI Review off (default on).",
+              "description": "false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview.",
               "type": "boolean"
             },
             "compareSolutions": {
               "title": "Compare Solutions",
-              "description": "The blind comparison of the two versions' changes (default true).",
+              "description": "false: the same as aiReview: false.",
               "type": "boolean"
             },
             "checkRulesAdherence": {
               "title": "Check Rules Adherence",
               "description": "AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.",
               "type": "boolean"
-            },
-            "model": {
-              "title": "Model",
-              "description": "The reviewer's Claude model. Default: Orcanaut's LLM model.",
-              "type": "string",
-              "minLength": 1
             },
             "limit": {
               "title": "Tasks",
@@ -666,19 +665,19 @@
             }
           },
           "additionalProperties": false,
-          "title": "AI Review",
-          "description": "The AI Review after an eval's runs."
+          "title": "Reading by AI",
+          "description": "How AI reads an eval's runs."
         }
       ],
-      "title": "AI Review",
-      "description": "The AI Review after an eval's runs; false turns it off."
+      "title": "Reading by AI",
+      "description": "How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview."
     },
     "llm": {
       "type": "object",
       "properties": {
         "model": {
           "title": "Model",
-          "description": "The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default.",
+          "description": "The Claude model of Orcanaut's own LLM. AI Review and Check Rules Adherence do not follow it. Default: the agent's model when it is Claude, else Orcanaut's default.",
           "type": "string",
           "minLength": 1
         }

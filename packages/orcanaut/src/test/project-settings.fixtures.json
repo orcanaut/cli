@@ -127,7 +127,6 @@
         "enabled": true,
         "compareSolutions": true,
         "checkRulesAdherence": true,
-        "model": "claude-sonnet-5-5",
         "limit": 10
       }
     },

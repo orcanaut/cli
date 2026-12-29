@@ -5189,46 +5189,45 @@ components:
                   - difficulty
                   - calibration
               - pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        aiReview:
+          title: AI Review
+          description: "false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default."
+          type: boolean
         review:
           anyOf:
             - type: boolean
               const: false
-              description: No AI Review.
+              description: No AI Review and no Check Rules Adherence.
             - type: object
               properties:
                 enabled:
                   title: Enabled
-                  description: false turns the AI Review off (default on).
+                  description: false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview.
                   type: boolean
                 compareSolutions:
                   title: Compare Solutions
-                  description: The blind comparison of the two versions' changes (default true).
+                  description: "false: the same as aiReview: false."
                   type: boolean
                 checkRulesAdherence:
                   title: Check Rules Adherence
                   description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
                   type: boolean
-                model:
-                  title: Model
-                  description: "The reviewer's Claude model. Default: Orcanaut's LLM model."
-                  type: string
-                  minLength: 1
                 limit:
                   title: Tasks
                   description: How many tasks the review reads at most.
                   type: integer
                   minimum: 1
               additionalProperties: false
-              title: AI Review
-              description: The AI Review after an eval's runs.
-          title: AI Review
-          description: The AI Review after an eval's runs; false turns it off.
+              title: Reading by AI
+              description: How AI reads an eval's runs.
+          title: Reading by AI
+          description: How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview.
         llm:
           type: object
           properties:
             model:
               title: Model
-              description: "The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default."
+              description: "The Claude model of Orcanaut's own LLM. AI Review and Check Rules Adherence do not follow it. Default: the agent's model when it is Claude, else Orcanaut's default."
               type: string
               minLength: 1
           additionalProperties: false
@@ -9404,6 +9403,9 @@ components:
               description: Tokens the readings used, by type. Absent in reports from before 29 Dec 2026, as are calls.
             calls:
               type: integer
+            stored:
+              type: integer
+              description: "Answers taken from earlier evals that read the same runs: not asked again, and not in calls or tokens. Absent when none"
             limitSeconds:
               type: integer
               description: "How long AI could read, in seconds: more for more runs, from 300 to 900. Absent in reports from before 29 Dec 2026"
@@ -9455,6 +9457,91 @@ components:
                                 type: string
                               quote:
                                 type: string
+          additionalProperties: true
+        checkSample:
+          type: object
+          description: "A few runs of the tested version that AI read against rules their checks had already decided, and where it says otherwise. The checks' results stand: nothing in the score, the coverage or the gate reads it. Absent in reports from before 29 Dec 2026, when AI Review is off and no rule is left to AI, and when the eval is paused."
+          required:
+            - runs
+            - compared
+            - disagreements
+          properties:
+            runs:
+              type: object
+              required:
+                - planned
+                - read
+              properties:
+                planned:
+                  type: integer
+                read:
+                  type: integer
+              description: One run of at most ten tasks
+            compared:
+              type: integer
+              description: Results where both the check and AI said something
+            disagreements:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - text
+                  - taskId
+                  - run
+                  - trial
+                  - check
+                  - ai
+                  - lines
+                properties:
+                  id:
+                    type: string
+                  skill:
+                    type: string
+                  text:
+                    type: string
+                  taskId:
+                    type: string
+                  run:
+                    type: integer
+                    description: Which run of the task, from 1
+                  trial:
+                    type: string
+                  check:
+                    enum:
+                      - kept
+                      - broken
+                      - not-applicable
+                  found:
+                    type: string
+                    description: What the check said
+                  ai:
+                    enum:
+                      - kept
+                      - broken
+                  lines:
+                    type: array
+                    items:
+                      type: string
+                    description: The lines of the run AI points to, each with its place
+            stopped:
+              enum:
+                - budget
+                - time
+                - error
+              description: Why fewer runs were read than planned. The eval ends as usual
+            model:
+              type: string
+            evaluator:
+              $ref: "#/components/schemas/Evaluator"
+            tokens:
+              type: object
+              additionalProperties:
+                type:
+                  - integer
+                  - "null"
+            calls:
+              type: integer
           additionalProperties: true
         aiReview:
           type: object
@@ -9541,7 +9628,7 @@ components:
                 - no-baseline
                 - paused
                 - failed
-              description: "off: turned off in the project settings; no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
+              description: "off: turned off in the project settings (`aiReview: false`); no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
             message:
               type: string
       additionalProperties: true

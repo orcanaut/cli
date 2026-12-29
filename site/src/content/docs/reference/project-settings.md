@@ -119,11 +119,11 @@ without it; the next save must remove it (the web's editor lists it).
 | `taskSets.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
 | `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
 | `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
-| `review` | `false` or object |  | The AI Review after an eval's runs; false turns it off. |
-| `review.enabled` | boolean |  | false turns the AI Review off (default on). |
-| `review.compareSolutions` | boolean |  | The blind comparison of the two versions' changes (default true). |
+| `aiReview` | boolean |  | false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default. |
+| `review` | `false` or object |  | How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview. |
+| `review.enabled` | boolean |  | false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview. |
+| `review.compareSolutions` | boolean |  | false: the same as aiReview: false. |
 | `review.checkRulesAdherence` | boolean |  | AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default. |
-| `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
-| `llm.model` | string |  | The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default. |
+| `llm.model` | string |  | The Claude model of Orcanaut's own LLM. AI Review and Check Rules Adherence do not follow it. Default: the agent's model when it is Claude, else Orcanaut's default. |
