@@ -6,7 +6,7 @@ import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError, exitCodeOf } from "../errors.js";
 import { hostile, table } from "../format.js";
-import { leftOutHeader, MAX_COMPRESSED, readPlugin, readSkill, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
+import { checkFolder, leftOutHeader, MAX_COMPRESSED, readFolder, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
 import type { AnalysisAnswer, FileCheck, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, SecretFinding, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
@@ -63,6 +63,34 @@ function findingLines(check: FileCheck | null | undefined): string[] {
   ];
 }
 
+/** `--kind`: required, no default (owner, 22 Dec 2026): say what the folder is. */
+function kindOf(o: { kind?: string }): UploadKind {
+  if (!o.kind) throw new ExitError(EXIT.config, `--kind is required: --kind skill (SKILL.md at the top) or --kind plugin (a manifest and its skills)`);
+  if (!UPLOAD_KINDS.includes(o.kind as UploadKind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
+  return o.kind as UploadKind;
+}
+
+/**
+ * The lint of a push without the push: only for who is signed in (owner, 29 Dec 2026), and nothing of the folder is
+ * sent. Exit code 1 when a skill breaks the specification; 3 when the folder cannot be checked at all.
+ */
+export async function validate(ctx: Ctx, dir: string, o: { kind?: string; json?: boolean }): Promise<number> {
+  const kind = kindOf(o);
+  await ctx.requireSignIn();
+  try {
+    const { lint } = checkFolder(resolve(ctx.deps.cwd, dir), kind);
+    if (o.json) ctx.json({ ok: true, errors: [], lint });
+    else ctx.out([...lint.issues.map(formatIssue), `Valid: ${lint.checked} skill${lint.checked === 1 ? "" : "s"} checked`].join("\n"));
+    return EXIT.ok;
+  } catch (e) {
+    const lint = e instanceof LintError ? e.lint : undefined;
+    if (o.json) ctx.json({ ok: false, errors: [(e as Error).message.split("\n")[0]], lint });
+    else if (lint) ctx.out((e as Error).message);
+    else throw e;
+    return lint ? EXIT.fail : exitCodeOf(e);
+  }
+}
+
 export async function push(ctx: Ctx, dir: string, o: PushOptions) {
   let local: SkillLint | undefined;
   try {
@@ -97,16 +125,12 @@ function mergeLint(local: SkillLint | undefined, server?: SkillLint | null) {
 }
 
 function prepare(ctx: Ctx, dir: string, o: PushOptions) {
-  // required, no default (owner, 22 Dec 2026): say what the folder is
-  if (!o.kind) throw new ExitError(EXIT.config, `--kind is required: --kind skill (SKILL.md at the top) or --kind plugin (a manifest and its skills)`);
-  const kind = o.kind as UploadKind;
+  const kind = kindOf(o);
   if (o.preview && o.wait) throw new ExitError(EXIT.config, "--wait is for a version: the rules of a preview are found when an eval of it starts");
-  if (!UPLOAD_KINDS.includes(kind)) throw new ExitError(EXIT.config, `--kind: one of ${UPLOAD_KINDS.join(", ")}`);
-  const s = kind === "plugin" ? readPlugin(resolve(ctx.deps.cwd, dir), o.name) : readSkill(resolve(ctx.deps.cwd, dir), o.name);
-  return { kind, folder: s };
+  return { kind, folder: readFolder(resolve(ctx.deps.cwd, dir), kind, o.name) };
 }
 
-async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKind, o: PushOptions) {
+async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKind, o: PushOptions) {
   for (const w of s.warnings) ctx.info(`warning: ${w}`);
   if (s.ignored.length) {
     const shown = s.ignored.slice(0, 10).join(", ");
@@ -235,7 +259,7 @@ function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
  * `push --preview`: the content as a preview, never a version. In a GitHub pull_request job the pull request's number
  * and head commit go with it; the same content in the same pull request is the same preview.
  */
-async function pushPreview(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKind, base: string, o: PushOptions) {
+async function pushPreview(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKind, base: string, o: PushOptions) {
   const pr = pullRequestOf(ctx.deps.env), leftOut = leftOutHeader(s.ignored);
   // outside a pull request, the commit a GitHub job runs on (a push or a manual run), if any
   const sha = ctx.deps.env.GITHUB_SHA ?? "";

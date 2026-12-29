@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readPlugin, readSkill } from "./skill.js";
+import { readFolder } from "./skill.js";
 import { lintSkills, LintError } from "./skill-lint.js";
 import { SPEC_CASES } from "./test/agent-skills/cases.js";
 import { tempDir } from "./test/fake-api.js";
+
+const readSkill = (dir: string, name?: string) => readFolder(dir, "skill", name);
+const readPlugin = (dir: string, name?: string) => readFolder(dir, "plugin", name);
 
 function folder(files: Record<string, string>, name = "demo") {
   const dir = join(tempDir(), name);

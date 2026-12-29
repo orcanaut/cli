@@ -70,7 +70,7 @@ Such a push is refused, and nothing is stored, when a file likely holds a secret
 
 #### Skill lint
 
-Before sign-in or any network request, push checks the files left after ignore rules.
+Before any network request, push checks the files left after ignore rules. [`orcanaut validate`](#orcanaut-validate-folder) runs the same check without a push.
 This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
 each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
 or agents, uses no sandbox and costs no credits. It is separate from secret scanning,
@@ -123,6 +123,29 @@ In a `pull_request` job without `--preview`, push warns that it makes a new vers
 When a later normal push uploads the same content as an evaluated preview, push shows that eval's
 verdict, its date and settings version, and whether it holds for the new version: only when it ran on
 the skill's project and was compared with the new version's parent.
+
+### `orcanaut validate <folder>`
+
+Check a skill or plugin against the [Agent Skills specification](https://agentskills.io/specification) without a push. It runs
+the [skill lint](#skill-lint) that push runs. For a plugin it checks every skill in it.
+
+```sh
+orcanaut validate ./skills/db-migrations --kind skill
+```
+
+You must be signed in. In CI, `ORCANAUT_TOKEN` is enough. The files stay on your machine: nothing is uploaded or stored.
+
+| Option | Meaning |
+|---|---|
+| `--kind <kind>` | Required: `skill` or `plugin` |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | No errors. There can be warnings |
+| 1 | A skill breaks the specification. A push would be refused |
+| 3 | Not signed in, no such folder, or a plugin without a manifest or skills |
+
+`--json` prints `ok`, `errors` and `lint`, the same as push prints for a refused folder.
 
 ### `orcanaut skill list`
 

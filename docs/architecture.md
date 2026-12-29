@@ -73,7 +73,8 @@ endpoints.
 before any request. An error is a break of the [Agent Skills specification](https://agentskills.io/specification),
 our own advice is a warning. The cases in `src/test/agent-skills/` and `src/test/lint-fixtures.json` are the same
 in Orcanaut Cloud. Only the CLI knows the folder of a single skill, so only it compares that folder with the name.
-It hashes sorted, length-prefixed paths and contents with SHA-256. Without `--project` it asks `…/versions/precheck` first and uploads nothing when the content is already
+`validate` runs the same lint without a push; it only asks the API whether the sign-in is valid.
+Push hashes sorted, length-prefixed paths and contents with SHA-256. Without `--project` it asks `…/versions/precheck` first and uploads nothing when the content is already
 a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
 `X-Content-SHA256`; the server unpacks it, hashes it again and refuses a mismatch.
 
@@ -136,7 +137,7 @@ only the CLI's JavaScript; `pnpm test` builds again with the tests and source ma
 | Code | Meaning |
 |---|---|
 | 0 | Pass, no gate rules (`no_gate`), or the command did what it was asked |
-| 1 | Fail (`eval --wait`), or a task failed its check (`tasks validate`, `tasks push --wait`) |
+| 1 | Fail (`eval --wait`), a skill that breaks the specification (`validate`), or a task failed its check (`tasks validate`, `tasks push --wait`) |
 | 2 | Inconclusive or paused (`eval --wait`) |
 | 3 | Fix something on your side: any 4xx from the API except 429, local checks (no `SKILL.md`, bad name), a repo check that found something missing |
 | 4 | Infrastructure: network, 5xx, 429, an eval that ended in error or was canceled, a timeout |

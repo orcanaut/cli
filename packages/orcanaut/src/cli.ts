@@ -8,7 +8,7 @@ import { packCancel, packGenerate, packResume, packList, packPush, packShow, pac
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
-import { push, skillAssign, skillDiff, skillList, skillShow } from "./commands/skills.js";
+import { push, skillAssign, skillDiff, skillList, skillShow, validate } from "./commands/skills.js";
 import { skillSettingsGet, skillSettingsSet, skillSettingsUnset } from "./commands/skill-settings.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, ExitError, exitCodeOf } from "./errors.js";
@@ -98,6 +98,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "put the skill in this project in the same request (without it, a new skill goes to the organization's default project)")
     .option("--preview", "push a preview, not a version: for a pull request (its number and head commit are taken from a GitHub pull_request job); evaluate it with eval --version <label>")
     .option("--wait", "wait until the skill's rules are found, at most 10 minutes; the exit code is that of the push"), push, { json: true });
+
+  run(program.command("validate <folder>").description("check a skill or plugin against the Agent Skills specification, as push does, without uploading it. Needs a sign-in")
+    .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)"), validate, { json: true, org: false });
 
   const skill = program.command("skill").description("skills of the organization");
   run(skill.command("assign <skill>").description("move a skill to another project (every skill is in one)")

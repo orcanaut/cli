@@ -4,9 +4,12 @@ import { spawnSync } from "node:child_process";
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPackFolder } from "./pack-check.js";
-import { uploadReader, collectFiles, hashFiles, readPlugin, leftOutHeader, readSkill, tarGz } from "./skill.js";
+import { uploadReader, collectFiles, hashFiles, leftOutHeader, readFolder, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
+
+const readSkill = (dir: string, name?: string) => readFolder(dir, "skill", name);
+const readPlugin = (dir: string, name?: string) => readFolder(dir, "plugin", name);
 
 const SKILL = "---\nname: db-migrations\ndescription: Writes safe database migrations\n---\n# Body\n";
 
@@ -124,7 +127,7 @@ test("readPlugin: a manifest, its name, and skills with descriptions; the manife
 });
 
 test("readPlugin refuses what is not a plugin, with a message that says what to do", () => {
-  assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); to push a single skill, use --kind skill/);
+  assert.throws(() => readPlugin(skillDir({ "SKILL.md": md("solo") })), /declared a plugin, but has no plugin manifest \(\.claude-plugin\/plugin\.json\); for a single skill, use --kind skill/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "[1]", "skills/a/SKILL.md": md("a") })), /not a JSON object/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "agents/a.md": "x" })), /no skills/);
   assert.throws(() => readPlugin(skillDir({ ".claude-plugin/plugin.json": "{\"name\":\"x\"}", "skills/a/SKILL.md": "---\nname: a\n---\n" })), /skills\/a\/SKILL\.md:1 .*invalid_description/);
