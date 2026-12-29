@@ -11,6 +11,14 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 | Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score and the gate |
 | AI Review | Which version's change it prefers | No. It only informs |
 
+<div class="eval-flow">
+<p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/">Tasks, from you and your coding agent</a></span></p>
+<p><strong>1. Prepare</strong><span><a href="/concepts/evals/#phases">Repository and sandboxes</a></span></p>
+<p><strong>2. Execute</strong><span><a href="/concepts/evals/#phases">Your agent works on every task with each version</a></span></p>
+<p><strong>3. Verify</strong><span><a href="/guides/task-format/#rule-checks">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
+<p><strong>4. Verdict</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a> → <a href="/concepts/gate/">The gate: PASS, FAIL or INCONCLUSIVE</a><a href="#ai-review" data-informs>AI Review, only informs</a></span></p>
+</div>
+
 ## Finding the rules
 
 After a push, AI reads the skill and lists its rules. Every rule points to its place in the skill, so you can see the words it comes from.
