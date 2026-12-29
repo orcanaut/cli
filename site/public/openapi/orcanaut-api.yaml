@@ -2220,7 +2220,24 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 4000
-                  description: "text and add: the skill's own words that say the rule, when text has other words"
+                  description: "text and add: the skill's own words that say the rule, when text has other words. Every place of them is stored, at most 10"
+                place:
+                  type: object
+                  required:
+                    - file
+                    - line
+                  additionalProperties: false
+                  properties:
+                    file:
+                      type: string
+                    line:
+                      type: integer
+                      minimum: 1
+                    endLine:
+                      type: integer
+                      minimum: 1
+                      description: The last line; without it only line
+                  description: "text and add, instead of quote: the lines of the version's file the rule stands on. The skill's own words are read from them"
                 testable:
                   enum:
                     - yes
@@ -2243,7 +2260,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: "`rule_without_source`: an added or edited rule has no verified words in the skill's files"
+          description: "`rule_without_source`: an added or edited rule has no verified words in the skill's files, or place has none"
           content:
             application/json:
               schema:
@@ -6219,6 +6236,10 @@ components:
           enum:
             - person
           description: A person wrote its words
+        addedBy:
+          enum:
+            - person
+          description: "A person added the rule: no analysis proposed it. Not known of rules added before 29 Dec 2026"
         testable:
           type: string
           description: "Where one can see that the rule was kept. yes: in the result; trajectory: only in the agent's steps; no: in neither"
@@ -9359,9 +9380,10 @@ components:
                       - timed-out
                       - too-long
                       - infra-error
+                      - not-readable
                       - insufficient
                       - inapplicable
-                    description: "Why the rule has no answer. timed-out: the run reached its time limit, so nobody read it. too-long: the text of the rule has over 2,000 characters, so nobody read it; shorten it. infra-error: the run ended with an error of its environment, so nobody read it. no-line: AI said kept or broken twice without a line of the run. insufficient and inapplicable only in reports from before 28 Dec 2026."
+                    description: "Why the rule has no answer. timed-out: the run reached its time limit, so nobody read it. too-long: the text of the rule has over 2,000 characters, so nobody read it; shorten it. infra-error: the run ended with an error of its environment, so nobody read it. not-readable: the task says the rule in words it never had, or this version's list says the finished work shows it, so nobody read it; update the task. no-line: AI said kept or broken twice without a line of the run. insufficient and inapplicable only in reports from before 28 Dec 2026."
                   rule:
                     type: string
                     description: The rule's id in the tested version, when this version has it under another
@@ -9374,7 +9396,7 @@ components:
                     enum:
                       - no-rule
                       - not-readable
-                    description: "Never planned to be read: this version has no such rule, or none that AI can read"
+                    description: "Never planned to be read: this version has no such rule (no-rule), or the new version has none or checks it by the agent's steps (not-readable)"
                   readings:
                     type: array
                     items:
@@ -9418,7 +9440,9 @@ components:
                     type: integer
                   read:
                     type: integer
-              description: "Per version label: the readings needed, second ones included, and those that answered. The gate is inconclusive when more than 10% are missing"
+                  partly:
+                    type: number
+              description: "Per version label: the readings needed, second ones included (planned), and those that answered every rule (read). partly: of the readings that answered only some of their rules, the answered shares together. The gate is inconclusive when more than 10% are missing"
             tokens:
               type: object
               additionalProperties:
