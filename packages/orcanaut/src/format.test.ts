@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, checkSampleText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -631,4 +631,11 @@ test("boundary tasks: their price before the start, and in the report how often 
   assert.match(text, /Skill usage:\n +v3 +v4\n  Used when it should +20 of 24 runs · 83% +22 of 24 runs · 92%\n  Used when it should not +2 of 24 runs · 8% +0 of 24 runs · 0%\n  3 runs of boundary tasks reused from earlier evals/);
   assert.doesNotMatch(reportText({ ...base, skillChoice: { skill: "s", byVersion: { v4: { shouldNot: u(3, 0) } } } }).join("\n"), /Used when it should  /);
   assert.doesNotMatch(reportText(base).join("\n"), /Skill usage/);
+});
+
+test("checkSampleText: only the runs where AI disagrees with a check; nothing when they agree or the report has no sample", () => {
+  const checkSample = { runs: { planned: 2, read: 2 }, compared: 4, disagreements: [{ id: "R1", skill: "db", text: "Pin the version", taskId: "t1", run: 1, trial: "x", check: "kept", ai: "broken", lines: ["a.csproj:4 Version=\"*\""] }] };
+  assert.deepEqual(checkSampleText({ checkSample }), ["", "AI disagrees with a rule check (not counted; the check may be wrong):", "  db · R1 Pin the version", "      t1 · Run 1 · check: kept · AI: broken", "        a.csproj:4 Version=\"*\""]);
+  assert.ok(reportText({ checkSample }).includes("  db · R1 Pin the version"));
+  assert.deepEqual([checkSampleText({ checkSample: { ...checkSample, disagreements: [] } }), checkSampleText({})], [[], []]);
 });
