@@ -152,9 +152,9 @@ export interface SecretFinding { path: string; line: number | null; kind: string
 
 /** paused: budget or a paused task pack; valid saved runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
-/** One of the five phases of an eval (tasks, prepare, execute, verify, verdict), as the API returns it. */
+/** One of the four phases of an eval (prepare, execute, verify, verdict), as the API returns it. */
 export interface EvalPhase {
-  id: "taskSet" | "prepare" | "execute" | "verify" | "verdict";
+  id: "prepare" | "execute" | "verify" | "verdict";
   status: "waiting" | "running" | "done" | "skipped" | "failed" | "paused";
   /** how many times the eval was resumed while this phase was paused or still to come */
   resumed?: number;
@@ -173,12 +173,8 @@ export interface EvalPhase {
   total?: number;
   passed?: number;
   arms?: { arm: "candidate" | "baseline" | "without"; done: number; total: number }[];
-  /** verify: its steps, in order (absent in evals from before they were measured) */
-  steps?: PhaseStep[];
   verdict?: string;
 }
-/** A step of Verify, with the name the API gives it. `done` and `total`: the runs AI read, of those planned. */
-export interface PhaseStep extends Pick<EvalPhase, "status" | "startedAt" | "finishedAt" | "pausedMs" | "costUsd" | "done" | "total"> { id: string; name: string }
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[] }
 export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number;
   /** verdict error that the project's settings or its task pack cause: what to do (absent otherwise, and from an older API) */
@@ -220,7 +216,7 @@ export interface Eval {
   /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */
   gateRules?: boolean;
   progress?: Progress;
-  /** The five phases (null for evals from before phases). */
+  /** The four phases (null for evals from before phases). */
   phases?: EvalPhase[] | null;
   /** skill or plugin (an API from before plugin evals: absent, a skill) */
   kind?: "skill" | "plugin";

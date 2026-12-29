@@ -578,7 +578,7 @@ test("the agent without the skill: its price before the start, its runs in the p
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0.33 }))[0]!, / plus 60 runs without the skill, about \$0\.33, once for these tasks and then reused; budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 60, usd: 0 }))[0]!, / plus 60 runs without the skill reused from earlier evals \(not paid again\); budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0, skipped: true }))[0]!, /the budget does not cover the runs without the skill, so they are left out/);
-  assert.match(phaseLine({ id: "execute", status: "running", done: 3, total: 9, arms: [{ arm: "without", done: 1, total: 3 }, { arm: "candidate", done: 1, total: 3 }, { arm: "baseline", done: 1, total: 3 }] } as never, 2, 5), /previous 1\/3, new 1\/3, without skill 1\/3/);
+  assert.match(phaseLine({ id: "execute", status: "running", done: 3, total: 9, arms: [{ arm: "without", done: 1, total: 3 }, { arm: "candidate", done: 1, total: 3 }, { arm: "baseline", done: 1, total: 3 }] } as never, 1, 4), /previous 1\/3, new 1\/3, without skill 1\/3/);
   const out = ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, ruleTests: { version: 3, rows: [
     { id: "R1", text: "A", change: "same", tasks: ["t1", "t2"], byVersion: { new: { runs: 6, followed: 6, rate: 1 }, old: { runs: 6, followed: 3, rate: 0.5 } }, without: { runs: 6, followed: 2, rate: 1 / 3 }, result: "better" },
     { id: "R5", text: "B", change: "same", checkedBy: "steps", tasks: ["t1"], byVersion: { new: { runs: 3, followed: 3, rate: 1 }, old: { runs: 3, followed: 3, rate: 1 } }, without: { runs: 3, followed: 3, rate: 1 }, result: "no-difference" },

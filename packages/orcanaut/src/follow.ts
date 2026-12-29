@@ -4,7 +4,7 @@
 import { followEvents } from "./api.js";
 import type { Ctx } from "./context.js";
 import { EXIT, ExitError } from "./errors.js";
-import { phaseLine, progressText, stepLine, type VersionNames } from "./format.js";
+import { phaseLine, progressText, type VersionNames } from "./format.js";
 import type { Progress } from "./types.js";
 
 interface Followed {
@@ -39,21 +39,18 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
     if (line && line !== last) ctx.info(line);
     last = line;
   };
-  // an eval's phases: a line for each phase and step of Verify whose line changed (`[3/5] Execute  31/48`); a phase printed as
+  // an eval's phases: a line for each phase whose line changed (`[2/4] Execute  31/48`); a phase printed as
   // finished is not printed again (a late cost update, or the whole list again after a dropped stream)
   const shown = new Map<string, string>();
   const ended = new Set<string>();
   const phases = (p: Progress): boolean => {
     if (!Array.isArray(p.phases) || !p.phases.length) return false;
-    const print = (x: { id: string; status: string }, line: string) => {
-      if (x.status === "waiting" || ended.has(x.id)) return;
-      if (shown.get(x.id) !== line) ctx.info(line);
-      shown.set(x.id, line);
-      if (x.status === "done" || x.status === "skipped" || x.status === "failed") ended.add(x.id);
-    };
     p.phases.forEach((ph, i) => {
-      print(ph, phaseLine(ph, i, p.phases!.length, o.names));
-      if (ph.status !== "waiting") for (const s of ph.steps ?? []) print(s, stepLine(s));
+      if (ph.status === "waiting" || ended.has(ph.id)) return;
+      const line = phaseLine(ph, i, p.phases!.length, o.names);
+      if (shown.get(ph.id) !== line) ctx.info(line);
+      shown.set(ph.id, line);
+      if (ph.status === "done" || ph.status === "skipped" || ph.status === "failed") ended.add(ph.id);
     });
     return true;
   };
