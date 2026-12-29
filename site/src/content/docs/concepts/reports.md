@@ -38,10 +38,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
-  The review uses credits within `review.budget` (USD), `review.maxTokens` and the eval budget. When it runs out before every pair is judged, a note says how many pairs it judged of how
-  many and which limit stopped it. It is turned
+  It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
+  eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on
+  from there. It is turned
   off with `review: false` in the project settings. When an eval has no AI Review, the section says
-  why in one line: turned off in the settings, no budget, no task with runs on both sides, the
+  why in one line: turned off in the settings, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
 - **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether

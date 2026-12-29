@@ -168,12 +168,14 @@ A running eval is never stopped because the month's budget ran out: it stops at 
 
 ## Paused evals
 
-When the eval's LLM budget runs out while the agents run, the eval does not fail: it **pauses**
-(`paused`, reason `budget`). The eval keeps usable results.
+An eval has one budget. It pays for the runs first, then for AI reading the runs, then for the AI Review.
+When it runs out in any of these steps, the eval does not fail: it **pauses** (`paused`, reason `budget`).
+The eval keeps usable results.
 
 - Each valid run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
   budget likely covers it, so a run is rarely cut short; one that
   is cut short anyway is not counted and runs again later.
+- Every AI answer is kept too. A continue asks only what is missing.
 - The pause message says which version stopped, what its share of the budget was, what it spent
   and has left, what one more run needs, and the budget a continue needs for the rest.
 - The report covers the tasks that have all their runs (3 per version by default). A task with
