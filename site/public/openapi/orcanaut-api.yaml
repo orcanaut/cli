@@ -2621,7 +2621,7 @@ paths:
         "413":
           $ref: "#/components/responses/Error"
         "422":
-          description: "`tasks_invalid` (the format), `generator_refused`, or `rules_mapping_invalid`: tasks.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`), and `rulesArchived` names rules with eval results the new list leaves out"
+          description: "`tasks_invalid` (the format, or a check that can never pass), `generator_refused`, or `rules_mapping_invalid`: tasks.yaml's rules do not map the version's rules onto the base version's (a base rule not accounted for or accounted for twice, `change` missing, an id reused); `details.errors` says how to fix each, `details.base` names the base version; or `rule_without_source`: an active rule, including `same`, is not in the skill's files, by its `text` or its `quote` (`details.errors`). On success the version's rule list is stored (`VersionRules`), and `rulesArchived` names rules with eval results the new list leaves out"
           content:
             application/json:
               schema:
@@ -2663,6 +2663,14 @@ paths:
                   additionalProperties:
                     type: string
                   description: Task id → the text of its instruction.md (at most 200)
+                rules:
+                  type: object
+                  additionalProperties:
+                    type: array
+                    maxItems: 32
+                    items:
+                      type: object
+                  description: "Task id → the `rules` of its task.yaml: the answer then has `checks`"
       responses:
         "200":
           description: The hits per task (empty when none)
@@ -2724,6 +2732,27 @@ paths:
                             type: string
                           from:
                             type: string
+                  checks:
+                    type: object
+                    description: The checks of the sent `rules`, only tasks with something to say
+                    required:
+                      - errors
+                      - weak
+                    properties:
+                      errors:
+                        type: object
+                        additionalProperties:
+                          type: array
+                          items:
+                            type: string
+                        description: "Per task, the checks that cannot be used or can never pass: a push refuses them"
+                      weak:
+                        type: object
+                        additionalProperties:
+                          type: array
+                          items:
+                            $ref: "#/components/schemas/WeakCheck"
+                        description: "Per task, the rules whose checks prove little: a warning"
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -10035,7 +10064,38 @@ components:
           items:
             type: string
           description: The rule ids it checks (task.yaml `rules`); absent when it names none
+        weakChecks:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeakCheck"
+          description: "The rules whose checks in this task prove little. A warning: the task still counts"
       additionalProperties: true
+    WeakCheck:
+      type: object
+      required:
+        - rule
+        - why
+      properties:
+        rule:
+          type: string
+          description: The rule's id
+        skill:
+          type: string
+          description: "A boundary task of a plugin: the skill the rule is from"
+        why:
+          type: array
+          minItems: 1
+          items:
+            enum:
+              - nothing-done
+              - only-forbids
+              - never-read
+              - kept-without
+          description: |
+            - `nothing-done`: the checks pass when the agent changes nothing
+            - `only-forbids`: the checks only say what must not be there
+            - `never-read`: a check found nothing to read in any run (3 runs or more)
+            - `kept-without`: the rule was kept in every run without the skill (3 runs or more)
     TaskSet:
       type: object
       description: One set of eval tasks of project × skill. Orcanaut Cloud fills commit, hash, tasks and usage.
