@@ -194,13 +194,18 @@ The rules of a version: the id, what changed since the version before it, the pl
 RULE  MARK           PLACE           TEXT
 R1    SCOPE CHANGED  SKILL.md:8      Back up first.
 R4    CHANGED        SKILL.md:9      Never drop a column.
-R5    NEW            reference.md:2  Name the table.
+R5    NEW, UNSURE    reference.md:2  Name the table.
+
+UNSURE, compare them with the skill:
+  R5: words the skill does not say there: "the table"
+    Proposed: Name it.
 
 NOT READ:
   scripts/check.sh. Only .md and .txt files are read.
 ```
 
 - **SCOPE CHANGED**: the rule's words are the same, but the headings above it, the sentence before its list or the header of its table changed.
+- **UNSURE**: the rule may ask for something else than the skill. The command says why and which sentence it proposes. The rule counts like any other.
 - **INCOMPLETE**: the list may lack a rule. The command says why.
 - **NOT READ**: Extract Rules did not look for rules in this file.
 

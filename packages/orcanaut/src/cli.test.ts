@@ -774,8 +774,8 @@ test("skill rules: the rules with marks and places, what the list may lack and t
   const list = { skill: "db-migrations", version: 3, status: "stored", base: 2, topUp: false, storedAt: null, removed: [], retired: [],
     rules: [{ id: "R1", text: "Back up first.", change: "same", quotes: [{ file: "SKILL.md", line: 8, quote: "Back up first." }], scopeBefore: [] },
       { id: "R4", text: "Never drop a column.", change: "changed", from: "R2", quotes: [{ file: "SKILL.md", line: 9, quote: "x" }, { file: "ref.md", line: 2, quote: "x" }] },
-      { id: "R5", text: "Name the table.", change: "new", quotes: [] }],
-    gaps: [{ kind: "not_answered", file: "SKILL.md", line: 12, quote: "Some words" }],
+      { id: "R5", text: "Name the table.", change: "new", quotes: [], unsure: { why: "words the skill does not say there", words: "the table", proposed: "Name it." } }],
+    gaps: [{ kind: "not_answered", file: "SKILL.md", line: 12, quote: "Some words" }, { kind: "not_confirmed", ids: ["R1", "R4"] }],
     files: [{ path: "SKILL.md", rules: 2, notRead: null }, { path: "run.sh", rules: 0, notRead: "not_document" }] };
   let json: unknown = list;
   api.on("GET /v2/orgs/acme/skills/db-migrations/versions/3/rules", () => ({ json }))
@@ -786,7 +786,9 @@ test("skill rules: the rules with marks and places, what the list may lack and t
   assert.match(r.err, /db-migrations v3, 3 rules, INCOMPLETE, compared with v2/);
   assert.match(r.out, /R1\s+SCOPE CHANGED\s+SKILL\.md:8\s+Back up first\./);
   assert.match(r.out, /R4\s+CHANGED\s+SKILL\.md:9, ref\.md:2\s+Never drop a column\./);
-  assert.match(r.out, /R5\s+NEW\s+NO SOURCE\s+Name the table\./);
+  assert.match(r.out, /R5\s+NEW, UNSURE\s+NO SOURCE\s+Name the table\./);
+  assert.match(r.out, /UNSURE, compare them with the skill:\n {2}R5: words the skill does not say there: "the table"\n {4}Proposed: Name it\./);
+  assert.match(r.out, /Not compared with the skill: R1, R4/);
   assert.match(r.out, /SKILL\.md:12: Not answered "Some words"/);
   assert.match(r.out, /NOT READ:\n {2}run\.sh\. Only \.md and \.txt files are read\./);
   assert.deepEqual(JSON.parse((await go("--json")).out), list);
