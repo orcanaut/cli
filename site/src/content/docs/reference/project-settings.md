@@ -125,7 +125,7 @@ without it; the next save must remove it (the web's editor lists it).
 | `review.checkRulesAdherence` | boolean |  | Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate. |
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.budget` | number | USD | Review budget in USD, subject to the eval budget. Set to zero to disable review. |
-| `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first. |
+| `review.maxTokens` | integer (≥ 10000, ≤ 5000000) |  | The most tokens (all types) the review may use. Without it the limit follows the number of runs to read. The review stops before the next call would go over, and its USD budget can stop it first. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
 | `llm.model` | string |  | The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default. |
