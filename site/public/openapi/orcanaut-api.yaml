@@ -47,7 +47,7 @@ tags:
   - name: skills
     description: "Skills and their versions: upload, list, read files, compare versions."
   - name: taskSets
-    description: The eval tasks of a project and skill. Each numbered set of tasks can be pushed from the CLI, generated in Orcanaut Cloud or imported from a folder of the repository.
+    description: The eval tasks of a project and skill. Each numbered set of tasks can be pushed from the CLI or imported from a folder of the repository.
   - name: evals
     description: "Evals of a skill version against a baseline: start, follow, cancel, read the report."
   - name: usage
@@ -1306,11 +1306,10 @@ paths:
         - `403 forbidden` — a project token for another project;
         - `404 not_found` (skill, or version; also a skill without any version), `422 settings_invalid`,
          `422 validation_failed` (body, e.g. `against` equal to the candidate, or `runs` below 3 without `limit`).
-        The Tasks phase: the eval uses the current task set of project × skill (reused, never regenerated). If
-        none is ready, the task set being made is waited for; if there is none at all, the eval makes one
-        first as its own `taskSet` phase (within the eval's budget; an import when the settings
-        name `taskSets.<skill>.dir`), shown as `taskSet.generatedByThisEval`. Not on Developer: there an eval of a
-        skill without tasks is `403 plan_limit` (`taskGeneration`) until a task set is pushed.
+        The Tasks phase: the eval uses the current task set of project × skill. If
+        none is ready, the task set being made is waited for; if there is none at all and the settings name a
+        folder of the repository (`taskSets.<skill>.dir`), the eval imports it first (within the eval's budget), shown as
+        `taskSet.generatedByThisEval`. Otherwise an eval of a skill without tasks is `409 tasks_required`: add tasks first.
         `dryRun` checks queue capacity, concurrency and budget like a start. It returns the eval
         (with an empty `id`) without creating a job, holding funds or reserving a slot.
         Both answer with `estimateUsd` and `estimate` (`EvalEstimate`): the runs at the price of a run from
@@ -1396,7 +1395,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3), or the skill has no tasks yet and the plan does not generate them (`limit: taskGeneration`, Developer; the message names the commands that write and push a task set, also with `dryRun`). Also `forbidden`"
+          description: "`plan_limit` (see `PlanLimits`): `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3). Also `forbidden`"
           content:
             application/json:
               schema:
@@ -1404,7 +1403,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `tasks_paused`, `tasks_unverified`, `idempotency_conflict`, `tasks_required` (a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
+          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `tasks_paused`, `tasks_unverified`, `idempotency_conflict`, `tasks_required` (the skill has no tasks yet, also with `dryRun`: the message names the commands that write and push them; a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
           content:
             application/json:
               schema:
@@ -2445,24 +2444,22 @@ paths:
     post:
       tags:
         - taskSets
-      summary: Generate eval tasks or import them from the repository
+      summary: Import eval tasks from the repository
       description: |
         Runs on the skill's project with the same checks as
         starting an eval (`plugin_not_supported`, `repo_required`, `repo_unavailable`,
         `connection_lost`; `422 settings_invalid`). Then:
         - `402 budget_exceeded` when the task set's budget does not fit in the month (the same rule and
-         `details` as starting an eval: the task set holds its budget while it is queued or generating);
-        - `409 tasks_in_progress` while a task set of project × skill is queued or generating;
+         `details` as starting an eval: the task set holds its budget while it is queued or being checked);
+        - `409 tasks_in_progress` while a task set of project × skill is queued or being checked;
         - `409 tasks_paused` while a task set of project × skill is paused (continue it: `POST …/task-sets/{taskSetId}/resume`);
         - `409 tasks_exists` when the skill already has a current task set, unless `regenerate: true`
          (the old task set stays for the evals that used it);
         both with the task set in `details.taskSet`.
-        Developer: generating (also `regenerate`, and a plugin's tasks) is `403 plan_limit` (`taskGeneration`); push a
-        task set written by your own coding agent instead (`…/task-sets/push`), or import one with `source: repo`.
-        `{}` generates a task set aimed at the skill's newest version (`404` without any version).
-        `source: repo` (or just `dir`) imports the folder `dir`, default `taskSets.<skill>.dir` of the
+        `source: repo` (or just `dir`) is required; without it the answer is `409 tasks_required`: push a task set
+        written by your own coding agent (`…/task-sets/push`). A plugin's tasks are only pushed. It imports the folder `dir`, default `taskSets.<skill>.dir` of the
         settings or `.orcanaut/tasks/<skill>`. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
-        organization's monthly budget (a task set an eval makes is inside the eval's budget instead). An empty
+        organization's monthly budget (a task set an eval imports is inside the eval's budget instead). An empty
         body is `{}`.
       requestBody:
         required: false
@@ -2476,10 +2473,8 @@ paths:
                   type: boolean
                   description: Make a new task set even when the project × skill has one
                 source:
-                  enum:
-                    - generated
-                    - repo
-                  description: Default `repo` when `dir` is given, else `generated`
+                  const: repo
+                  description: Import a folder of the repository; may be left out when `dir` is given
                 dir:
                   type: string
                   minLength: 1
@@ -2488,7 +2483,7 @@ paths:
                 budget:
                   type: number
                   exclusiveMinimum: 0
-                  description: "The most the generation and calibration may spend, in USD (was budgetUsd): subject to the generation limit, the project's `taskSets.budget` and its eval budget"
+                  description: "The most the import may spend, in USD (was budgetUsd): at most the project's `taskSets.budget` and its eval budget"
       responses:
         "202":
           description: "Queued (a plugin: one task set per skill that has none for its files)"
@@ -2520,7 +2515,7 @@ paths:
         "402":
           $ref: "#/components/responses/Error"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): generating tasks on a plan without it (`limit: taskGeneration`, Developer). Also `forbidden`"
+          description: "`forbidden`"
           content:
             application/json:
               schema:
@@ -3124,10 +3119,10 @@ paths:
         - taskSets
       summary: Continue a paused task set made on its own
       description: |
-        A task set whose generation ran out of budget is `paused` and keeps the valid tasks it made. This queues it
-        again with a new budget (at most the task set cap and the eval budget); it generates only the tasks
-        still missing. A task set an eval makes is continued with the eval (`POST …/evals/{evalId}/resume`, `409` here).
-        This includes a paused generated plugin part (an eval reports `409 tasks_paused` with its taskSetId).
+        A task set whose check ran out of budget is `paused` and keeps the tasks checked so far. This queues it
+        again with a new budget (at most the task set cap and the eval budget). A task set an eval imports is continued
+        with the eval (`POST …/evals/{evalId}/resume`, `409` here). A `generated` one cannot be continued
+        (`409 tasks_required`).
         Uses the original project and commit. A different repository returns `409 conflict`.
         Checks the monthly budget like a start.
       requestBody:
@@ -3156,7 +3151,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "`plan_limit` (`limit: taskGeneration`, Developer) or `forbidden`"
+          description: "`forbidden`"
           content:
             application/json:
               schema:
@@ -3164,7 +3159,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Not paused, or a task set of an eval
+          description: Not paused, a task set of an eval, or `tasks_required`
           content:
             application/json:
               schema:
@@ -4330,7 +4325,7 @@ components:
           description: "Sets of eval tasks in use per skill; null: no limit (Developer 1: pushed tasks replace the current ones, nothing is refused)"
         taskGeneration:
           type: boolean
-          description: "Orcanaut generates tasks: in a skill's first eval, on request and again (Developer: no; a task set is written by your own coding agent and pushed)"
+          description: "Always false: tasks are written by your own coding agent and pushed"
         taskCalibration:
           type: boolean
           description: "May set `taskSets.difficulty` and `taskSets.calibration` (also per skill); without it task sets use the defaults (Developer: no)"
@@ -5034,8 +5029,8 @@ components:
           type: object
           properties:
             budget:
-              title: Budget for generating tasks (USD)
-              description: Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies.
+              title: Budget for checking tasks (USD)
+              description: Budget for checking and calibrating one skill's tasks, in USD. The project eval budget also applies.
               type: number
               minimum: 1
               maximum: 30
@@ -5043,7 +5038,7 @@ components:
               type: integer
               minimum: 1
               title: Tasks
-              description: How many tasks Orcanaut generates for a skill (default 20).
+              description: How many tasks your coding agent aims for when it writes a skill's tasks (default 20).
             difficulty:
               type: object
               properties:
@@ -5071,12 +5066,12 @@ components:
                 - hard
               additionalProperties: false
               title: Difficulty mix
-              description: Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only.
+              description: "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
             calibration:
               anyOf:
                 - type: boolean
                   const: false
-                  description: "No calibration: every generated task is kept."
+                  description: No calibration.
                 - type: object
                   properties:
                     runs:
@@ -5093,32 +5088,32 @@ components:
                       maximum: 100
                     max:
                       title: Highest rate without the skill (%)
-                      description: Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
+                      description: Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).
                       type: number
                       minimum: 0
                       maximum: 100
                     rounds:
                       title: Replacement rounds
-                      description: Rounds of replacements for dropped tasks (0 to 3, default 1).
+                      description: "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1)."
                       type: integer
                       minimum: 0
                       maximum: 3
                   additionalProperties: false
               title: Calibration
-              description: Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only.
+              description: How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only.
           additionalProperties:
             type: object
             properties:
               dir:
                 title: Tasks folder
-                description: The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); evals import it instead of generating tasks.
+                description: The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); the first eval imports it.
                 type: string
                 minLength: 1
               target:
                 type: integer
                 minimum: 1
                 title: Tasks
-                description: How many tasks Orcanaut generates for a skill (default 20).
+                description: How many tasks your coding agent aims for when it writes a skill's tasks (default 20).
               difficulty:
                 type: object
                 properties:
@@ -5146,12 +5141,12 @@ components:
                   - hard
                 additionalProperties: false
                 title: Difficulty mix
-                description: Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only.
+                description: "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
               calibration:
                 anyOf:
                   - type: boolean
                     const: false
-                    description: "No calibration: every generated task is kept."
+                    description: No calibration.
                   - type: object
                     properties:
                       runs:
@@ -5168,19 +5163,19 @@ components:
                         maximum: 100
                       max:
                         title: Highest rate without the skill (%)
-                        description: Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).
+                        description: Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).
                         type: number
                         minimum: 0
                         maximum: 100
                       rounds:
                         title: Replacement rounds
-                        description: Rounds of replacements for dropped tasks (0 to 3, default 1).
+                        description: "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1)."
                         type: integer
                         minimum: 0
                         maximum: 3
                     additionalProperties: false
                 title: Calibration
-                description: Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only.
+                description: How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only.
             additionalProperties: false
             title: Skill's tasks
             description: Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill.
@@ -5233,7 +5228,7 @@ components:
           properties:
             model:
               title: Model
-              description: "The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default."
+              description: "The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default."
               type: string
               minLength: 1
           additionalProperties: false
@@ -6302,7 +6297,7 @@ components:
                 - pushed
                 - imported
                 - generated
-              description: "stored: where the list came from (a pushed task set, a repository's task set, Orcanaut's generator)"
+              description: "stored: where the list came from (a pushed task set, a repository's task set, tasks Orcanaut made)"
             tasksLinked:
               type:
                 - boolean
@@ -7321,7 +7316,7 @@ components:
             - target
             - min
             - max
-          description: Estimated number of tasks the eval can generate within its budget. The tasks it writes are calibrated, then the eval pauses; a resume with more budget writes the rest. Absent when the budget pays for the target or the eval uses a task set it has
+          description: About how many tasks the budget pays for when the eval makes its task set first. Absent when the eval uses a task set the skill has
           properties:
             target:
               type: integer
@@ -7457,7 +7452,7 @@ components:
           format: date-time
         costUsd:
           type: number
-          description: "USD the phase spent: prepare (generating and calibrating the tasks, 0 when reused, and the sandboxes around the runs), execute (the arms' LLM calls so far), verify (AI that reads the runs; absent when it read none)"
+          description: "USD the phase spent: prepare (the eval's tasks, 0 when reused, and the sandboxes around the runs), execute (the arms' LLM calls so far), verify (AI that reads the runs; absent when it read none)"
         detail:
           type: string
           description: 'A short line: "reused task set 5", "calibration round 2", "cached", "made task set 6"'
@@ -9307,6 +9302,7 @@ components:
                       - skipped
                       - error
                       - budget
+                      - time
                       - insufficient
                       - inapplicable
                     description: Why no reviewer read the rule. insufficient and inapplicable only in reports from before 28 Dec 2026.
@@ -9340,6 +9336,9 @@ components:
               description: Tokens the readings used, by type. Absent in reports from before 29 Dec 2026, as are calls.
             calls:
               type: integer
+            limitSeconds:
+              type: integer
+              description: "How long AI could read, in seconds: more for more runs, from 300 to 900. Absent in reports from before 29 Dec 2026"
             stopped:
               enum:
                 - budget
@@ -9863,7 +9862,7 @@ components:
         - generated
         - repo
         - pushed
-      description: "`generated` in Orcanaut Cloud (default), imported from a folder of the repo, or `pushed` from the CLI (written on the user's machine)"
+      description: "`pushed` from the CLI (written on the user's machine), imported from a folder of the repo, or `generated`: made by Orcanaut before 29 Dec 2026"
     TaskValidation:
       type: object
       description: Definition validation. Historical reports may include additional evidence.
@@ -10024,7 +10023,7 @@ components:
         - error
         - cancelled
         - paused
-      description: "`paused`: its budget ran out; the valid tasks so far are kept and a resume generates the rest"
+      description: "`paused`: its budget ran out; the tasks checked so far are kept"
     EvalTaskSummary:
       type: object
       description: One task as the task set lists it; calibration may add `solveRate` (0 to 1), how often the agent without the skill kept the task's rules.
@@ -10266,7 +10265,7 @@ components:
           description: The skill's project (or the organization's default project)
         newTaskSetMaxUsd:
           type: number
-          description: "The most a task set made now may cost (USD): `taskSets.budget` of the project's settings, subject to the generation limit and eval budget. For a plugin: for each skill"
+          description: "The most a task set made now may cost (USD): `taskSets.budget` of the project's settings, at most the eval budget. For a plugin: for each skill"
         current:
           oneOf:
             - $ref: "#/components/schemas/TaskSetDetail"
