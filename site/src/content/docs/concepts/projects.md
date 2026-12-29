@@ -78,8 +78,8 @@ for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 "agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" }
 ```
 
-One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. Orcanaut's own model
-(writing eval tasks, calibrating them, the blind review) is Claude too.
+One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. The models
+Orcanaut itself uses ([finding rules, reading runs, AI Review](/concepts/where-ai/)) are Claude too.
 
 Edit them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/), or with `orcanaut project settings`. Every
 key is in the [project settings reference](/reference/project-settings/); add

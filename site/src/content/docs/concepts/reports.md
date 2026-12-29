@@ -34,16 +34,15 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
   and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
   tool time (the commands the agent ran, such as a build or the tests) and the checks.
-- **AI Review**: a model compares one run of each version per task without knowing which is which,
+- **AI Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
   twice with the order swapped. The share of tasks where it preferred the new version, by
   criterion, its summary and the reasons for each pair. It never changes the gate. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
   eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on
-  from there. It is turned
-  off with `review: false` in the project settings. When an eval has no AI Review, the section says
-  why in one line: turned off in the settings, no task with runs on both sides, the
-  eval is paused, or the review failed (with its error).
+  from there. Turn it off with the switch **AI Review** in Project settings or with `aiReview: false`; the eval page then leaves the section out,
+  and AI still [reads the rules no check can read](/concepts/where-ai/). When an eval has no AI Review for another reason, the section says
+  why in one line: no task with runs on both sides, the eval is paused, or the review failed (with its error).
 - **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
   the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
@@ -68,7 +67,7 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 (8 of 10 × 90%), the agent broke 8%, and no task tests 20%.
 
 - Each version is measured against its own rules; the agent without the skill against the new version's.
-- Rules no check can read are read by AI, and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
+- Rules no check can read are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
   In an eval from before 29 December 2026 they do not count, so compare its score with a newer one with care.
 - Rules neither a check nor AI reads are left out.
 - When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
