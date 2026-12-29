@@ -219,6 +219,22 @@ test("a rule that leads to a serious finding says where, and the AI Review names
   assert.ok(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview }).includes('  new in the skill (skills/a/SKILL.md): "2. Run scripts/warm.mjs first.": Runs a script.'));
 });
 
+test("the AI Review says the preference by criterion, the differences and the caveat; an old report without a criterion says nothing about it", () => {
+  const side = (previousWins: number, newWins: number, ties: number) => ({ previousWins, newWins, ties, rate: 0.5 });
+  const review = (criteria: object, brief: object) => aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview: { pairs: [], notes: [], summary: { tasks: 2, previousWins: 1, newWins: 3, ties: 0, estimate: { value: 0.75 }, criteria }, summarizeReview: brief } }).slice(4);
+  // the order is the web's, not the report's; the texts are the model's, so control characters go
+  assert.deepEqual(review({ correctness: side(0, 0, 4), risk: side(1, 0, 3), followsSkill: side(0, 3, 1) },
+    { summary: "The versions query\u001b[31m differently.", differences: ["The previous version joins in memory, the new one in the database.", ""], caveat: "One run of the previous version timed out." }), [
+    "    Follows the skill: previous in 0 · new in 3 · tie in 1",
+    "    Correctness: previous in 0 · new in 0 · tie in 4",
+    "    Safety of the change: previous in 1 · new in 0 · tie in 3",
+    "  The versions query differently.",
+    "    - The previous version joins in memory, the new one in the database.",
+    "  One run of the previous version timed out.",
+  ]);
+  assert.deepEqual(review({ correctness: side(0, 0, 4) }, { summary: "Alike.", differences: [] }), ["    Correctness: previous in 0 · new in 0 · tie in 4", "  Alike."]);
+});
+
 test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
   const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
   const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } },
