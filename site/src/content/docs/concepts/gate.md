@@ -67,8 +67,10 @@ so the score can drop although the agent kept every tested rule.
 Example: a skill has 10 rules, all tested, and the agent keeps 90% of the checks: the score is 90%. The next version adds 2 rules
 without a task and is kept as before: the score is 75% (10 of 12 rules tested × 90%), a drop of 17%. Add tasks for the new rules to bring it back.
 
-The AI Review never decides. With `review.checkRulesAdherence: true` it also reads the rules nothing else can check, for information.
-Plugin evals have no AI Review.
+The AI Review never decides. In a plugin eval it compares the versions once, for the whole plugin.
+
+Some rules no check can read. In the Verify phase, an AI model reads the runs for these rules (Check Rules Adherence).
+What it finds is for information only and never decides. This is on by default. Turn it off with `review.checkRulesAdherence: false`.
 
 ## Required rules
 

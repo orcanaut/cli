@@ -669,7 +669,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             },
             "maxTokens": {
               "title": "Max tokens",
-              "description": "The most tokens (all types) the review may use (default 1000000); it stops before the next call would go over, and its USD budget can stop it first.",
+              "description": "The most tokens (all types) the review may use. Without it the limit follows the number of runs to read. The review stops before the next call would go over, and its USD budget can stop it first.",
               "type": "integer",
               "minimum": 10000,
               "maximum": 5000000
