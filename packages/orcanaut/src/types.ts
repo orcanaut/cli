@@ -320,7 +320,7 @@ export interface Pack {
    * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that kept
    * the task's rules, solved those runs counted
    */
-  tasks?: { id: string; title: string; difficulty?: string; /** a boundary task, where the agent chooses by itself: use has rules, avoid has none */ boundary?: "use" | "avoid"; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number } }[];
+  tasks?: { id: string; title: string; difficulty?: string; /** a boundary task, where the agent chooses by itself: use has rules, avoid has none */ boundary?: "use" | "avoid"; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number }; weakChecks?: WeakCheck[] }[];
   createPurposeBrief?: string | null;
   meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck; [k: string]: unknown };
   progress?: Progress;
@@ -364,6 +364,8 @@ export interface PackTaskDetail {
 }
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
 
+/** A rule whose checks in a task prove little, and why; skill: a plugin's boundary task names the rule's skill. */
+export interface WeakCheck { rule: string; skill?: string; why: string[] }
 /** One hit of the rules check (POST …/rules-check): what of the skill's text an instruction contains, and where it is from. */
 /** A rules check hit: name, token, format and phrase refuse; example (a name of the skill's example code) only warns. */
 export interface LeakHit { kind: "name" | "token" | "format" | "phrase" | "example"; text: string; from: string }

@@ -148,7 +148,20 @@ For a process rule use a step check in the manifest. See `orcanaut tasks spec` f
 orcanaut tasks validate notes-tasks
 ```
 
-Validation checks definitions, local commits and rule links. Add `--no-rules-check` to skip the API check for leaked rules.
+Validation checks definitions, local commits and rule links. Add `--no-rules-check` to skip the API check for leaked rules and weak checks.
+
+### Weak checks
+
+`orcanaut tasks validate` and `orcanaut tasks push` warn about a rule whose checks prove little:
+
+- They pass when the agent changes nothing.
+- They only say what must not be there. Add a check of what must be there.
+- They found nothing to read in any run.
+- They passed in every run without the skill.
+
+The last two need at least 3 runs from earlier evals. A warning does not stop the upload. A check that can never pass does.
+
+A strong check names what must be there, reads values in JSON, YAML and XML with `at`, and fails for an agent without the skill.
 
 ## Push
 
