@@ -14,10 +14,13 @@ export const migrateChecks = "Copy the task folder, replace legacy test files an
 const other = (description: string) => ({ type: "object", required: ["step"], additionalProperties: false, description, properties: {
   step: { type: "string", enum: KINDS.filter((k) => k !== "say") }, op: { type: "string", enum: OPERATORS }, value: { type: "string", minLength: 1, maxLength: MAX_TEXT },
   ignoreCase: { type: "boolean" }, result: { type: "string", enum: RESULTS } } });
+/** The checks of a group. */
+const list = (description: string) => ({ type: "array", minItems: 1, maxItems: 16, items: { type: "object" }, description });
 export const CHECK_SCHEMA = {
   type: "array", minItems: 1, maxItems: 16,
   items: { type: "object", additionalProperties: false,
-    anyOf: [{ required: ["path", "op", "value"] }, { required: ["path", "file"] }, { required: ["path", "at"] }, { required: ["step"] }],
+    anyOf: [{ required: ["path", "op", "value"] }, { required: ["path", "file"] }, { required: ["path", "at"] }, { required: ["step"] },
+      { required: ["only"] }, { required: ["dependencies"] }, { required: ["any"] }, { required: ["all"] }, { required: ["none"] }, { required: ["when", "then"] }],
     properties: {
       path: { type: "string", minLength: 1, maxLength: 240, description: "Repository path with up to one * matching any text, including /. With *, a check of whole files reads the changed ones" },
       op: { type: "string", enum: OPERATORS, description: "matches: value is an RE2 regular expression" },
@@ -41,6 +44,13 @@ export const CHECK_SCHEMA = {
       max: { type: "integer", minimum: 0, description: "With step: at most so many times. 0: never" },
       after: other("With step: counts only after the last such step; with max alone, after the first"),
       before: other("With step: counts only before the first such step"),
+      only: { type: "array", minItems: 1, maxItems: 16, items: { type: "string", minLength: 1, maxLength: 240 }, description: "Instead of path: every changed file is at one of these paths, each with up to one *" },
+      dependencies: { const: "unchanged", description: "Instead of path: no manifest (package.json, *.csproj, requirements.txt, pyproject.toml, go.mod, Cargo.toml, pom.xml and others) has another list of dependencies" },
+      any: list("Instead of path: one of these checks passes"),
+      all: list("Instead of path, inside another group: these checks pass together"),
+      none: list("Instead of path: none of these checks passes"),
+      when: { type: "object", description: "Instead of path: then applies only when this check passes" },
+      then: list("With when: these checks pass"),
     } },
 } as const;
 
@@ -55,18 +65,43 @@ function fits(value: unknown, s: Field): boolean {
   if (s.type === "integer") return Number.isInteger(value) && (value as number) >= (s.minimum ?? 0);
   return literal(value, s.maxLength);
 }
-function wrongWith(raw: unknown): string | null {
+const GROUPS = ["any", "all", "none", "when"] as const;
+const isPath = (x: unknown): x is string => literal(x, 240) && x.split("*").length <= 2 && !x.includes("\\") && !x.split("/").some((p) => !p || [".", "..", ".git"].includes(p));
+/** The single checks in a check: those of a group count each. */
+function sizeOf(c: unknown, depth = 0): number {
+  if (!c || typeof c !== "object" || depth > 2) return 1;
+  const g = c as Record<string, unknown>, kind = GROUPS.find((k) => k in g);
+  const members = !kind ? null : kind === "when" ? [g.when, ...(Array.isArray(g.then) ? g.then : [])] : g[kind];
+  return Array.isArray(members) ? members.reduce<number>((n, x) => n + sizeOf(x, depth + 1), 0) : 1;
+}
+function wrongGroup(c: Record<string, unknown>, kind: typeof GROUPS[number], depth: number): string | null {
+  if (Object.keys(c).length !== (kind === "when" ? 2 : 1) || (kind === "when" && !("then" in c))) return kind === "when" ? "when needs then, and nothing else" : `${kind} stands alone`;
+  if (depth > 1) return "groups can be only one inside another";
+  if (kind === "when" && depth) return "when cannot be used inside another group";
+  if (kind === "all" && !depth) return "the checks of a rule all have to pass already: use all inside any, none or when";
+  const name = kind === "when" ? "then" : kind, checks = c[name];
+  if (!Array.isArray(checks) || !checks.length || checks.length > 16) return `${name} is a list of 1 to 16 checks`;
+  for (const [at, x] of [...(kind === "when" ? [["when", c.when] as const] : []), ...checks.map((x, i) => [`${name} ${i + 1}`, x] as const)]) {
+    const wrong = wrongWith(x, depth + 1);
+    if (wrong) return `${at}: ${wrong}`;
+  }
+  return null;
+}
+/** depth: how many groups are around the check. */
+function wrongWith(raw: unknown, depth = 0): string | null {
   if (!raw || typeof raw !== "object") return "Supply path and op with value, file or at, or step";
   const c = raw as Record<string, unknown>, fields = CHECK_SCHEMA.items.properties as Record<string, Field>;
+  const group = GROUPS.find((k) => k in c);
+  if (group) return wrongGroup(c, group, depth);
+  if ("only" in c) return Object.keys(c).length > 1 ? "only stands alone" : Array.isArray(c.only) && c.only.length && c.only.length <= 16 && c.only.every(isPath) ? null : "only is a list of 1 to 16 paths in the repository, each with at most one *";
+  if ("dependencies" in c) return Object.keys(c).length > 1 ? "dependencies stands alone" : c.dependencies === "unchanged" ? null : "dependencies is unchanged";
   for (const [k, v] of Object.entries(c)) {
     if (!Object.hasOwn(fields, k)) return `unknown field ${k}`;
     // a separator may be a space
     if (k === "split" ? typeof v !== "string" || !v || v.length > 8 : !fits(v, fields[k]!)) return `${k} is not valid`;
   }
   if ("step" in c) return "path" in c ? "path cannot be used with step" : null;
-  const path = c.path;
-  if (!literal(path, 240) || path.split("*").length > 2 || path.includes("\\") || path.split("/").some((x) => !x || [".", "..", ".git"].includes(x)))
-    return "path is a path in the repository with at most one *";
+  if (!isPath(c.path)) return "path is a path in the repository with at most one *";
   return CHECK_SCHEMA.items.anyOf.some((x) => x.required.every((k) => k in c)) ? null : "Supply op with value, file or at";
 }
 
@@ -79,7 +114,8 @@ export function assertChecks(raw: unknown): asserts raw is Rule[] {
     seen.add(r.id.toLowerCase());
     if (r.ai === true && !("checks" in r) && !("tests" in r)) continue;
     if ("ai" in r || "tests" in r || !Array.isArray(r.checks) || !r.checks.length) throw Error(r.id + ": " + migrateChecks);
-    if (r.checks.length > 16 || (total += r.checks.length) > 64) throw Error("At most 16 checks per rule and 64 per task");
+    const size = (r.checks as unknown[]).reduce<number>((n, c) => n + sizeOf(c), 0);
+    if (size > 16 || (total += size) > 64) throw Error("At most 16 checks per rule and 64 per task");
     for (const [i, c] of r.checks.entries()) {
       const wrong = wrongWith(c);
       if (wrong) throw Error(`${r.id}: invalid check ${i + 1}. ${wrong}.`);

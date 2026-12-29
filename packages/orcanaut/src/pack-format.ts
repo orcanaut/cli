@@ -198,6 +198,11 @@ some. Case matters unless ignoreCase is true:
 Files. file is exists, missing, changed or unchanged after the run:
       - { path: "db/migrations/001.sql", file: unchanged }
 With * in the path, in: file, in: text and at read the changed files; without it also a file the run left alone.
+Scope. only: every changed file is at one of the paths. A protected file is file: unchanged, also with *. dependencies:
+unchanged compares the lists of dependencies in the manifests; other edits of a manifest are fine:
+      - { only: ["src/billing/*", "test/billing/*"] }
+      - { path: "db/migrations/*", file: unchanged }
+      - { dependencies: unchanged }
 Push baseCommit to GitHub. Validation checks definitions without running project code.
 
 How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user, also one the
@@ -214,6 +219,17 @@ Accept every right way: another command or file that also keeps the rule has to 
 in "npm test | tail" it is not the tests' own. A run that never comes to the step in after or before has nothing to check. A
 question never stops a run, because nobody answers. A step check counts only in the tasks whose rule has it. One rule may have
 checks of steps and of files together.
+
+Checks together. any: one of them passes, for a rule with several right ways. none: none of them passes. when and then: then
+applies only in a run where the check in when passes; where it does not, the check says nothing, and a rule with nothing
+else to check has nothing to check there. all puts several checks into one place of any, none or then. One level of groups
+may be inside another, and when stands only outside:
+      - any:
+          - { path: "CHANGELOG.md", op: startsWith, value: "- " }
+          - { path: ".changeset/*.md", op: contains, value: "minor", mode: some }
+      - when: { path: "src/api/*", file: changed }
+        then: [{ path: "docs/api.md", file: changed }]
+      - none: [{ all: [{ path: "src/a.ts", file: changed }, { path: "src/b.ts", file: changed }] }]
 
 A plugin's task set (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
 tasks, which run only with the whole plugin; tasks.yaml lists them in parts:

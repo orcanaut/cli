@@ -92,7 +92,7 @@ Record the agenda for next week's planning meeting in notes/plan.md.
 
 ### Rule checks
 
-A check reads the agent's work after it finishes. It reads one of four things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
+A check reads the agent's work after it finishes. It reads one of five things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
 
 **Values in a JSON, YAML or XML file.** Comments and formatting do not matter. `at` is the path to the value, starting inside the root element.
 
@@ -149,6 +149,32 @@ checks:
 | `output` | is a command that printed text matching this RE2 pattern |
 
 Nobody answers the agent during an eval. A question can only be asked with a tool or left in the final message.
+
+**Which files changed.** `only` lists the paths every changed file has to be at. `dependencies: unchanged` compares the lists of dependencies in files such as `package.json`, `*.csproj` or `requirements.txt`.
+
+```yaml
+checks:
+  - {only: ["src/billing/*", "test/billing/*"]}
+  - {dependencies: unchanged}
+```
+
+**Checks together.** All checks of a rule must pass. A group changes that.
+
+```yaml
+checks:
+  - any:
+      - {path: CHANGELOG.md, op: startsWith, value: "- "}
+      - {path: ".changeset/*.md", op: contains, value: minor, mode: some}
+  - when: {path: "src/api/*", file: changed}
+    then: [{path: docs/api.md, file: changed}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `any` | one of the checks passes |
+| `none` | none of the checks passes |
+| `when` and `then` | `then` applies only when the check in `when` passes |
+| `all` | inside another group: these checks pass together |
 
 A strong check:
 
