@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.60.0
+
+### Minor Changes
+
+- 8e6b161: - `orcanaut skill rules` marks a rule UNSURE when it may ask for something else than the skill, and says why and which sentence it proposes. INCOMPLETE also names the rules that were not compared with the skill.
+
 ## 0.59.0
 
 ### Minor Changes
