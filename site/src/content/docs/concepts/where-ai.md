@@ -21,8 +21,10 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 
 ## Finding the rules
 
-After a push, AI reads the skill and lists its rules. Every rule points to its place in the skill, so you can see the words it comes from.
+When a push changes the rule files of a skill, AI reads them and lists the rules. Every rule points to its place in the skill, so you can see the words it comes from.
 AI does not say whether a rule was kept.
+
+The list is a proposal. On the page of the version you can reword a rule, take one out or add one that AI missed.
 
 ## Reading the runs
 
@@ -56,6 +58,7 @@ It never changes the Rules score or the gate. See [Read a result](/concepts/repo
 | To turn off | Do this | What happens |
 |---|---|---|
 | AI Review | Switch off **AI Review** in Project settings, or set `aiReview: false` | The eval has no AI Review. Nothing else changes |
+| Finding the rules | Switch off **Find Rules after a push** in Project settings, or set `findRules: false` | The rules are an estimate, and the gate is INCONCLUSIVE until you click **Analyze** on the page of the version |
 | Reading the runs | Set `review.checkRulesAdherence: false` | Rules no check can read count as having no task, so the Rules score can drop |
 
-Both are settings of the [project](/reference/project-settings/), and an admin changes them.
+All three are settings of the [project](/reference/project-settings/), and an admin changes them.
