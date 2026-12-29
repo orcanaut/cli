@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { packCancel, packResume, packGenerate, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
+import { packCancel, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
@@ -120,12 +120,6 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("generate").description("make tasks in the cloud with credits (Team and Enterprise): 20 tasks unless taskSets.target says otherwise, subject to the generation limit, taskSets.budget and the project eval budget; to write them with your own agent, without credits: tasks instructions")
-    .requiredOption("--skill <skill>", "skill")
-    .option("--regenerate", "make new tasks even though there are some (the current ones stay until the new ones are ready)")
-    .option("--budget <usd>", "the most the tasks may cost, lower than that (a plugin: each skill's tasks)")
-    .option("--wait", "follow progress until the tasks are ready")
-    .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
   run(pack.command("instructions [name]").description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
     .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
@@ -145,8 +139,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
-  run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
-  run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
+  run(pack.command("cancel <id>").description("permanently stop checking a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
+  run(pack.command("resume <id>").description("go on checking a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });
   run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")

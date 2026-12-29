@@ -79,14 +79,14 @@ a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, m
 
 ## Waiting for an eval or a task set
 
-`eval --wait`, `tasks generate --wait` and `tasks push --wait` read `GET …/evals/:id/events` or
+`eval --wait` and `tasks push --wait` read `GET …/evals/:id/events` or
 `…/task-sets/:id/events` (server-sent events: `status`, `progress`, `done`). A dropped stream is opened
 again with `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or
 task set once more.
 
 An eval exits by its verdict (0, 1, 2), with 2 when it paused, or 4 when it ended in error or was
 canceled. A task set exits 0 when it is ready, else 4; `tasks push` exits 1 when a task failed the check.
-`--timeout` (180 minutes for an eval, 240 for `tasks generate`, 60 for `tasks push`) stops waiting, not
+`--timeout` (180 minutes for an eval, 60 for `tasks push`) stops waiting, not
 the work in the cloud.
 
 `project check` and `push --wait` poll every 3 seconds instead, for at most 15 (`--timeout`) and 10 minutes.
@@ -112,7 +112,6 @@ the work in the cloud.
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
 | `tasks list` | `GET …/skills/:skill/task-sets` |
 | `tasks show` | `GET …/skills/:skill/tasks`, `GET …/task-sets/:taskSetId/tasks/:task` |
-| `tasks generate` | `POST …/skills/:skill/task-sets`, `GET …/task-sets/:taskSetId[/events]` |
 | `tasks cancel`, `resume` | `POST …/task-sets/:taskSetId/cancel`, `/resume` |
 | `tasks pull` | `GET …/skills/:skill/tasks/files` |
 | `tasks instructions` | `GET /v2/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |

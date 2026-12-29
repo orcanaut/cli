@@ -11,7 +11,7 @@ For 401 or exit 3, check `orcanaut whoami` and the organization. An environment 
 
 ## No verified Tasks
 
-For `409 tasks_unverified` or `403 plan_limit` on automatic generation, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-tasks-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
+For `409 tasks_required`, [write and push tasks](/guides/write-tasks-with-your-agent/) first. For `409 tasks_unverified`, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-tasks-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
 
 ## Existing task folders
 

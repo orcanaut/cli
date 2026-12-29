@@ -61,7 +61,6 @@ settings; the CLI has no commands for it:
 - <a id="orcanaut-tasks-show" href="/reference/cli/tasks/#orcanaut-tasks-show"><code>orcanaut tasks show</code></a>
 - <a id="orcanaut-tasks-cancel-id" href="/reference/cli/tasks/#orcanaut-tasks-cancel-id"><code>orcanaut tasks cancel &lt;id&gt;</code></a>
 - <a id="orcanaut-tasks-resume-id" href="/reference/cli/tasks/#orcanaut-tasks-resume-id"><code>orcanaut tasks resume &lt;id&gt;</code></a>
-- <a id="orcanaut-tasks-generate" href="/reference/cli/tasks/#orcanaut-tasks-generate"><code>orcanaut tasks generate</code></a>
 - <a id="orcanaut-tasks-instructions-name" href="/reference/cli/tasks/#orcanaut-tasks-instructions-name"><code>orcanaut tasks instructions [name]</code></a>
 - <a id="orcanaut-tasks-pull-skill" href="/reference/cli/tasks/#orcanaut-tasks-pull-skill"><code>orcanaut tasks pull &lt;skill&gt;</code></a>
 - <a id="orcanaut-tasks-spec" href="/reference/cli/tasks/#orcanaut-tasks-spec"><code>orcanaut tasks spec</code></a>

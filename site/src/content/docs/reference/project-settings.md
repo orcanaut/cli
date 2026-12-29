@@ -96,29 +96,29 @@ without it; the next save must remove it (the web's editor lists it).
 | `run` | object |  | How an eval's runs are scheduled. |
 | `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies. |
 | `taskSets` | object |  | How eval tasks are made: for every skill, and per skill under the skill's name. |
-| `taskSets.budget` | number | USD | Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies. |
-| `taskSets.target` | integer (≥ 1) |  | How many tasks Orcanaut generates for a skill (default 20). |
-| `taskSets.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
+| `taskSets.budget` | number | USD | Budget for checking and calibrating one skill's tasks, in USD. The project eval budget also applies. |
+| `taskSets.target` | integer (≥ 1) |  | How many tasks your coding agent aims for when it writes a skill's tasks (default 20). |
+| `taskSets.difficulty` | object |  | Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `taskSets.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `taskSets.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `taskSets.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `taskSets.calibration` | `false` or object |  | Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only. |
+| `taskSets.calibration` | `false` or object |  | How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only. |
 | `taskSets.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
 | `taskSets.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
-| `taskSets.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
-| `taskSets.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
+| `taskSets.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
+| `taskSets.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
 | `taskSets.<skill>` | object |  | Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill. |
-| `taskSets.<skill>.dir` | string |  | The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); evals import it instead of generating tasks. |
-| `taskSets.<skill>.target` | integer (≥ 1) |  | How many tasks Orcanaut generates for a skill (default 20). |
-| `taskSets.<skill>.difficulty` | object |  | Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
+| `taskSets.<skill>.dir` | string |  | The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); the first eval imports it. |
+| `taskSets.<skill>.target` | integer (≥ 1) |  | How many tasks your coding agent aims for when it writes a skill's tasks (default 20). |
+| `taskSets.<skill>.difficulty` | object |  | Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
 | `taskSets.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
 | `taskSets.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
 | `taskSets.<skill>.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `taskSets.<skill>.calibration` | `false` or object |  | Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only. |
+| `taskSets.<skill>.calibration` | `false` or object |  | How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only. |
 | `taskSets.<skill>.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
 | `taskSets.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
-| `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80). |
-| `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Rounds of replacements for dropped tasks (0 to 3, default 1). |
+| `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
+| `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
 | `review` | `false` or object |  | The AI Review after an eval's runs; false turns it off. |
 | `review.enabled` | boolean |  | false turns the AI Review off (default on). |
 | `review.compareSolutions` | boolean |  | The blind comparison of the two versions' changes (default true). |
@@ -126,4 +126,4 @@ without it; the next save must remove it (the web's editor lists it).
 | `review.model` | string |  | The reviewer's Claude model. Default: Orcanaut's LLM model. |
 | `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
 | `llm` | object |  | Orcanaut's own model, never the agent's. |
-| `llm.model` | string |  | The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default. |
+| `llm.model` | string |  | The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default. |

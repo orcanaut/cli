@@ -193,9 +193,6 @@ spends from then on counts in the month you continue it, not in the month it sta
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
 about the skill. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
 
-Generating tasks that runs out of budget pauses the same way and keeps the tasks it already
-made; continuing it (with its eval, or on its own) generates only the missing tasks.
-
-If other paused tasks block the eval, continue the eval or the generation that makes them first. Refresh the eval page
+If paused tasks block the eval, continue them, or the eval that imports them, first. Refresh the eval page
 or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
-This also stops the tasks the eval was still making. History and charges remain. A paused eval keeps its partial report, without a verdict.
+This also stops the tasks the eval was still importing. History and charges remain. A paused eval keeps its partial report, without a verdict.

@@ -290,9 +290,9 @@ test("project check --wait: project from the git remote, polls, exit 3 when some
   assert.match(r.out, /Missing: test command/);
 }));
 
-test("project check, tasks generate and tasks push: a bad --timeout is exit 3 before anything is started", () => withApi(async (api) => {
+test("project check and tasks push: a bad --timeout is exit 3 before anything is started", () => withApi(async (api) => {
   const dir = signedIn().with(api.url);
-  for (const args of [["project", "check", "--project", "shop"], ["tasks", "generate", "--skill", "db-migrations"], ["tasks", "push", "no-such-folder"]]) {
+  for (const args of [["project", "check", "--project", "shop"], ["tasks", "push", "no-such-folder"]]) {
     const r = await runCli([...args, "--wait", "--timeout", "abc"], { api, configDir: dir });
     assert.equal(r.code, 3, args.join(" "));
     assert.match(r.err, /--timeout: a positive number of minutes, not abc/, args.join(" "));
@@ -730,7 +730,7 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   assert.match(r.out, /Skills \(1\): migrations/);
   assert.match(r.out, /Hooks: hooks\/hooks\.json/);
   assert.match(r.out, /MCP servers \(1\): db/);
-  assert.match(r.out, /Next: its task sets \(orcanaut tasks generate --skill acme-tools/);
+  assert.match(r.out, /Next: its task sets \(orcanaut tasks instructions acme-tools --kind plugin, then orcanaut tasks push\)/);
 
   // the API refuses a mismatch: exit 3 with its message
   api.on("POST /v2/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));
@@ -1557,57 +1557,6 @@ test("status: a finished eval shows no stale progress message", () => withApi(as
   assert.match(list.out, /done\s+PASS\s+\d{4}-/);
 }));
 
-test("tasks generate: --regenerate is sent; tasks_exists is exit 3; --wait follows the pack until ready", () => withApi(async (api) => {
-  let exists = true;
-  api.on("POST /v2/orgs/acme/skills/db-migrations/task-sets", (r) => {
-    if (exists && !(r.json as { regenerate?: boolean } | undefined)?.regenerate) return apiError(409, "tasks_exists", "db-migrations already has pack 1. Pass regenerate to make a new one");
-    return { status: 202, json: { ...PACK, id: "pk2", number: 2, status: "queued", current: false, commit: null, sha256: null, taskCount: null } };
-  })
-    .on("GET /v2/orgs/acme/task-sets/pk2/events", (_r, res) => {
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      res.write(`id: 1\nevent: progress\ndata: {"phase":"taskSet","message":"writing tasks"}\n\n`);
-      res.end(`id: 2\nevent: done\ndata: ${JSON.stringify({ ...PACK, id: "pk2", number: 2 })}\n\n`);
-    })
-    .on("GET /v2/orgs/acme/task-sets/pk2", { json: { ...PACK, id: "pk2", number: 2 } });
-  const dir = signedIn().with(api.url);
-  const no = await runCli(["tasks", "generate", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.equal(no.code, 3);
-  assert.match(no.err, /already has pack 1/);
-  const yes = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate"], { api, configDir: dir });
-  assert.equal(yes.code, 0, yes.err);
-  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/db-migrations/task-sets").at(-1)!.json, { regenerate: true });
-  assert.match(yes.out, /Task set 2 of db-migrations on project shop is queued/);
-  const bad = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "0"], { api, configDir: dir });
-  assert.equal(bad.code, 3);
-  assert.match(bad.err, /--budget: a number of dollars above 0/);
-  const cheap = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--budget", "12.5"], { api, configDir: dir });
-  assert.equal(cheap.code, 0, cheap.err);
-  assert.deepEqual(api.find("POST /v2/orgs/acme/skills/db-migrations/task-sets").at(-1)!.json, { regenerate: true, budget: 12.5 });
-  const wait = await runCli(["tasks", "generate", "--skill", "db-migrations", "--regenerate", "--wait"], { api, configDir: dir });
-  assert.equal(wait.code, 0, wait.err);
-  assert.match(wait.err, /Tasks, writing tasks/);
-  assert.match(wait.out, /Task set 2 is ready: 2 tasks on commit abcdef1, SHA-256 cccccccccccc, \$1\.20 spent/);
-}));
-
-test("tasks generate of a plugin: one pack per skill, the verified parts kept; --wait follows each", () => withApi(async (api) => {
-  const part = (id: string, number: number, partName: string, o: Record<string, unknown> = {}) => ({ ...PACK, id, number, part: partName, skill: "kit", status: "queued", budgetUsd: 2.5, current: false, commit: null, sha256: null, taskCount: null, ...o });
-  api.on("POST /v2/orgs/acme/skills/kit/task-sets", { status: 202, json: { kind: "plugin", taskSets: [part("pa", 2, "beta")], unchanged: [part("pk1", 1, "alpha", { status: "ready" })] } });
-  for (const id of ["pa"]) {
-    api.on(`GET /v2/orgs/acme/task-sets/${id}/events`, (_r, res) => {
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      res.end(`id: 1\nevent: done\ndata: ${JSON.stringify({ ...PACK, id, number: 2, part: "beta" })}\n\n`);
-    }).on(`GET /v2/orgs/acme/task-sets/${id}`, { json: { ...PACK, id, number: 2, part: "beta" } });
-  }
-  const dir = signedIn().with(api.url);
-  const r = await runCli(["tasks", "generate", "--skill", "kit"], { api, configDir: dir });
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Task set 2 of kit's tasks for beta on project shop is queued: generated and checked in the cloud, budget \$2\.50/);
-  assert.match(r.out, /Part alpha of kit is verified: task set 1 stays\./);
-  const w = await runCli(["tasks", "generate", "--skill", "kit", "--wait"], { api, configDir: dir });
-  assert.equal(w.code, 0, w.err);
-  assert.match(w.out, /Task set 2 \(beta\) is ready: 2 tasks/);
-}));
-
 test("status: table of a skill's evals; --json", () => withApi(async (api) => {
   api.on("GET /v2/orgs/acme/skills/db-migrations/evals", (r) => {
     assert.equal(r.query.get("limit"), "10");
@@ -1851,34 +1800,6 @@ test("project check caps its last sleep and does not poll after timeout", () => 
   assert.equal(r.code, 4, r.err);
   assert.equal(time, 60);
   assert.equal(api.find("GET /v2/orgs/acme/projects/shop/checks/c").length, 0);
-}));
-
-test("pack wait uses terminal SSE if the final read stalls, and shares the deadline between parts", () => withApi(async (api) => {
-  const args = ["tasks", "generate", "--skill", "kit", "--wait", "--timeout", "0.001"];
-  for (const plugin of [false, true]) {
-    let time = 0, reads = 0, streams = 0;
-    const queued = { ...PACK, status: "queued" };
-    const r = await runCli(args, { api, configDir: signedIn().with(api.url), deps: {
-      now: () => time,
-      fetch: async (url, init) => {
-        if (init?.method === "POST") return Response.json(plugin ? { kind: "plugin", taskSets: [queued, { ...queued, id: "pk2" }] } : queued);
-        if (String(url).endsWith("/events")) {
-          streams++;
-          return new Response("event: done\ndata: " + JSON.stringify(PACK) + "\n\n", { headers: { "content-type": "text/event-stream" } });
-        }
-        reads++;
-        if (plugin) { time += 61; return Response.json(PACK); }
-        return new Promise<Response>((_, reject) => {
-          const timer = setTimeout(() => reject(Error("late")), 500);
-          init!.signal!.addEventListener("abort", () => { time = 60; clearTimeout(timer); reject(Error("aborted")); });
-        });
-      },
-    } });
-    assert.equal(r.code, plugin ? 4 : 0, r.err);
-    assert.equal(streams, 1);
-    assert.equal(reads, 1);
-    assert.ok(time >= 60);
-  }
 }));
 
 test("eval resume minimum is inclusive, omission uses the project, conflicts stay visible", () => withApi(async (api) => {

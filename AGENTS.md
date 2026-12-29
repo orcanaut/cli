@@ -7,7 +7,7 @@ Guidance for coding agents (and humans) working in this repository.
 The `orcanaut` CLI: a thin client over the Orcanaut Cloud API (sign-in, choosing an organization,
 projects, `push` and skills, eval tasks (`tasks` in the commands, `pack` in the code), `eval`, `status`, `report`). It is for working with skills
 and evals; organization administration (members, API tokens, the GitHub connection, billing, new
-projects) is on the web and stays out of the CLI. Evals run and tasks are generated in the cloud; this
+projects) is on the web and stays out of the CLI. Evals run in the cloud; this
 repository has no eval engine. pnpm workspace with one package (`packages/orcanaut`), TypeScript
 (strict, ESM, `NodeNext`), Node >= 22. See [docs/architecture.md](docs/architecture.md); the commands are in the docs site's CLI reference, `site/src/content/docs/reference/cli.md`.
 
