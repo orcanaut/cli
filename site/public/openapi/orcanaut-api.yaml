@@ -1019,7 +1019,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProjectSettings"
         "403":
-          description: "`plan_limit` (see `PlanLimits`): a new or changed `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3), or a new or changed `taskSets.difficulty` / `taskSets.calibration` (also per skill) on a plan without them (`limit: taskCalibration`, Developer). `details.key` names the key"
+          description: "`plan_limit` (see `PlanLimits`): a new or changed `runs` other than the plan's fixed runs (`limit: runsPerTask`; Developer 3). `details.key` names the key"
           content:
             application/json:
               schema:
@@ -1307,9 +1307,8 @@ paths:
         - `404 not_found` (skill, or version; also a skill without any version), `422 settings_invalid`,
          `422 validation_failed` (body, e.g. `against` equal to the candidate, or `runs` below 3 without `limit`).
         The Tasks phase: the eval uses the current task set of project × skill. If
-        none is ready, the task set being made is waited for; if there is none at all and the settings name a
-        folder of the repository (`taskSets.<skill>.dir`), the eval imports it first (within the eval's budget), shown as
-        `taskSet.generatedByThisEval`. Otherwise an eval of a skill without tasks is `409 tasks_required`: add tasks first.
+        none is ready, the task set being made is waited for; an eval of a skill without tasks is
+        `409 tasks_required`: add tasks first.
         `dryRun` checks queue capacity, concurrency and budget like a start. It returns the eval
         (with an empty `id`) without creating a job, holding funds or reserving a slot.
         Both answer with `estimateUsd` and `estimate` (`EvalEstimate`): the runs at the price of a run from
@@ -2404,8 +2403,8 @@ paths:
          (the old task set stays for the evals that used it);
         both with the task set in `details.taskSet`.
         `source: repo` (or just `dir`) is required; without it the answer is `409 tasks_required`: push a task set
-        written by your own coding agent (`…/task-sets/push`). A plugin's tasks are only pushed. It imports the folder `dir`, default `taskSets.<skill>.dir` of the
-        settings or `.orcanaut/tasks/<skill>`. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
+        written by your own coding agent (`…/task-sets/push`). A plugin's tasks are only pushed. It imports the folder `dir`, default
+        `.orcanaut/tasks/<skill>`. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
         organization's monthly budget (a task set an eval imports is inside the eval's budget instead). An empty
         body is `{}`.
       requestBody:
@@ -2430,7 +2429,7 @@ paths:
                 budget:
                   type: number
                   exclusiveMinimum: 0
-                  description: "The most the import may spend, in USD (was budgetUsd): at most the project's `taskSets.budget` and its eval budget"
+                  description: "The most the import may spend, in USD (was budgetUsd): at most the project's eval budget and the fixed limit of a task set"
       responses:
         "202":
           description: "Queued (a plugin: one task set per skill that has none for its files)"
@@ -4277,7 +4276,7 @@ components:
           description: "Always false: tasks are written by your own coding agent and pushed"
         taskCalibration:
           type: boolean
-          description: "May set `taskSets.difficulty` and `taskSets.calibration` (also per skill); without it task sets use the defaults (Developer: no)"
+          description: "May calibrate pushed eval tasks (`calibrate=true`; Developer: no)"
         runsPerTask:
           type:
             - integer
@@ -4733,12 +4732,6 @@ components:
               additionalProperties: false
               title: Time per run
               description: Allowed increase against the previous version.
-            maxInfraErrorRate:
-              type: number
-              minimum: 0
-              maximum: 100
-              title: Most infrastructure errors (%)
-              description: The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10.
             costPerRun:
               type: object
               properties:
@@ -4752,14 +4745,6 @@ components:
               additionalProperties: false
               title: Cost per run
               description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
-            cost:
-              deprecated: true
-              description: Ignored (set by older versions); use costPerRun.
-            minSkillUsageTasks:
-              type: integer
-              minimum: 0
-              title: Least tasks using the skill
-              description: Warns when the skill was used in fewer tasks (a count).
             security:
               type: string
               enum:
@@ -4770,7 +4755,7 @@ components:
           additionalProperties: false
         thresholds:
           title: Thresholds
-          description: Gate and analysis thresholds (the older form; gate at the top level is preferred).
+          description: Gate thresholds (the older form; gate at the top level is preferred).
           type: object
           properties:
             gate:
@@ -4817,12 +4802,6 @@ components:
                   additionalProperties: false
                   title: Time per run
                   description: Allowed increase against the previous version.
-                maxInfraErrorRate:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Most infrastructure errors (%)
-                  description: The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10.
                 costPerRun:
                   type: object
                   properties:
@@ -4836,14 +4815,6 @@ components:
                   additionalProperties: false
                   title: Cost per run
                   description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
-                cost:
-                  deprecated: true
-                  description: Ignored (set by older versions); use costPerRun.
-                minSkillUsageTasks:
-                  type: integer
-                  minimum: 0
-                  title: Least tasks using the skill
-                  description: Warns when the skill was used in fewer tasks (a count).
                 security:
                   type: string
                   enum:
@@ -4854,29 +4825,6 @@ components:
               additionalProperties: false
               title: Gate rules
               description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
-            analysis:
-              title: Analysis
-              description: "Data-quality limits: when an eval's data is too thin or too broken to decide on."
-              type: object
-              properties:
-                minTasks:
-                  type: integer
-                  minimum: 2
-                  title: Least tasks
-                  description: "With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked."
-                maxInfraErrorRate:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Most infrastructure errors (%)
-                  description: "As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate."
-                maxArmImbalance:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Largest arm imbalance (points)
-                  description: "The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked."
-              additionalProperties: false
           additionalProperties: false
         tests:
           type: object
@@ -4974,170 +4922,6 @@ components:
           additionalProperties: false
           title: Run
           description: How an eval's runs are scheduled.
-        taskSets:
-          type: object
-          properties:
-            budget:
-              title: Budget for checking tasks (USD)
-              description: Budget for checking and calibrating one skill's tasks, in USD. The project eval budget also applies.
-              type: number
-              minimum: 1
-              maximum: 30
-            target:
-              type: integer
-              minimum: 1
-              title: Tasks
-              description: How many tasks your coding agent aims for when it writes a skill's tasks (default 20).
-            difficulty:
-              type: object
-              properties:
-                easy:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Easy (%)
-                  description: Share of easy tasks, in percent (0 to 100).
-                medium:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Medium (%)
-                  description: Share of medium tasks, in percent (0 to 100).
-                hard:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Hard (%)
-                  description: Share of hard tasks, in percent (0 to 100).
-              required:
-                - easy
-                - medium
-                - hard
-              additionalProperties: false
-              title: Difficulty mix
-              description: "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
-            calibration:
-              anyOf:
-                - type: boolean
-                  const: false
-                  description: No calibration.
-                - type: object
-                  properties:
-                    runs:
-                      title: Runs per task
-                      description: How often the agent without the skill tries each task (0 to 10, default 2).
-                      type: integer
-                      minimum: 0
-                      maximum: 10
-                    min:
-                      title: Lowest rate without the skill (%)
-                      description: Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                    max:
-                      title: Highest rate without the skill (%)
-                      description: Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                    rounds:
-                      title: Replacement rounds
-                      description: "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1)."
-                      type: integer
-                      minimum: 0
-                      maximum: 3
-                  additionalProperties: false
-              title: Calibration
-              description: How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only.
-          additionalProperties:
-            type: object
-            properties:
-              dir:
-                title: Tasks folder
-                description: The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); the first eval imports it.
-                type: string
-                minLength: 1
-              target:
-                type: integer
-                minimum: 1
-                title: Tasks
-                description: How many tasks your coding agent aims for when it writes a skill's tasks (default 20).
-              difficulty:
-                type: object
-                properties:
-                  easy:
-                    type: number
-                    minimum: 0
-                    maximum: 100
-                    title: Easy (%)
-                    description: Share of easy tasks, in percent (0 to 100).
-                  medium:
-                    type: number
-                    minimum: 0
-                    maximum: 100
-                    title: Medium (%)
-                    description: Share of medium tasks, in percent (0 to 100).
-                  hard:
-                    type: number
-                    minimum: 0
-                    maximum: 100
-                    title: Hard (%)
-                    description: Share of hard tasks, in percent (0 to 100).
-                required:
-                  - easy
-                  - medium
-                  - hard
-                additionalProperties: false
-                title: Difficulty mix
-                description: "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
-              calibration:
-                anyOf:
-                  - type: boolean
-                    const: false
-                    description: No calibration.
-                  - type: object
-                    properties:
-                      runs:
-                        title: Runs per task
-                        description: How often the agent without the skill tries each task (0 to 10, default 2).
-                        type: integer
-                        minimum: 0
-                        maximum: 10
-                      min:
-                        title: Lowest rate without the skill (%)
-                        description: Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20).
-                        type: number
-                        minimum: 0
-                        maximum: 100
-                      max:
-                        title: Highest rate without the skill (%)
-                        description: Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).
-                        type: number
-                        minimum: 0
-                        maximum: 100
-                      rounds:
-                        title: Replacement rounds
-                        description: "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1)."
-                        type: integer
-                        minimum: 0
-                        maximum: 3
-                    additionalProperties: false
-                title: Calibration
-                description: How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only.
-            additionalProperties: false
-            title: Skill's tasks
-            description: Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill.
-          title: Eval tasks
-          description: "How eval tasks are made: for every skill, and per skill under the skill's name."
-          propertyNames:
-            anyOf:
-              - enum:
-                  - budget
-                  - target
-                  - difficulty
-                  - calibration
-              - pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         extractRules:
           title: Extract Rules
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
@@ -5153,25 +4937,9 @@ components:
               title: Check Rules Adherence
               description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
               type: boolean
-            limit:
-              title: Tasks
-              description: How many tasks the review reads at most.
-              type: integer
-              minimum: 1
           additionalProperties: false
           title: Reading by AI
           description: How AI reads an eval's runs. The AI Review has its own switch, aiReview.
-        llm:
-          type: object
-          properties:
-            model:
-              title: Model
-              description: "The Claude model of Orcanaut's own LLM. AI Review and Check Rules Adherence do not follow it. Default: the agent's model when it is Claude, else Orcanaut's default."
-              type: string
-              minLength: 1
-          additionalProperties: false
-          title: Orcanaut's LLM
-          description: Orcanaut's own model, never the agent's.
       additionalProperties: false
       description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v3.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
     ProjectSettings:
@@ -5395,16 +5163,13 @@ components:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`rulesScore.maxDrop`, `rulesFollowed.maxDrop`, `timePerRun.maxIncrease`, `maxInfraErrorRate`,
-        `costPerRun.maxIncrease`, `minSkillUsageTasks`, `security`) and `analysis` (`minTasks`, `maxInfraErrorRate`, `maxArmImbalance`).
+        (`rulesScore.maxDrop`, `rulesFollowed.maxDrop`, `timePerRun.maxIncrease`,
+        `costPerRun.maxIncrease`, `security`).
         Every rate in percent (since 18 Dec 2026): `rulesScore.maxDrop: 20` and `maxIncrease: 20` are 20% of the previous version's number, `rulesFollowed.maxDrop: 5` is 5 points.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
         gate:
           $ref: "#/components/schemas/GateRules"
-        analysis:
-          type: object
-          additionalProperties: true
       additionalProperties: false
     Skill:
       type: object
@@ -6014,6 +5779,7 @@ components:
                   enum:
                     - ruleList
                     - findRules
+                    - confirmRules
                     - checkRulesAdherence
                     - ruleChecks
                     - harness
@@ -6201,6 +5967,26 @@ components:
               text:
                 type: string
           description: "The rule kept its id and its words in the skill, and what stands over them changed (quotes[].scope): what stood there in the version the list is compared with (base). Empty when nothing did"
+        unsure:
+          type: object
+          required:
+            - why
+          properties:
+            why:
+              type: string
+            words:
+              type: string
+              description: The words in question
+            proposed:
+              type: string
+              description: The sentence Confirm Rules would write instead
+          description: Confirm Rules could not say that the sentence asks for what the skill asks for. The rule counts as any other
+        foundAs:
+          type: string
+          description: "Confirm Rules corrected the sentence: what Find Rules wrote"
+        notConfirmed:
+          const: true
+          description: Confirm Rules was asked about the rule and gave no answer
         testableBefore:
           type: string
           description: testable of the same rule in the version the list is compared with (base), when it was another one
@@ -6261,10 +6047,11 @@ components:
           enum:
             - not_read
             - not_answered
+            - not_confirmed
             - refused
             - places
             - rules
-          description: "not_read: a skill of the plugin could not be read. not_answered: a part of a file (a sentence, a list item, a table row) that no rule names, and Extract Rules did not say why. refused: a rule that failed a check, so it is not in the list. places: a rule has 10 places, the most it can have. rules: the skill has 256 rules, the most a list can have"
+          description: "not_read: a skill of the plugin could not be read. not_answered: a part of a file (a sentence, a list item, a table row) that no rule names, and Extract Rules did not say why. not_confirmed: rules Confirm Rules did not compare with the skill, because it gave no answer. refused: a rule that failed a check, so it is not in the list. places: a rule has 10 places, the most it can have. rules: the skill has 256 rules, the most a list can have"
         skill:
           type: string
           description: "A plugin: the skill it is in"
@@ -6278,6 +6065,11 @@ components:
         id:
           type: string
           description: "places: the rule"
+        ids:
+          type: array
+          items:
+            type: string
+          description: "not_confirmed: the rules"
         text:
           type: string
           description: "refused, places: the rule's sentence"
@@ -9595,6 +9387,9 @@ components:
             answerSha256:
               type: string
               description: The form of the answer
+            inputVersion:
+              type: integer
+              description: The form of what the step reads of a run; absent for the first one
         sha256:
           type: string
           description: Over all of the above
@@ -9769,6 +9564,51 @@ components:
               description: "waiting: Extract Rules is on it; off: it does not start after a push in this project; not_read: it never read this version; withdrawn: the skill's rules were taken away; none_found: Extract Rules read the skill and its list is empty. The others: why it ended without a list"
             message:
               type: string
+    ConfirmAnswer:
+      type: object
+      required:
+        - holds
+        - said
+        - against
+        - added
+        - lost
+        - language
+        - text
+        - directs
+      properties:
+        holds:
+          type: string
+          description: The words over the rule (a heading, a list introduction, a table header) that say when it holds
+        said:
+          enum:
+            - yes
+            - no
+            - none
+          description: Whether the rule says them
+        against:
+          type: string
+          description: Words of the rule that say something else than the skill
+        added:
+          type: string
+          description: Words of the rule the skill does not say
+        lost:
+          type: string
+          description: Words of the skill the rule leaves out
+        language:
+          enum:
+            - same
+            - other
+            - unsure
+          description: Whether the rule is in the language of the skill's words
+        text:
+          type: string
+          description: The corrected sentence; empty when there is nothing to correct
+        directs:
+          enum:
+            - yes
+            - no
+            - unsure
+          description: Whether the skill's words ask the agent for something
     ExtractRules:
       type: object
       required:
@@ -9830,6 +9670,7 @@ components:
                 enum:
                   - check_files
                   - find_rules
+                  - confirm_rules
                   - compare
               status:
                 enum:
@@ -9891,6 +9732,60 @@ components:
                     additionalProperties:
                       type: integer
                     description: "The parts that are no rule, by reason: example, explanation, background, when to use, not answered"
+              confirmed:
+                type: object
+                description: "confirm_rules: what the model said of each rule beside its words in the skill: after a push the new and changed ones, by hand all. What it changed stands at the rules (foundAs, unsure, notConfirmed)"
+                required:
+                  - by
+                  - rules
+                properties:
+                  by:
+                    type: object
+                    required:
+                      - promptSha256
+                      - model
+                      - sha256
+                    additionalProperties: true
+                    properties:
+                      promptSha256:
+                        type: string
+                      model:
+                        type: string
+                      sha256:
+                        type: string
+                    description: The version of the step that answered
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - text
+                        - outcome
+                      properties:
+                        id:
+                          type: string
+                        skill:
+                          type: string
+                        text:
+                          type: string
+                          description: The rule's sentence that was compared
+                        outcome:
+                          enum:
+                            - fine
+                            - repaired
+                            - unsure
+                            - not_confirmed
+                          description: "repaired: `answer.text` could replace the sentence; unsure: a person should look; not_confirmed: no usable answer"
+                        why:
+                          type: string
+                        checks:
+                          type: array
+                          items:
+                            type: string
+                          description: Why the corrected sentence cannot be used
+                        answer:
+                          $ref: "#/components/schemas/ConfirmAnswer"
         costUsd:
           type: number
           description: Taken from the credits; 0 when it failed
@@ -10439,7 +10334,7 @@ components:
           description: The skill's project (or the organization's default project)
         newTaskSetMaxUsd:
           type: number
-          description: "The most a task set made now may cost (USD): `taskSets.budget` of the project's settings, at most the eval budget. For a plugin: for each skill"
+          description: "The most a task set made now may cost (USD): the fixed limit of a task set, at most the eval budget. For a plugin: for each skill"
         current:
           oneOf:
             - $ref: "#/components/schemas/TaskSetDetail"
