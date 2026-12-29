@@ -128,7 +128,6 @@
         "compareSolutions": true,
         "checkRulesAdherence": true,
         "model": "claude-sonnet-5-5",
-        "budget": 0.5,
         "limit": 10
       }
     },
@@ -139,11 +138,6 @@
     },
     {
       "review": false
-    },
-    {
-      "review": {
-        "maxTokens": 1000000
-      }
     },
     {
       "taskSets": {
@@ -287,17 +281,12 @@
     },
     {
       "review": {
-        "maxTokens": 5000
+        "maxTokens": 1000000
       }
     },
     {
       "review": {
-        "maxTokens": 250000.5
-      }
-    },
-    {
-      "review": {
-        "maxTokens": 6000000
+        "budget": 0.5
       }
     },
     {

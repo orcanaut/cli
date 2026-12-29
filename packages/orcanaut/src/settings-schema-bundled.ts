@@ -661,19 +661,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "type": "string",
               "minLength": 1
             },
-            "budget": {
-              "title": "Budget (USD)",
-              "description": "Review budget in USD, subject to the eval budget. Set to zero to disable review.",
-              "type": "number",
-              "minimum": 0
-            },
-            "maxTokens": {
-              "title": "Max tokens",
-              "description": "The most tokens (all types) the review may use. Without it the limit follows the number of runs to read. The review stops before the next call would go over, and its USD budget can stop it first.",
-              "type": "integer",
-              "minimum": 10000,
-              "maximum": 5000000
-            },
             "limit": {
               "title": "Tasks",
               "description": "How many tasks the review reads at most.",

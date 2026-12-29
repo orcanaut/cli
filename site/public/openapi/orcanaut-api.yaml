@@ -5218,17 +5218,6 @@ components:
                   description: "The reviewer's Claude model. Default: Orcanaut's LLM model."
                   type: string
                   minLength: 1
-                budget:
-                  title: Budget (USD)
-                  description: Review budget in USD, subject to the eval budget. Set to zero to disable review.
-                  type: number
-                  minimum: 0
-                maxTokens:
-                  title: Max tokens
-                  description: The most tokens (all types) the review may use. Without it the limit follows the number of runs to read. The review stops before the next call would go over, and its USD budget can stop it first.
-                  type: integer
-                  minimum: 10000
-                  maximum: 5000000
                 limit:
                   title: Tasks
                   description: How many tasks the review reads at most.
@@ -7195,7 +7184,7 @@ components:
         - error
         - cancelled
         - paused
-      description: "`paused`: the LLM budget ran out mid-run; finished runs are kept, `POST …/resume` runs the rest"
+      description: "`paused`: the eval budget ran out; finished runs and AI answers are kept, `POST …/resume` goes on"
     EvalEstimate:
       type: object
       description: What an eval would cost, on the answer of a start, a dry run and a resume
@@ -9208,6 +9197,11 @@ components:
           properties:
             reason:
               const: budget
+            phase:
+              enum:
+                - verify
+                - verdict
+              description: The phase the eval budget ran out in, when every run was done. Absent when it ran out during the runs
             required:
               type: integer
               description: Runs per arm a task needs to be scored
@@ -9343,38 +9337,14 @@ components:
                 type:
                   - integer
                   - "null"
-              description: Tokens the readings used, by type. Absent in reports from before 29 Dec 2026, as are calls and budget.
+              description: Tokens the readings used, by type. Absent in reports from before 29 Dec 2026, as are calls.
             calls:
               type: integer
-            budget:
-              type: object
-              description: The tokens it was given and how far it got, in the same form as `review.budget`.
-              required:
-                - tokens
-                - used
-                - reached
-                - progress
-              properties:
-                tokens:
-                  type: integer
-                  description: Tokens given
-                used:
-                  type:
-                    - integer
-                    - "null"
-                reached:
-                  type: boolean
-                  description: The tokens ran out
-                stopped:
-                  enum:
-                    - tokens
-                    - time
-                    - payment
-                  description: What ended the readings early. Absent when every planned run was read or tried.
-                progress:
-                  type: array
-                  items:
-                    type: string
+            stopped:
+              enum:
+                - budget
+                - time
+              description: "Why it ended early: the eval budget ran out, or its time did. Absent when every planned run was read or tried"
             notes:
               type: array
               items:
@@ -9494,12 +9464,11 @@ components:
               type: string
               enum:
                 - off
-                - no-budget
                 - no-pairs
                 - no-baseline
                 - paused
                 - failed
-              description: "off: turned off in the project settings; no-budget: review.budget is 0; no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
+              description: "off: turned off in the project settings; no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
             message:
               type: string
       additionalProperties: true
@@ -10462,7 +10431,7 @@ components:
                           - "null"
                       checks:
                         type: array
-                        description: "Its test cases: the file that holds each, and its code"
+                        description: "Its checks: the path each reads (empty for a check of the agent's steps, of the scope or a group) and its code"
                         items:
                           type: object
                           required:
