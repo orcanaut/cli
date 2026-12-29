@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { packCancel, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
+import { packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
@@ -139,6 +139,15 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
+  // hidden while Orcanaut Cloud has generation switched off: the API then answers with the way to write the tasks yourself
+  run(pack.command("generate <skill>", { hidden: true }).description("write new tasks in the cloud, with credits, and add them to the skill's tasks")
+    .option("--count <n>", "how many tasks, 1 to 50 (default: taskSets.target, else 20)")
+    .option("--complexity <level>", "simple (one place), medium (several files, the default) or complex (a feature across modules)")
+    .option("--part <skill>", "a plugin: the skill to write tasks for (default: every skill without tasks)")
+    .option("--budget <usd>", "the most it may cost (a plugin: each skill's tasks)")
+    .option("--dry-run", "estimate only; start nothing")
+    .option("--wait", "follow the steps until the tasks are ready")
+    .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
   run(pack.command("cancel <id>").description("permanently stop checking a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
   run(pack.command("resume <id>").description("go on checking a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)"), packResume, { json: true });

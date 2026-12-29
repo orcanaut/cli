@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, verdicts and the text form of a report.
-import type { EstimateStep, Estimate, Eval, EvalPhase, Progress, EvalSummary, Verdict } from "./types.js";
+import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary, Verdict } from "./types.js";
 
 /**
  * Text that is safe to write to a terminal: escape sequences (CSI, OSC such as the clipboard write
@@ -141,6 +141,13 @@ export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNam
   if (time) extra.push(time + (p.resumed && p.pausedMs == null ? " including pauses" : ""));
   const tail = [what, extra.length ? `(${extra.join(", ")})` : ""].filter(Boolean).join(" ");
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
+}
+
+const STEP_NAMES: Record<string, string> = { exploreRepository: "Explore Repository", planTasks: "Plan Tasks", writeTask: "Write Task", writeRuleChecks: "Write Rule Checks" };
+/** A step of tasks being generated: `[3/4] Write Task  6/22`, `[1/4] Explore Repository  skipped`. */
+export function stepLine(s: GenerateStep, i: number, n: number): string {
+  const count = s.status === "running" && s.of ? `${s.done ?? 0}/${s.of}` : s.status;
+  return `[${i + 1}/${n}] ${STEP_NAMES[s.id] ?? s.id}  ${count}`;
 }
 
 export const phaseLines = (phases: EvalPhase[] | null | undefined, names?: VersionNames): string[] => (phases ?? []).map((p, i, all) => phaseLine(p, i, all.length, names));

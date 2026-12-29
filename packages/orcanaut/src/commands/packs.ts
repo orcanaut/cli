@@ -8,8 +8,8 @@ import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { hostile, table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type RulesArchived, type Skill } from "../types.js";
+import { hostile, stepLine, table, taskWords, usd } from "../format.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RulesArchived, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -31,6 +31,14 @@ function showValidation(ctx: Ctx, p: Pack) {
     return;
   }
   for (const task of tasks) if (task?.id) ctx.out("  " + describeValidation(task));
+}
+
+/** The rules a generated set has no task for, each with why. */
+function showRulesWithoutTask(ctx: Ctx, p: Pack) {
+  const rules = p.source === "generated" ? (p.meta?.ruleLinks?.without ?? []).filter((r) => r.text) : [];
+  if (!rules.length) return;
+  ctx.out(`${plural(rules.length, "rule")} without a task:`);
+  for (const r of rules) ctx.out(`  ${hostile(r.id)}  ${hostile(r.text!, 300)}\n      ${hostile(r.why, 300)}`);
 }
 
 /** Every task's outcome of a check, one line each. */
@@ -130,6 +138,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     }
     const cal = cur.meta?.calibration;
     if (cal) ctx.out(calibrationLine(cal));
+    showRulesWithoutTask(ctx, cur);
     if (cur.tasks?.length) {
       const boundary = cur.tasks.some((t) => t.boundary);
       ctx.out(table(["TASK", "TITLE", "DIFFICULTY", ...(boundary ? ["BOUNDARY"] : []), ...(cal ? ["WITHOUT SKILL"] : [])],
@@ -141,7 +150,8 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
   else if (next) {
     ctx.out(next.source === "pushed"
       ? `Task set ${next.number}, pushed from the CLI on commit ${short(next.commit)}, is unverified: every task is checked in the sandbox; evals start once it is verified${next.progress?.message ? `\n${next.progress.message}` : ""}`
-      : `Task set ${next.number} is ${next.status}${next.evalId ? ` for eval ${next.evalId}` : ""}${next.progress?.message ? `: ${next.progress.message}` : ""}`);
+      : `Task set ${next.number} is ${next.status}${next.evalId ? ` for eval ${next.evalId}` : ""}${next.progress?.message && !next.progress.steps?.length ? `: ${next.progress.message}` : ""}`);
+    for (const [i, s] of (next.progress?.steps ?? []).entries()) ctx.out(stepLine(s, i, next.progress!.steps!.length));
   }
   const failed = r.failed;
   if (failed) {
@@ -151,6 +161,64 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     if (lines.length) ctx.out(lines.join("\n"));
     else if (failed.error) ctx.out(taskWords(failed.error));
   }
+}
+
+// ---- tasks generate: Orcanaut writes the tasks in the cloud. Hidden while the API has generation switched off.
+
+const COMPLEXITIES = ["simple", "medium", "complex"];
+interface GenerateOptions { count?: string; complexity?: string; part?: string; budget?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }
+
+function estimateText(e: GenerationEstimate): string[] {
+  const n = e.parts?.length ?? 1;
+  const what = `${plural(e.tasks, "task")}${n > 1 ? " per skill" : ""}${e.boundaryTasks ? ` and ${plural(e.boundaryTasks, "boundary task")}` : ""}, ${e.complexity}${e.parts ? `, for ${e.parts.map((p) => hostile(p)).join(", ")}` : ""}`;
+  return [`Estimate: ${usd(e.lowUsd)} to ${usd(e.highUsd)}, at most ${usd(e.budgetUsd * n)} (${what})`,
+    ...(e.mayPause ? ["When the budget runs out, it pauses and keeps the finished tasks."] : [])];
+}
+
+/** `orcanaut tasks generate <skill>`: the estimate, then the start; the most the estimate named goes along as the limit. */
+export async function packGenerate(ctx: Ctx, skill: string, o: GenerateOptions): Promise<number | void> {
+  const timeoutMs = minutes(o.timeout, 240) * 60_000; // before anything is ordered: a bad value starts nothing
+  const count = o.count === undefined ? undefined : Number(o.count);
+  if (count !== undefined && !(Number.isInteger(count) && count >= 1 && count <= 50)) throw new ExitError(EXIT.config, "--count: 1 to 50 tasks");
+  if (o.complexity !== undefined && !COMPLEXITIES.includes(o.complexity)) throw new ExitError(EXIT.config, `--complexity: ${COMPLEXITIES.join(", ")}, not ${o.complexity}`);
+  const budget = o.budget === undefined ? undefined : Number(o.budget);
+  if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
+  const org = await ctx.org();
+  const path = `/v2/orgs/${seg(org)}/skills/${seg(skill)}/task-sets`;
+  const body = { ...(count !== undefined ? { count } : {}), ...(o.complexity ? { complexity: o.complexity } : {}), ...(o.part ? { part: o.part } : {}), ...(budget !== undefined ? { budget } : {}) };
+  const { estimate } = await ctx.api().request<{ estimate: GenerationEstimate }>("POST", path, { body: { ...body, dryRun: true } });
+  if (o.dryRun) {
+    if (o.json) return ctx.json({ dryRun: true, estimate });
+    for (const l of estimateText(estimate)) ctx.out(l);
+    return;
+  }
+  for (const l of estimateText(estimate)) ctx.info(l);
+  const answer = await ctx.api().request<Pack | PluginPush>("POST", path, { body: { ...body, budget: estimate.budgetUsd } });
+  // a plugin: one set per skill, each a part of the plugin's tasks
+  const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
+  const made = plugin ? plugin.taskSets : [answer as Pack];
+  const name = (p: Pack) => (p.part ? `part ${p.part} of ${skill}` : skill);
+  if (!o.wait) {
+    if (o.json) return ctx.json(answer);
+    for (const p of made) ctx.out(`Task set ${p.number} of ${name(p)} on project ${p.project} is ${p.status}. Evals use it once it is ready.`);
+    if (made[0]?.webUrl) ctx.out(made[0].webUrl);
+    ctx.out(`Follow it: orcanaut tasks show --skill ${skill}`);
+    return;
+  }
+  const deadline = ctx.now() + timeoutMs;
+  const finals: Pack[] = [];
+  for (const p of made) {
+    ctx.info(`Task set ${p.number} of ${name(p)} on project ${p.project}${p.webUrl ? ` (${p.webUrl})` : ""}`);
+    const final = await waitPack(ctx, org, p, deadline - ctx.now(), skill);
+    finals.push(final);
+    if (o.json) continue;
+    if (final.status === "ready") ctx.out(`Task set ${final.number} of ${name(final)} is ready: ${plural(final.taskCount ?? 0, "task")}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
+    else if (final.status === "paused") ctx.out(pausedPack(final));
+    else ctx.out(`Task set ${final.number} of ${name(final)} ${final.status}${final.error ? `: ${taskWords(final.error)}` : ""}`);
+    showRulesWithoutTask(ctx, final);
+  }
+  if (o.json) ctx.json(plugin ? { ...plugin, taskSets: finals } : finals[0]);
+  return finals.every((p) => p.status === "ready") ? EXIT.ok : EXIT.infra;
 }
 
 // ---- tasks spec, validate, push: a pack written on your own machine
@@ -481,7 +549,7 @@ function waitPack(ctx: Ctx, org: string, p: Pack, timeoutMs: number, skill: stri
     path: `/v2/orgs/${seg(org)}/task-sets/${seg(p.id)}`,
     terminal: PACK_TERMINAL,
     timeoutMs,
-    onTimeout: `the tasks are still being checked in the cloud: orcanaut tasks show --skill ${skill}`,
+    onTimeout: `the tasks are still being ${p.source === "generated" ? "made" : "checked"} in the cloud: orcanaut tasks show --skill ${skill}`,
     statusLine: (s) => `status: ${s.status}`,
   });
 }
