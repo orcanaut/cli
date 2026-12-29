@@ -1,5 +1,13 @@
 # @orcanaut/cli
 
+## 0.56.0
+
+### Minor Changes
+
+- febb9c8: The CLI no longer changes project settings. An admin changes them on the web, in Project settings.
+  
+  **Breaking:** `orcanaut project settings set`, `unset` and `validate` are removed. That includes setting the eval budget (`set evalBudget`). `orcanaut project settings get` still shows the settings, and `orcanaut skill settings` still sets a skill's required rules.
+
 ## 0.55.0
 
 ### Minor Changes
