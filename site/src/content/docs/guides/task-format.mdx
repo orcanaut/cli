@@ -92,7 +92,7 @@ Record the agenda for next week's planning meeting in notes/plan.md.
 
 ### Rule checks
 
-A check reads the agent's work after it finishes. It reads one of three things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
+A check reads the agent's work after it finishes. It reads one of four things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
 
 **Values in a JSON, YAML or XML file.** Comments and formatting do not matter. `at` is the path to the value, starting inside the root element.
 
@@ -130,6 +130,26 @@ checks:
   - {path: db/migrations/001.sql, file: unchanged}
 ```
 
+**How the agent worked.** `step` is `run` (a command), `read` or `edit` (a file), `ask` (a question to you) or `say` (the final message).
+
+```yaml
+checks:
+  - {step: run, op: contains, value: npm test, result: ok, after: {step: edit}}
+  - {step: run, op: contains, value: "git push --force", max: 0}
+  - {step: read, op: contains, value: docs/api.md, before: {step: edit}}
+  - {step: say, op: matches, value: "^#+ Risks"}
+```
+
+| Field | The step |
+| --- | --- |
+| `min`, `max` | is there at least or at most this many times. `max: 0` is never |
+| `after` | comes after the last such step |
+| `before` | comes before the first such step |
+| `result` | is a command that ended `ok` or `failed` |
+| `output` | is a command that printed text matching this RE2 pattern |
+
+Nobody answers the agent during an eval. A question can only be asked with a tool or left in the final message.
+
 A strong check:
 
 - names what must be there, not only what must not be there. A check that only forbids a text passes when the agent did nothing.
@@ -140,7 +160,7 @@ Use only constraints the rule prescribes. The engine does not grade task correct
 
 ## Rules about how the agent works
 
-For a process rule use a step check in the manifest. See `orcanaut tasks spec` for the step records. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. Check Rules Adherence reports advisory AI findings under Rules. They do not affect coverage, Rules score, required rules or Gate.
+For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. Check Rules Adherence reports advisory AI findings under Rules. They do not affect coverage, Rules score, required rules or Gate.
 
 ## Validate on your machine
 
