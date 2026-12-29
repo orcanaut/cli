@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { hostile, table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type RulesArchived, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type RulesArchived, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -174,6 +174,22 @@ interface RulesCheckResult {
   leaks: Record<string, LeakHit[]>;
   /** per task, names of the skill's example code its instruction uses: a warning, never a refusal */
   warnings: Record<string, LeakHit[]>;
+  /** what Orcanaut says of the tasks' rule checks; an older API says nothing */
+  checks?: ChecksAnswer;
+}
+
+/** Per task: checks a push refuses, and the rules whose checks prove little. */
+interface ChecksAnswer { errors: Record<string, string[]>; weak: Record<string, WeakCheck[]> }
+
+/** Why a rule's checks prove little, in words; a reason this version does not know is shown as it came. */
+const WEAK_WHY: Record<string, string> = {
+  "nothing-done": "pass when the agent changes nothing",
+  "only-forbids": "only say what must not be there",
+  "never-read": "found nothing to read in any run",
+  "kept-without": "passed in every run without the skill",
+};
+function warnWeak(ctx: Ctx, task: string, weak: WeakCheck[]) {
+  for (const w of weak) ctx.info(`warning: ${hostile(task)}: the checks of ${hostile(w.skill ? `${w.skill}/${w.rule}` : w.rule)} ${w.why.map((x) => WEAK_WHY[x] ?? hostile(x)).join(" and ")}`);
 }
 
 /**
@@ -181,22 +197,25 @@ interface RulesCheckResult {
  * rules-check), as Orcanaut matches it on push. A token or format the repository has at the task's starting commit is
  * no leak. Offline or signed out, the check is skipped with a warning; Orcanaut runs it again on push.
  */
-async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string }[], repo: string | null): Promise<RulesCheckResult> {
+async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { key: string; instruction: string; commit: string; rules: unknown }[], repo: string | null): Promise<RulesCheckResult> {
   const leaks: Record<string, LeakHit[]> = {};
   const warnings: Record<string, LeakHit[]> = {};
   if (!tasks.length) return { status: "checked", leaks, warnings };
   let answers: Record<string, LeakHit[]> = {};
   let warned: Record<string, LeakHit[]> = {};
+  let checks: ChecksAnswer | undefined;
   try {
     const org = await ctx.org();
     const skill = String(manifest.skill);
     for (let i = 0; i < tasks.length; i += 200) {
       const chunk = tasks.slice(i, i + 200);
-      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]>; warnings?: Record<string, LeakHit[]> }>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
-        body: { kind: manifest.kind ?? "skill", ...(typeof manifest.skillVersion === "number" ? { version: manifest.skillVersion } : {}), instructions: Object.fromEntries(chunk.map((t) => [t.key, t.instruction])) },
+      const r = await ctx.api().request<{ tasks: Record<string, LeakHit[]>; warnings?: Record<string, LeakHit[]>; checks?: ChecksAnswer }>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/rules-check`, {
+        body: { kind: manifest.kind ?? "skill", ...(typeof manifest.skillVersion === "number" ? { version: manifest.skillVersion } : {}), instructions: Object.fromEntries(chunk.map((t) => [t.key, t.instruction])),
+          rules: Object.fromEntries(chunk.flatMap((t) => (Array.isArray(t.rules) ? [[t.key, t.rules]] : []))) },
       });
       answers = { ...answers, ...r.tasks };
       warned = { ...warned, ...(r.warnings ?? {}) };
+      if (r.checks) checks = { errors: { ...checks?.errors, ...r.checks.errors }, weak: { ...checks?.weak, ...r.checks.weak } };
     }
   } catch (e) {
     if (e instanceof ApiError && e.code === EXIT.config) return { status: "invalid", reason: e.message, leaks, warnings };
@@ -208,9 +227,12 @@ async function rulesCheck(ctx: Ctx, manifest: Record<string, unknown>, tasks: { 
     const names = (warned[t.key] ?? []).filter((h) => !(repo && repoHas(repo, t.commit, h.text)));
     if (names.length) warnings[t.key] = names;
   }
-  return { status: "checked", leaks, warnings };
+  return { status: "checked", leaks, warnings, ...(checks ? { checks } : {}) };
 }
 
+/** Why the rules check fails a task: its instruction gives a rule away, or a check of it can never pass. */
+const refusal = (r: RulesCheckResult, key: string) =>
+  [...(r.leaks[key]?.length ? [leakReason(r.leaks[key])] : []), ...(r.checks?.errors[key] ?? []).map((x) => hostile(x, 300))].join("; ");
 const leakReason = (hits: LeakHit[]) =>
   `the instruction gives a rule away: ${hits.slice(0, 3).map((h) => `${h.kind} "${h.text}"${h.from ? ` (${h.from})` : ""}`).join("; ")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""}; state the work, keep the rule in task.yaml`;
 
@@ -241,8 +263,8 @@ async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask
   const isRepo = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: repo, stdio: "ignore" }).status === 0;
   // a task without rules has none to give away
   const checked = chosen.filter((t) => !t.avoid);
-  const tasks = checked.map(({ key, part, at, commit }) => ({
-    key, commit, instruction: readFileSync(join(part.dir, at, "instruction.md"), "utf8"),
+  const tasks = checked.map(({ key, part, id, at, commit }) => ({
+    key, commit, instruction: readFileSync(join(part.dir, at, "instruction.md"), "utf8"), rules: part.check.specs[id]?.rules,
   }));
   const rules = await rulesCheck(ctx, pack.manifest!, tasks, isRepo ? repo : null);
   if (rules.status === "invalid") return rules;
@@ -253,6 +275,7 @@ async function checkInstructions(ctx: Ctx, pack: LocalPack, chosen: SelectedTask
     for (const [key, hits] of Object.entries(rules.warnings)) {
       ctx.info(`warning: ${key}: the instruction uses ${hits.map((h) => h.text).join(", ")} from the ${pack.kind}'s example code; fine when the task asks to build it, not when it hands the agent a rule`);
     }
+    for (const [key, weak] of Object.entries(rules.checks?.weak ?? {})) warnWeak(ctx, key, weak);
   }
   return rules;
 }
@@ -286,11 +309,10 @@ async function runSelectedTasks(chosen: SelectedTask[], options: CheckOptions) {
   return results;
 }
 
-function applyLeaks(results: TaskOutcome[], leaks: RulesCheckResult["leaks"], say: Say) {
+function applyRefusals(results: TaskOutcome[], rules: RulesCheckResult, say: Say) {
   for (const task of results) {
-    const hits = leaks[task.id];
-    if (!hits) continue;
-    const reason = leakReason(hits);
+    const reason = refusal(rules, task.id);
+    if (!reason) continue;
     task.status = "failed";
     task.reason = task.reason ? `${task.reason}; ${reason}` : reason;
     say(`FAIL  ${task.id}  ${reason}`);
@@ -326,12 +348,12 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     else ctx.info(`Rules check failed: ${rules.reason}`);
     return EXIT.config;
   }
-  const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings };
+  const rulesJson = { status: rules.status, ...(rules.reason ? { reason: rules.reason } : {}), leaks: rules.leaks, warnings: rules.warnings, ...(rules.checks ? { checks: rules.checks } : {}) };
 
   if (o.run === false) {
     const failed = chosen.flatMap(({ key }) => {
-      const hits = rules.leaks[key];
-      return hits ? [{ id: key, status: "failed", reason: leakReason(hits), seconds: 0 }] : [];
+      const reason = refusal(rules, key);
+      return reason ? [{ id: key, status: "failed", reason, seconds: 0 }] : [];
     });
     for (const f of failed) say(`FAIL  ${f.id}  ${f.reason}`);
     if (o.json) ctx.json({ ok: failed.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: failed, rulesCheck: rulesJson });
@@ -345,12 +367,14 @@ export async function packValidate(ctx: Ctx, dir: string, o: ValidateOptions): P
     return EXIT.config;
   }
   const results = await runSelectedTasks(chosen, { repo, say });
-  applyLeaks(results, rules.leaks, say);
+  applyRefusals(results, rules, say);
   const bad = results.filter((r) => r.status !== "passed");
   if (o.json) ctx.json({ ok: bad.length === 0, errors: [], ...(warnings.length ? { warnings } : {}), tasks: results, rulesCheck: rulesJson });
   else ctx.out(bad.length ? `${bad.length} invalid definitions` : `Validated ${plural(results.length, "task")}. Upload with orcanaut tasks push ${dir}`);
   return bad.length ? EXIT.fail : EXIT.ok;
 }
+
+const weakOfSet = (ctx: Ctx, p: Pack) => { for (const t of p.tasks ?? []) warnWeak(ctx, p.part ? `${p.part}/${t.id}` : t.id, t.weakChecks ?? []); };
 
 interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
@@ -392,6 +416,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
     for (const p of pushed) {
       ctx.out(`Task set ${p.number} of ${name(p)} pushed to project ${p.project}: ${plural(p.taskCount ?? 0, "task")} on commit ${short(p.commit)}, unverified. Orcanaut now checks every task in the sandbox${o.calibrate ? " and calibrates it" : ""}; evals use it once it is verified.`);
       if (p.webUrl) ctx.out(p.webUrl);
+      weakOfSet(ctx, p);
     }
     for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${skill} is unchanged: task set ${p.number} stays.`);
     if (plugin && !pushed.length) ctx.out(`No part of ${skill} changed: nothing to verify.`);
@@ -414,7 +439,7 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
         if (lines.length) ctx.out(lines.join("\n"));
       }
     }
-    if (!o.json) showValidation(ctx, final);
+    if (!o.json) { weakOfSet(ctx, final); showValidation(ctx, final); }
     const c = final.status === "ready" ? EXIT.ok : final.status === "error" && final.verification?.tasks?.some((t) => t.status === "failed") ? EXIT.fail : EXIT.infra;
     if (c !== EXIT.ok && (code === EXIT.ok || c === EXIT.infra)) code = c;
   }
