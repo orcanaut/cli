@@ -7,7 +7,7 @@ import { evalCommand, report, status } from "./commands/evals.js";
 import { packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
-import { projectCheck, projectLink, projectList, projectUse, settingsGet, settingsSet, settingsUnset, settingsValidate } from "./commands/projects.js";
+import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillShow, validate } from "./commands/skills.js";
 import { skillSettingsGet, skillSettingsSet, skillSettingsUnset } from "./commands/skill-settings.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
@@ -81,16 +81,9 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(project.command("link [owner/repo]").description("link an existing project to a repository (default: this folder's GitHub remote); eval history stays")
     .option("--project <name>", "project"), projectLink, { json: true });
   run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
-  const settings = project.command("settings").description("the project's settings: eval budget (evalBudget, USD), eval tasks, calibration, …; units are in the schema, never in a key's name");
+  const settings = project.command("settings").description("the project's settings, read only; an admin changes them on the web");
   run(settings.command("get [key]").description("print the settings, or one key (e.g. taskSets.target), numbers with their unit (USD, GB, percent)")
     .option("--project <name>", "project"), settingsGet, { json: true });
-  run(settings.command("set <key> <value>").description("set one key and save a new settings version (value as JSON, else text), e.g. environment.resources.memory 4, gate.rulesScore.maxDrop 20")
-    .option("--project <name>", "project"), settingsSet, { json: true });
-  run(settings.command("unset <key>").description("remove one key and save a new settings version")
-    .option("--project <name>", "project"), settingsUnset, { json: true });
-  run(settings.command("validate [file]").description("check a settings file (JSON), or the project's current settings, against the settings schema; unknown keys are errors")
-    .option("--project <name>", "project (without a file)")
-    .option("--offline", "use the schema bundled with this CLI version, not the API's"), settingsValidate, { json: true });
 
   run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Extract Rules uses credits for each changed skill. No eval starts")
     .option("--kind <kind>", "required: what the folder is, skill (SKILL.md at the top) or plugin (a manifest and its skills)")

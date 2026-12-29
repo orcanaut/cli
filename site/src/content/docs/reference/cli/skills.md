@@ -177,7 +177,7 @@ gate.requiredRules           R1, R4    skill
 ### `orcanaut skill settings set <skill> <key> <value>`
 
 Set the skill's [required rules](/concepts/gate/#required-rules) (`gate.requiredRules R1,R4`) and save a new version. It is the only setting of a skill or
-plugin: the eval budget and the limits are set with [`orcanaut project settings set`](/reference/cli/projects/#orcanaut-project-settings-set-key-value), and setting them here ends with exit 3. API tokens cannot
+plugin: an admin sets the eval budget and the limits in the [project's settings](/cloud/projects/#a-projects-settings) on the web, and setting them here ends with exit 3. API tokens cannot
 change these settings.
 
 ### `orcanaut skill settings unset <skill> <key>`

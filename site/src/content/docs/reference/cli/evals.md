@@ -128,7 +128,7 @@ and `gateRules: false`:
 Verdict: NO GATE (db-migrations v2 → v3 on shop)
   - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
   - Kept, tested rules changed by +4 points, likely between -6 and +15 points.
-Gate rules apply from 3 runs per task. If none are set, limit the drop of the Rules score to 20% with: orcanaut project settings set gate.rulesScore.maxDrop 20 --project default (https://docs.orcanaut.com/concepts/gate/)
+Gate rules apply from 3 runs per task. If none are set, an admin sets them on the web, in Project settings: https://cloud.orcanaut.com/acme/projects/shop/settings#gate-rules (https://docs.orcanaut.com/concepts/gate/)
 ```
 
 ### `orcanaut status [skill]`

@@ -1,14 +1,12 @@
-// project list | check | link | use | settings get|set|unset. Projects are created on the web (picking a repository needs the
-// GitHub App); the CLI links an existing one to a repository.
+// project list | check | link | use | settings get. Projects are created on the web (picking a repository needs the
+// GitHub App) and their settings are changed there; the CLI links an existing one to a repository and shows the settings.
 import { seg } from "../api.js";
 import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { table, usd, webUrl } from "../format.js";
 import type { Project, ProjectCheck, ProjectSettings } from "../types.js";
-import { bundledSettingsSchema, RENAMED_SETTINGS_KEYS, SETTINGS_SCHEMA_URL, unitAt, validateSettings, withUnit, type JsonSchema } from "../settings-schema.js";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { RENAMED_SETTINGS_KEYS, unitAt, withUnit } from "../settings-schema.js";
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 
@@ -100,7 +98,7 @@ export async function projectUse(ctx: Ctx, name: string) {
 }
 
 // Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
-// else is the versioned settings document (GET/PUT …/settings with If-Match), addressed by dotted keys
+// else is the versioned settings document (GET …/settings), addressed by dotted keys
 // such as `taskSets.target`, `taskSets.<skill>.difficulty` or `taskSets.calibration.runs`.
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
@@ -112,7 +110,7 @@ const OLD_BUDGET_KEY = "evalBudgetUsd";
 
 /** A renamed key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the new key. */
 export function refuseRenamed(key: string) {
-  if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD), e.g. orcanaut project settings set evalBudget 5`);
+  if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD)`);
   const parts = key.split(".");
   const i = parts.findIndex((p) => RENAMED_SETTINGS_KEYS[p]);
   if (i >= 0) {
@@ -177,7 +175,7 @@ async function readSettings(ctx: Ctx, org: string, project: string) {
   const r = await ctx.api().send<ProjectSettings>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);
   const doc = { ...r.data } as Doc;
   for (const m of META) delete doc[m];
-  return { doc, version: r.data.version, etag: r.headers.get("etag") ?? `"${r.data.version}"` };
+  return { doc, version: r.data.version };
 }
 
 export async function settingsGet(ctx: Ctx, key: string | undefined, o: { project?: string; json?: boolean }) {
@@ -198,92 +196,11 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
     return o.json ? ctx.json(v) : ctx.out(showAt(key, v));
   }
   if (o.json) return ctx.json({ project, evalBudget: p.evalBudget, version: s.version, settings: s.doc });
-  ctx.info(`Settings of ${project}, version ${s.version} (schema: ${SETTINGS_SCHEMA_URL}; add "$schema" to a settings file for editor help)`);
+  ctx.info(`Settings of ${project}, version ${s.version}. An admin changes them on the web: ${webUrl(`${seg(org)}/projects/${seg(project)}/settings`)}`);
   const rows: string[][] = [["evalBudget", p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget)], ...flatten(s.doc).map(([k, v]) => [k, showAt(k, v)])];
   ctx.out(table(["KEY", "VALUE"], rows));
 }
 
-export async function settingsSet(ctx: Ctx, key: string, raw: string, o: { project?: string; json?: boolean }) {
-  return changeSetting(ctx, key, parseValue(raw), o);
-}
-
-export async function settingsUnset(ctx: Ctx, key: string, o: { project?: string; json?: boolean }) {
-  return changeSetting(ctx, key, undefined, o);
-}
-
 function currentKey(key: string) {
   return key.replace(/^packs(?=\.|$)/, "taskSets");
-}
-
-async function changeSetting(ctx: Ctx, key: string, value: Json | undefined, o: { project?: string; json?: boolean }) {
-  key = currentKey(key);
-  refuseRenamed(key);
-  const path = BUDGET_KEYS.has(key) ? null : keyPath(key);
-  if (!path && value !== undefined && value !== null && (typeof value !== "number" || !Number.isFinite(value) || value < 0.0001)) throw new ExitError(EXIT.config, `${key}: at least 0.0001 US dollars, or null to unset`);
-  const org = await ctx.org();
-  const project = await ctx.project(org, o.project);
-  const base = `/v2/orgs/${seg(org)}/projects/${seg(project)}`;
-  if (!path) {
-    const p = await ctx.api().request<Project>("PATCH", base, { body: { evalBudget: value ?? null } });
-    if (o.json) return ctx.json(p);
-    return ctx.out(`Eval budget of ${p.name}: ${p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget)}.`);
-  }
-  const s = await readSettings(ctx, org, project);
-  if (value === undefined && getAt(s.doc, path) === undefined) {
-    if (o.json) return ctx.json({ ...s.doc, version: s.version });
-    return ctx.out(`${key} is not set in ${project}; nothing changed.`);
-  }
-  setAt(s.doc, path, value);
-  const saved = await ctx.api().request<ProjectSettings>("PUT", `${base}/settings`, { body: s.doc, headers: { "if-match": s.etag } });
-  if (o.json) return ctx.json(saved);
-  ctx.out(value === undefined
-    ? `Removed ${key} from the settings of ${project} (version ${saved.version}).`
-    : `Set ${key} = ${showAt(key, value)} in the settings of ${project} (version ${saved.version}).`);
-}
-
-/**
- * Checks a settings document against the project settings' JSON Schema: a file (JSON), or without one the project's
- * current settings. The schema is the API's (GET /v2/schemas/project-settings, no sign-in) unless --offline or the
- * API cannot be reached; then the one bundled with this CLI version.
- */
-export async function settingsValidate(ctx: Ctx, file: string | undefined, o: { project?: string; offline?: boolean; json?: boolean }) {
-  let doc: unknown, source: string;
-  if (file) {
-    let text: string;
-    try { text = readFileSync(resolve(ctx.deps.cwd, file), "utf8"); } catch (e) { throw new ExitError(EXIT.config, `Cannot read ${file}: ${(e as Error).message}`); }
-    try { doc = JSON.parse(text); } catch (e) { throw new ExitError(EXIT.config, `${file} is not valid JSON: ${(e as Error).message}`); }
-    if (doc && typeof doc === "object" && !Array.isArray(doc) && Object.hasOwn(doc, "packs")) {
-      if (Object.hasOwn(doc, "taskSets")) throw new ExitError(EXIT.config, "Duplicate task settings. Merge them under taskSets.");
-      const { packs: taskSets, ...other } = doc as Record<string, unknown>;
-      doc = { ...other, taskSets };
-    }
-    source = file;
-  } else {
-    const org = await ctx.org();
-    const project = await ctx.project(org, o.project);
-    const s = await readSettings(ctx, org, project);
-    doc = s.doc;
-    source = `the settings of ${project} (version ${s.version})`;
-  }
-  let schema: JsonSchema = bundledSettingsSchema(), from = `bundled with orcanaut ${ctx.deps.version}`;
-  if (!o.offline) {
-    try {
-      schema = await ctx.api(null).request<JsonSchema>("GET", "/v2/schemas/project-settings", { anonymous: true });
-      from = "the API";
-    } catch {
-      ctx.info(`The API's schema could not be read; using the one bundled with orcanaut ${ctx.deps.version}.`);
-    }
-  }
-  const issues = doc && typeof doc === "object" && !Array.isArray(doc) ? validateSettings(doc, schema) : [{ path: "(settings)", message: "the settings are a JSON object" }];
-  if (o.json) {
-    ctx.json({ valid: issues.length === 0, source, schema: { id: schema.$id ?? SETTINGS_SCHEMA_URL, from }, issues });
-    return issues.length ? EXIT.config : undefined;
-  }
-  if (!issues.length) {
-    ctx.out(`${source}: valid (project settings ${schema.$id ?? SETTINGS_SCHEMA_URL}, schema from ${from}).`);
-    return undefined;
-  }
-  ctx.out(`${source}: ${issues.length} problem${issues.length === 1 ? "" : "s"} (schema from ${from}):`);
-  for (const i of issues) ctx.out(`  ${i.path}: ${i.message}`);
-  return EXIT.config;
 }

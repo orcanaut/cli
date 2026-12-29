@@ -23,9 +23,6 @@ stdout (messages and progress always go to stderr).
 - <a id="orcanaut-project-link-ownerrepo" href="/reference/cli/projects/#orcanaut-project-link-ownerrepo"><code>orcanaut project link [owner/repo]</code></a>
 - <a id="orcanaut-project-use-name" href="/reference/cli/projects/#orcanaut-project-use-name"><code>orcanaut project use &lt;name&gt;</code></a>
 - <a id="orcanaut-project-settings-get-key" href="/reference/cli/projects/#orcanaut-project-settings-get-key"><code>orcanaut project settings get [key]</code></a>
-- <a id="orcanaut-project-settings-set-key-value" href="/reference/cli/projects/#orcanaut-project-settings-set-key-value"><code>orcanaut project settings set &lt;key&gt; &lt;value&gt;</code></a>
-- <a id="orcanaut-project-settings-validate-file" href="/reference/cli/projects/#orcanaut-project-settings-validate-file"><code>orcanaut project settings validate [file]</code></a>
-- <a id="orcanaut-project-settings-unset-key" href="/reference/cli/projects/#orcanaut-project-settings-unset-key"><code>orcanaut project settings unset &lt;key&gt;</code></a>
 
 ## Organization administration (in Orcanaut Cloud)
 
@@ -40,7 +37,7 @@ settings; the CLI has no commands for it:
 | Billing | `https://cloud.orcanaut.com/<org>/settings/billing` |
 | Organization name, monthly budget, default project | `https://cloud.orcanaut.com/<org>/settings` |
 | A new project | `https://cloud.orcanaut.com/<org>/projects` |
-| A project's settings (also `orcanaut project settings`) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
+| A project's settings (`orcanaut project settings get` shows them) | `https://cloud.orcanaut.com/<org>/projects/<project>/settings` |
 
 ## Skills
 

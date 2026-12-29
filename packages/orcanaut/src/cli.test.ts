@@ -397,63 +397,17 @@ test("project settings get: the eval budget and the settings document as dotted 
   assert.match(none.err, /taskSets\.nope is not set/);
 }));
 
-test("project settings set/unset: a new version with If-Match; values as JSON or text; the budget is a PATCH; stale is exit 3", () => withApi(async (api) => {
-  let current: Record<string, unknown> = { taskSets: { target: 10 }, agent: { model: "claude-sonnet-5-5" } };
-  let version = 2;
-  api.on("GET /v2/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version, createdBy: "ana" }, headers: { etag: `"${version}"` } }))
-    .on("PUT /v2/orgs/acme/projects/shop/settings", (r) => {
-      if (r.headers["if-match"] !== `"${version}"`) return apiError(412, "precondition_failed", `Settings changed meanwhile: the latest version is ${version}. Reload and save again`);
-      current = r.json as Record<string, unknown>;
-      version++;
-      return { status: 201, json: { ...current, version } };
-    })
-    .on("PATCH /v2/orgs/acme/projects/shop", (r) => ({ json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: (r.json as { evalBudget: number | null }).evalBudget, latestCheck: null } }));
+test("project settings: the CLI only shows them; set, unset and validate are not commands and send nothing", () => withApi(async (api) => {
   const dir = signedIn().with(api.url);
   new Store(dir).saveSettings({ org: "acme", projects: { acme: "shop" } });
-
-  const t = await runCli(["project", "settings", "set", "taskSets.db-migrations.target", "15"], { api, configDir: dir });
-  assert.equal(t.code, 0, t.err);
-  assert.match(t.out, /Set taskSets\.db-migrations\.target = 15 in the settings of shop \(version 3\)/);
-  assert.deepEqual({ ...current }, { taskSets: { target: 10, "db-migrations": { target: 15 } }, agent: { model: "claude-sonnet-5-5" } });
-
-  await runCli(["project", "settings", "set", "taskSets.calibration", '{"runs":5,"min":0.3}'], { api, configDir: dir });
-  await runCli(["project", "settings", "set", "tests.command", "pnpm test --reporter junit"], { api, configDir: dir });
-  assert.deepEqual((current.taskSets as Record<string, unknown>).calibration, { runs: 5, min: 0.3 });
-  assert.deepEqual(current.tests, { command: "pnpm test --reporter junit" });
-  assert.equal("version" in current || "createdBy" in current, false);
-
-  const u = await runCli(["project", "settings", "unset", "taskSets.target"], { api, configDir: dir });
-  assert.equal(u.code, 0, u.err);
-  assert.match(u.out, /Removed taskSets\.target/);
-  assert.equal("target" in (current.taskSets as Record<string, unknown>), false);
-  const puts = api.find("PUT /v2/orgs/acme/projects/shop/settings").length;
-  const noop = await runCli(["project", "settings", "unset", "taskSets.nothing"], { api, configDir: dir });
-  assert.match(noop.out, /nothing changed/);
-  assert.equal(api.find("PUT /v2/orgs/acme/projects/shop/settings").length, puts);
-
-  const b = await runCli(["project", "settings", "set", "evalBudget", "25"], { api, configDir: dir });
-  assert.equal(b.code, 0, b.err);
-  assert.deepEqual(api.find("PATCH /v2/orgs/acme/projects/shop")[0]!.json, { evalBudget: 25 });
-  // renamed keys with a unit in the name: refused before anything is sent, naming the new key
-  const oldBudget = await runCli(["project", "settings", "set", "evalBudgetUsd", "25"], { api, configDir: dir });
-  assert.equal(oldBudget.code, 3);
-  assert.match(oldBudget.err, /evalBudgetUsd was renamed: use evalBudget \(USD\)/);
-  const oldMem = await runCli(["project", "settings", "set", "environment.resources.memoryMb", "8192"], { api, configDir: dir });
-  assert.equal(oldMem.code, 3);
-  assert.match(oldMem.err, /environment\.resources\.memoryMb was renamed: use environment\.resources\.memory \(GB, e\.g\. 8 for 8192 MB\)/);
-  const mem = await runCli(["project", "settings", "set", "environment.resources.memory", "8"], { api, configDir: dir });
-  assert.match(mem.out, /Set environment\.resources\.memory = 8 GB in the settings of shop/);
-  assert.match(b.out, /Eval budget of shop: \$25\.00/);
-  assert.equal((await runCli(["project", "settings", "set", "budget", "lots"], { api, configDir: dir })).code, 3);
-  await runCli(["project", "settings", "unset", "budget"], { api, configDir: dir });
-  assert.deepEqual(api.find("PATCH /v2/orgs/acme/projects/shop").at(-1)!.json, { evalBudget: null });
-  assert.equal((await runCli(["project", "settings", "set", "version", "9"], { api, configDir: dir })).code, 3);
-
-  // someone saved meanwhile: 412 is exit 3 with the API's message
-  api.on("GET /v2/orgs/acme/projects/shop/settings", () => ({ json: { ...current, version: version - 1 }, headers: { etag: `"${version - 1}"` } }));
-  const stale = await runCli(["project", "settings", "set", "runs", "5"], { api, configDir: dir });
-  assert.equal(stale.code, 3);
-  assert.match(stale.err, /Settings changed meanwhile/);
+  for (const args of [["set", "runs", "5"], ["set", "evalBudget", "25"], ["unset", "runs"], ["validate", "settings.json"]]) {
+    const r = await runCli(["project", "settings", ...args], { api, configDir: dir });
+    assert.notEqual(r.code, 0, args.join(" "));
+    assert.match(r.err, /unknown command/);
+  }
+  assert.equal(api.requests.length, 0);
+  const help = await runCli(["project", "settings", "--help"], { api, configDir: dir });
+  assert.match(help.out, /read only; an admin changes them on the web/);
 }));
 
 test("push: precheck, tarball with Idempotency-Key and the content hash", () => withApi(async (api) => {
@@ -1029,7 +983,7 @@ test("skill settings: get says what applies and where it was set; only the requi
   for (const args of [["set", "db-migrations", "evalBudget", "12"], ["set", "db-migrations", "gate.rulesScore.maxDrop", "10"], ["set", "db-migrations", "gate.costPerRun.maxIncrease", "20"], ["unset", "db-migrations", "gate.rulesFollowed.maxDrop"]]) {
     const no = await cmd(...args);
     assert.equal(no.code, 3);
-    assert.match(no.err, /is set on the project, not on a skill or plugin: orcanaut project settings/);
+    assert.match(no.err, /is set on the project, not on a skill or plugin: an admin changes it on the web/);
   }
   assert.equal(version, saves);
 }));
@@ -1364,7 +1318,7 @@ test("eval --wait: no gate rules is NO GATE with the measured result, how to set
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Verdict: NO GATE \(/m);
   assert.match(r.out, /Kept, tested rules -12\.5 points/);
-  assert.match(r.out, /orcanaut project settings set gate\.rulesScore\.maxDrop 20 --project \S+/);
+  assert.match(r.out, /an admin sets them on the web, in Project settings/);
   assert.doesNotMatch(r.out, /no_gate/i);
 
   const j = await runCli(["eval", "db-migrations", "--wait", "--json"], { api, configDir: dir });
@@ -1840,17 +1794,6 @@ test("plugin show and list identify each part, including a failure and pending v
   assert.match((await runCli(show, opts)).out, /Part alpha.*Task set 2.*unverified.*Part beta.*Task set 3.*Part boundary.*verification failed.*bad boundary/s);
   assert.deepEqual(JSON.parse((await runCli([...show, "--json"], opts)).out), json);
   assert.match((await runCli(["tasks", "list", "--skill", "kit"], opts)).out, /PART.*current.*alpha.*current.*beta/s);
-}));
-
-test("project budget rejects amounts below the API minimum before PATCH and accepts null", () => withApi(async (api) => {
-  const path = "PATCH /v2/orgs/acme/projects/shop";
-  api.on(path, { json: { name: "shop" } });
-  const opts = { api, configDir: signedIn().with(api.url) };
-  for (const [value, code] of [["1e999", 3], ["-1e999", 3], ["0", 3], ["0.00009", 3], ["0.0001", 0], ["null", 0]] as const) {
-    const r = await runCli(["project", "settings", "set", "evalBudget", value, "--project", "shop"], opts);
-    assert.equal(r.code, code, r.err);
-  }
-  assert.deepEqual(api.find(path).map(r => r.json), [{ evalBudget: 0.0001 }, { evalBudget: null }]);
 }));
 
 test("project check caps its last sleep and does not poll after timeout", () => withApi(async (api) => {

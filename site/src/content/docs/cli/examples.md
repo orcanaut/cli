@@ -18,7 +18,7 @@ orcanaut org list
 
 ## Projects
 
-Check the connected repository. Only an admin can change project settings.
+Check the connected repository and show the project's settings. An admin changes them on the web.
 
 ```sh
 orcanaut project list
