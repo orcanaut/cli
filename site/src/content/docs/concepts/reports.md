@@ -26,7 +26,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
 - **What decided**: marked where it stands, for example **gate limit −20% · broken** beside **Rules score**, on the row
   of cost or time or on a required rule. Click the badge to go there.
-- **Warnings**, only when they happened: runs that changed protected files or files outside the task, broke other tests,
+- **Warnings**, only when they happened: runs that changed files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
