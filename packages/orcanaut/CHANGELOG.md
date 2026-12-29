@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.44.0
+
+### Minor Changes
+
+- 4e01eb6: Rule checks in `task.yaml` can read more than added lines: values in a JSON, YAML or XML file (`at`), every line of the finished file or removed lines (`in`), whether a file exists or changed (`file`), and regular expressions (`op: matches`). `orcanaut tasks spec` shows each with an example. Existing checks work as before.
+- 1c6b153: An eval has four phases: Prepare, Execute, Verify and Verdict. The phase Run agents is now Execute, and making the tasks is part of Prepare. The same in `--json`: `phases[].id` is `prepare`, `execute`, `verify` or `verdict`, not `taskSet` or `run`, and `progress.phase` is `execute`, not `run`. The estimate has Verify's part apart from the AI Review (`verifyUsd`).
+
 ## 0.43.3
 
 ### Patch Changes
