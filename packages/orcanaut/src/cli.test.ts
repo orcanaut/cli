@@ -1400,7 +1400,7 @@ const PACK = {
 };
 
 const GENERATE = "POST /v2/orgs/acme/skills/db-migrations/task-sets";
-const ESTIMATE = { tasks: 5, boundaryTasks: 2, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 10.55, maxBudgetUsd: 30 };
+const ESTIMATE = { tasks: 5, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 10.55, maxBudgetUsd: 30 };
 
 test("tasks generate: not in the help; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
   const made = { ...PACK, id: "pk2", number: 2, meta: { ruleLinks: { rules: 2, covered: ["R1"], without: [{ id: "R2", text: "Name the index", why: "No table has one" }] } } };
@@ -1421,7 +1421,7 @@ test("tasks generate: not in the help; the estimate comes first and its limit go
   const args = ["tasks", "generate", "db-migrations", "--count", "5", "--complexity", "simple"];
   const dry = await runCli([...args, "--dry-run"], { api, configDir: dir });
   assert.equal(dry.code, 0, dry.err);
-  assert.equal(dry.out.trim(), "Estimate: $1.45 to $10.55, at most $10.55 (5 tasks and 2 boundary tasks, simple)");
+  assert.equal(dry.out.trim(), "Estimate: $1.45 to $10.55, at most $10.55 (5 tasks, simple)");
   assert.deepEqual(api.find(GENERATE).map((r) => r.json), [{ count: 5, complexity: "simple", dryRun: true }]);
 
   const start = await runCli(args, { api, configDir: dir });
@@ -1458,7 +1458,7 @@ test("tasks generate: a bad option asks nothing; too few credits or generation s
 test("tasks generate of a plugin: a set per skill, or one part; --json is the API's answer", () => withApi(async (api) => {
   const part = { ...PACK, id: "pa", number: 2, part: "beta", skill: "kit", status: "queued", taskCount: null };
   api.on("POST /v2/orgs/acme/skills/kit/task-sets", (r) => (r.json as { dryRun?: boolean }).dryRun
-    ? { status: 202, json: { dryRun: true, estimate: { ...ESTIMATE, boundaryTasks: 0, parts: ["alpha", "beta"] } } }
+    ? { status: 202, json: { dryRun: true, estimate: { ...ESTIMATE, parts: ["alpha", "beta"] } } }
     : { status: 202, json: { kind: "plugin", taskSets: [part], unchanged: [] } });
   const dir = signedIn().with(api.url);
   const r = await runCli(["tasks", "generate", "kit", "--part", "beta"], { api, configDir: dir });
@@ -1779,13 +1779,13 @@ test("plugin show and list identify each part, including a failure and pending v
   const parts = [
     { part: "alpha", current: items[0], inProgress: { ...PACK, source: "pushed", status: "queued", number: 4 } },
     { part: "beta", current: items[1] },
-    { part: "boundary", current: null, failed: { ...PACK, source: "pushed", status: "failed", error: "bad boundary" } },
+    { part: "gamma", current: null, failed: { ...PACK, source: "pushed", status: "failed", error: "bad gamma" } },
   ];
   const json = { project: "shop", current: items[1], parts };
   api.on("GET /v2/orgs/acme/skills/kit/tasks", { json }).on("GET /v2/orgs/acme/skills/kit/task-sets", { json: { items } });
   const opts = { api, configDir: signedIn().with(api.url) };
   const show = ["tasks", "show", "--skill", "kit"];
-  assert.match((await runCli(show, opts)).out, /Part alpha.*Task set 2.*unverified.*Part beta.*Task set 3.*Part boundary.*verification failed.*bad boundary/s);
+  assert.match((await runCli(show, opts)).out, /Part alpha.*Task set 2.*unverified.*Part beta.*Task set 3.*Part gamma.*verification failed.*bad gamma/s);
   assert.deepEqual(JSON.parse((await runCli([...show, "--json"], opts)).out), json);
   assert.match((await runCli(["tasks", "list", "--skill", "kit"], opts)).out, /PART.*current.*alpha.*current.*beta/s);
 }));

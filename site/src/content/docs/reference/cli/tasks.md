@@ -74,9 +74,7 @@ or invalid manifest stops the command with exit code 3.
 The document lists existing tasks and the version's rules. Copy the exact id and text of each checked rule into `task.yaml`,
 and leave `rules` out of `tasks.yaml`. A version without rules stops the command with exit code 3: wait for them with
 `orcanaut push <folder> --kind <kind> --wait`, or start **Extract Rules** on the version's page.
-For a skill it also asks for 2 [boundary tasks](/guides/task-format/#boundary-tasks) without rules, on top of the target.
-A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`) and
-`boundary/` for tasks between two skills.
+A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`).
 
 Use a pushed commit. Review the generated files before upload.
 
@@ -86,7 +84,7 @@ Use a pushed commit. Review the generated files before upload.
 | `--version <vN>` | The uploaded version to write against (default: latest) |
 | `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
 | `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Total across all parts without the boundary tasks a skill gets on top, 1 to 100 (default: the project's `taskSets.target`, else 20) |
+| `--target <n>` | Total across all parts, 1 to 100 (default: the project's `taskSets.target`, else 20) |
 | `--project <name>` | The project that sets the default target |
 | `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
 | `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
@@ -114,13 +112,13 @@ Print the format of eval tasks (version 1): the folder layout and the JSON Schem
 
 ### `orcanaut tasks validate <dir>`
 
-Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules, except in boundary tasks without rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
+Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
 
 | Option | Meaning |
 |---|---|
 | `--skill <skill>` | Check that `tasks.yaml` names this skill |
 | `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--task <id...>` | Only these tasks (the bare id, or its path: `boundary/<id>`, for a plugin `skills/<skill>/<id>`); one that is not in the folder is exit 3 |
+| `--task <id...>` | Only these tasks (the id; for a plugin also its path, `skills/<skill>/<id>`); one that is not in the folder is exit 3 |
 | `--no-rules-check` | Skip matching the instructions against the skill's text |
 | `--no-run` | Skip local commit checks |
 | `--json` | Structured errors, task status and rule links |
@@ -130,8 +128,8 @@ Validate task definitions, rule links and local commits without running project 
 Upload eval tasks you wrote for a skill or plugin (`tasks.yaml`'s `skill`). The CLI checks the format
 first; the API checks it again, that `tasks.yaml`'s `kind` is what the name was uploaded as, that
 its `repo` is the skill's project, and matches every instruction against the skill's text as
-`tasks validate` does. A plugin's tasks are stored as one set per part (each skill, and `boundary`);
-a part whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
+`tasks validate` does. A plugin's tasks are stored as one set per skill;
+a skill whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
 the next set after Cloud checks the rule source and starting commits. The previous set stays available if validation fails.
 
 The tasks check the [rules of the version](/guides/write-tasks-with-your-agent/#a-new-version). When `tasks.yaml` names a rule the version does not have, or with other words, push stops, lists each difference and prints the version's rules.

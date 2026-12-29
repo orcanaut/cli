@@ -24,11 +24,9 @@ const NAME = "^[a-z0-9][a-z0-9-]*$";
 const TASK_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$";
 const RULE_ID_PATTERN = "^[A-Za-z][A-Za-z0-9]{0,39}$";
 
-
-/** The folder of the tasks that check whether the agent uses a skill at the right time; in a plugin's tasks also a part. */
-export const BOUNDARY_PART = "boundary";
-/** Where a task's folder is in a skill's task set, relative to it. */
-export const taskFolder = (id: string, boundary: boolean): string => (boundary ? `${BOUNDARY_PART}/${id}` : id);
+/** The folder, and the part of a plugin's task set, of the boundary tasks sets could have until 29 Dec 2026: refused. */
+export const OLD_BOUNDARY = "boundary";
+const NO_BOUNDARY = `${OLD_BOUNDARY}/: boundary tasks are no longer part of a task set. Delete the folder`;
 
 /**
  * JSON Schema (draft 2020-12) of the task set's two YAML files: `tasks.yaml` ($defs.manifest) and every `<task>/task.yaml`
@@ -47,16 +45,16 @@ export const PACK_SCHEMA = {
       properties: {
         formatVersion: { const: PACK_FORMAT_VERSION, description: "The version of this format: 1" },
         skill: { type: "string", pattern: NAME, description: "The skill or plugin the tasks are written for (its name in Orcanaut)" },
-        kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin and boundary tasks (parts)" },
+        kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin (parts)" },
         skillVersion: {
           type: "integer", minimum: 1,
           description: "The uploaded version the task set was last written against (orcanaut tasks instructions); default the newest. The task set belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
         },
         parts: {
           type: "array", items: { type: "string", minLength: 1 },
-          description: "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/ (one per skill of the plugin, the tasks that skill runs alone) and boundary/ (tasks between two skills, run only with the whole plugin)",
+          description: "A plugin's task set: its parts, each a folder of tasks: skills/<skill>/, one per skill of the plugin",
         },
-        part: { type: "string", minLength: 1, description: "Set by Orcanaut on each part of a plugin's task set it stores: the skill, or boundary" },
+        part: { type: "string", minLength: 1, description: "Set by Orcanaut on each part of a plugin's task set it stores: the skill" },
         repo: { type: "string", pattern: "^[\\w.-]+/[\\w.-]+$", description: "The project's GitHub repository, owner/name" },
         commit: { ...COMMIT, description: "The repository commit the task set was written at" },
         name: { type: "string", minLength: 1, maxLength: 100, description: "The task set's name (default: the skill)" },
@@ -123,13 +121,12 @@ export const PACK_SCHEMA = {
         why: { type: "string", description: "Why the task exercises the skill" },
         rules: {
           type: "array", minItems: 1,
-          description: "Required, except in a skill's boundary/<task>/: without rules there, the skill should not be used. Copy the exact rule id and text. Supply either checks or ai: true.",
+          description: "Required. Copy the exact rule id and text. Supply either checks or ai: true.",
           items: {
             type: "object", required: ["id", "text"], oneOf: [{required: ["checks"]}, {required: ["ai"]}],
             properties: {
               id: { type: "string", pattern: RULE_ID_PATTERN, description: "The rule's id, as in the skill's rule list (R1, R2, …)" },
               text: { type: "string", minLength: 1, description: "The rule in plain words, for people" },
-              skill: { type: "string", minLength: 1, description: "A boundary task of a plugin: the skill of the plugin this rule is from (required there; rule ids only need to be unique in the task)" },
               checks: CHECK_SCHEMA, ai: { const: true },
             },
           },
@@ -149,13 +146,8 @@ export const PACK_LAYOUT = `<tasks>/
   <task-id>/           one folder per task, named after its id
     task.yaml          id, baseCommit (the starting commit), rules (the skill's rules it checks: id, text, checks); optional title, difficulty (easy|medium|hard), why, metadata
     instruction.md     what the agent is asked to do, all of it (it never sees the rest of the folder), in the form below
-  boundary/<task-id>/  optional: tasks that check whether the agent uses the skill at the right time. The same two files.
-                       With rules the skill should be used; without rules it should not
 
-In a boundary task the agent always chooses by itself whether to use the skill. A boundary task without rules has only id
-and baseCommit in task.yaml (and the optional fields): its runs only count how often the skill was used where it should not
-be. They change no score and no gate. Every other task needs rules. No task may be named boundary, and a boundary task may
-not have the id of another task.
+Every task needs rules.
 
 For a rule no check can read, set ai: true instead of checks. In Verify, AI then reads the runs for it, and its kept and
 broken count in the Rules score. Use checks wherever a check can read the rule.
@@ -230,13 +222,10 @@ one place of any, none or then. One level of groups may be inside another, and w
         then: [{ path: "docs/api.md", file: changed }]
       - none: [{ all: [{ path: "src/a.ts", file: changed }, { path: "src/b.ts", file: changed }] }]
 
-A plugin's task set (kind: plugin) has one task set per skill of the plugin, which runs that skill alone, and boundary
-tasks, which run only with the whole plugin; tasks.yaml lists them in parts:
+A plugin's task set (kind: plugin) has one task set per skill of the plugin; tasks.yaml lists them in parts:
 <tasks>/
-  tasks.yaml            as above, with kind: plugin and parts: [<skill>, …, boundary]
+  tasks.yaml            as above, with kind: plugin and parts: [<skill>, …]
   skills/<skill>/<task-id>/   the tasks of one skill of the plugin (its rules only)
-  boundary/<task-id>/  tasks between two skills: the request looks like both, or needs both; every rule in task.yaml
-                       names its skill alongside id, text and checks or ai: true (in a plugin every boundary task has rules)
 Orcanaut stores and verifies each part as a task set of its own.`;
 
 export const PACK_FILE = "tasks.yaml";
@@ -298,10 +287,8 @@ export interface PackFileCheck {
   warnings: string[];
   /** tasks.yaml, parsed (when it parses) */
   manifest?: Record<string, unknown>;
-  /** the task ids, sorted; the boundary tasks last */
+  /** the task ids, sorted */
   tasks: string[];
-  /** of tasks: those of a skill's boundary/ folder */
-  boundary: string[];
   /** per task: its task.yaml, parsed */
   validation?: Record<string, Validation>;
   specs: Record<string, Record<string, unknown>>;
@@ -317,7 +304,7 @@ const text = (b: Buffer | string | undefined) => (b === undefined ? undefined : 
 export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; manifest?: Record<string, unknown> } = {}): PackFileCheck {
   const errors = o.manifest ? [] : yamlLimits(files);
   const warnings: string[] = [];
-  if (errors.length) return { errors, warnings, tasks: [], boundary: [], specs: {} };
+  if (errors.length) return { errors, warnings, tasks: [], specs: {} };
   const validation: Record<string, Validation> = {};
   const specs: Record<string, Record<string, unknown>> = {};
   const yamlOf = (path: string): unknown => {
@@ -339,76 +326,63 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
       errors.push(`${PACK_FILE}: skill is ${manifest.skill}, but the tasks are pushed for skill ${o.skill}`);
     }
   }
-  // in a plugin's part the tasks are at its top, also those of boundary
-  const nested = manifest?.part === undefined && manifest?.kind !== "plugin";
-  const folders = new Set<string>(), inBoundary = new Set<string>();
+  const folders = new Set<string>();
   for (const p of files.keys()) {
-    const [top, next, ...rest] = p.split("/");
+    const [top, next] = p.split("/");
     if (next === undefined) {
       if (p !== PACK_FILE && p !== "brief.md" && !p.startsWith(".")) errors.push(`${p}: unexpected file at the top of the folder (only tasks.yaml, brief.md and task folders)`);
-    } else if (!nested || top !== BOUNDARY_PART) folders.add(top!);
-    else if (rest.length) inBoundary.add(next);
-    else if (Object.values<string>(TASK_FILES).includes(next)) errors.push(`${p}: ${BOUNDARY_PART} is a reserved name, not a task: rename the task, or put it in ${BOUNDARY_PART}/<task>/`);
-    else if (!next.startsWith(".")) errors.push(`${p}: unexpected file (${BOUNDARY_PART}/ holds only task folders)`);
+    } else folders.add(top!);
   }
-  const sorted = (x: Set<string>) => [...x].filter((d) => !d.startsWith(".")).sort();
-  const own = sorted(folders), boundary = sorted(inBoundary).filter((id) => {
-    if (folders.has(id)) errors.push(`${BOUNDARY_PART}/${id}/: another task has the id ${id} (every task needs its own)`);
-    return !folders.has(id);
-  });
-  const tasks = [...own, ...boundary];
+  if (folders.delete(OLD_BOUNDARY)) errors.push(NO_BOUNDARY);
+  const tasks = [...folders].filter((d) => !d.startsWith(".")).sort();
   for (const id of tasks) {
-    const atBoundary = boundary.includes(id), at = taskFolder(id, atBoundary);
-    const has = (f: string) => files.has(`${at}/${f}`);
-    if (!has(TASK_FILES.spec)) { errors.push(`${at}/: not a task folder (no task.yaml)`); continue; }
-    const y = yamlOf(`${at}/${TASK_FILES.spec}`);
+    const has = (f: string) => files.has(`${id}/${f}`);
+    if (!has(TASK_FILES.spec)) { errors.push(`${id}/: not a task folder (no task.yaml)`); continue; }
+    const y = yamlOf(`${id}/${TASK_FILES.spec}`);
     if (y !== undefined) {
-      errors.push(...schemaProblems(PACK_SCHEMA.$defs.task as unknown as Schema, y).map((p) => `${at}/task.yaml: ${p}`));
+      errors.push(...schemaProblems(PACK_SCHEMA.$defs.task as unknown as Schema, y).map((p) => `${id}/task.yaml: ${p}`));
       if (y && typeof y === "object" && !Array.isArray(y)) {
         const rules = (y as Record<string, unknown>).rules;
-        if (!atBoundary && (rules === undefined || rules === null)) errors.push(`${at}/task.yaml: ${NO_RULES}`);
+        if (rules === undefined || rules === null) errors.push(`${id}/task.yaml: ${NO_RULES}`);
         specs[id] = y as Record<string, unknown>;
-        if (typeof specs[id]!.id === "string" && specs[id]!.id !== id) errors.push(`${at}/task.yaml: id is ${String(specs[id]!.id)}, but the folder is ${id} (they must be the same)`);
+        if (typeof specs[id]!.id === "string" && specs[id]!.id !== id) errors.push(`${id}/task.yaml: id is ${String(specs[id]!.id)}, but the folder is ${id} (they must be the same)`);
       }
     }
-    if (!new RegExp(TASK_ID_PATTERN).test(id)) errors.push(`${at}/: the folder name is not a valid task id (${TASK_ID_PATTERN})`);
-    const instruction = text(files.get(`${at}/${TASK_FILES.instruction}`));
-    if (instruction === undefined) errors.push(`${at}/instruction.md: missing`);
-    else if (!instruction.trim()) errors.push(`${at}/instruction.md: empty`);
+    if (!new RegExp(TASK_ID_PATTERN).test(id)) errors.push(`${id}/: the folder name is not a valid task id (${TASK_ID_PATTERN})`);
+    const instruction = text(files.get(`${id}/${TASK_FILES.instruction}`));
+    if (instruction === undefined) errors.push(`${id}/instruction.md: missing`);
+    else if (!instruction.trim()) errors.push(`${id}/instruction.md: empty`);
     else {
       const brief = taskBriefCheck(instruction);
-      errors.push(...brief.errors.map((p) => `${at}/instruction.md: ${p}`));
-      warnings.push(...brief.warnings.map((p) => `${at}/instruction.md: ${p}`));
-      const skill = typeof manifest?.skill === "string" ? manifest.skill : o.skill;
-      if (atBoundary && skill && !taskRules(specs[id]).length && instruction.toLowerCase().includes(skill.toLowerCase())) warnings.push(`${at}/instruction.md: names the skill ${skill}, so the agent is likely to use it; leave the name out`);
+      errors.push(...brief.errors.map((p) => `${id}/instruction.md: ${p}`));
+      warnings.push(...brief.warnings.map((p) => `${id}/instruction.md: ${p}`));
     }
-    if ([...files.keys()].some(k => /^(?:tests|alternatives|rule-broken)\/|^solution\.patch$/.test(k.slice(at.length+1)) && k.startsWith(at + "/")) || specs[id]?.testArgs !== undefined)
-      errors.push(at + ": Legacy task files. Keep the original and copy only tasks.yaml, task.yaml and instruction.md into a new task set. " + migrateChecks);
-    if (!atBoundary || specs[id]?.rules !== undefined && specs[id]?.rules !== null) try { assertChecks(specs[id]?.rules); } catch (e) { errors.push(at + "/task.yaml: " + (e as Error).message); }
+    if ([...files.keys()].some(k => /^(?:tests|alternatives|rule-broken)\/|^solution\.patch$/.test(k.slice(id.length+1)) && k.startsWith(id + "/")) || specs[id]?.testArgs !== undefined)
+      errors.push(id + ": Legacy task files. Keep the original and copy only tasks.yaml, task.yaml and instruction.md into a new task set. " + migrateChecks);
+    try { assertChecks(specs[id]?.rules); } catch (e) { errors.push(id + "/task.yaml: " + (e as Error).message); }
     const version = specs[id]?.skillVersion;
-    if (version !== undefined && manifest?.skillVersion !== undefined && version !== manifest.skillVersion) errors.push(at + ": skillVersion differs from tasks.yaml");
+    if (version !== undefined && manifest?.skillVersion !== undefined && version !== manifest.skillVersion) errors.push(id + ": skillVersion differs from tasks.yaml");
     if (Array.isArray(manifest?.rules)) for (const r of taskRules(specs[id])) {
-      const part = manifest.part === "boundary" ? r.skill : manifest.part;
+      const part = manifest.part;
       const defs = manifest.rules.filter(d => d?.id === r.id && d.skill === part);
       const d = defs[0];
-      if (defs.length !== 1 || d.text !== undefined && d.text !== r.text || r.skill && r.skill !== part) errors.push(at + ": " + r.id + " must match one rule in tasks.yaml by skill, id and exact text");
-      else if (r.ai && d.check) errors.push(`${at}: ${r.id} cannot have ai: true: it has a check of the agent's steps in tasks.yaml. Write checks for it, or take that check out`);
+      if (defs.length !== 1 || d.text !== undefined && d.text !== r.text || r.skill && r.skill !== part) errors.push(id + ": " + r.id + " must match one rule in tasks.yaml by skill, id and exact text");
+      else if (r.ai && d.check) errors.push(`${id}: ${r.id} cannot have ai: true: it has a check of the agent's steps in tasks.yaml. Write checks for it, or take that check out`);
     }
   }
-  if (!own.length && files.has(PACK_FILE)) errors.push(`no task folders (each task is a folder with task.yaml and instruction.md${boundary.length ? `; ${BOUNDARY_PART}/ alone is not enough` : ""})`);
+  if (!tasks.length && files.has(PACK_FILE)) errors.push("no task folders (each task is a folder with task.yaml and instruction.md)");
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
-  return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, boundary, specs, validation };
+  return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, specs, validation };
 }
 
-// ------------------------------------------------------------------ a plugin's task set: one part per skill, and boundary
+// ------------------------------------------------------------------ a plugin's task set: one part per skill
 
 /** One part of a plugin's task set, as a pack folder of its own: its tasks.yaml (the plugin's, with `part`) and its tasks. */
 interface PackPart { part: string; files: Map<string, Buffer | string>; check: PackFileCheck }
 
 /**
- * Splits a plugin's task set into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`, and
- * boundary/. `skills`: the plugin's skills (from the uploaded version); a part for another name is an error, and so is
- * a boundary task whose rules do not name a skill of the plugin. The errors name the files as the developer wrote them.
+ * Splits a plugin's task set into its parts and checks each as a pack: skills/<skill>/ for every skill of `parts`.
+ * `skills`: the plugin's skills (from the uploaded version); a part for another name is an error. The errors name the files as the developer wrote them.
  */
 export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { skill?: string; skills: string[] }): { errors: string[]; manifest?: Record<string, unknown>; parts: PackPart[] } {
   const sizes = yamlLimits(files);
@@ -420,19 +394,23 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
   if (manifest.kind !== "plugin") errors.push(`${PACK_FILE}: kind must be plugin for a plugin's tasks`);
   const listed = new Set(Array.isArray(manifest.parts) ? manifest.parts.map(String) : []);
   if (listed.size > 200) return { parts: [], errors: ["tasks.yaml: at most 200 plugin parts"] };
-  if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's tasks (one per skill of the plugin, and ${BOUNDARY_PART})`);
+  if (!listed.size) errors.push(`${PACK_FILE}: parts: required for a plugin's tasks (one per skill of the plugin)`);
   for (const p of files.keys()) {
     if (p === PACK_FILE || p === "brief.md" || p.startsWith(".")) continue;
-    const m = /^skills\/([^/]+)\//.exec(p);
-    const part = m ? m[1]! : p.startsWith(`${BOUNDARY_PART}/`) ? BOUNDARY_PART : undefined;
-    if (!part) { errors.push(`${p}: a plugin's tasks folder holds only tasks.yaml, brief.md, skills/<skill>/<task>/ and ${BOUNDARY_PART}/<task>/`); continue; }
+    if (p.startsWith(`${OLD_BOUNDARY}/`)) continue;
+    const part = /^skills\/([^/]+)\//.exec(p)?.[1];
+    if (!part) { errors.push(`${p}: a plugin's tasks folder holds only tasks.yaml, brief.md and skills/<skill>/<task>/`); continue; }
     if (!listed.has(part)) { errors.push(`${p}: part ${part} is not in tasks.yaml's parts`); listed.add(part); }
     if (listed.size > 200) return { errors, manifest, parts: [] };
   }
+  if ([...files.keys()].some((p) => p.startsWith(`${OLD_BOUNDARY}/`)) || (listed.has(OLD_BOUNDARY) && !o.skills.includes(OLD_BOUNDARY))) {
+    errors.push(`${NO_BOUNDARY}, and take ${OLD_BOUNDARY} out of parts in ${PACK_FILE}`);
+    if (!o.skills.includes(OLD_BOUNDARY)) listed.delete(OLD_BOUNDARY);
+  }
   const parts: PackPart[] = [];
   for (const part of [...new Set(listed)]) {
-    if (part !== BOUNDARY_PART && !o.skills.includes(part)) { errors.push(`${PACK_FILE}: parts: ${part} is not a skill of the plugin (${o.skills.join(", ") || "it has none"})`); continue; }
-    const prefix = part === BOUNDARY_PART ? `${BOUNDARY_PART}/` : `skills/${part}/`;
+    if (!o.skills.includes(part)) { errors.push(`${PACK_FILE}: parts: ${part} is not a skill of the plugin (${o.skills.join(", ") || "it has none"})`); continue; }
+    const prefix = `skills/${part}/`;
     const own = new Map<string, Buffer | string>([...files].filter(([p]) => p.startsWith(prefix)).map(([p, b]) => [p.slice(prefix.length), b]));
     if (!own.size) continue; // a part without tasks (yet): nothing to store
     const { parts: _, ...rest } = manifest;
@@ -440,18 +418,9 @@ export function checkPluginPackFiles(files: Map<string, Buffer | string>, o: { s
     if (files.has("brief.md")) own.set("brief.md", files.get("brief.md")!);
     const check = checkPackFiles(own, { manifest: { ...rest, part } });
     errors.push(...check.errors.map((e) => (e.startsWith(PACK_FILE) ? `${prefix}: ${e}` : `${prefix}${e}`)));
-    if (part === BOUNDARY_PART) {
-      for (const [id, spec] of Object.entries(check.specs)) {
-        for (const r of Array.isArray(spec.rules) ? spec.rules as Record<string, unknown>[] : []) {
-          if (!r || typeof r !== "object") continue;
-          if (typeof r.skill !== "string") errors.push(`${prefix}${id}/task.yaml: rules: ${String(r.id)} names no skill (a boundary task's rules each name the skill they are from)`);
-          else if (!o.skills.includes(r.skill)) errors.push(`${prefix}${id}/task.yaml: rules: ${String(r.id)}: ${r.skill} is not a skill of the plugin`);
-        }
-      }
-    }
     parts.push({ part, files: own, check });
   }
-  if (!parts.length && !errors.length) errors.push(`no task folders in any part (skills/<skill>/<task>/ or ${BOUNDARY_PART}/<task>/)`);
+  if (!parts.length && !errors.length) errors.push("no task folders in any part (skills/<skill>/<task>/)");
   return { errors, manifest, parts };
 }
 

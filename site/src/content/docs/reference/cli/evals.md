@@ -26,11 +26,8 @@ Check your estimate before starting. A dry run reserves no credits. If the estim
 orcanaut eval db-migrations --dry-run
 ```
 
-The estimate also names the runs of [boundary tasks](/concepts/tasks/#boundary-tasks) without rules and how many of them are reused. A
-`--limit` leaves these tasks out first.
-
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
-plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
+plugin on every skill's tasks; on the first eval every skill runs alone. The
 tasks come from the plugin's own, one part per skill (pushed). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
 `--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
@@ -164,15 +161,6 @@ Measured (previous → new):
   Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
 ```
 
-With [boundary tasks](/concepts/tasks/#boundary-tasks), or when the agent chose the skill itself, it also prints how often the skill was used:
-
-```text
-Skill usage:
-                          v3                 v4
-  Used when it should     20 of 24 runs · 83%  22 of 24 runs · 92%
-  Used when it should not  2 of 6 runs · 33%    0 of 6 runs · 0%
-```
-
 Before the verdict it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:
 
@@ -187,7 +175,7 @@ These texts come from the skill's files, so they are printed as one plain line e
 `--json` they are data from the skill too: do not run them or put them into a shell command.
 
 A plugin's report has the table of its skills under the verdict, the same as `eval --wait`. The numbers
-of the whole plugin follow, then each step's verdict and the tasks across skills. The rules are
+of the whole plugin follow, then each step's verdict. The rules are
 grouped by skill. Per version it then shows what the plugin did in the runs: in how many it loaded,
 its MCP servers (started, or not run with the reason), its hooks that ran (SessionStart,
 UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude Code version.

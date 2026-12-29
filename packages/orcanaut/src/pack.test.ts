@@ -439,10 +439,12 @@ test("tasks instructions gives the version's rules with their words, and leaves 
     assert.match(next.out, /keep only those listed here/);
     assert.equal(readFileSync(file, "utf8"), authored);
     assert.deepEqual(readFileSync(task), before);
-    // a version whose text has no rules: nothing is asked for but boundary tasks
+    // a version whose text has no rules: no task has anything to check
     api.on(`GET ${versions}/2/rules`, { json: { ...STORED, version: 2, rules: [], removed: [] } });
-    const none = await run(tempDir());
-    assert.match(none.out, /Rules of v2: none\.\nA task has no rule to check, so write only boundary tasks\./);
+    const empty = join(tempDir(), "tasks"), none = await run(empty);
+    assert.equal(none.code, 3);
+    assert.match(none.err, /v2 has no rules, so its tasks have nothing to check\. Nothing was written\./);
+    assert.ok(!existsSync(empty));
   } finally { await api.stop(); }
 });
 
@@ -462,7 +464,7 @@ test("tasks instructions names a plugin rule with its skill", async () => {
     assert.equal(r.code, 0, r.err);
     const doc = JSON.parse(r.out).document;
     assert.match(doc, /R7 \(adder\) \[same\]: adder\n- R7 \(muler\) \[same\]: muler/);
-    assert.match(doc, /split a task if two skills use the same id/);
+    assert.match(doc, /In a plugin an id belongs to its skill\./);
     assert.equal(api.find(`GET ${versions}/1/rules`).length, 0);
   } finally { await api.stop(); }
 });
@@ -522,7 +524,7 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
   try {
     const { repo, pack, base } = fixture();
     const plugin = tempDir();
-    writeFileSync(join(plugin, "tasks.yaml"), `formatVersion: 1\nskill: toolbox\nkind: plugin\nparts: [adder, muler, boundary]\nrepo: acme/math\ncommit: ${base}\n`);
+    writeFileSync(join(plugin, "tasks.yaml"), `formatVersion: 1\nskill: toolbox\nkind: plugin\nparts: [adder, muler]\nrepo: acme/math\ncommit: ${base}\n`);
     mkdirSync(join(plugin, "skills", "adder"), { recursive: true });
     execFileSync("cp", ["-R", join(pack, "add-fix"), join(plugin, "skills", "adder", "add-fix")]);
     let r = await runCli(["tasks", "validate", plugin, "--repo", repo, "--no-rules-check"], { api });
@@ -537,12 +539,12 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
       assert.deepEqual(JSON.parse(pick.out).tasks.map((t: { id: string }) => t.id), ["skills/adder/add-fix"]);
     }
 
-    // a boundary task's rules name their skill
+    // boundary tasks are refused, in the folder and in parts
     mkdirSync(join(plugin, "boundary"));
     execFileSync("cp", ["-R", join(pack, "add-fix"), join(plugin, "boundary", "add-fix")]);
     r = await runCli(["tasks", "validate", plugin, "--no-run", "--no-rules-check"], { api });
     assert.equal(r.code, 3);
-    assert.match(r.out, /boundary\/add-fix\/task\.yaml: rules: R1 names no skill/);
+    assert.match(r.out, /boundary\/: boundary tasks are no longer part of a task set\. Delete the folder, and take boundary out of parts in tasks\.yaml/);
     execFileSync("rm", ["-rf", join(plugin, "boundary")]);
 
     const pk = (n: number, part: string) => ({ id: `pk${n}`, number: n, project: "math", skill: "toolbox", part, source: "pushed", status: "queued", commit: base, taskCount: 1 });
@@ -874,59 +876,30 @@ test("offline task definitions reject malformed checks, conflicting citations an
   }finally{await api.stop();}
 });
 
-test("a skill's boundary tasks: checked, listed and pushed; one without rules is valid and not matched for a given-away rule", async () => {
+test("boundary tasks are refused, and the instructions say to delete the folder", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo, pack, base } = fixture();
-    const at = (id: string) => join(pack, "boundary", id);
-    for (const id of ["slow-report", "near"]) mkdirSync(at(id), { recursive: true });
-    writeFileSync(join(at("slow-report"), "task.yaml"), `id: slow-report\nbaseCommit: ${base}\n`);
-    writeFileSync(join(at("slow-report"), "instruction.md"), "# Speed up the report\n\nThe report is slow. Use shell-math.\n");
-    writeFileSync(join(at("near"), "task.yaml"), `id: near\nbaseCommit: ${base}\nrules: [{ id: R1, text: add says NaN for a word, checks: [{path: src/lib.sh, op: contains, value: NaN}] }]\n`);
-    writeFileSync(join(at("near"), "instruction.md"), "# Add words\n\nMake add safe.\n");
-    let asked: string[] = [];
-    api.on("POST /v2/orgs/acme/skills/shell-math/rules-check", (r) => {
-      asked = Object.keys((r.json as { instructions: Record<string, string> }).instructions);
-      return { json: { tasks: { "boundary/near": [{ kind: "phrase", text: "safe", from: "SKILL.md" }] } } };
-    });
-    const validate = (...more: string[]) => runCli(["tasks", "validate", pack, "--repo", repo, "--json", ...more], { api, configDir: signedIn(api.url) });
-    const out = JSON.parse((await validate()).out) as { errors: string[]; warnings: string[]; tasks: { id: string; status: string }[] };
-    assert.deepEqual(out.errors, []);
-    assert.deepEqual(asked, ["add-fix", "already-ok", "boundary/near"]);
-    assert.deepEqual(out.tasks.map((t) => [t.id, t.status]), [["add-fix", "passed"], ["already-ok", "passed"], ["boundary/near", "failed"], ["boundary/slow-report", "passed"]]);
-    assert.match(out.warnings.join("\n"), /boundary\/slow-report\/instruction\.md: names the skill shell-math/);
-    for (const name of ["slow-report", "boundary/slow-report"]) {
-      const one = JSON.parse((await validate("--task", name)).out) as { ok: boolean; tasks: { id: string }[] };
-      assert.deepEqual([one.ok, one.tasks.map((t) => t.id)], [true, ["boundary/slow-report"]]);
+    mkdirSync(join(pack, "boundary", "near"), { recursive: true });
+    writeFileSync(join(pack, "boundary", "near", "task.yaml"), `id: near\nbaseCommit: ${base}\n`);
+    writeFileSync(join(pack, "boundary", "near", "instruction.md"), "# Add words\n\nMake add safe.\n");
+    const cfg = signedIn(api.url);
+    for (const args of [["validate", pack, "--repo", repo], ["push", pack]]) {
+      const r = await runCli(["tasks", ...args], { api, configDir: cfg });
+      assert.equal(r.code, 3);
+      assert.match(r.out + r.err, /boundary\/: boundary tasks are no longer part of a task set\. Delete the folder/);
     }
-    // outside boundary/ a task needs rules, and boundary is no task's name
-    const files = (o: Record<string, string>) => checkPackFiles(new Map(Object.entries({ "tasks.yaml": `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: ${base}\n`, ...o }))).errors.join("\n");
-    assert.match(files({ "x/task.yaml": `id: x\nbaseCommit: ${base}\n`, "x/instruction.md": "# X\n\nDo it.\n" }), /x\/task\.yaml: rules: required/);
-    assert.match(files({ "boundary/task.yaml": `id: boundary\nbaseCommit: ${base}\n`, "boundary/instruction.md": "# X\n\nDo it.\n" }), /boundary is a reserved name/);
-  } finally { await api.stop(); }
-});
-
-test("tasks show and instructions name a skill's boundary tasks", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo, base } = fixture();
-    const cfg = signedIn(api.url), tasks = [{ id: "t1", title: "Add" }, { id: "t2", title: "Near", boundary: "use" }, { id: "t3", title: "Slow report", boundary: "avoid" }];
-    api.on("GET /v2/orgs/acme/skills/shell-math/tasks", { json: { project: "math", inProgress: null, current: { id: "p1", number: 1, project: "math", skill: "shell-math", source: "pushed", status: "ready", taskCount: 3, commit: base, createdAt: "2026-12-28T10:00:00Z", tasks } } })
-      .on("GET /v2/orgs/acme/task-sets/p1/tasks/t3", { json: { task: { ...tasks[2], instruction: "Find out why." } } });
-    const show = await runCli(["tasks", "show", "--skill", "shell-math"], { api, configDir: cfg });
-    assert.match(show.out, /TASK +TITLE +DIFFICULTY +BOUNDARY/);
-    assert.match(show.out, /t1 +Add +- +-\n/);
-    assert.match(show.out, /t2 +Near +- +should use the skill/);
-    assert.match(show.out, /t3 +Slow report +- +should not use the skill/);
-    assert.match((await runCli(["tasks", "show", "--skill", "shell-math", "--task", "t3"], { api, configDir: cfg })).out, /Boundary task, should not use the skill/);
+    assert.equal(api.requests.length, 0);
+    // a task needs rules
+    const files = checkPackFiles(new Map(Object.entries({ "tasks.yaml": `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: ${base}\n`, "x/task.yaml": `id: x\nbaseCommit: ${base}\n`, "x/instruction.md": "# X\n\nDo it.\n" })));
+    assert.match(files.errors.join("\n"), /x\/task\.yaml: rules: required/);
 
     skillApi(api, { kind: "skill" });
     const dir = join(repo, ".orcanaut", "tasks", "skill", "shell-math");
     mkdirSync(join(dir, "boundary", "slow-report"), { recursive: true });
     writeFileSync(join(dir, "tasks.yaml"), `formatVersion: 1\nskill: shell-math\nrepo: acme/math\ncommit: ${base}\n`);
-    writeFileSync(join(dir, "boundary", "slow-report", "task.yaml"), `id: slow-report\nskillVersion: 1\nbaseCommit: ${base}\n`);
     const doc = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo], { api, configDir: cfg, deps: { gitRepo: () => "acme/math" } });
-    assert.match(doc.out, /- boundary\/slow-report: rules none; written against version 1/);
-    assert.match(doc.out, /a boundary task into `.*\/boundary\/<task-id>\/`/);
+    assert.match(doc.out, /boundary\/: such tasks are no longer part of a task set\. Ask the developer to delete the folder/);
+    assert.doesNotMatch(doc.out, /a boundary task into/);
   } finally { await api.stop(); }
 });

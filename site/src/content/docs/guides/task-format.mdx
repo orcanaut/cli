@@ -39,37 +39,7 @@ rules:
         value: "- "
 ```
 
-### Boundary tasks
-
-An eval normally tells the agent to use the skill. A boundary task does not: the agent chooses by itself. Put it in `boundary/`.
-
-```text
-notes-tasks/
-  tasks.yaml
-  agenda/                 the agent is told to use the skill
-    task.yaml
-    instruction.md
-  boundary/
-    slow-notes-search/    the agent chooses by itself
-      task.yaml
-      instruction.md
-```
-
-- **With rules**, the skill should be used. Its rules count like those of any other task.
-- **Without rules**, the skill should not be used. Leave `rules` out of `task.yaml`:
-
-```yaml
-id: slow-notes-search
-baseCommit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-```
-
-Write a request that shares words with the skill's description but asks for other work. Do not name the skill.
-
-- Every task outside `boundary/` needs rules, and a set needs at least one such task.
-- No task can be named `boundary`, and every task needs its own id.
-- In a plugin every boundary task has rules, and each rule names its skill.
-
-The report shows [how often the skill was used](/concepts/reports/#skill-usage).
+Every task needs rules and its own id. An upload with a `boundary/` folder is refused: delete the folder.
 
 ### instruction.md
 

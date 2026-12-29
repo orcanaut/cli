@@ -109,10 +109,10 @@ for (const line of readFileSync('public/_redirects', 'utf8').split('\n')) {
 const ajv = new Ajv({ strict: false, validateFormats: false });
 const blocks = (page, lang) => [...readFileSync('src/content/docs/' + page, 'utf8')
   .matchAll(new RegExp('```' + lang + '\\n([\\s\\S]*?)\\n```', 'g'))].map(m => YAML.parse(m[1]));
-const [manifest, rules, task] = blocks('guides/task-format.mdx', 'yaml');
+const [manifest, task] = blocks('guides/task-format.mdx', 'yaml');
 const tasks = JSON.parse(load('/schemas/tasks-v1.json'));
 ajv.addSchema(tasks);
-for (const [key, data] of [['manifest', manifest], ['manifest', {...manifest, ...rules}], ['task', task]]) {
+for (const [key, data] of [['manifest', manifest], ['task', task]]) {
   assert.ok(ajv.validate(tasks.$id + '#/$defs/' + key, data), ajv.errorsText());
 }
 const settings = blocks('reference/project-settings.md', 'json').find(o => o.$schema);

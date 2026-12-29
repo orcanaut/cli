@@ -44,7 +44,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   from there. Turn it off with the switch **AI Review** in Project settings or with `aiReview: false`; the eval page then leaves the section out,
   and AI still [reads the rules no check can read](/concepts/where-ai/). When an eval has no AI Review for another reason, the section says
   why in one line: no task with runs on both sides, the eval is paused, or the review failed (with its error).
-- **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
+- **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
   the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
   also shows how many sections changed. Use **Show all** for longer lists and **Show the whole diff**
@@ -76,17 +76,13 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 
 The gate reads its change against the previous version, in percent: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
 
-## Skill usage
+## Skill loaded
 
-How often the agent used the skill, only from runs where it chose by itself. Both versions stand side by side, the previous first.
+When the agent chose the skill by itself, the report says in how many runs it loaded the skill. Both versions stand side by
+side, the previous first. Example: `20 of 24 → 22 of 24 runs`.
 
-| Row | What it counts |
-|---|---|
-| Used when it should | Runs of tasks the skill is for: [boundary tasks](/concepts/tasks/#boundary-tasks) with rules, or every task when the eval let the agent choose |
-| Used when it should not | Runs of boundary tasks without rules |
-
-Example: `2 of 24 runs · 8%`. A row without such runs is left out. These numbers are information: they do not change the gate or the
-verdict. For a plugin, each skill's page shows its use on its own tasks and on other skills' tasks.
+For a plugin, each skill's page shows its use on its own tasks and on other skills' tasks. These numbers do not change the
+Rules score.
 
 ## The numbers
 

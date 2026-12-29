@@ -21,17 +21,6 @@ Each task has:
 
 Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
 
-## Boundary tasks
-
-Most tasks tell the agent to use the skill. A **boundary task** lets the agent choose by itself, so it checks whether the skill is
-used at the right time:
-
-- With rules, the skill should be used.
-- Without rules, it should not.
-
-The runs of a task without rules only count [how often the skill was used](/concepts/reports/#skill-usage). They change no score and
-no gate. On the **Tasks** page these tasks have the label **BOUNDARY**. See [the format](/guides/task-format/#boundary-tasks).
-
 ## One set in use
 
 - The **current** set is the newest verified one; every eval uses it.

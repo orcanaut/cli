@@ -3,7 +3,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { assertChecks } from "./change-check.js";
 import { EXIT, ExitError } from "./errors.js";
-import { yamlLimits, BOUNDARY_PART, checkPackFiles, checkPluginPackFiles, PACK_FILE, type PackFileCheck } from "./pack-format.js";
+import { yamlLimits, OLD_BOUNDARY, checkPackFiles, checkPluginPackFiles, PACK_FILE, type PackFileCheck } from "./pack-format.js";
 import { MAX_COMPRESSED, uploadReader, tarGz, type SkillFile } from "./skill.js";
 import { stepRuleProblems } from "./step-rules.js";
 
@@ -38,7 +38,7 @@ export interface LocalPack { errors: string[]; manifest?: Record<string, unknown
 
 /**
  * A pack folder checked against the format, a skill's pack or a plugin's (kind: plugin in tasks.yaml): a plugin's pack is
- * split into its parts (skills/<skill>/, boundary/), each checked as a pack. Here the plugin's skills are the parts
+ * split into its parts (skills/<skill>/), each checked as a pack. Here the plugin's skills are the parts
  * tasks.yaml names; the API checks them against the uploaded version again.
  */
 export function checkLocalPack(dir: string, o: { skill?: string } = {}): LocalPack {
@@ -57,9 +57,9 @@ function readLocalPack(dir: string, o: { skill?: string }): LocalPack {
   const top = checkPackFiles(new Map([...map].filter(([p]) => p === PACK_FILE)), o);
   if (top.manifest?.kind === "plugin") {
     const listed = Array.isArray(top.manifest.parts) ? top.manifest.parts.map(String) : [];
-    const r = checkPluginPackFiles(map, { ...o, skills: listed.filter((p) => p !== BOUNDARY_PART) });
+    const r = checkPluginPackFiles(map, { ...o, skills: listed.filter((p) => p !== OLD_BOUNDARY || files.some((f) => f.path.startsWith(`skills/${p}/`))) });
     const parts = r.parts.map((p) => {
-      const prefix = p.part === BOUNDARY_PART ? `${BOUNDARY_PART}/` : `skills/${p.part}/`;
+      const prefix = `skills/${p.part}/`;
       return { part: p.part, prefix, dir: join(dir, prefix), check: p.check };
     });
     return { errors: r.errors, ...(r.manifest ? { manifest: r.manifest } : {}), kind: "plugin", parts, files };
@@ -103,8 +103,7 @@ export async function checkTasks(_tasksDir: string, check: PackFileCheck, o: Che
   return check.tasks.filter(id => !o.only || o.only.includes(id)).map((id): TaskOutcome => {
     const start = Date.now(), spec = check.specs[id]!;
     try {
-      // a boundary task may have no rules
-      if (spec.rules || !check.boundary.includes(id)) assertChecks(spec.rules);
+      assertChecks(spec.rules);
       o.say(id+" · valid definition");
       return {id,status:"passed",seconds:(Date.now()-start)/1000};
     } catch (e) {
