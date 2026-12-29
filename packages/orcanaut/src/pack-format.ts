@@ -207,9 +207,13 @@ unchanged compares the lists of dependencies in the manifests; other edits of a 
       - { path: "db/migrations/*", file: unchanged }
       - { dependencies: unchanged }
 Push baseCommit to GitHub. Validation checks definitions without running project code.
+A check that only forbids (excludes, only, dependencies, file: missing, same, count: 0, max: 0, none) is broken or not
+applicable, never kept, until it names its occasion: when and then, where, after or before. file: unchanged is kept
+without one. Orcanaut refuses a required rule whose checks all only forbid.
 
-How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user, also one the
-final message ends with) or say (the final message). op and value compare the command, the path, the question or the message;
+How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user: asked with a
+tool, or written between its steps or in the final
+message, where no order counts) or say (the final message). op and value compare the command, the path, the question or the message;
 edit and ask may go without. The step has to be there once; min and max say how often, max: 0 is never. after and before name
 another step: after the last such step, before the first; a max: 0 counts from the first one. The same command may be both.
 result (ok or failed) is how the command ended, output an RE2 pattern in what it printed:
@@ -396,13 +400,18 @@ export function checkPackFiles(files: Map<string, Buffer | string>, o: { skill?:
       const defs = manifest.rules.filter(d => d?.id === r.id && d.skill === part && !d.removed);
       const d = defs[0];
       if (defs.length !== 1 || d.text !== r.text || r.skill && r.skill !== part) errors.push(at + ": " + r.id + " must match one active rule in tasks.yaml by skill, id and exact text");
-      else if (r.ai && (d.check || !["trajectory", "no"].includes(d.testable))) errors.push(at + ": " + r.id + " requires mechanical checks");
+      else if (r.ai && (d.check || !["trajectory", "no"].includes(d.testable))) errors.push(at + ": " + aiRefused(r.id, d));
     }
   }
   if (!own.length && files.has(PACK_FILE)) errors.push(`no task folders (each task is a folder with task.yaml and instruction.md${boundary.length ? `; ${BOUNDARY_PART}/ alone is not enough` : ""})`);
   if (tasks.length > MAX_PACK_TASKS) errors.push(`${tasks.length} tasks: at most ${MAX_PACK_TASKS}`);
   return { errors, warnings, ...(manifest ? { manifest } : {}), tasks, boundary, specs, validation };
 }
+
+/** Why a rule may not be left to AI, and what its author can do; the API says the same. */
+const aiRefused = (id: string, d: { check?: unknown }) => d.check
+  ? `${id} cannot have ai: true: it has a check of the agent's steps in tasks.yaml. Write checks for it, or take that check out`
+  : `${id} cannot have ai: true: it is marked as seen in the result, where a rule check can read it. Write checks for it. If no check can, change the mark: Edit at the rule on the version's page, or in tasks.yaml testable: trajectory (seen only in the steps) or testable: no (seen in neither)`;
 
 // ------------------------------------------------------------------ a plugin's task set: one part per skill, and boundary
 

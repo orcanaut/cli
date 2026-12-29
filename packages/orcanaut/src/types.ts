@@ -56,7 +56,7 @@ export interface SkillLint { checked: number; issues: LintIssue[] }
 
 export interface SkillVersion { lint?: SkillLint | null; skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
 /** A rule of a version, with how it relates to the base version's rules. */
-export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; change: "same" | "changed" | "new"; from?: string; /** the skill's own words the rule stands on */ quotes?: { file: string; quote: string; line?: number }[] }
+export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; /** its kind in the base version, only when it differs */ testableBefore?: string; change: "same" | "changed" | "new"; from?: string; /** the skill's own words the rule stands on */ quotes?: { file: string; quote: string; line?: number }[] }
 /** GET …/versions/:version/rules */
 export interface VersionRules extends VersionRulesStatus {
   skill: string; version: number; taskSetId?: string; inheritedFrom?: number; storedAt: string | null;
