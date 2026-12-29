@@ -1,5 +1,16 @@
 # @orcanaut/cli
 
+## 0.51.0
+
+### Minor Changes
+
+- 9685fe8: `orcanaut push` says when Find Rules after a push is off for the project, and where to start it. The settings schema knows the switch, `findRules`.
+  The settings check no longer takes `review: false`, `review.enabled` and `review.compareSolutions`: use `aiReview: false` to turn the AI Review off.
+
+### Patch Changes
+
+- a900cb1: `orcanaut report` says when AI did not read a rule because the task no longer matches it.
+
 ## 0.50.0
 
 ### Minor Changes
