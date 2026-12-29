@@ -552,7 +552,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const rate = (v: Record<string, unknown> | undefined, shown?: number) => (typeof v?.runs === "number" && v.runs > 0 ? `${Math.round(Number(shown ?? v.rate) * 100)}% (${v.runs} run${v.runs === 1 ? "" : "s"})` : "n/a");
   const side = (sides: { prev: number; cand: number } | null, l: string) => (sides ? (l === labels[1] ? sides.cand : l === labels[0] ? sides.prev : undefined) : undefined);
   const out = ["", title ?? "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)"];
-  const read = obj(r.checkRulesAdherence)?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
+  const adherence = obj(r.checkRulesAdherence), read = adherence?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
   const overall = obj(t.overall);
   const diff = obj(t.difference) as Estimate | undefined;
   const all = pairedSides(r, diff, rulesShare(rows.filter((x) => x.change !== "removed")));
@@ -572,16 +572,19 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const by = obj(x.byVersion);
     const d = obj(x.difference) as Estimate | undefined;
     const sides = d ? pairedSides(r, d, rulesShare([x])) : null;
-    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : [])] : [];
+    const parts = tasks ? [`${tasks} task${tasks === 1 ? "" : "s"}`, ...labels.map((l) => `${shown(l)} ${rate(obj(by?.[l]), side(sides, l))}`), ...(d && typeof d.value === "number" ? [points(d)] : []), ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${rate(obj(x.without))}${obj(x.without)!.rate === 1 ? ", kept without it too" : ""}`] : []), ...(x.checkedBy === "steps" ? ["checked by the agent's steps"] : []), ...(Array.isArray(x.aiTasks) && x.aiTasks.length ? ["by AI"] : [])] : [];
     out.push(`      ${[...parts, ruleNote(x)].filter(Boolean).join(" · ")}${typeof x.notTestable === "string" ? ` (nothing can check it: ${notTestableText(x.notTestable)})` : ""}`);
     for (const f of Array.isArray(x.leadsTo) ? x.leadsTo.map((y) => obj(y) ?? {}) : []) out.push(`      serious finding in ${hostile(f.path)}${typeof f.line === "number" ? `:${f.line}` : ""}: ${hostile(f.title)}`);
-    // what an AI model read about a rule nothing else can check: in no number and no verdict
+    // what an AI model read about a rule nothing else can check: it counts in the numbers above, except in a report from before 29 Dec 2026
+    const counted = adherence?.counted === true, byAi = Array.isArray(x.aiTasks) && x.aiTasks.length > 0;
     const ai = typeof x.notTestable === "string" ? aiRows.find((y) => y?.id === x.id && y?.skill === x.skill) : undefined;
     const said = labels.flatMap((l) => { const v = obj(obj(ai?.byVersion)?.[l]); return v ? [`${shown(l)} kept ${String(v.kept)}, broken ${String(v.broken)}${v.unclear ? `, cannot tell ${String(v.unclear)}` : ""}`] : []; });
-    const assessments = obj(r.checkRulesAdherence)?.assessments;
+    const assessments = adherence?.assessments;
     if (Array.isArray(assessments)) {
-      for (const a of assessments) if (a && (a.id===x.id || a.id===x.from) && a.skill===x.skill)
-        out.push("      AI · " + [a.taskId,a.arm,a.trial,a.status,a.reason,a.evidence].filter(Boolean).map(s=>hostile(String(s),300)).join(" · "));
+      for (const a of assessments) if (a && a.skill === x.skill && (counted ? byAi && (a.rule ?? a.id) === x.id : a.id === x.id || a.id === x.from)) {
+        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
+        for (const line of Array.isArray(a.lines) ? a.lines : []) out.push(`        ${hostile(String(line), 300)}`);
+      }
     } else if (said.length) out.push(`      by AI, not counted: ${said.join(" · ")}`);
   });
   if (rows.some((x) => x.change === "removed")) out.push("  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.");

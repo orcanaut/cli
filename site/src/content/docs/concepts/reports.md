@@ -67,7 +67,9 @@ Example: a skill has 10 rules a task can test, and 8 of them have one. The agent
 (8 of 10 × 90%), the agent broke 8%, and no task tests 20%.
 
 - Each version is measured against its own rules; the agent without the skill against the new version's.
-- Rules nothing can check are left out.
+- Rules no check can read are read by AI, and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
+  In an eval from before 29 December 2026 they do not count, so compare its score with a newer one with care.
+- Rules neither a check nor AI reads are left out.
 - When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
 - For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
 

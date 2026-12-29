@@ -166,8 +166,9 @@ and baseCommit in task.yaml (and the optional fields): its runs only count how o
 be. They change no score and no gate. Every other task needs rules. No task may be named boundary, and a boundary task may
 not have the id of another task.
 
-Use only constraints the rule or task prescribes. For advisory review of a rule without a mechanical
-check, set ai: true instead of checks. Verify reads agent output after each run.
+For a rule no check can read, set ai: true instead of checks. In Verify, AI then reads the runs for it, and its kept and
+broken count in the Rules score. Use checks wherever a check can read the rule.
+Use only constraints the rule or task prescribes.
 
 instruction.md has a title, a description and, where they help, acceptance criteria:
 ${TASK_BRIEF_FORM.split("\n").map((l) => (l ? `  ${l}` : l)).join("\n")}
