@@ -56,14 +56,20 @@ export interface SkillLint { checked: number; issues: LintIssue[] }
 
 export interface SkillVersion { lint?: SkillLint | null; skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
 /** A rule of a version, with how it relates to the base version's rules. */
-export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; /** its kind in the base version, only when it differs */ testableBefore?: string; change: "same" | "changed" | "new"; from?: string; /** the skill's own words the rule stands on */ quotes?: { file: string; quote: string; line?: number }[] }
+export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; /** its kind in the base version, only when it differs */ testableBefore?: string; change: "same" | "changed" | "new"; from?: string; /** the headings, list introduction and table header it stood under in the base version, only when they differ */ scopeBefore?: { kind: string; text: string }[]; /** the skill's own words the rule stands on */ quotes?: { file: string; quote: string; line?: number }[] }
 /** GET …/versions/:version/rules */
 export interface VersionRules extends VersionRulesStatus {
   skill: string; version: number; taskSetId?: string; inheritedFrom?: number; storedAt: string | null;
   rules: VersionRule[] | null; removed: { id: string; skill?: string }[] | null;
   /** withdrawn from any version's list; older APIs do not send it */
   retired?: { id: string; skill?: string }[];
+  /** why the list may lack a rule: it is INCOMPLETE; null: no list */
+  gaps?: RuleGap[] | null;
+  /** every file of the version with its rules, or why it was not read; null: not known */
+  files?: { path: string; skill?: string; rules: number; notRead: NotRead | null }[] | null;
 }
+export type NotRead = "not_text" | "not_document" | "not_named" | "too_large" | "failed";
+export interface RuleGap { kind: string; skill?: string; file?: string; line?: number; quote?: string; id?: string; text?: string; reason?: string }
 interface RegistryStatus {
   enabled: boolean;
   policy: "latest" | "latest_passing";
@@ -112,7 +118,7 @@ export interface ExtractRulesAnswer {
   extractRules: { status: ExtractRulesStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
   /** unread: the skills of a plugin Extract Rules could not read */
-  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null; unread: string[] };
+  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null; unread: string[]; /** the list may lack a rule */ incomplete?: boolean; /** files no rule was looked for in */ filesNotRead?: { path: string; skill?: string; reason: NotRead }[] };
   /** why the version has no rule list; null: it has one */
   noRules: { reason: string; message: string } | null;
 }

@@ -8,7 +8,7 @@ import { packCancel, packGenerate, packResume, packList, packPush, packShow, pac
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
-import { push, skillAssign, skillDiff, skillList, skillShow, validate } from "./commands/skills.js";
+import { push, skillAssign, skillDiff, skillList, skillRules, skillShow, validate } from "./commands/skills.js";
 import { skillSettingsGet, skillSettingsSet, skillSettingsUnset } from "./commands/skill-settings.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
 import { EXIT, ExitError, exitCodeOf } from "./errors.js";
@@ -104,6 +104,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN>", "version (default: latest)")
     .option("--file <path>", "this file instead of SKILL.md (path inside the skill folder)")
     .option("--files", "list the version's files instead"), skillShow, { json: true });
+  run(skill.command("rules <skill>").description("the rules of a version with their places, what changed, and the files no rule was looked for in")
+    .option("--version <vN>", "version (default: latest)"), skillRules, { json: true });
   const skillSettings = skill.command("settings").description("a skill's or plugin's required rules; its eval budget and gate limits are the project's");
   run(skillSettings.command("get <skill> [key]").description("print what the skill's evals run with and where each value was set, or one key (e.g. gate.rulesScore.maxDrop)"), skillSettingsGet, { json: true });
   run(skillSettings.command("set <skill> <key> <value>").description("set the required rules and save a new version: gate.requiredRules R1,R4"), skillSettingsSet, { json: true });

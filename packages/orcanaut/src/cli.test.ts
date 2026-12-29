@@ -477,12 +477,17 @@ test("push: Extract Rules runs in the background; --wait waits for it and never 
   const plain = await go();
   assert.match(plain.out, /Extract Rules: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
   assert.doesNotMatch(plain.out, /Add tasks|no rule list/);
-  const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, withoutTask: 2 });
+  const filesNotRead = ["a.sh", "b.sh", "c.sh", "d.sh", "e.sh", "f.sh"].map((path) => ({ path, reason: "not_document" }));
+  const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, withoutTask: 2, incomplete: true, filesNotRead });
   answers = [answer("queued"), answer("running"), over];
   const waited = await go("--wait");
   assert.equal(waited.code, 0, waited.err);
   assert.match(waited.out, /Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
   assert.match(waited.out, /Add tasks for them: orcanaut tasks instructions db-migrations --kind skill --version 3/);
+  assert.match(waited.out, /INCOMPLETE: the list may lack a rule\. See why: orcanaut skill rules db-migrations --version 3/);
+  assert.match(waited.out, /NOT READ: e\.sh\. Only \.md and \.txt files are read\.\nNOT READ: 1 more files: orcanaut skill rules/);
+  answers = [{ ...answer("done", {}, { source: "extractRules", new: 0 }), noRules: { reason: "none_found", message: "No rules found." } }];
+  assert.match((await go("--wait")).out, /Extract Rules: NO RULES FOUND/);
   answers = [over];
   const json = await go("--wait", "--json");
   assert.deepEqual(JSON.parse(json.out).extractRules, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.extractRules.steps, rules: over.rules, noRules: null });
@@ -763,6 +768,32 @@ test("skill list says which skills are in the Skill Registry", () => withApi(asy
   assert.match(r.out, /NAME +LATEST +SKILL REGISTRY +PROJECT/);
   assert.match(r.out, /db-migrations +v3 +published +shop/);
   assert.match(r.out, /retries +v1 +- +default/);
+}));
+
+test("skill rules: the rules with marks and places, what the list may lack and the files not read; without a list it says why", () => withApi(async (api) => {
+  const list = { skill: "db-migrations", version: 3, status: "stored", base: 2, topUp: false, storedAt: null, removed: [], retired: [],
+    rules: [{ id: "R1", text: "Back up first.", change: "same", quotes: [{ file: "SKILL.md", line: 8, quote: "Back up first." }], scopeBefore: [] },
+      { id: "R4", text: "Never drop a column.", change: "changed", from: "R2", quotes: [{ file: "SKILL.md", line: 9, quote: "x" }, { file: "ref.md", line: 2, quote: "x" }] },
+      { id: "R5", text: "Name the table.", change: "new", quotes: [] }],
+    gaps: [{ kind: "not_answered", file: "SKILL.md", line: 12, quote: "Some words" }],
+    files: [{ path: "SKILL.md", rules: 2, notRead: null }, { path: "run.sh", rules: 0, notRead: "not_document" }] };
+  let json: unknown = list;
+  api.on("GET /v2/orgs/acme/skills/db-migrations/versions/3/rules", () => ({ json }))
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", { json: { extractRules: null, url: "https://cloud.test/x", rules: {}, noRules: { reason: "off", message: "Extract Rules is off." } } });
+  const go = (...args: string[]) => runCli(["skill", "rules", "db-migrations", "--version", "v3", ...args], { api, configDir: signedIn().with(api.url) });
+  const r = await go();
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.err, /db-migrations v3, 3 rules, INCOMPLETE, compared with v2/);
+  assert.match(r.out, /R1\s+SCOPE CHANGED\s+SKILL\.md:8\s+Back up first\./);
+  assert.match(r.out, /R4\s+CHANGED\s+SKILL\.md:9, ref\.md:2\s+Never drop a column\./);
+  assert.match(r.out, /R5\s+NEW\s+NO SOURCE\s+Name the table\./);
+  assert.match(r.out, /SKILL\.md:12: Not answered "Some words"/);
+  assert.match(r.out, /NOT READ:\n {2}run\.sh\. Only \.md and \.txt files are read\./);
+  assert.deepEqual(JSON.parse((await go("--json")).out), list);
+  json = { ...list, rules: [], gaps: [], files: [] };
+  assert.match((await go()).err, /v3, NO RULES FOUND/);
+  json = { ...list, rules: null, gaps: null, files: null, removed: null };
+  assert.match((await go()).out, /db-migrations v3 has no rules: Extract Rules is off\./);
 }));
 
 test("skill show prints SKILL.md of a version, another file, the file list; a binary file is exit 3", () => withApi(async (api) => {

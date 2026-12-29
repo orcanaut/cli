@@ -9,7 +9,7 @@ import { table } from "../format.js";
 import { checkFolder, leftOutHeader, MAX_COMPRESSED, readFolder, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
-import type { ExtractRulesAnswer, SkillLint, PreviewPushResult, PluginInfo, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
+import type { ExtractRulesAnswer, NotRead, RuleGap, SkillLint, VersionRule, VersionRules, PreviewPushResult, PluginInfo, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; wait?: boolean; json?: boolean }
 /** Orcanaut ends Extract Rules after 10 minutes; a little longer, so its own end is seen. */
@@ -221,12 +221,23 @@ async function extractRulesOf(ctx: Ctx, path: string): Promise<ExtractRulesAnswe
   }
 }
 
+/** Files `push --wait` names before it points to `skill rules`. */
+const FILES_SHOWN = 5;
+const NOT_READ: Record<NotRead, string> = {
+  not_text: "It is no text.", not_document: "Only .md and .txt files are read.", not_named: "Neither SKILL.md nor a file it leads to names it.",
+  too_large: "The skill is too large to read.", failed: "Extract Rules could not read this skill.",
+};
+
 function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractRulesAnswer, name: string, kind: string, version: number): string[] {
   if (a!.status === "queued" || a!.status === "running") return [`Extract Rules: still running: ${url}`];
   if (a!.status !== "done") return [`warning: ${noRules ? `v${version} has no rule list` : "the rules were not read again"}: ${noRules?.message ?? a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
   const first = r.new === r.total;
   const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
-  return [`Extract Rules: ${counts} ($${a!.costUsd.toFixed(2)})`, ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
+  const list = `orcanaut skill rules ${name} --version ${version}`, files = r.filesNotRead ?? [];
+  return [`Extract Rules: ${noRules?.reason === "none_found" ? "NO RULES FOUND" : counts} ($${a!.costUsd.toFixed(2)})`,
+    ...(r.incomplete ? [`INCOMPLETE: the list may lack a rule. See why: ${list}`] : []),
+    ...files.slice(0, FILES_SHOWN).map((f) => `NOT READ: ${f.path}. ${NOT_READ[f.reason] ?? f.reason}`),
+    ...(files.length > FILES_SHOWN ? [`NOT READ: ${files.length - FILES_SHOWN} more files: ${list}`] : []), ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -328,6 +339,40 @@ export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
   }
   ctx.info(`${name} v${f.version}: ${path}`);
   ctx.out(f.content.replace(/\n$/, ""));
+}
+
+/** What a gap of a rule list says, as on the version's page. */
+function gapText(g: RuleGap): string {
+  const at = g.file && g.line !== undefined ? `${g.file}:${g.line}: ` : "", skill = g.skill ? `${g.skill}: ` : "";
+  const said = g.kind === "not_read" ? "Extract Rules could not read this skill."
+    : g.kind === "refused" ? `Left out, ${g.reason}: ${g.text || "a rule without text"}`
+    : g.kind === "places" ? `${g.id} stands in 10 places, the most a rule can have.`
+    : g.kind === "rules" ? "256 rules, the most a list can have."
+    : "Not answered";
+  return `${skill}${at}${said}${g.quote ? ` "${g.quote}"` : ""}`;
+}
+
+/** `skill rules`: the rules of a version with their marks and places, what the list may lack and the files nobody read. */
+export async function skillRules(ctx: Ctx, name: string, o: { version?: string; json?: boolean }) {
+  const org = await ctx.org();
+  const api = ctx.api();
+  const base = `/v2/orgs/${seg(org)}/skills/${seg(name)}/versions/${versionParam(o.version, "--version")}`;
+  const list = await api.request<VersionRules>("GET", `${base}/rules`);
+  if (o.json) return ctx.json(list);
+  const at = `${name} v${list.version}`;
+  if (!list.rules) {
+    const why = await api.request<ExtractRulesAnswer>("GET", `${base}/extract-rules`);
+    return ctx.out(`${at} has no rules: ${why.noRules?.message ?? "Extract Rules has not read it."}${why.url ? `\n${why.url}` : ""}`);
+  }
+  const gaps = list.gaps ?? [], unread = (list.files ?? []).filter((f) => f.notRead);
+  const none = !list.rules.length && !gaps.length && !list.retired?.length;
+  ctx.info(`${at}, ${none ? "NO RULES FOUND" : `${list.rules.length} rule${list.rules.length === 1 ? "" : "s"}`}${gaps.length ? ", INCOMPLETE" : ""}${list.base ? `, compared with v${list.base}` : ""}`);
+  if (list.rules.length) {
+    const marks = (r: VersionRule) => [r.change === "new" ? "NEW" : r.change === "changed" ? "CHANGED" : "", r.scopeBefore ? "SCOPE CHANGED" : ""].filter(Boolean).join(", ");
+    ctx.out(table(["RULE", "MARK", "PLACE", "TEXT"], list.rules.map((r) => [r.skill ? `${r.skill}/${r.id}` : r.id, marks(r), (r.quotes ?? []).map((q) => `${q.file}${q.line ? `:${q.line}` : ""}`).join(", ") || "NO SOURCE", r.text ?? ""])));
+  }
+  if (gaps.length) ctx.out(["", "INCOMPLETE, the list may lack a rule:", ...gaps.map((g) => `  ${gapText(g)}`)].join("\n"));
+  if (unread.length) ctx.out(["", "NOT READ:", ...unread.map((f) => `  ${f.path}. ${NOT_READ[f.notRead!] ?? f.notRead}`)].join("\n"));
 }
 
 /** `skill diff`: unified diff of every changed file from version `a` to version `b`. */
