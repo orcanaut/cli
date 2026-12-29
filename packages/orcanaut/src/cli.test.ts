@@ -2038,6 +2038,61 @@ test("push lint fails before auth or fetch even on the second plugin skill, prev
   assert.equal(api.requests.length, 0);
 }));
 
+test("validate runs the lint of a push for who is signed in, and sends nothing of the folder", () => withApi(async api => {
+  api.on("GET /v2/me", { json: { user: { githubLogin: "ana" }, orgs: [] } });
+  const opts = { api, configDir: signedIn(null).with(api.url) }; // no organization is needed
+  const md = (name: string, rest = "") => `---\nname: ${name}\ndescription: Convert lists to tables\n${rest}---\n`;
+  const plugin = (b: string) => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "plugin.json"), '{"skills":["./tools"]}'); // a name is for the push
+    for (const path of ["skills/a", "tools/b"]) mkdirSync(join(dir, path), { recursive: true });
+    writeFileSync(join(dir, "skills/a/SKILL.md"), md("a", "metadata: {version: 1}\n"));
+    writeFileSync(join(dir, "tools/b/SKILL.md"), b);
+    return dir;
+  };
+
+  const ok = await runCli(["validate", skillDir(), "--kind", "skill"], opts);
+  assert.deepEqual([ok.code, ok.out, ok.err], [0, "Valid: 1 skill checked", ""]);
+
+  const good = plugin(md("b")), bad = plugin(md("Wrong"));
+  const warned = await runCli(["validate", good, "--kind", "plugin"], opts);
+  assert.equal(warned.code, 0);
+  assert.match(warned.out, /^warning: skills\/a\/SKILL.md:4 \[metadata_not_text\] .*\nValid: 2 skills checked$/);
+  const refused = await runCli(["validate", bad, "--kind", "plugin"], opts);
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /^Skill validation failed\.\nerror: tools\/b\/SKILL.md:2 \[invalid_name\] .*\nwarning: skills\/a\/SKILL.md:4/);
+
+  // the same diagnostics as a push
+  const json = await runCli(["validate", bad, "--kind", "plugin", "--json"], opts);
+  const pushed = await runCli(["push", bad, "--kind", "plugin", "--json"], opts);
+  assert.deepEqual([json.code, pushed.code], [1, 3]);
+  assert.deepEqual(JSON.parse(json.out), JSON.parse(pushed.out));
+  assert.deepEqual(JSON.parse((await runCli(["validate", skillDir(), "--kind", "skill", "--json"], opts)).out), { ok: true, errors: [], lint: { checked: 1, issues: [] } });
+  assert.equal((await runCli(["validate", tempDir(), "--kind", "skill"], opts)).code, 1); // no SKILL.md
+  const gone = await runCli(["validate", "nowhere", "--kind", "skill", "--json"], opts);
+  assert.deepEqual([gone.code, JSON.parse(gone.out).ok], [3, false]);
+
+  assert.ok(api.requests.length);
+  assert.ok(api.requests.every((r) => r.method === "GET" && r.path === "/v2/me" && !r.body.length));
+}));
+
+test("validate is refused without a valid sign-in, as every command", () => withApi(async api => {
+  const args = ["validate", skillDir(), "--kind", "skill"];
+  const none = await runCli(args, { api });
+  assert.deepEqual([none.code, none.err], [3, "error: Not signed in: run `orcanaut login` (in CI set ORCANAUT_TOKEN)"]);
+  assert.equal(api.requests.length, 0);
+  api.on("GET /v2/me", apiError(401, "unauthenticated", "Sign in first"));
+  const expired = await runCli(args, { api, configDir: signedIn().with(api.url) });
+  assert.deepEqual([expired.code, expired.out], [3, ""]);
+  assert.match(expired.err, /Your sign-in expired or was revoked: run `orcanaut login`/);
+  const env = { ORCANAUT_TOKEN: "orc_ci_token" };
+  assert.match((await runCli(args, { api, env })).err, /The token in ORCANAUT_TOKEN is not valid/);
+  // /v2/me is for users: a valid API token gets 403
+  api.on("GET /v2/me", apiError(403, "forbidden", "API tokens cannot do this"));
+  assert.equal((await runCli(args, { api, env })).code, 0);
+  assert.equal((await runCli(["validate", skillDir()], { api, env })).code, 3); // --kind is required
+}));
+
 test("push merges local and API findings once on unchanged, preview and validation errors", () => withApi(async api => {
   const dir = skillDir();
   writeFileSync(join(dir, "SKILL.md"), "---\nname: db-migrations\ndescription: test\n---\n");

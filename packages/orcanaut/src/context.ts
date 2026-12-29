@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { Api, defaultSleep, seg, type Fetch } from "./api.js";
 import { apiUrl, configDir, findToken, Store, type Token } from "./config.js";
-import { EXIT, ExitError } from "./errors.js";
+import { ApiError, EXIT, ExitError } from "./errors.js";
 import { terminalSafe, webUrl } from "./format.js";
 import { originRepo } from "./git.js";
 import type { Me, Project } from "./types.js";
@@ -115,6 +115,16 @@ export class Ctx {
   async me(): Promise<Me> {
     this.meCache ??= await this.api().request<Me>("GET", "/v2/me");
     return this.meCache;
+  }
+
+  /** For a command that asks the API nothing else: refuses without a sign-in the API accepts. */
+  async requireSignIn(): Promise<void> {
+    try {
+      await this.me();
+    } catch (e) {
+      // /v2/me is for users: a valid API token gets 403, an invalid one 401
+      if (!(this.token()?.kind === "api" && e instanceof ApiError && e.status === 403)) throw e;
+    }
   }
 
   /** --org, ORCANAUT_ORG, `org use`, or the user's only organization. */

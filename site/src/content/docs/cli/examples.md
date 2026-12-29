@@ -28,6 +28,12 @@ orcanaut project settings get
 
 ## Skills
 
+Check a skill before you push it. Nothing is uploaded.
+
+```sh
+orcanaut validate ./skills/db-migrations --kind skill
+```
+
 To upload to an existing project named `shop`, allow for rule analysis, which uses credits per changed skill.
 
 ```sh

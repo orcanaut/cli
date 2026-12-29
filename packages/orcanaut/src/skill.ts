@@ -194,6 +194,9 @@ interface SkillFolder {
   ignored: string[];
 }
 
+/** What `push` and `validate` check alike. `declared`: the name the files give; `source`: the file it stands in. */
+type CheckedFolder = Pick<SkillFolder, "files" | "ignored" | "lint"> & { declared: string | undefined; source: string };
+
 /** What an upload is: one skill, or a plugin (a manifest and its skills). The API checks it again. */
 export type UploadKind = "skill" | "plugin";
 export const UPLOAD_KINDS: readonly UploadKind[] = ["skill", "plugin"];
@@ -215,23 +218,22 @@ function checkName(name: string, what: string) {
 }
 
 /**
- * Reads and checks a plugin folder (`push --kind plugin`): a manifest that is a JSON object, and at least one
- * skill (`skills/<name>/SKILL.md`, folders the manifest's `skills` adds, or a root SKILL.md when there is neither),
- * each with a name and description. The name is `--name` or the manifest's `name`.
+ * A plugin folder: a manifest that is a JSON object, and at least one skill (`skills/<name>/SKILL.md`, folders the
+ * manifest's `skills` adds, or a root SKILL.md when there is neither), each of them linted.
  */
-export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
+function checkPlugin(dir: string): CheckedFolder {
   let st;
   try {
     st = statSync(dir);
   } catch {
     throw new ExitError(EXIT.config, `${dir} does not exist`);
   }
-  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push --kind plugin takes the plugin's folder`);
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; --kind plugin takes the plugin's folder`);
   const { files, ignored } = collectFiles(dir, MANIFEST_PATHS);
   const byPath = new Map(files.map((f) => [f.path, f.data]));
   const manifestPath = MANIFEST_PATHS.find((p) => byPath.has(p));
   if (!manifestPath) {
-    const hint = byPath.has("SKILL.md") ? "; to push a single skill, use --kind skill" : "";
+    const hint = byPath.has("SKILL.md") ? "; for a single skill, use --kind skill" : "";
     throw new ExitError(EXIT.config, `${dir} is declared a plugin, but has no plugin manifest (${MANIFEST_PATHS[0]})${hint}`);
   }
   let manifest: unknown;
@@ -253,34 +255,38 @@ export function readPlugin(dir: string, nameOverride?: string): SkillFolder {
   if (!skills.size) throw new ExitError(EXIT.config, `The plugin has no skills (skills/<name>/SKILL.md); Orcanaut tests a plugin's skills`);
   const { lint } = lintSkills(byPath, [...skills], basename(dir));
   if (lint.issues.some(i => i.severity === "error")) throw new LintError(lint);
-  const fromManifest = typeof m.name === "string" ? m.name : undefined;
-  const name = nameOverride ?? fromManifest;
-  if (!name) throw new ExitError(EXIT.config, `${manifestPath} has no name; add one or pass --name`);
-  checkName(name, "Plugin");
-  const warnings: string[] = [];
-  if (nameOverride && fromManifest && fromManifest !== nameOverride) warnings.push(`--name differs from the name in ${manifestPath}`);
-  return { name, files, lint, sha256: hashFiles(files), warnings, ignored };
+  return { files, ignored, lint, declared: typeof m.name === "string" ? m.name : undefined, source: manifestPath };
 }
 
-/** Reads and checks a skill folder (Agent Skills format: SKILL.md with `name` and `description`). */
-export function readSkill(dir: string, nameOverride?: string): SkillFolder {
+/** A skill folder in the Agent Skills format: SKILL.md at the top, linted. */
+function checkSkill(dir: string): CheckedFolder {
   let st;
   try {
     st = statSync(dir);
   } catch {
     throw new ExitError(EXIT.config, `${dir} does not exist`);
   }
-  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; push takes the skill's folder (with SKILL.md at the top)`);
+  if (!st.isDirectory()) throw new ExitError(EXIT.config, `${dir} is not a folder; --kind skill takes the skill's folder (with SKILL.md at the top)`);
   if (!isFile(join(dir, "SKILL.md"))) {
     const manifest = MANIFEST_PATHS.find((p) => isFile(join(dir, p)));
-    const hint = manifest ? ` This folder has a plugin manifest (${manifest}). To push a plugin, use --kind plugin.` : "";
+    const hint = manifest ? ` This folder has a plugin manifest (${manifest}). For a plugin, use --kind plugin.` : "";
     throw new LintError(lintSkills(new Map(), ["SKILL.md"]).lint, hint);
   }
   const { files, ignored } = collectFiles(dir);
   const { name: declared, lint } = lintSkills(new Map(files.map(f => [f.path, f.data])), ["SKILL.md"], basename(dir));
   if (lint.issues.some(i => i.severity === "error")) throw new LintError(lint);
-  const name = nameOverride ?? declared!;
-  checkName(name, "Skill");
-  const warnings = nameOverride && declared !== nameOverride ? ["--name differs from the name in SKILL.md"] : [];
+  return { files, ignored, lint, declared, source: "SKILL.md" };
+}
+
+/** Reads a folder and lints its skills; throws a LintError when a skill breaks the specification. */
+export const checkFolder = (dir: string, kind: UploadKind) => (kind === "plugin" ? checkPlugin(dir) : checkSkill(dir));
+
+/** What `push` uploads: a checked folder with the name it gets in Orcanaut (`--name`, or the one its files give). */
+export function readFolder(dir: string, kind: UploadKind, nameOverride?: string): SkillFolder {
+  const { files, ignored, lint, declared, source } = checkFolder(dir, kind);
+  const name = nameOverride ?? declared;
+  if (!name) throw new ExitError(EXIT.config, `${source} has no name; add one or pass --name`);
+  checkName(name, kind === "plugin" ? "Plugin" : "Skill");
+  const warnings = nameOverride && declared && declared !== nameOverride ? [`--name differs from the name in ${source}`] : [];
   return { name, files, lint, sha256: hashFiles(files), warnings, ignored };
 }

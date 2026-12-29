@@ -5,7 +5,7 @@ description: Every command, option, exit code and setting of the Orcanaut CLI.
 
 Evals run in Cloud. Local task validation reads definitions and Git metadata without running project code.
 `orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
-`login` and `logout`, before or after the command name; `--json` prints the API's answer as JSON on
+`login`, `logout`, `validate` and `tasks spec`, before or after the command name; `--json` prints the API's answer as JSON on
 stdout (messages and progress always go to stderr).
 
 ## Sign-in and organizations
@@ -45,6 +45,7 @@ settings; the CLI has no commands for it:
 ## Skills
 
 - <a id="orcanaut-push-folder" href="/reference/cli/skills/#orcanaut-push-folder"><code>orcanaut push &lt;folder&gt;</code></a>
+- <a id="orcanaut-validate-folder" href="/reference/cli/skills/#orcanaut-validate-folder"><code>orcanaut validate &lt;folder&gt;</code></a>
 - <a id="skill-lint" href="/reference/cli/skills/#skill-lint"><code>Skill lint</code></a>
 - <a id="previews" href="/reference/cli/skills/#previews"><code>Previews</code></a>
 - <a id="orcanaut-skill-list" href="/reference/cli/skills/#orcanaut-skill-list"><code>orcanaut skill list</code></a>
@@ -78,7 +79,7 @@ settings; the CLI has no commands for it:
 | Code | Meaning |
 |---|---|
 | 0 | Pass, or no gate (no applicable [gate rules](/concepts/gate/) or a completed limited trial with fewer than 3 runs per task), or the command did what it was asked |
-| 1 | Fail (`eval --wait`), including a verified violation of a required rule |
+| 1 | Fail (`eval --wait`), including a verified violation of a required rule; a skill that breaks the specification (`validate`) |
 | 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression, or the eval paused before it finished measuring (with or without gate rules); the verdict word decides, whatever the project's gate policy |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
 | 4 | Infrastructure: the API cannot be reached or failed, the eval or the making of tasks ended in error or was canceled, a timeout while waiting |
