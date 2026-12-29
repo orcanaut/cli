@@ -1,4 +1,4 @@
-// Cloudflare rewrites what looks like an e-mail address in the served HTML, `cli@0.43.2` too, to
+// Cloudflare rewrites what looks like an e-mail address in the served HTML, `cli@0.52.0` too, to
 // "[email protected]" that only a browser with JavaScript restores. It leaves alone what is between its
 // email_off comments (src/PageFrame.astro). Fails when a built page has such text outside them.
 import assert from 'node:assert/strict';
