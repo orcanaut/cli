@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.49.0
+
+### Minor Changes
+
+- 7e00aab: `orcanaut tasks generate` is gone: Orcanaut does not make tasks for now, your coding agent writes them (`orcanaut tasks instructions`, then `orcanaut tasks push`). An eval of a skill without tasks is refused and says how to add them.
+- 2873edb: `orcanaut report` counts the rule checks in runs a rule does not apply to: the agent did work, and nothing in it is what the check reads. They count neither as kept nor as broken. A run that changed no file still counts as not kept.
+
 ## 0.48.0
 
 ### Minor Changes
