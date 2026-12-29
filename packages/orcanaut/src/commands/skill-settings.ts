@@ -23,7 +23,7 @@ function pathOf(key: string): string[] {
 const OWN = "gate.requiredRules";
 function ownPath(key: string): string[] {
   const path = pathOf(key);
-  if (key !== OWN) throw new ExitError(EXIT.config, `${key} is set on the project, not on a skill or plugin: orcanaut project settings set ${key} <value> --project <name>. A skill has only ${OWN}`);
+  if (key !== OWN) throw new ExitError(EXIT.config, `${key} is set on the project, not on a skill or plugin: an admin changes it on the web, in Project settings. A skill has only ${OWN}`);
   return path;
 }
 

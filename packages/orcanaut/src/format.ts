@@ -384,7 +384,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     const states = (Array.isArray(e.summary?.skills?.results) ? e.summary.skills.results : []).filter((x) => skillState(x.kind));
     if (!skills.length && states.length) out.push(`Skills: ${states.map((x) => `${hostile(x.skill)} ${skillState(x.kind).toLowerCase()}`).join(", ")}`);
     out.push(...skillStartLines(e));
-    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, limit the drop of the Rules score to 20% with: orcanaut project settings set gate.rulesScore.maxDrop 20 --project ${e.project} (https://docs.orcanaut.com/concepts/gate/)`);
+    if (e.verdict.verdict === "no_gate") out.push(`Gate rules apply from 3 runs per task. If none are set, an admin sets them on the web, in Project settings${e.webUrl ? `: ${e.webUrl.replace(/\/evals\/.*$/, `/projects/${encodeURIComponent(e.project)}/settings#gate-rules`)}` : ""} (https://docs.orcanaut.com/concepts/gate/)`);
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");

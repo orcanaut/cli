@@ -81,7 +81,7 @@ its answer rests on. An answer without them, **n/a** and **cannot tell** do not 
 AI has 5 to 15 minutes to read the runs, more when there are more of them. A run it did not reach
 does not count, and the report says how many runs it read.
 
-AI can be wrong. Open the rule in the report to see the lines. [Where an eval uses AI](/concepts/where-ai/) shows every place. This is on by default. Turn it off with `review.checkRulesAdherence: false`;
+AI can be wrong. Open the rule in the report to see the lines. [Where an eval uses AI](/concepts/where-ai/) shows every place. This is on by default. Turn it off with **Check Rules Adherence** in Project settings;
 these rules then count as having no task.
 
 ## Required rules
@@ -128,37 +128,20 @@ the previous one. `gate.security` says what a **new serious** finding does:
 
 An eval is **invalid** (exit code `4`) when more than 10% of the
 runs of either version, the new one or the one it is compared with, ended in an infrastructure error;
-`gate.maxInfraErrorRate` sets another limit.
+**Infrastructure errors** under **Gate** in the project's settings sets another limit.
 
-Two more limits are checked only when you set them, under `thresholds.analysis`:
+Two more limits are checked only when you set them there:
 
-| Key | Effect |
+| Limit | Effect |
 |---|---|
-| `minTasks` | Too few tasks with scored runs on both sides make statistical checks inconclusive. A verified required rule violation still fails. Without gate rules this is only a warning |
-| `maxArmImbalance` | A larger difference between the versions in the share of runs without an infrastructure error, in percentage points, makes the eval **invalid** |
-
-`thresholds.analysis.maxInfraErrorRate` works as `gate.maxInfraErrorRate`; with both set the lower one applies.
+| **Tasks measured in both versions** | Too few tasks with scored runs on both sides make statistical checks inconclusive. A verified required rule violation still fails. Without gate rules this is only a warning |
+| **Difference in infrastructure errors between versions** | A larger difference between the versions in the share of runs without an infrastructure error, in percentage points, makes the eval **invalid** |
 
 ## Set it
 
 An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Switch on a limit for the
 Rules score, cost per run or time per run and set its percent, and choose how to handle security findings. A limit of the
 organization is on already; the project can set its own number over it.
-
-You can also edit the settings as JSON or use
-[`orcanaut project settings`](/reference/cli/). For example, to hold the rules and
-limit slowdowns:
-
-```json
-{
-  "gate": {
-    "rulesScore": { "maxDrop": 20 },
-    "timePerRun": { "maxIncrease": 20 }
-  }
-}
-```
-
-Check the file with `orcanaut project settings validate settings.json --offline`.
 
 Settings apply one rule at a time. The project's `gate` overrides its older `thresholds.gate`,
 which overrides the organization's settings. Omitted entries inherit their values.
@@ -178,12 +161,7 @@ already started. Once a skill has evals, only an admin moves it to another proje
 ### The older limit in points
 
 `gate.rulesFollowed.maxDrop` limits the drop in **Kept, tested rules only**, in points, and ignores rules without a task. A project that has it keeps it:
-its number is never turned into percent. To switch, choose **Use Rules score instead** in the project's settings and save, or run:
-
-```sh
-orcanaut project settings set gate.rulesScore.maxDrop 20
-orcanaut project settings unset gate.rulesFollowed.maxDrop
-```
+its number is never turned into percent. To switch, choose **Switch to Rules score** in the project's settings and save.
 
 With both set, both apply.
 

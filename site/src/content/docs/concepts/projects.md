@@ -37,16 +37,15 @@ connect your repository to it instead of adding a project.
 ## Rules after a push
 
 When a push changes the rule files of a skill, **Extract Rules** finds the skill's rules with AI. This is paid from your credits.
-An admin can turn it off with the switch **Extract Rules after a push** in Project settings, or with `extractRules: false`.
+An admin can turn it off with the switch **Extract Rules after a push** in Project settings.
 The rules are then an estimate, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version.
 The [lint](/reference/cli/skills/#skill-lint) is free and always runs. The eval of a preview still finds its rules.
 
 ## Settings
 
-Admins change a project's settings; members see them. The settings are a JSON document, saved as a new **version** on every change; each eval
+Admins change a project's settings; members see them. Every save is a new **version**; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
-[project settings schema v3](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
-`settings_invalid`, with the key you probably meant). No key carries a unit in its name: budgets are in US dollars,
+[project settings schema v3](/reference/project-settings/). No key carries a unit in its name: budgets are in US dollars,
 memory in GB and gate rules in percent; the reference lists each key's unit. Common keys:
 
 | Key | Meaning |
@@ -66,29 +65,19 @@ Every sandbox of an eval or of making tasks has the same size, both versions ali
 their checks, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
 by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
-```json
-{ "environment": { "resources": { "cpus": 2, "memory": 4 } } }
-```
-
-Saving settings that ask for more than the
-plan allows answers **HTTP 422** (`settings_invalid`) with the plan's largest size. An eval shows
+Set **vCPUs** and **Memory (GB)** under **Environment** in the project's settings. A save that asks for more than the
+plan allows is refused with the plan's largest size. An eval shows
 the size it ran on: `Sandbox: 8 vCPU · 8 GB` in `orcanaut status --eval` and `orcanaut report`,
 and on the eval's page.
 
 ### The agent
 
 An eval runs one agent, the same for both versions: **Claude Code** with a Claude
-model. The project's `agent` block chooses the model; without it the agent uses `claude-sonnet-5-5`. Other models are
+model. Choose the model under **Agent** in the project's settings; without a choice the agent uses `claude-sonnet-5-5`. Other models are
 for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
-
-```json
-"agent": { "harness": "claude-code", "model": "claude-sonnet-5-5" }
-```
 
 One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. The models
 Orcanaut itself uses ([finding rules, reading runs, AI Review](/concepts/where-ai/)) are Claude too.
 
-Edit them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/), or with `orcanaut project settings`. Every
-key is in the [project settings reference](/reference/project-settings/); add
-`"$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json"` to a settings file for help in your
-editor, and check it with `orcanaut project settings validate <file>`.
+Change them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/). `orcanaut project settings get` shows them. Every
+key is in the [project settings reference](/reference/project-settings/).

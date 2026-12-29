@@ -42,7 +42,7 @@ For a task that [asks for it](/guides/task-format/#rules-about-how-the-agent-wor
 - **Every broken is read a second time**, without the first answer. When the two readings differ, the result is **cannot tell**.
   For a [required rule](/concepts/gate/#required-rules) every answer is read twice.
 - AI is not told which version it reads.
-- In one eval AI reads at most 20 tasks with such rules. `review.limit` in the project settings changes that.
+- In one eval AI reads at most 20 tasks with such rules. **Most tasks AI reads** in Project settings changes that.
 
 How these answers reach the gate is in [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
 
@@ -55,8 +55,8 @@ It never changes the Rules score or the gate. See [Read a result](/concepts/repo
 
 | To turn off | Do this | What happens |
 |---|---|---|
-| AI Review | Switch off **AI Review** in Project settings, or set `aiReview: false` | The eval has no AI Review. Nothing else changes |
-| Finding the rules | Switch off **Extract Rules after a push** in Project settings, or set `extractRules: false` | The rules are an estimate, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version |
-| Reading the runs | Set `review.checkRulesAdherence: false` | Rules no check can read count as having no task, so the Rules score can drop |
+| AI Review | Switch off **AI Review** in Project settings | The eval has no AI Review. Nothing else changes |
+| Finding the rules | Switch off **Extract Rules after a push** in Project settings | The rules are an estimate, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version |
+| Reading the runs | Switch off **Check Rules Adherence** in Project settings | Rules no check can read count as having no task, so the Rules score can drop |
 
-All three are settings of the [project](/reference/project-settings/), and an admin changes them.
+All three are in the [project's settings](/cloud/projects/#a-projects-settings), and an admin changes them.

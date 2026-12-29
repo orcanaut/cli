@@ -46,7 +46,7 @@ endpoints.
 | `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write eval tasks |
 | `validation.ts` | How the validation stored with a task set is printed |
 | `answer-check.ts`, `test-report.ts` | Left from the older task format; no command uses them |
-| `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings validate`: the settings' JSON Schema and a small validator |
+| `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`, `skill settings get`: the settings' JSON Schema, for the units |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
 | `format.ts` | Tables, verdicts and the text form of a report |
@@ -104,8 +104,7 @@ the work in the cloud.
 | `project check` | `POST …/projects/:project/checks`, `GET …/checks/:checkId` |
 | `project link` | `PUT …/projects/:project/repo` |
 | `project use` | `GET …/projects/:project` |
-| `project settings get`, `set`, `unset` | `GET`, `PATCH …/projects/:project` (eval budget); `GET`, `PUT …/projects/:project/settings` (`If-Match`) |
-| `project settings validate` | `GET /v2/schemas/project-settings` (without sign-in; the bundled schema with `--offline`) |
+| `project settings get` | `GET …/projects/:project` (eval budget); `GET …/projects/:project/settings` |
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project`; with `--wait` `GET …/versions/:version/analysis` |
 | `push --preview` | `POST …/skills/:skill/previews` |
 | `skill list`, `assign` | `GET /v2/orgs/:org/skills`, `PUT …/skills/:skill/project` |
