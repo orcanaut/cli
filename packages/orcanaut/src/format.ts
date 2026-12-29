@@ -960,8 +960,15 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
   return out;
 }
 
+/** The criteria of the AI Review in the order and words of the web; a report from before a criterion has none of it. */
+const REVIEW_CRITERIA: Record<string, string> = {
+  followsSkill: "Follows the skill", correctness: "Correctness", scope: "No unrelated changes",
+  conventions: "Follows the project's conventions", readability: "Simplicity", risk: "Safety of the change",
+};
+
 /**
- * The blind AI Review in a few lines: the preference for the new version, the tally and the model's summary; the other
+ * The blind AI Review in a few lines: the preference for the new version, the tally, the same by criterion and the
+ * model's summary with its differences and caveat; the other
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
  */
@@ -989,10 +996,18 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const est = s.estimate as Estimate | undefined;
   const out = [...head, `  preference for ${cand}: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
     `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · tie in ${n(s.ties)}`];
+  for (const [id, label] of Object.entries(REVIEW_CRITERIA)) {
+    const c = obj(obj(s.criteria)?.[id]);
+    if (c && [c.previousWins, c.newWins, c.ties].every((x) => typeof x === "number")) out.push(`    ${label}: ${prev} in ${n(c.previousWins)} · ${cand} in ${n(c.newWins)} · tie in ${n(c.ties)}`);
+  }
   const brief = obj(p.summarizeReview);
   const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
-  if (typeof brief?.summary === "string") out.push(`  ${brief.summary}`);
-  else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);
+  if (typeof brief?.summary === "string") {
+    out.push(`  ${hostile(brief.summary, 600)}`);
+    for (const d of Array.isArray(brief.differences) ? brief.differences.map((x) => hostile(x, 300)).filter(Boolean) : []) out.push(`    - ${d}`);
+    const caveat = hostile(brief.caveat, 300);
+    if (caveat) out.push(`  ${caveat}`);
+  } else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);
   for (const i of Array.isArray(brief?.instructions) ? brief.instructions.map((y) => obj(y) ?? {}) : []) out.push(`  new in the skill${typeof i.path === "string" ? ` (${hostile(i.path)})` : ""}: "${hostile(i.line, 300)}": ${hostile(i.note, 300)}`);
   const compared = comparedText(notes);
   if (compared) out.push(`  ${compared}`);
