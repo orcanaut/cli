@@ -204,7 +204,7 @@ test("report text: reused runs in one line per source eval, the tasks in short o
 
 test("eval result: the model provider refused the agent's calls on Orcanaut's side: said so, no resume hint; another infra error keeps it", () => {
   const e = (reason: string, resume?: object) => evalResult({ resume, id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "error",
-    verdict: { verdict: "error", reasons: [`infra: ${reason}`], exitCode: 4 }, summary: null, phases: [{ id: "run", status: "failed", done: 2 }] } as unknown as Eval);
+    verdict: { verdict: "error", reasons: [`infra: ${reason}`], exitCode: 4 }, summary: null, phases: [{ id: "execute", status: "failed", done: 2 }] } as unknown as Eval);
   const refused = e("the model provider refused the agent's calls on Orcanaut's side (the quota or billing of Orcanaut's account with it), so the eval stopped early; nothing on your side needs to change, and this says nothing about the skill");
   assert.ok(refused.includes("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill."));
   assert.ok(!refused.some((l) => l.includes("eval resume")));
@@ -505,17 +505,18 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
 test("a plugin's estimate: each step with its price and why, the AI Review and the skills without tasks; an older API keeps the steps line", () => {
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
     plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
-    estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, tasksUsd: 0, reviewUsd: 0.4, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
+    estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, tasksUsd: 0, verifyUsd: 0.1, reviewUsd: 0.3, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
       { id: "skill-fix", skill: "fix", tasks: 4, runs: 24, usd: 2.88, why: "changed" },
       { id: "skill-api", skill: "api", tasks: 4, runs: 24, usd: 2.16, why: "shared", sharedFiles: ["shared/style.md"] },
       { id: "whole", tasks: 12, runs: 72, usd: 7.56, why: "whole", changedFiles: ["hooks/hooks.json"] }] } } as unknown as Eval;
   const text = estimateLines(e);
-  assert.deepEqual(text.slice(0, 4), [
+  assert.deepEqual(text.slice(0, 5), [
     "  fix alone      4 tasks  $2.88  changed",
     "  api alone      4 tasks  $2.16  uses shared/style.md, which changed",
     "  whole plugin  12 tasks  $7.56  decides the result; tests hooks/hooks.json, which changed",
-    "  AI Review               $0.40  compares the work of the two versions"]);
-  assert.match(text[4]!, /^Estimate: \$13\.00 for 90 runs/);
+    "  Verify                  $0.10  AI reads the rules no check can read",
+    "  AI Review               $0.30  compares the work of the two versions"]);
+  assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
   assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
 });
@@ -577,7 +578,7 @@ test("the agent without the skill: its price before the start, its runs in the p
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0.33 }))[0]!, / plus 60 runs without the skill, about \$0\.33, once for these tasks and then reused; budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 60, usd: 0 }))[0]!, / plus 60 runs without the skill reused from earlier evals \(not paid again\); budget/);
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0, skipped: true }))[0]!, /the budget does not cover the runs without the skill, so they are left out/);
-  assert.match(phaseLine({ id: "run", status: "running", done: 3, total: 9, arms: [{ arm: "without", done: 1, total: 3 }, { arm: "candidate", done: 1, total: 3 }, { arm: "baseline", done: 1, total: 3 }] } as never, 2, 5), /previous 1\/3, new 1\/3, without skill 1\/3/);
+  assert.match(phaseLine({ id: "execute", status: "running", done: 3, total: 9, arms: [{ arm: "without", done: 1, total: 3 }, { arm: "candidate", done: 1, total: 3 }, { arm: "baseline", done: 1, total: 3 }] } as never, 2, 5), /previous 1\/3, new 1\/3, without skill 1\/3/);
   const out = ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, ruleTests: { version: 3, rows: [
     { id: "R1", text: "A", change: "same", tasks: ["t1", "t2"], byVersion: { new: { runs: 6, followed: 6, rate: 1 }, old: { runs: 6, followed: 3, rate: 0.5 } }, without: { runs: 6, followed: 2, rate: 1 / 3 }, result: "better" },
     { id: "R5", text: "B", change: "same", checkedBy: "steps", tasks: ["t1"], byVersion: { new: { runs: 3, followed: 3, rate: 1 }, old: { runs: 3, followed: 3, rate: 1 } }, without: { runs: 3, followed: 3, rate: 1 }, result: "no-difference" },
