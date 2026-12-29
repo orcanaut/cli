@@ -369,12 +369,24 @@ test("a plugin's skills table shows the Rules score when every measured step has
   assert.ok(reportText(report(60)).includes("Kept, tested rules only, of each skill:"));
 });
 
-test("ruleTestsText: a rule nothing else can check says what AI read, marked as not counted; a checked rule does not", () => {
+test("ruleTestsText: an older report says what AI read of a rule nothing else can check, marked as not counted; a checked rule does not", () => {
   const said = { v2: { kept: 14, broken: 6, unclear: 0 }, v3: { kept: 17, broken: 2, unclear: 1 } };
   const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, checkRulesAdherence: { rows: [{ id: "R1", byVersion: said }, { id: "R2", byVersion: said }] },
     ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: no" },
       { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: {}, result: "not-enough-tasks" }] } });
   assert.deepEqual(lines.filter((x) => x.includes("AI")), ["      by AI, not counted: v2 kept 14, broken 6 · v3 kept 17, broken 2, cannot tell 1"]);
+});
+
+test("ruleTestsText: a rule AI decided says so, with the lines of each run; a rule the checks decide shows no AI", () => {
+  const say = (arm: string, status: string, more: object) => ({ taskId: "t1", arm, trial: "run1", status, ...more });
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" }, baseline: { label: "v2" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [
+      say("v2", "broken", { id: "R0", rule: "R1", lines: ["notes/a.md:2 - Old note"] }), say("v3", "kept", { id: "R1", lines: ["notes/a.md:3 - New note", "step 4 npm test"] }), say("v3", "kept", { id: "R2", lines: ["x"] })] },
+    ruleTests: { version: 3, overall: {}, rows: [
+      { id: "R1", from: "R0", text: "Write short answers", change: "changed", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v2: { runs: 1, followed: 0, rate: 0, ai: 1 }, v3: { runs: 1, followed: 1, rate: 1, ai: 1 } }, result: "not-enough-tasks" },
+      { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: { v3: { runs: 1, followed: 1, rate: 1 } }, result: "not-enough-tasks" }] } });
+  assert.ok(lines.some((x) => /1 task · v2 0% \(1 run\) · v3 100% \(1 run\) · by AI/.test(x)), lines.join("\n"));
+  assert.deepEqual(lines.filter((x) => /^ +(AI ·|notes|step)/.test(x)), ["      AI · t1 · v2 · run1 · broken", "        notes/a.md:2 - Old note", "      AI · t1 · v3 · run1 · kept", "        notes/a.md:3 - New note", "        step 4 npm test"]);
+  assert.ok(!lines.join("\n").includes("not counted"));
 });
 
 test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {

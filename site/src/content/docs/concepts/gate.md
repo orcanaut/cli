@@ -70,7 +70,11 @@ without a task and is kept as before: the score is 75% (10 of 12 rules tested ×
 The AI Review never decides. In a plugin eval it compares the versions once, for the whole plugin.
 
 Some rules no check can read. In the Verify phase, an AI model reads the runs for these rules (Check Rules Adherence).
-What it finds is for information only and never decides. This is on by default. Turn it off with `review.checkRulesAdherence: false`.
+Its **kept** and **broken** count in the Rules score like a rule check, so the gate reads them too. AI must name the lines of the run
+its answer rests on. An answer without them, **n/a** and **cannot tell** do not count. AI never decides a rule that a check reads.
+
+AI can be wrong. Open the rule in the report to see the lines. This is on by default. Turn it off with `review.checkRulesAdherence: false`;
+these rules then count as having no task.
 
 ## Required rules
 
@@ -85,6 +89,8 @@ version alone, so a violation can fail it even if the previous version did worse
 - **INCONCLUSIVE** if the ID is missing or ambiguous, the rule was removed or cannot be tested,
   or some scored runs on the linked tasks lack evidence.
 - The check passes only with evidence that every scored run on the linked tasks followed the rule.
+- **A rule only AI can read** fails with one **broken**. Runs where AI cannot tell do not count. If it has no clear answer in any
+  new run, the check is INCONCLUSIVE.
 
 A verified violation still fails a valid, completed eval when the sample is too small
 for statistical comparisons. An inconclusive check does not cancel a failure.

@@ -652,7 +652,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             },
             "checkRulesAdherence": {
               "title": "Check Rules Adherence",
-              "description": "Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.",
+              "description": "AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.",
               "type": "boolean"
             },
             "model": {
@@ -683,11 +683,11 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           },
           "additionalProperties": false,
           "title": "AI Review",
-          "description": "The advisory AI Review after an eval's runs."
+          "description": "The AI Review after an eval's runs."
         }
       ],
       "title": "AI Review",
-      "description": "The advisory AI Review after an eval's runs; false turns it off."
+      "description": "The AI Review after an eval's runs; false turns it off."
     },
     "llm": {
       "type": "object",

@@ -140,7 +140,7 @@ Use only constraints the rule prescribes. The engine does not grade task correct
 
 ## Rules about how the agent works
 
-For a process rule use a step check in the manifest. See `orcanaut tasks spec` for the step records. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. Check Rules Adherence reports advisory AI findings under Rules. They do not affect coverage, Rules score, required rules or Gate.
+For a process rule use a step check in the manifest. See `orcanaut tasks spec` for the step records. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. AI then reads the runs for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
 
 ## Validate on your machine
 
