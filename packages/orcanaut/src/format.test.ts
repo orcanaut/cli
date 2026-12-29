@@ -425,6 +425,12 @@ test("ruleTestsText: a rule whose text is too long for AI says so", () => {
   assert.ok(lines.includes("      AI · t1 · v3 · run1 · cannot tell · Not read: the rule has over 2,000 characters. Shorten its text"), lines.join("\n"));
 });
 
+test("ruleTestsText: a run whose environment failed says why AI did not read it", () => {
+  const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [{ id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", reason: "infra-error" }] },
+    ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v3: { runs: 0, followed: 0, rate: null } }, result: "not-enough-tasks" }] } });
+  assert.ok(lines.includes("      AI · t1 · v3 · run1 · cannot tell · Infrastructure error: the environment failed, so the run gives no result for its rules"), lines.join("\n"));
+});
+
 test("ruleTestsText: two readings that differ show what each said", () => {
   const lines = ruleTestsText({ versions: { candidate: { label: "v3" } }, checkRulesAdherence: { counted: true, rows: [], assessments: [
       { id: "R1", taskId: "t1", arm: "v3", trial: "run1", status: "cannot tell", readings: [{ status: "broken", lines: ["a.ts:4 (removed) old"] }, { status: "n/a" }] },

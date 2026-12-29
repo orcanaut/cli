@@ -490,8 +490,9 @@ const ruleNote = (x: Json): string | null => {
 type HeldBack = { oneRun?: unknown; sideBySide?: unknown };
 /** Why such a change is not proven, the engine's words (heldBackReason); "" when nothing holds it back. */
 const heldBack = (x: HeldBack | undefined) => (x?.oneRun === true ? ": 1 run per task needs stronger proof" : x?.sideBySide === true ? ": numbers read side by side need stronger proof" : "");
-/** The web app's words at a run that reached its time limit. */
+/** The web app's words at a run that reached its time limit, and at one whose environment failed. */
 const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gives no result for its rules";
+const INFRA_ERROR = "Infrastructure error: the environment failed, so the run gives no result for its rules";
 /** Why AI did not read a rule, for its author. */
 const TOO_LONG = "Not read: the rule has over 2,000 characters. Shorten its text";
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
@@ -597,7 +598,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     const assessments = adherence?.assessments;
     if (Array.isArray(assessments)) {
       for (const a of assessments) if (a && a.skill === x.skill && (counted ? byAi && (a.rule ?? a.id) === x.id : a.id === x.id || a.id === x.from)) {
-        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason === "timed-out" ? TIMED_OUT : a.reason === "too-long" ? TOO_LONG : a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
+        out.push("      AI · " + [a.taskId, a.arm, a.trial, a.status, a.reason === "timed-out" ? TIMED_OUT : a.reason === "too-long" ? TOO_LONG : a.reason === "infra-error" ? INFRA_ERROR : a.reason, a.evidence].filter(Boolean).map((s) => hostile(String(s), 300)).join(" · "));
         for (const line of Array.isArray(a.lines) ? a.lines : []) out.push(`        ${hostile(String(line), 300)}`);
         // read twice and not agreed: what each reading said
         if (!Array.isArray(a.lines) && Array.isArray(a.readings)) for (const [k, y] of a.readings.entries()) {
