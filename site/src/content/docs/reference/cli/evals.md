@@ -90,23 +90,18 @@ refused with exit 3: the eval goes on as it was started.
 orcanaut eval resume "${EVAL_ID:?}" --dry-run
 ```
 
-With `--wait` it prints the eval's five phases, and the steps of Verify, to stderr as they change, one line each:
+With `--wait` it prints the eval's four phases to stderr as they change, one line each:
 
 ```text
-[1/5] Tasks  reused task set 5 (skipped)
-[2/5] Prepare  cached (done, 2m 05s)
-[3/5] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
-[4/5] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
-      Run Rule Checks  (done, 4s)
-      Check Rules Adherence  141/141 (done, 2m 31s)
-[5/5] Verdict  PASS (done)
+[1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
+[2/4] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
+[3/4] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
+[4/4] Verdict  PASS (done)
 ```
 
-Tasks is `skipped` when ready tasks are reused; otherwise it shows the tasks being made (writing
-tasks, calibration round 2) and its cost. Prepare is the clone, the dependency install and the sandbox
-templates (`cached` when they were reused). Execute counts the runs per version, named as on the web
-(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over and has its two
-steps under it: Run Rule Checks, then Check Rules Adherence with the runs AI read of those it planned to read. Verdict is the gate and the report. A phase is printed again only while it changes; once it
+Prepare is the tasks, the clone, the dependency install and the sandbox templates (`cached` when they were
+reused). When no tasks are ready, it shows them being made (writing tasks, calibration round 2) and their cost. Execute counts the runs per version, named as on the web
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Verdict is the gate and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
 the eval spent. The report text (`orcanaut report`) names the
 versions the same way.
@@ -140,8 +135,8 @@ Gate rules apply from 3 runs per task. If none are set, limit the drop of the Ru
 ### `orcanaut status [skill]`
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
-progress (the phase that runs now, e.g. `3/5 Execute 31/48`), verdict. With `--eval` it prints
-the eval's phases as `[1/5] Tasks  reused task set 5 (skipped)` lines (evals from before phases have
+progress (the phase that runs now, e.g. `2/4 Execute 31/48`), verdict. With `--eval` it prints
+the eval's phases as `[1/4] Prepare  reused task set 5 · cached (done)` lines (evals from before phases have
 none).
 
 | Option | Meaning |

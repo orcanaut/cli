@@ -1156,12 +1156,11 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with the 
 }));
 
 const PH = (run: object, verify: object, verdict: object = { status: "waiting" }) => [
-  { id: "taskSet", status: "skipped", detail: "reused pack 5", reused: true, costUsd: 0 },
-  { id: "prepare", status: "done", cached: true, detail: "cached", startedAt: "2026-12-16T10:00:00Z", finishedAt: "2026-12-16T10:02:05Z" },
+  { id: "prepare", status: "done", cached: true, reused: true, costUsd: 0, detail: "reused task set 5 · cached", startedAt: "2026-12-16T10:00:00Z", finishedAt: "2026-12-16T10:02:05Z" },
   { id: "execute", ...run }, { id: "verify", ...verify }, { id: "verdict", ...verdict },
 ];
 
-test("eval --wait: prints each phase as it changes ([1/5] Tasks, [3/5] Execute 31/48), not the same line twice", () => withApi(async (api) => {
+test("eval --wait: prints each phase as it changes ([1/4] Prepare, [2/4] Execute 31/48), not the same line twice", () => withApi(async (api) => {
   const ev = (phases: unknown) => `event: progress\ndata: ${JSON.stringify({ phase: "execute", phases })}\n\n`;
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
     .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
@@ -1170,32 +1169,22 @@ test("eval --wait: prints each phase as it changes ([1/5] Tasks, [3/5] Execute 3
       res.write(`id: 2\n${ev(PH({ status: "running", done: 31, total: 48, arms: [{ arm: "candidate", done: 16, total: 24 }, { arm: "baseline", done: 15, total: 24 }], costUsd: 1.2 }, { status: "running", done: 31, total: 48, passed: 20 }))}`);
       // a finished phase whose line changes later (its cost arrives late, or the whole list again after a dropped stream)
       const late: object[] = PH({ status: "running", done: 40, total: 48, costUsd: 1.6 }, { status: "running", done: 40, total: 48, passed: 25 });
-      late[1] = { ...late[1]!, costUsd: 0.05 };
+      late[0] = { ...late[0]!, costUsd: 0.05 };
       res.write(`id: 3\n${ev(late)}`);
-      const first = { id: "runRuleChecks", name: "Run Rule Checks", status: "done", startedAt: "2026-12-16T10:30:00Z", finishedAt: "2026-12-16T10:30:04Z", pausedMs: 0 };
-      const second = { id: "checkRulesAdherence", name: "Check Rules Adherence", status: "running", done: 40, total: 141, startedAt: "2026-12-16T10:30:04Z", pausedMs: 0 };
-      const verify = { status: "running", done: 48, total: 48, infraErrors: 0, startedAt: "2026-12-16T10:30:00Z", pausedMs: 0, steps: [first, second] };
+      const verify = { status: "running", done: 48, total: 48, infraErrors: 0, startedAt: "2026-12-16T10:30:00Z", pausedMs: 0 };
       res.write(`id: 4\n${ev(PH({ status: "done", done: 48, total: 48, costUsd: 2 }, verify))}`);
-      const final = PH({ status: "done", done: 48, total: 48, costUsd: 2 }, { ...verify, status: "done", costUsd: 0.07, finishedAt: "2026-12-16T10:32:35Z", steps: [first, { ...second, status: "done", done: 111, costUsd: 0.07, finishedAt: "2026-12-16T10:32:35Z" }] }, { status: "done", verdict: "pass" });
+      const final = PH({ status: "done", done: 48, total: 48, costUsd: 2 }, { ...verify, status: "done", costUsd: 0.07, finishedAt: "2026-12-16T10:32:35Z" }, { status: "done", verdict: "pass" });
       res.end(`id: 5\nevent: done\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
     .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "pass", reasons: [], exitCode: 0 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /^\[1\/5\] Tasks  reused task set 5 \(skipped\)$/m);
-  assert.match(r.err, /^\[2\/5\] Prepare  cached \(done, 2m 05s\)$/m);
-  assert.match(r.err, /^\[3\/5\] Execute  31\/48 \(v2 15\/24, v3 16\/24, \$1\.20\)$/m);
+  assert.match(r.err, /^\[1\/4\] Prepare  reused task set 5 · cached \(done, 2m 05s\)$/m);
+  assert.match(r.err, /^\[2\/4\] Execute  31\/48 \(v2 15\/24, v3 16\/24, \$1\.20\)$/m);
   assert.equal(r.err.match(/Prepare/g)!.length, 1);
-  assert.equal(r.err.match(/\] Tasks/g)!.length, 1);
-  assert.match(r.err, /^\[4\/5\] Verify  31\/48 completed, 20 passed$/m);
-  assert.match(r.err, /^\[5\/5\] Verdict  PASS \(done\)$/m);
-  // the steps of Verify stand under it, each printed as it changes and once when it ended
-  assert.ok(r.err.includes(`[4/5] Verify  48/48 completed, 0 infra errors, 48 valid
-      Run Rule Checks  (done, 4s)
-      Check Rules Adherence  40/141
-[4/5] Verify  48/48 completed, 0 infra errors, 48 valid (done, $0.07, 2m 35s)
-      Check Rules Adherence  111/141 (done, $0.07, 2m 31s)
-[5/5] Verdict  PASS (done)`), r.err);
+  assert.match(r.err, /^\[3\/4\] Verify  31\/48 completed, 20 passed$/m);
+  assert.match(r.err, /^\[4\/4\] Verdict  PASS \(done\)$/m);
+  assert.ok(r.err.includes(`[3/4] Verify  48/48 completed, 0 infra errors, 48 valid (done, $0.07, 2m 35s)\n[4/4] Verdict  PASS (done)`), r.err);
   assert.equal(r.err.match(/Execute  31\/48/g)!.length, 1);
   assert.match(r.err, /Execute  48\/48 \(done, \$2\.00\)/);
   // no old-style progress line when there are phases
@@ -1213,7 +1202,7 @@ test("eval --wait: a terminal status event prints the last phase lines (the verd
     verdict: { verdict: "inconclusive", reasons: ["a drop larger than 10 points cannot be ruled out"], exitCode: 1 } } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 2, r.err);
-  assert.match(r.err, /^\[5\/5\] Verdict  INCONCLUSIVE \(done\)$/m);
+  assert.match(r.err, /^\[4\/4\] Verdict  INCONCLUSIVE \(done\)$/m);
 }));
 
 test("gate checks: print the API reasons and keep report units, only --wait exits by verdict", () => withApi(async (api) => {
@@ -1633,7 +1622,7 @@ test("status: table of a skill's evals; --json", () => withApi(async (api) => {
   assert.equal(JSON.parse(j.out)[0].id, "ev1");
 }));
 
-test("status: an eval's phases as [i/5] lines with --eval; the running phase in the table; nothing for an eval without phases", () => withApi(async (api) => {
+test("status: an eval's phases as [i/4] lines with --eval; the running phase in the table; nothing for an eval without phases", () => withApi(async (api) => {
   const phases = PH({ status: "running", done: 31, total: 48, arms: [{ arm: "candidate", done: 16, total: 24 }, { arm: "baseline", done: 15, total: 24 }] }, { status: "running", done: 31, total: 48, passed: 20 });
   let withPhases = true;
   api.on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, status: "running", phases: withPhases ? phases : null } }))
@@ -1641,14 +1630,14 @@ test("status: an eval's phases as [i/5] lines with --eval; the running phase in 
   const dir = signedIn().with(api.url);
   const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.equal(one.code, 0, one.err);
-  assert.match(one.out, /^\[1\/5\] Tasks  reused task set 5 \(skipped\)$/m);
-  assert.match(one.out, /^\[3\/5\] Execute  31\/48 \(v2 15\/24, v3 16\/24\)$/m);
-  assert.match(one.out, /^\[5\/5\] Verdict  \(waiting\)$/m);
+  assert.match(one.out, /^\[1\/4\] Prepare  reused task set 5 · cached \(done, 2m 05s\)$/m);
+  assert.match(one.out, /^\[2\/4\] Execute  31\/48 \(v2 15\/24, v3 16\/24\)$/m);
+  assert.match(one.out, /^\[4\/4\] Verdict  \(waiting\)$/m);
   const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
-  assert.match(list.out, /running\s+3\/5 Execute 31\/48/);
+  assert.match(list.out, /running\s+2\/4 Execute 31\/48/);
   withPhases = false;
   const old = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
-  assert.doesNotMatch(old.out, /\[1\/5\]/);
+  assert.doesNotMatch(old.out, /\[1\/4\]/);
 }));
 
 test("report: latest finished eval of a version; text and --json", () => withApi(async (api) => {
@@ -1983,7 +1972,7 @@ test("cancel never treats --dry-run as permission to stop an eval", () => withAp
 }));
 
 test("a queued retry does not repeat paused progress or its old conclusion", () => withApi(async (api) => {
-  const e = { ...EVAL, resumes: 1, progress: { message: "Old pause" }, phases: [{ id: "taskSet", status: "paused" }], summary: { conclusion: { word: "Old result" } } };
+  const e = { ...EVAL, resumes: 1, progress: { message: "Old pause" }, phases: [{ id: "prepare", status: "paused" }], summary: { conclusion: { word: "Old result" } } };
   api.on("GET /v2/orgs/acme/evals/ev1", { json: e });
   api.on("GET /v2/orgs/acme/evals", { json: { items: [e] } });
   for (const args of [["status"], ["status", "--eval", "ev1"]]) {
