@@ -90,7 +90,7 @@ the result card.
 | Level | Meaning | Examples |
 |---|---|---|
 | **Serious** | Code or an order that a good skill has no reason for | Code that decodes text and runs it; a `SKILL.md` header that orders a command at once; a mark of a published attack |
-| **Warning** | Good skills do it too, but a person should look | A script that is downloaded and run; a program that cannot be read as text; a path where credentials are kept |
+| **Warning** | Good skills do it too, but a person should look | A script that is downloaded and run; a program that cannot be read as text; a path where credentials are kept; a script every use must run, without a word about what it reads or what its answer is for |
 | **Note** | For information | An outside address in code |
 
 A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
