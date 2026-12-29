@@ -22,7 +22,7 @@ Back up local work first. If your manifest has another name, rename it yourself.
 ## rules_mismatch and rules_missing
 
 - `422 rules_mismatch`: `tasks.yaml` names a rule the version does not have, or with other words. Copy the id and text from the list that push prints, or leave `rules` out.
-- `409 rules_missing`: the version has no rules yet. Start **Extract Rules** on its page, then push the tasks again.
+- `409 rules_missing`: the version has no rules, and the message says why. Usually: start **Extract Rules** on its page, then push the tasks again.
 
 ## Budget and budget_exceeded
 

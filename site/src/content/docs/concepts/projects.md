@@ -38,7 +38,7 @@ connect your repository to it instead of adding a project.
 
 When a push changes the rule files of a skill, **Extract Rules** finds the skill's rules with AI. This is paid from your credits.
 An admin can turn it off with the switch **Extract Rules after a push** in Project settings.
-The rules are then an estimate, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version.
+A version with changed rule files then has no rules, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version.
 The [lint](/reference/cli/skills/#skill-lint) is free and always runs. The eval of a preview still finds its rules.
 
 ## Settings

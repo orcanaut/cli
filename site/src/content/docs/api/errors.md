@@ -69,7 +69,6 @@ Every error has the same shape:
 | 422 | `secrets_found` | Remove the suspected secret before uploading. Rotate any exposed credential. |
 | 422 | `app_not_readable` | Cloud could not verify the connecting app. |
 | 422 | `tasks_budget_too_small` | The budget for tasks is below the minimum. `details.minUsd` has it |
-| 422 | `rule_without_source` | The words of a rule are no longer in the uploaded files, so the version cannot keep it. |
 | 422 | `settings_invalid` | Check the field named in the error against the settings schema. |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |

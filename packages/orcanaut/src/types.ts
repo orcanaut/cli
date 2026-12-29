@@ -41,10 +41,10 @@ export interface SkillSettings {
 export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
 
 /**
- * Whether a version has a rule list (`VersionRules`): extracted on push, stored from a task set, inherited from its parent (the rule files did
- * not change), or missing; topUp: new or revised extracted rules, or missing with an earlier list. Older APIs do not send it.
+ * Whether a version has a rule list (`VersionRules`): found by Extract Rules, inherited from its parent (the rule files did
+ * not change), or missing; topUp: new or changed rules, or missing with an earlier list. Older APIs do not send it.
  */
-export interface VersionRulesStatus { extracted?: true; status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
+export interface VersionRulesStatus { status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
 export interface LintIssue {
   severity: "error" | "warning";
   code: string;
@@ -111,7 +111,10 @@ export type ExtractRulesStatus = "queued" | "running" | "done" | "failed" | "ski
 export interface ExtractRulesAnswer {
   extractRules: { status: ExtractRulesStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
-  rules: { source: "extractRules" | "estimate" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null };
+  /** unread: the skills of a plugin Extract Rules could not read */
+  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null; unread: string[] };
+  /** why the version has no rule list; null: it has one */
+  noRules: { reason: string; message: string } | null;
 }
 
 /** The eval of a preview with the same content as a pushed version, and whether its result applies to the version. */

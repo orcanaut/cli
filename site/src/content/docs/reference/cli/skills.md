@@ -40,13 +40,12 @@ Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task
 
 When **Extract Rules after a push** is off in the [project settings](/concepts/projects/#rules-after-a-push), no rules are looked for. Push says so and prints the page with the button **Extract Rules**.
 
-When Extract Rules fails, the push does not: the exit code stays 0, a warning says why, and the rules are an estimate. In `--json`,
+When Extract Rules fails, the push does not: the exit code stays 0, a warning says why, and the version has no rules. In `--json`,
 `extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
-`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`). It is `null` when it was not needed.
+`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`, `unread`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
 
 When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks instructions <name> --kind <kind> --version <n>` to check
-which rules still need tasks. Push flags new or revised rules that need tasks. If only an earlier list
-is available, push can ask you to update the mapping.
+which rules still need tasks. A version whose rule files changed has no rules until Extract Rules is done.
 
 Push checks only the [Agent Skills specification](#skill-lint). Likely secrets and other [security findings](/security/#the-security-check) are
 in the eval of the version.

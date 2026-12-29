@@ -1865,7 +1865,7 @@ paths:
       description: |
         Body is the gzipped tar of the skill folder, sent directly, at most 10 MB
         compressed and 50 MB unpacked, otherwise `413 payload_too_large`. The server unpacks it, recomputes the
-        SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). A rule list that cannot be verified against this upload returns `422 rule_without_source`. Creates the skill
+        SHA-256 and rejects a mismatch with `X-Content-SHA256` (`422 hash_mismatch`). Creates the skill
         on first push (the name comes from the path, which the CLI takes from the frontmatter `name`,
         a plugin manifest's `name`, or `--name`). Same content as an existing version → `200 unchanged`.
         For a selected skill, the organization policy determines what agents get. Replays refresh registry fields. A version they
@@ -2177,7 +2177,7 @@ paths:
         - skills
       summary: A version's rules with their identity across versions (orcanaut tasks instructions)
       description: |
-        Rules extracted at upload, supplied by a task set, or inherited from the parent when the rule
+        Rules found by Extract Rules, or inherited from the parent when the rule
         files did not change: each rule same as the base version's rule with its id, changed from one (a new id), or new;
         and the base's rules this version no longer has. `rules` and `removed` are null when the version has no list.
       responses:
@@ -2468,7 +2468,11 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
+          description: "`tasks_in_progress`, `tasks_paused`, `tasks_exists`, `tasks_required`, or `rules_missing`: the version has no rules to write tasks for"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/task-sets/push:
@@ -5136,7 +5140,7 @@ components:
               - pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         extractRules:
           title: Extract Rules
-          description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
+          description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
         aiReview:
           title: AI Review
@@ -6079,10 +6083,10 @@ components:
     VersionRulesStatus:
       type: object
       description: |
-        Whether the version has a rule list, with each rule's identity across versions. `stored`: read from this
-        version's files; `inherited`: the parent's list, because the version's rule files (every
-        SKILL.md and each file a SKILL.md names) match the parent's bytes and the same plugin skills are active; `missing`: no list (also every version
-        uploaded before 23 Dec 2026). Missing never means "no rules changed".
+        Whether the version has a rule list, with each rule's identity across versions. `stored`: found by Extract Rules in
+        this version's files; `inherited`: the parent's list, because the version's rule files (every
+        SKILL.md and each file a SKILL.md names) match the parent's bytes and the same plugin skills are active; `missing`: no list; `noRules` of
+        `/extract-rules` says why. Missing never means "no rules changed".
       required:
         - status
         - base
@@ -6098,15 +6102,12 @@ components:
             - integer
             - "null"
           description: "The version the list is mapped onto: the nearest earlier version with a list; null when none"
-        extracted:
-          const: true
-          description: Local extraction from uploaded instructions, also when inherited. A supplied rule list can replace it.
         origin:
           const: extractRules
-          description: Extract Rules found the list in the skill's text; absent for an estimate and for a list from tasks.yaml
+          description: Extract Rules found the list in the skill's text; absent for an older list from tasks.yaml
         topUp:
           type: boolean
-          description: "New or revised extracted rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut tasks instructions)"
+          description: "New or changed rules, or missing while an earlier version has a list: the rules may have changed, so the task set needs tasks for new and changed rules (orcanaut tasks instructions)"
     VersionRule:
       type: object
       required:
@@ -7228,6 +7229,7 @@ components:
                   - exploreRepository
                   - planTasks
                   - writeTask
+                  - confirmTasks
               status:
                 enum:
                   - waiting
@@ -7915,7 +7917,7 @@ components:
           type:
             - string
             - "null"
-          description: Why the rules of the tested version or of the one it is compared with are only an estimate, such as a failed Extract Rules; the gate is inconclusive then. Null when they are not
+          description: Why the tested version or the one it is compared with has no whole rule list, such as a failed Extract Rules; the gate is inconclusive then. Null when both have one
         blockedByTaskSet:
           type: object
           description: Eval detail only, instead of resume while another paused task set blocks this eval. Continue its owning eval if present, otherwise the task set.
@@ -9319,7 +9321,7 @@ components:
               properties:
                 criteria:
                   type: object
-                  description: "`followsSkill`, `correctness`, `scope`, `conventions`, `readability`, `risk`. `followsSkill` is there only when the new version has a rule list that is not an estimate, and in no report from before 29 Dec 2026"
+                  description: "`followsSkill`, `correctness`, `scope`, `conventions`, `readability`, `risk`. `followsSkill` is there only when the new version has a whole rule list, and in no report from before 29 Dec 2026"
                   additionalProperties: true
               additionalProperties: true
             summarizeReview:
@@ -9373,6 +9375,7 @@ components:
                       - exploreRepository
                       - planTasks
                       - writeTask
+                      - confirmTasks
                       - writeRuleChecks
                       - generateTasks
                       - checkRulesLeakage
@@ -9452,11 +9455,11 @@ components:
                         - "null"
                     listSha256:
                       type: string
-                    estimated:
+                    unread:
                       type: boolean
                       enum:
                         - true
-                      description: "The list, or the part of one of a plugin's skills, is only an estimate: the gate is inconclusive"
+                      description: "Extract Rules could not read a skill of the plugin: the gate is inconclusive"
                     found:
                       type: array
                       description: Who found the rules, one entry per skill; absent for a list from tasks.yaml or from before 29 Dec 2026
@@ -9583,7 +9586,7 @@ components:
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:
-      description: Extract Rules of the version after its push; null when it had none
+      description: The rule list of the version after its push; null when there is nothing to say
       oneOf:
         - type: object
           required:
@@ -9596,8 +9599,8 @@ components:
               enum:
                 - running
                 - done
-                - estimate
-              description: "estimate: Extract Rules gave no list, so the rules are only estimated"
+                - missing
+              description: "missing: the version has no rule list"
             total:
               type: integer
             new:
@@ -9612,6 +9615,7 @@ components:
         - canExtractRules
         - url
         - rules
+        - noRules
       properties:
         url:
           type: string
@@ -9626,11 +9630,11 @@ components:
             - changed
             - removed
             - withoutTask
+            - unread
           properties:
             source:
               enum:
                 - extractRules
-                - estimate
                 - taskSet
                 - none
             total:
@@ -9646,6 +9650,11 @@ components:
                 - integer
                 - "null"
               description: Rules no task of the current tasks checks; null without tasks
+            unread:
+              type: array
+              items:
+                type: string
+              description: "Skills of a plugin Extract Rules could not read: their part of the list is not whole"
         canExtractRules:
           type: boolean
           description: "Whether to offer Extract Rules: switched on for the skill"
@@ -9653,6 +9662,29 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ExtractRules"
             - type: "null"
+        noRules:
+          type:
+            - object
+            - "null"
+          description: Why the version has no rule list; null when it has one
+          required:
+            - reason
+            - message
+          properties:
+            reason:
+              enum:
+                - waiting
+                - off
+                - not_read
+                - withdrawn
+                - credits
+                - secret
+                - too_large
+                - failed
+                - timeout
+              description: "waiting: Extract Rules is on it; off: it does not start after a push in this project; not_read: it never read this version; withdrawn: the skill's rules were taken away. The others: why it ended without a list"
+            message:
+              type: string
     ExtractRules:
       type: object
       required:
@@ -9694,7 +9726,7 @@ components:
             - failed
             - timeout
             - null
-          description: Why the version keeps its estimate
+          description: Why Extract Rules gave no list
         error:
           type:
             - string
@@ -9790,7 +9822,6 @@ components:
             - new
             - changed
             - removed
-            - replacedEstimates
             - lostOf
           properties:
             total:
@@ -9800,8 +9831,6 @@ components:
             changed:
               type: integer
             removed:
-              type: integer
-            replacedEstimates:
               type: integer
             lostOf:
               type:
@@ -10494,6 +10523,9 @@ components:
                         type:
                           - string
                           - "null"
+                      ai:
+                        const: true
+                        description: The task leaves the rule to AI, which reads it in each run; `checks` is then empty
                       checks:
                         type: array
                         description: "Its checks: the path each reads (empty for a check of the agent's steps, of the scope or a group) and its code"

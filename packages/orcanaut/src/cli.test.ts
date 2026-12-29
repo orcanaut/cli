@@ -439,18 +439,12 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /The rules may have changed since v2 \(SKILL\.md or a file it references differs\), so the task set needs a top-up/);
-  assert.match(r.out, /Give your coding agent the output of: orcanaut tasks instructions db-migrations --kind skill --version 3/);
-  assert.match(r.out, /If the rules turn out the same, pushing the tasks with every rule marked same clears this without new tasks/);
-  rules = { status: "inherited", base: 2, topUp: false };
-  const same = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
-  assert.match(same.out, /Rules: the rule files are v2's, so v2's rule list carries over/);
-  assert.doesNotMatch(same.out, /top-up:/);
+  assert.match(r.out, /^Rules: v3 has no rule list\.$/m);
   for (const status of ["stored", "inherited"]) {
-    rules = { status, extracted: true, base: 2, topUp: status === "stored" };
+    rules = { status, base: 2, topUp: status === "stored" };
     const extracted = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
-    assert.match(extracted.out, status === "stored" ? /Rules: extracted from the uploaded files/ : /Rules: inherited the extracted list from v2/);
-    assert.match(extracted.out, status === "stored" ? /Top up tasks for new or changed rules/ : /Check task coverage/);
+    assert.match(extracted.out, status === "stored" ? /Rules: found by Extract Rules before, in a preview with the same files/ : /Rules: the rule files are v2's, so its rule list carries over/);
+    assert.match(extracted.out, status === "stored" ? /Add tasks for new or changed rules/ : /Check task coverage/);
     assert.match(extracted.out, /tasks instructions db-migrations --kind skill --version 3/);
   }
 }));
@@ -461,7 +455,7 @@ test("push: Find Rules is off for the project: one line says so and where to sta
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } })
     .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => { asked++; return { json: { extractRules: null, url } }; })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }));
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2, topUp: true } } } }));
   for (const args of [[], ["--wait"]]) {
     const r = await runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
@@ -472,17 +466,17 @@ test("push: Find Rules is off for the project: one line says so and where to sta
 
 test("push: Extract Rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
-  const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });
+  const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "none", total: 0, new: 0, changed: 0, removed: 0, withoutTask: null, unread: [], ...rules }, noRules: rules && "source" in rules ? null : { reason: more && "reason" in more ? more.reason : "waiting", message: more && "error" in more ? more.error : "Extract Rules is running." } });
   let answers: unknown[] = [];
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }))
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2, topUp: true } } } }))
     .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   let now = 0;
   const go = (...args: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url), deps: { now: () => now, sleep: async (ms) => void (now += ms) } });
   const plain = await go();
   assert.match(plain.out, /Extract Rules: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
-  assert.doesNotMatch(plain.out, /Top up tasks/);
+  assert.doesNotMatch(plain.out, /Add tasks|no rule list/);
   const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, withoutTask: 2 });
   answers = [answer("queued"), answer("running"), over];
   const waited = await go("--wait");
@@ -491,11 +485,11 @@ test("push: Extract Rules runs in the background; --wait waits for it and never 
   assert.match(waited.out, /Add tasks for them: orcanaut tasks instructions db-migrations --kind skill --version 3/);
   answers = [over];
   const json = await go("--wait", "--json");
-  assert.deepEqual(JSON.parse(json.out).extractRules, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.extractRules.steps, rules: over.rules });
+  assert.deepEqual(JSON.parse(json.out).extractRules, { status: "done", url, reason: null, costUsd: 0.0079, steps: over.extractRules.steps, rules: over.rules, noRules: null });
   answers = [answer("skipped", { reason: "credits", error: "Not enough credits left for Extract Rules." })];
   const none = await go("--wait");
   assert.equal(none.code, 0);
-  assert.match(none.err, /warning: the rules are an estimate: Not enough credits left for Extract Rules\./);
+  assert.match(none.err, /warning: v3 has no rule list: Not enough credits left for Extract Rules\./);
   answers = [answer("running")];
   const long = await go("--wait");
   assert.equal(long.code, 0);
