@@ -1812,12 +1812,8 @@ paths:
                       - status
                       - version
                       - contents
-                      - secrets
-                      - fileCheck
                       - registry
                     properties:
-                      fileCheck:
-                        $ref: "#/components/schemas/FileCheck"
                       lint:
                         $ref: "#/components/schemas/SkillLint"
                       registryStatus:
@@ -1830,11 +1826,6 @@ paths:
                         $ref: "#/components/schemas/SkillVersion"
                       contents:
                         $ref: "#/components/schemas/SkillContentsOrNull"
-                      secrets:
-                        oneOf:
-                          - $ref: "#/components/schemas/SecretFindings"
-                          - type: "null"
-                        description: null when the version's files cannot be read
                   - type: object
                     required:
                       - status
@@ -1881,6 +1872,10 @@ paths:
         must not or cannot get is refused and not stored: `422 secrets_found`, `422 mcp_unsupported`, `409 registry_full`.
         Nothing is started (push never runs an eval).
 
+        Each skill's `SKILL.md` must follow the Agent Skills specification; a break is `422 validation_failed` with
+        `details.lint` and nothing is stored. A skill has the name of its folder. The body does not carry the name of the top
+        folder, so `X-Folder` does; it is required.
+
         `X-Kind` states what the upload is: `skill` or `plugin`. It is required, with no default: without it
         the upload is `422 validation_failed` and nothing is stored. The files are checked against it
         before anything is stored, from the files only, so nothing is charged: a skill needs `SKILL.md` at the
@@ -1910,6 +1905,13 @@ paths:
           schema:
             $ref: "#/components/schemas/UploadKind"
           description: What the upload is (`orcanaut push --kind`); required
+        - name: X-Folder
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          description: The name of the folder the upload is from, URI-encoded. A skill's `name` must be the same; a plugin's folder may have any name
         - name: X-Left-Out
           in: header
           schema:
@@ -2005,6 +2007,13 @@ paths:
           required: true
           schema:
             $ref: "#/components/schemas/UploadKind"
+        - name: X-Folder
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          description: The name of the folder the upload is from, URI-encoded. A skill's `name` must be the same; a plugin's folder may have any name
         - name: X-Left-Out
           in: header
           schema:
@@ -2922,7 +2931,7 @@ paths:
     get:
       tags:
         - taskSets
-      summary: The skill's current task set on its project (with tasks and the output of Create Purpose Brief), and the one being made
+      summary: The skill's current task set on its project (with its tasks), and the one being made
       responses:
         "200":
           description: Current and in-progress task set
@@ -3043,7 +3052,7 @@ paths:
     get:
       tags:
         - taskSets
-      summary: A task set with its tasks and the output of Create Purpose Brief
+      summary: A task set with its tasks
       responses:
         "200":
           description: Task set
@@ -6223,8 +6232,6 @@ components:
                 type: string
                 description: The words as they stand in the file, with its line breaks
           description: Where this version of the skill says the rule, read from its files; every place, at most 10. Empty when noSource says why
-        leadsTo:
-          $ref: "#/components/schemas/RuleLeadsTo"
         noSource:
           enum:
             - gone
@@ -6424,10 +6431,6 @@ components:
               $ref: "#/components/schemas/SkillContentsOrNull"
             previewResult:
               $ref: "#/components/schemas/PreviewResultOrNull"
-            fileCheck:
-              oneOf:
-                - $ref: "#/components/schemas/FileCheck"
-              description: Only when one version is asked for
     PreviewLabel:
       type: string
       pattern: ^preview-(pr[1-9][0-9]{0,8}-)?[0-9a-f]{7,64}$
@@ -6659,8 +6662,6 @@ components:
         - status
         - preview
         - contents
-        - secrets
-        - fileCheck
       properties:
         lint:
           $ref: "#/components/schemas/SkillLint"
@@ -6675,10 +6676,6 @@ components:
           $ref: "#/components/schemas/Preview"
         contents:
           $ref: "#/components/schemas/SkillContents"
-        fileCheck:
-          $ref: "#/components/schemas/FileCheck"
-        secrets:
-          $ref: "#/components/schemas/SecretFindings"
         plugin:
           $ref: "#/components/schemas/PluginPushed"
     PreviewResultOrNull:
@@ -6865,42 +6862,6 @@ components:
         sha256:
           $ref: "#/components/schemas/Sha256"
           description: Of the file's bytes
-    SecretFinding:
-      type: object
-      description: A likely secret in a file of a version. Never holds the value.
-      required:
-        - path
-        - line
-        - kind
-      properties:
-        path:
-          type: string
-        line:
-          type:
-            - integer
-            - "null"
-          minimum: 1
-          description: null in a binary file
-        kind:
-          enum:
-            - private_key
-            - aws_access_key
-            - github_token
-            - gitlab_token
-            - anthropic_key
-            - openai_key
-            - google_api_key
-            - stripe_key
-            - slack_token
-            - slack_webhook
-            - npm_token
-            - orcanaut_token
-    SecretFindings:
-      type: array
-      maxItems: 50
-      items:
-        $ref: "#/components/schemas/SecretFinding"
-      description: Likely secrets by known key formats; placeholders are skipped. A warning at push. An empty list does not prove there is none
     SkillFiles:
       type: object
       required:
@@ -6908,7 +6869,6 @@ components:
         - version
         - sha256
         - files
-        - secrets
       properties:
         skill:
           type: string
@@ -6920,8 +6880,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SkillFileEntry"
-        secrets:
-          $ref: "#/components/schemas/SecretFindings"
     Omitted:
       enum:
         - binary
@@ -7056,80 +7014,6 @@ components:
         unchanged:
           type: integer
           description: Files that are the same on both sides
-    FileCheck:
-      type: object
-      description: "What the security check found in the files of the version, made at every push. It never refuses a push. The Skill Registry does not give agents a version with a serious finding an admin has not accepted. `title` and `path` come from the skill's files: show them as plain text only"
-      required:
-        - status
-        - previous
-        - new
-        - same
-        - findings
-        - more
-      properties:
-        status:
-          enum:
-            - checked
-            - failed
-          description: "failed: the check did not finish; it is made again later"
-        previous:
-          type:
-            - integer
-            - "null"
-          description: "The version compared with; null: none, so all are new"
-        new:
-          type: object
-          required:
-            - serious
-            - warning
-          properties:
-            serious:
-              type: integer
-            warning:
-              type: integer
-          description: Findings the previous version did not have
-        same:
-          type: integer
-          description: The previous version had them too
-        findings:
-          type: array
-          description: New ones and serious ones first, at most 20
-          items:
-            type: object
-            required:
-              - id
-              - level
-              - title
-              - path
-              - line
-              - state
-              - accepted
-            properties:
-              id:
-                type: string
-              level:
-                enum:
-                  - serious
-                  - warning
-              title:
-                type: string
-              path:
-                type: string
-              line:
-                type:
-                  - integer
-                  - "null"
-                description: "null: about a whole file or folder"
-              state:
-                enum:
-                  - new
-                  - same
-              accepted:
-                type: boolean
-                description: An admin accepted this serious finding
-        more:
-          type: integer
-          description: Findings that are not listed
     RuleLeadsTo:
       type: array
       minItems: 1
@@ -7155,8 +7039,6 @@ components:
         - status
         - version
         - contents
-        - secrets
-        - fileCheck
       properties:
         lint:
           $ref: "#/components/schemas/SkillLint"
@@ -7171,10 +7053,6 @@ components:
           $ref: "#/components/schemas/SkillVersion"
         contents:
           $ref: "#/components/schemas/SkillContents"
-        fileCheck:
-          $ref: "#/components/schemas/FileCheck"
-        secrets:
-          $ref: "#/components/schemas/SecretFindings"
         plugin:
           $ref: "#/components/schemas/PluginPushed"
         previewResult:
@@ -10492,9 +10370,11 @@ components:
           description: The eval that makes this task set as its first phase; null when started on its own
         pauseReason:
           oneOf:
-            - const: budget
+            - enum:
+                - budget
+                - failed
             - type: "null"
-          description: Why a `paused` task set paused
+          description: "Why a `paused` task set paused: its budget ran out, or a step failed (`error` says which)"
         cancelRequested:
           type: boolean
         webUrl:
@@ -10532,7 +10412,7 @@ components:
               type:
                 - string
                 - "null"
-              description: The output of Create Purpose Brief (generated task sets)
+              description: "What the skill is for: the brief.md of the task set. Null without one, and in sets generated since 29 December 2026"
             rulesArchived:
               $ref: "#/components/schemas/RulesArchived"
     TaskSetPage:
