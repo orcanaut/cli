@@ -65,12 +65,13 @@ function example(path, method, op, spec) {
     if (!p.required || p.in !== 'header') continue;
     const value = {
       'Idempotency-Key': '${REQUEST_KEY:?}', 'If-Match': '${ETAG:?}',
-      'X-Content-SHA256': '${CONTENT_SHA256:?}', 'X-Kind': '${KIND:?}',
+      'X-Content-SHA256': '${CONTENT_SHA256:?}', 'X-Kind': '${KIND:?}', 'X-Folder': '${FOLDER:?}',
     }[p.name];
     if (!value) throw Error('Missing header example for ' + p.name);
     if (p.name === 'Idempotency-Key') notes.push('Set REQUEST_KEY to a fresh UUID for each logical request. Reuse it only to retry the same request, including the body. Use a new key for a paid start.');
     if (p.name === 'If-Match') notes.push('Set ETAG from the latest GET and merge your changes into that document.');
     if (p.name === 'X-Kind') notes.push('Set KIND to skill or plugin and CONTENT_SHA256 to the content hash described below.');
+    if (p.name === 'X-Folder') notes.push('Set FOLDER to the name of the uploaded folder, URI-encoded.');
     args.push('-H "' + p.name + ': ' + value + '"');
   }
   if (op.requestBody) {
