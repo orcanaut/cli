@@ -290,12 +290,8 @@ export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled", "p
 
 /** A task pack (stored per project × skill in Orcanaut Cloud; an eval runs the current one). */
 export type PackStatus = "queued" | "generating" | "ready" | "error" | "cancelled" | "paused";
-/** What a push or a rule edit answers when a rule with eval results was archived instead of removed. */
-export interface RulesArchived { message: string; rules: { id: string; skill?: string; text?: string }[] }
 
 export interface Pack {
-  /** on the answer of a push: the rules it archived */
-  rulesArchived?: RulesArchived;
   id: string;
   number: number;
   project: string;

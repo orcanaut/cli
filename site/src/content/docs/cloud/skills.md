@@ -99,23 +99,14 @@ The page follows it while it runs. When it could not run, the page says why, the
 A version pushed before 27 December 2026 keeps its estimate until the next push or **Analyze again**.
 
 Each rule links to the words of this version that say it, such as `SKILL.md:11–12`; the link opens the file with those lines
-marked. **NO SOURCE** means the skill has no words that match the rule, for example because an older `tasks.yaml` words it differently. The
-rule still counts, and results do not change. To give it a place, add the skill's words as
-[`quote` in `tasks.yaml`](/guides/write-tasks-with-your-agent/#a-new-version).
+marked. **NO SOURCE** means the skill has no words that match the rule. The rule still counts, and results do not change.
 
-On the newest version you can correct the rules it found; the next analysis keeps your change:
-
-- **Edit** changes a rule's wording, until its sentence in the skill changes.
-- **Edit → Not a rule** takes it off the list. A rule with eval results is [archived](#archived-rules) instead. A [required rule](/concepts/gate/#required-rules) has to be taken off the required rules first.
-- **Add rule** adds one that was missed. The skill must say it: when your wording differs, copy the skill's words into **Words in the skill**. It has no task yet, so no eval checks it until you add one.
-
-Rules from a `tasks.yaml` are changed there.
+Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it.
 
 ### Archived rules
 
-A rule with eval results is never deleted. When you take it off the list, **Analyze again** no longer finds it, or a pushed
-`tasks.yaml` leaves it out, it is **Archived**: new evals, the Rules score and coverage skip it, and its results stay in the
-rule history. Open the rule and choose **Restore** to bring it back.
+A rule with eval results is never deleted. When **Analyze again** no longer finds it, it is **Archived**: new evals, the Rules
+score and coverage skip it, and its results stay in the rule history. It comes back when a later version says it again.
 
 New wording keeps the rule's results. The rule shows **Tested as** with the earlier words.
 

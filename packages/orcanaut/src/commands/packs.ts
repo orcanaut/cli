@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { hostile, stepLine, table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate, type RulesArchived, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -453,7 +453,17 @@ const weakOfSet = (ctx: Ctx, p: Pack) => { for (const t of p.tasks ?? []) warnWe
 interface PushOptions { skill?: string; project?: string; calibrate?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
 /** What POST taskSets/push answers for a plugin: one pack per changed part, and the parts left as they were. */
-interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[]; rulesArchived?: RulesArchived }
+interface PluginPush { kind: "plugin"; taskSets: Pack[]; unchanged: Pack[] }
+
+/** 422 rules_mismatch: every rule tasks.yaml has wrong, and the version's rules to copy from (the message names three). */
+function withVersionRules(e: unknown): unknown {
+  if (!(e instanceof ApiError) || e.apiCode !== "rules_mismatch") return e;
+  const list = (x: unknown) => (Array.isArray(x) ? x : []) as unknown[];
+  const errors = list(e.details?.errors).map((x) => `  ${hostile(String(x))}`);
+  const rules = (list(e.details?.rules) as { id?: unknown; skill?: unknown; text?: unknown }[])
+    .map((r) => `  ${hostile(String(r.id))}${r.skill ? ` (${hostile(String(r.skill))})` : ""}: ${hostile(String(r.text ?? ""))}`);
+  return new ApiError(e.status, e.apiCode, [e.message, ...(errors.length ? ["In tasks.yaml:", ...errors] : []), ...(rules.length ? ["The version's rules:", ...rules] : [])].join("\n"), e.details);
+}
 
 /** Uploads a pack folder for its skill or plugin (tasks.yaml's skill); Orcanaut verifies every task in its sandbox before evals use it. */
 export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<number | void> {
@@ -470,15 +480,10 @@ export async function packPush(ctx: Ctx, dir: string, o: PushOptions): Promise<n
   }
   const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/task-sets/push`, {
     raw: packTarball(pack.files), headers: { "content-type": "application/gzip" }, query: { ...(o.calibrate ? { calibrate: "true" } : {}) },
-  });
+  }).catch((e: unknown) => { throw withVersionRules(e); });
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
   const pushed = plugin ? plugin.taskSets : [answer as Pack];
   const name = (p: Pack) => (p.part ? `part ${p.part} of ${skill}` : skill);
-  // rules with eval results that tasks.yaml no longer lists: archived, never deleted
-  if (answer.rulesArchived) {
-    ctx.info(hostile(answer.rulesArchived.message));
-    for (const r of answer.rulesArchived.rules) ctx.info(`  ${r.skill ? `${hostile(r.skill)} ` : ""}${hostile(r.id)}${r.text ? `: ${hostile(r.text)}` : ""}`);
-  }
   // a skill's pack without a change: its current pack comes back, and nothing is checked again
   if (!plugin && (answer as Pack).status === "ready") {
     if (o.json) return ctx.json(answer);

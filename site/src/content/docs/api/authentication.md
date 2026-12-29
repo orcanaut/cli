@@ -22,7 +22,7 @@ An API token can call only endpoints that accept one of its permissions; elsewhe
 
 | Permission | Endpoints |
 |---|---|
-| `skills:push` | Uploading versions and previews, editing rules and starting analysis |
+| `skills:push` | Uploading versions and previews, and starting analysis |
 | `evals:start` | Starting, resuming and canceling evals and Tasks, plus read access to both |
 | `evals:read` | Reading evals, their events, reports, per-eval usage, Tasks and statistics |
 

@@ -41,16 +41,11 @@ Every error has the same shape:
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Add tasks](/guides/write-tasks-with-your-agent/) first. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
-| 409 | `rules_from_tasks` | Edit the explicit rules in `tasks.yaml`. |
 | 409 | `analysis_off` | Analysis is unavailable for this skill. |
-| 409 | `analysis_running` | Wait for analysis to finish before editing rules. |
+| 409 | `analysis_running` | Wait for the running analysis to finish. |
+| 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Analyze** on its page, then push the tasks again. |
 | 409 | `no_version` | Push a regular version first. |
-| 409 | `not_latest` | Edit the most recent version. |
 | 409 | `registry_full` | The registry has reached its limit. |
-| 409 | `rule_exists` | The version already has this rule. |
-| 409 | `rule_required` | Remove the rule from the required list before deleting it. |
-| 409 | `rules_changed` | Refresh the rule list before publishing changes. |
-| 409 | `rules_estimated` | Analyze the version before editing estimated rules. |
 | 409 | `conflict` | It conflicts with the current state (a name taken, the last admin) |
 | 409 | `idempotency_conflict` | The `Idempotency-Key` was used with a different body |
 | 409 | `github_not_connected` | The organization has no GitHub connection |
@@ -70,12 +65,12 @@ Every error has the same shape:
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `tasks_invalid` | Check the manifest and files with `orcanaut tasks validate`. Inspect `details.errors` when present. |
 | 422 | `generator_refused` | Refresh agent instructions before writing tasks again. |
-| 422 | `rules_mapping_invalid` | [Map each base rule once](/guides/write-tasks-with-your-agent/#a-new-version). |
+| 422 | `rules_mismatch` | `tasks.yaml` names other rules than the version has. `details.errors` lists each difference, `details.rules` the version's rules. |
 | 422 | `mcp_unsupported` | Check `details.problems` for files the agent cannot load. |
 | 422 | `secrets_found` | Remove the suspected secret before uploading. Rotate any exposed credential. |
 | 422 | `app_not_readable` | Cloud could not verify the connecting app. |
 | 422 | `tasks_budget_too_small` | The budget for tasks is below the minimum. `details.minUsd` has it |
-| 422 | `rule_without_source` | A rule has no verified source in this version. Check inherited rules and edits too. Copy the skill's exact words into `quote` in `tasks.yaml` or restore the original passage. For a task push, `details.errors` lists the affected rules |
+| 422 | `rule_without_source` | The words of a rule are no longer in the uploaded files, so the version cannot keep it. |
 | 422 | `settings_invalid` | Check the field named in the error against the settings schema. |
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |
