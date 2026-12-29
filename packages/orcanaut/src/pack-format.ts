@@ -229,8 +229,9 @@ checks of steps and of files together.
 
 Checks together. any: one of them passes, for a rule with several right ways. none: none of them passes. when and then: then
 applies only in a run where the check in when passes; where it does not, the check says nothing, and a rule with nothing
-else to check has nothing to check there. all puts several checks into one place of any, none or then. One level of groups
-may be inside another, and when stands only outside:
+else to check has nothing to check there. A check in when is read like any other: every line or file it selects has to
+match. When one is enough, as for a word in one of several changed files, give it mode: some. all puts several checks into
+one place of any, none or then. One level of groups may be inside another, and when stands only outside:
       - any:
           - { path: "CHANGELOG.md", op: startsWith, value: "- " }
           - { path: ".changeset/*.md", op: contains, value: "minor", mode: some }

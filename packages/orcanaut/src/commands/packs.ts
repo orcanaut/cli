@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { hostile, stepLine, table, taskWords, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RulesArchived, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate, type RulesArchived, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -55,19 +55,27 @@ export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
   ctx.out(`Task set ${id} cancelled permanently. Money already spent stays spent. Evals waiting for it need new tasks and a new start.`);
 }
 
-export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budget?: string }) {
+export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budget?: string; dryRun?: boolean }) {
   if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
   const budget = o.budget === undefined ? undefined : Number(o.budget);
   if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
   const org = await ctx.org();
-  const p = await ctx.api().request<Pack>("POST", `/v2/orgs/${seg(org)}/task-sets/${seg(id)}/resume`, { body: { budget } });
+  const path = `/v2/orgs/${seg(org)}/task-sets/${seg(id)}/resume`;
+  if (o.dryRun) {
+    const { estimate: e } = await ctx.api().request<{ estimate: RestEstimate }>("POST", path, { body: { budget, dryRun: true } });
+    if (o.json) return ctx.json({ dryRun: true, estimate: e });
+    return ctx.out(`Estimate of the rest: ${usd(e.lowUsd)} to ${usd(e.highUsd)}, at most ${usd(e.budgetUsd)} (${e.finished} of ${plural(e.finished + e.tasks, "task")} finished)`);
+  }
+  const p = await ctx.api().request<Pack>("POST", path, { body: { budget } });
   if (o.json) return ctx.json(p);
   ctx.out(`Task set ${id} is ${p.status}. Follow it: orcanaut tasks show --skill ${p.skill}`);
 }
 
+/** Why a set Orcanaut was writing paused. */
+const whyPaused = (p: Pack) => (p.source !== "generated" ? "" : p.pauseReason === "budget" ? ": the limit is used up" : p.pauseReason === "failed" && p.error ? `: ${taskWords(p.error).replace(/\.$/, "")}` : "");
 function pausedPack(p: Pack): string {
   return p.evalId ? `Task set ${p.number} paused. Check its owner: orcanaut status --eval ${p.evalId}`
-    : `Task set ${p.number} paused. Continue: orcanaut tasks resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut tasks cancel ${p.id}. Money already spent stays spent.`;
+    : `Task set ${p.number} paused${whyPaused(p)}. Continue: orcanaut tasks resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut tasks cancel ${p.id}. Money already spent stays spent.`;
 }
 
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
@@ -168,11 +176,10 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
 const COMPLEXITIES = ["simple", "medium", "complex"];
 interface GenerateOptions { count?: string; complexity?: string; part?: string; budget?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }
 
-function estimateText(e: GenerationEstimate): string[] {
+function estimateText(e: GenerationEstimate): string {
   const n = e.parts?.length ?? 1;
   const what = `${plural(e.tasks, "task")}${n > 1 ? " per skill" : ""}${e.boundaryTasks ? ` and ${plural(e.boundaryTasks, "boundary task")}` : ""}, ${e.complexity}${e.parts ? `, for ${e.parts.map((p) => hostile(p)).join(", ")}` : ""}`;
-  return [`Estimate: ${usd(e.lowUsd)} to ${usd(e.highUsd)}, at most ${usd(e.budgetUsd * n)} (${what})`,
-    ...(e.mayPause ? ["When the budget runs out, it pauses and keeps the finished tasks."] : [])];
+  return `Estimate: ${usd(e.lowUsd)} to ${usd(e.highUsd)}, at most ${usd(e.budgetUsd)} (${what})`;
 }
 
 /** `orcanaut tasks generate <skill>`: the estimate, then the start; the most the estimate named goes along as the limit. */
@@ -189,10 +196,9 @@ export async function packGenerate(ctx: Ctx, skill: string, o: GenerateOptions):
   const { estimate } = await ctx.api().request<{ estimate: GenerationEstimate }>("POST", path, { body: { ...body, dryRun: true } });
   if (o.dryRun) {
     if (o.json) return ctx.json({ dryRun: true, estimate });
-    for (const l of estimateText(estimate)) ctx.out(l);
-    return;
+    return ctx.out(estimateText(estimate));
   }
-  for (const l of estimateText(estimate)) ctx.info(l);
+  ctx.info(estimateText(estimate));
   const answer = await ctx.api().request<Pack | PluginPush>("POST", path, { body: { ...body, budget: estimate.budgetUsd } });
   // a plugin: one set per skill, each a part of the plugin's tasks
   const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;

@@ -314,6 +314,8 @@ export interface Pack {
   /** whether its tasks were checked in the sandbox; a pushed or imported pack lists every task's outcome */
   verification?: PackVerification;
   status: PackStatus;
+  /** status paused: why (budget: its limit is used up; failed: a step or the worker failed, see error) */
+  pauseReason?: "budget" | "failed" | null;
   current?: boolean;
   commit: string | null;
   sha256: string | null;
@@ -336,7 +338,9 @@ export interface Pack {
   finishedAt?: string | null;
 }
 /** What generating tasks would cost (POST task-sets with dryRun). `budgetUsd` is the most one set may spend; a plugin has one per part. */
-export interface GenerationEstimate { tasks: number; boundaryTasks: number; complexity: string; parts?: string[]; lowUsd: number; highUsd: number; budgetUsd: number; mayPause: boolean }
+export interface GenerationEstimate { tasks: number; boundaryTasks: number; complexity: string; parts?: string[]; lowUsd: number; highUsd: number; /** the limit of the whole generation */ budgetUsd: number; /** the most the limit can be */ maxBudgetUsd: number }
+/** What the rest of a paused generation would cost (`tasks resume --dry-run`). */
+export interface RestEstimate { tasks: number; finished: number; lowUsd: number; highUsd: number; budgetUsd: number; maxBudgetUsd: number }
 /** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
 /** meta.checkRulesLeakage of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
 export interface PackRulesLeakageCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
