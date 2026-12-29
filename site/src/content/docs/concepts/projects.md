@@ -45,7 +45,7 @@ The format check and the security check are free and always run. The eval of a p
 
 Admins change a project's settings; members see them. The settings are a JSON document, saved as a new **version** on every change; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
-[project settings schema v1](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
+[project settings schema v3](/reference/project-settings/): **unknown keys are refused** (HTTP 422,
 `settings_invalid`, with the key you probably meant). No key carries a unit in its name: budgets are in US dollars,
 memory in GB and gate rules in percent; the reference lists each key's unit. Common keys:
 
