@@ -17,8 +17,7 @@ previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
 and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
-it is NO GATE, with the measured result. Without tasks the eval makes them first, within its budget; on the
-Developer plan it does not start, and the message says how your own agent writes the tasks. Without `--wait` it prints the estimate, the budget and the link to the eval in
+it is NO GATE, with the measured result. Without tasks the eval does not start (exit 3), and the message says how your own agent writes them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.
@@ -32,7 +31,7 @@ The estimate also names the runs of [boundary tasks](/concepts/tasks/#boundary-t
 
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
 plugin on every skill's tasks and the boundary tasks; on the first eval every skill runs alone. The
-tasks come from the plugin's own, one part per skill (pushed, or generated with `tasks generate`). On the Developer plan each step runs
+tasks come from the plugin's own, one part per skill (pushed). On the Developer plan each step runs
 at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
 `--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
 start, `--dry-run` lists every step with its tasks, its estimate and why it runs, and the
@@ -78,7 +77,7 @@ the report covers the tasks that have all their runs, and the verdict is INCONCL
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
-A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 tasks_paused`, continue the eval that makes the tasks, or use `orcanaut tasks resume <taskSetId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. Generating tasks or resuming it requires a minimum budget per part after the project's caps apply. A lower amount returns `422 tasks_budget_too_small`.
+A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 tasks_paused`, continue the eval that imports the tasks, or use `orcanaut tasks resume <taskSetId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. 
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.

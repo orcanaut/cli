@@ -190,7 +190,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readSkill>, kind: UploadKin
     if (result.plugin) for (const l of changesLines(result.plugin, `v${v.version}`)) ctx.out(l);
     // every skill has tasks: what an eval would run and cost is the next question
     if (result.plugin && !result.plugin.noTasks.length) ctx.out(`Next: orcanaut eval ${s.name} --dry-run`);
-    else ctx.out(`Next: its task sets (orcanaut tasks generate --skill ${s.name}, or write them: orcanaut tasks instructions ${s.name} --kind plugin), then orcanaut eval ${s.name}`);
+    else ctx.out(`Next: its task sets (orcanaut tasks instructions ${s.name} --kind plugin, then orcanaut tasks push), then orcanaut eval ${s.name}`);
   }
   ctx.out(`Project: ${skill.project}`);
   // a new skill nobody named a project for: say how to move it while that is still free

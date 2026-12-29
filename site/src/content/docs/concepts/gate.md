@@ -53,11 +53,11 @@ are broken you need more:
 | `10` | 38 |
 | `20` | 18 |
 
-Start with `20`: Orcanaut aims for 20 tasks when it generates them. For a smaller limit, [add tasks](/guides/write-tasks-with-your-agent/) first.
+Start with `20`: 20 is also the number of tasks your coding agent aims for. For a smaller limit, [add tasks](/guides/write-tasks-with-your-agent/) first.
 
 With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5% limit needs about 75 tasks even when every run keeps every rule. This eval has 6." It is a
-warning: the eval starts and the gate decides as before. Add tasks (`taskSets.target`) or allow a larger drop.
+warning: the eval starts and the gate decides as before. Add tasks or allow a larger drop.
 
 ## The Rules score and the gate
 

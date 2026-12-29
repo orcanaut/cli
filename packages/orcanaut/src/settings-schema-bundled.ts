@@ -421,8 +421,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "type": "object",
       "properties": {
         "budget": {
-          "title": "Budget for generating tasks (USD)",
-          "description": "Budget for generating and calibrating one skill's tasks, in USD. The project eval budget also applies.",
+          "title": "Budget for checking tasks (USD)",
+          "description": "Budget for checking and calibrating one skill's tasks, in USD. The project eval budget also applies.",
           "type": "number",
           "minimum": 1,
           "maximum": 30
@@ -431,7 +431,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "type": "integer",
           "minimum": 1,
           "title": "Tasks",
-          "description": "How many tasks Orcanaut generates for a skill (default 20)."
+          "description": "How many tasks your coding agent aims for when it writes a skill's tasks (default 20)."
         },
         "difficulty": {
           "type": "object",
@@ -465,14 +465,14 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           ],
           "additionalProperties": false,
           "title": "Difficulty mix",
-          "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
+          "description": "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
         },
         "calibration": {
           "anyOf": [
             {
               "type": "boolean",
               "const": false,
-              "description": "No calibration: every generated task is kept."
+              "description": "No calibration."
             },
             {
               "type": "object",
@@ -493,14 +493,14 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                 },
                 "max": {
                   "title": "Highest rate without the skill (%)",
-                  "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                  "description": "Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
                 },
                 "rounds": {
                   "title": "Replacement rounds",
-                  "description": "Rounds of replacements for dropped tasks (0 to 3, default 1).",
+                  "description": "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1).",
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 3
@@ -510,7 +510,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             }
           ],
           "title": "Calibration",
-          "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
+          "description": "How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only."
         }
       },
       "additionalProperties": {
@@ -518,7 +518,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
         "properties": {
           "dir": {
             "title": "Tasks folder",
-            "description": "The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); evals import it instead of generating tasks.",
+            "description": "The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); the first eval imports it.",
             "type": "string",
             "minLength": 1
           },
@@ -526,7 +526,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             "type": "integer",
             "minimum": 1,
             "title": "Tasks",
-            "description": "How many tasks Orcanaut generates for a skill (default 20)."
+            "description": "How many tasks your coding agent aims for when it writes a skill's tasks (default 20)."
           },
           "difficulty": {
             "type": "object",
@@ -560,14 +560,14 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             ],
             "additionalProperties": false,
             "title": "Difficulty mix",
-            "description": "Share of easy, medium and hard tasks the generator writes, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
+            "description": "Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only."
           },
           "calibration": {
             "anyOf": [
               {
                 "type": "boolean",
                 "const": false,
-                "description": "No calibration: every generated task is kept."
+                "description": "No calibration."
               },
               {
                 "type": "object",
@@ -588,14 +588,14 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
                   },
                   "max": {
                     "title": "Highest rate without the skill (%)",
-                    "description": "Tasks that pass without the skill in more runs than this, in percent, are too easy and replaced (0 to 100, default 80).",
+                    "description": "Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80).",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 100
                   },
                   "rounds": {
                     "title": "Replacement rounds",
-                    "description": "Rounds of replacements for dropped tasks (0 to 3, default 1).",
+                    "description": "Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1).",
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 3
@@ -605,7 +605,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               }
             ],
             "title": "Calibration",
-            "description": "Measures generated tasks with the agent without the skill and replaces those that pass without it anyway; false turns it off. Paid plans only."
+            "description": "How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only."
           }
         },
         "additionalProperties": false,
@@ -681,7 +681,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "properties": {
         "model": {
           "title": "Model",
-          "description": "The Claude model of Orcanaut's own LLM (task generation, the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default.",
+          "description": "The Claude model of Orcanaut's own LLM (the AI Review). Default: the agent's model when it is Claude, else Orcanaut's default.",
           "type": "string",
           "minLength": 1
         }

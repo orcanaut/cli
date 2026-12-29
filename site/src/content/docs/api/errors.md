@@ -31,7 +31,7 @@ Every error has the same shape:
 | 400 | `access_denied` | Device sign-in: the user declined on GitHub |
 | 401 | `unauthenticated` | No token or session, or it expired or was revoked |
 | 402 | `estimate_exceeds_credits` | The estimate exceeds the available credits. Check Billing before retrying. |
-| 402 | `budget_exceeded` | The eval or the task generation does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals and generated tasks are refused until `renewsOn` or until the organization moves to Team |
+| 402 | `budget_exceeded` | The eval does not fit into what is left of the month's budget; `details` has the plan, `quotaPeriod` (`month`), the budgets, what was spent and held, and `renewsOn`. On Developer, which cannot buy extra credits, new evals are refused until `renewsOn` or until the organization moves to Team |
 | 403 | `plan_without_mcp` | Connecting agents requires Team or Enterprise. |
 | 403 | `registry_disabled` | Ask an admin to enable Skill Registry. |
 | 403 | `forbidden` | Not allowed: not an admin (a project's settings, moving a skill that has evals), a token without the permission, or a token limited to another project |
@@ -39,7 +39,7 @@ Every error has the same shape:
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used`, `docsUrl` and, on Developer, `billingUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
 | 403 | `plan_not_available` | Another plan was asked for (`PATCH /v2/orgs/{org}` with `plan`); a plan is bought in Orcanaut Cloud, Organization settings → Billing. `details` has `plan`, `requested` and `docsUrl` |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
-| 409 | `tasks_required` | Add tasks for the changed plugin skills before starting. |
+| 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Add tasks](/guides/write-tasks-with-your-agent/) first. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
 | 409 | `rules_from_tasks` | Edit the explicit rules in `tasks.yaml`. |
 | 409 | `analysis_off` | Analysis is unavailable for this skill. |
@@ -60,16 +60,16 @@ Every error has the same shape:
 | 409 | `kind_conflict` | The name is a skill and the upload a plugin, or the other way; `details.kind` has the stored kind. Push it under another name |
 | 409 | `plugin_not_supported` | The skill is a plugin and this is not available for plugins (importing its tasks from the repo). Nothing was started or charged |
 | 409 | `project_required` | A skill or plugin is always in a project: move it to another one (`PUT …/skills/{skill}/project`), it cannot be taken out |
-| 409 | `tasks_exists` | The skill has tasks already; regenerate to make new ones |
-| 409 | `tasks_in_progress` | Tasks for the skill are being made |
-| 409 | `tasks_paused` | Making the skill's tasks paused when the budget ran out; continue it (or the eval that makes them, `details.evalId`) instead of starting another |
+| 409 | `tasks_exists` | The skill has tasks already; `regenerate` imports them again |
+| 409 | `tasks_in_progress` | Tasks for the skill are being checked |
+| 409 | `tasks_paused` | The check of the skill's tasks paused when the budget ran out; continue it (or the eval that imports them, `details.evalId`) instead of starting another |
 | 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Developer 1, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 410 | `gone` | This operation was removed. Nothing was started or charged; the message says what to use instead |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
 | 422 | `tasks_invalid` | Check the manifest and files with `orcanaut tasks validate`. Inspect `details.errors` when present. |
-| 422 | `generator_refused` | Refresh agent instructions before regenerating tasks. |
+| 422 | `generator_refused` | Refresh agent instructions before writing tasks again. |
 | 422 | `rules_mapping_invalid` | [Map each base rule once](/guides/write-tasks-with-your-agent/#a-new-version). |
 | 422 | `mcp_unsupported` | Check `details.problems` for files the agent cannot load. |
 | 422 | `secrets_found` | Remove the suspected secret before uploading. Rotate any exposed credential. |

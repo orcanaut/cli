@@ -269,6 +269,38 @@ test("tasks show: a pushed pack's origin and verification, one being verified, o
   } finally { await api.stop(); }
 });
 
+test("pack wait uses terminal SSE if the final read stalls, and shares the deadline between parts", async () => {
+  const api = await new FakeApi().start(), { pack } = fixture();
+  const ready = { id: "pk1", number: 1, project: "math", skill: "shell-math", source: "pushed", status: "ready", commit: "a".repeat(40), sha256: "c".repeat(64), taskCount: 2, createdAt: "2026-12-18T10:00:00Z" };
+  const args = ["tasks", "push", pack, "--wait", "--timeout", "0.001"];
+  try {
+  for (const plugin of [false, true]) {
+    let time = 0, reads = 0, streams = 0;
+    const queued = { ...ready, status: "queued" };
+    const r = await runCli(args, { api, configDir: signedIn(api.url), deps: {
+      now: () => time,
+      fetch: async (url, init) => {
+        if (init?.method === "POST") return Response.json(plugin ? { kind: "plugin", taskSets: [queued, { ...queued, id: "pk2" }] } : queued);
+        if (String(url).endsWith("/events")) {
+          streams++;
+          return new Response("event: done\ndata: " + JSON.stringify(ready) + "\n\n", { headers: { "content-type": "text/event-stream" } });
+        }
+        reads++;
+        if (plugin) { time += 61; return Response.json(ready); }
+        return new Promise<Response>((_, reject) => {
+          const timer = setTimeout(() => reject(Error("late")), 500);
+          init!.signal!.addEventListener("abort", () => { time = 60; clearTimeout(timer); reject(Error("aborted")); });
+        });
+      },
+    } });
+    assert.equal(r.code, plugin ? 4 : 0, r.err);
+    assert.equal(streams, 1);
+    assert.equal(reads, 1);
+    assert.ok(time >= 60);
+  }
+  } finally { await api.stop(); }
+});
+
 test("tasks show: the first pushed pack, still being verified, is not called a missing pack", async () => {
   const api = await new FakeApi().start();
   try {

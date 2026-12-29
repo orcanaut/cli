@@ -68,10 +68,9 @@ unknown key is refused (exit 3) with the key you probably meant. Every key is in
 | Key | Meaning |
 |---|---|
 | `evalBudget` | The project's eval budget (USD, or `null` to clear it, so the plan's default applies) |
-| `taskSets.target`, `taskSets.<skill>.target` | How many tasks Orcanaut generates for a skill (default 20) |
-| `taskSets.difficulty`, `taskSets.<skill>.difficulty` | The mix of difficulties of generated tasks, in percent adding up to 100, e.g. `{"easy":20,"medium":40,"hard":40}` |
-| `taskSets.calibration`, `taskSets.<skill>.calibration` | Calibration of generated tasks: `runs` without the skill per task (0 or `false` turns it off), the band `min` and `max` (percent) of runs that keep the rules without the skill, `rounds` of replacements (default `{"runs":2,"min":20,"max":80,"rounds":1}`; only tasks above `max` are dropped) |
-| `taskSets.budget` | Generation and calibration per part in USD, capped by `evalBudget` and any lower `--budget` |
+| `taskSets.target`, `taskSets.<skill>.target` | How many tasks your coding agent aims for when it writes a skill's tasks (default 20) |
+| `taskSets.calibration`, `taskSets.<skill>.calibration` | Calibration of tasks pushed with `--calibrate`: `runs` without the skill per task (default 2; 0 or `false` turns it off) |
+| `taskSets.budget` | The check and calibration of tasks per part in USD, capped by `evalBudget` |
 | `environment.resources.memory` | Memory of every sandbox, GB (0.5 to 8; the plan's cap applies) |
 | `gate.rulesScore.maxDrop` | Maximum drop of the Rules score, in percent of the previous version's |
 | `gate.rulesFollowed.maxDrop` | The older limit: maximum drop of the kept, tested rules, in points |

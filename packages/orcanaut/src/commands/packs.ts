@@ -1,6 +1,6 @@
-// tasks list, show, generate, spec, validate, push: the task taskSets Orcanaut Cloud stores per project × skill. An eval runs
-// the skill's current pack; on paid plans the first eval makes one when there is none and `tasks generate` makes a new one.
-// A pack can also be written on your own machine (the public format, `tasks spec`), checked here (`tasks validate`, in a
+// tasks list, show, spec, validate, push: the task taskSets Orcanaut Cloud stores per project × skill. An eval runs
+// the skill's current pack; without one it is refused.
+// A pack is written on your own machine (the public format, `tasks spec`), checked here (`tasks validate`, in a
 // temporary worktree of your checkout) and pushed (`tasks push`); Orcanaut verifies it in its sandbox before evals use it.
 import { describeValidation, type Validation } from "../validation.js";
 import { seg } from "../api.js";
@@ -36,8 +36,8 @@ function showValidation(ctx: Ctx, p: Pack) {
 /** Every task's outcome of a check, one line each. */
 const outcomes = (p: Pack) => (p.verification?.tasks ?? []).map((t) => `  ${t.status === "passed" ? "PASS" : t.status === "failed" ? "FAIL" : "----"}  ${t.id}${t.reason ? `  ${t.reason}` : ""}`);
 
-/** A skill without tasks: the way that works on every plan first. */
-const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut tasks instructions ${skill} --kind <skill|plugin>. On Team and Enterprise the first eval makes tasks too, or: orcanaut tasks generate --skill ${skill}`;
+/** A skill without tasks: who writes them. */
+const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut tasks instructions ${skill} --kind <skill|plugin>. Then: orcanaut tasks push <dir>`;
 
 export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
   if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
@@ -475,56 +475,13 @@ function rulesCheckLine(c: PackRulesLeakageCheck): string {
     + `${fixed.length ? `${fixed.join(" and ")} for revealing a rule.` : "No instruction revealed a rule."}`;
 }
 
-interface GenerateOptions { skill: string; regenerate?: boolean; budget?: string; wait?: boolean; timeout?: string; json?: boolean }
-
-export async function packGenerate(ctx: Ctx, o: GenerateOptions): Promise<number | void> {
-  const timeoutMs = minutes(o.timeout, 240) * 60_000; // before the pack is ordered: a bad value starts nothing
-  const budget = o.budget === undefined ? undefined : Number(o.budget);
-  if (budget !== undefined && !(budget > 0 && Number.isFinite(budget))) throw new ExitError(EXIT.config, "--budget: a number of dollars above 0");
-  const org = await ctx.org();
-  const answer = await ctx.api().request<Pack | PluginPush>("POST", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}/task-sets`, { body: { ...(o.regenerate ? { regenerate: true } : {}), ...(budget !== undefined ? { budget } : {}) } });
-  // a plugin: one generated pack per skill (a part of the plugin's pack); a skill whose part is verified keeps it
-  const plugin = "kind" in answer && answer.kind === "plugin" ? answer : null;
-  const made = plugin ? plugin.taskSets : [answer as Pack];
-  const name = (p: Pack) => (p.part ? `${o.skill}'s tasks for ${p.part}` : o.skill);
-  if (!o.wait) {
-    if (o.json) return ctx.json(answer);
-    for (const p of made) {
-      ctx.out(`Task set ${p.number} of ${name(p)} on project ${p.project} is ${p.status}: ${p.source === "repo" ? `importing ${p.meta?.dir ?? "the repository's tasks"}` : "generated and checked in the cloud"}, budget ${usd(p.budgetUsd)}`);
-      if (p.webUrl && !plugin) ctx.out(p.webUrl);
-    }
-    for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: task set ${p.number} stays.`);
-    if (plugin && made[0]?.webUrl) ctx.out(made[0].webUrl);
-    ctx.out(`Follow it: orcanaut tasks show --skill ${o.skill}`);
-    return;
-  }
-  const deadline = ctx.now() + timeoutMs;
-  const finals: Pack[] = [];
-  let code: number = EXIT.ok;
-  for (const p of made) {
-    ctx.info(`Task set ${p.number} of ${name(p)} on project ${p.project}, budget ${usd(p.budgetUsd)}${p.webUrl ? ` (${p.webUrl})` : ""}`);
-    const final = await waitPack(ctx, org, p, deadline - ctx.now(), o.skill);
-    finals.push(final);
-    if (!o.json) {
-      if (final.status === "ready") ctx.out(`Task set ${final.number}${final.part ? ` (${final.part})` : ""} is ready: ${plural(final.taskCount ?? 0, "task")} on commit ${short(final.commit)}, SHA-256 ${short(final.sha256, 12)}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
-      else if (final.status === "paused") ctx.out(pausedPack(final));
-      else ctx.out(`Task set ${final.number}${final.part ? ` (${final.part})` : ""} ${final.status}${final.error ? `: ${final.error}` : ""}`);
-    }
-    if (!o.json) showValidation(ctx, final);
-    if (final.status !== "ready") code = EXIT.infra;
-  }
-  if (o.json) ctx.json(plugin ? { ...plugin, taskSets: finals } : finals[0]);
-  else for (const p of plugin?.unchanged ?? []) ctx.out(`Part ${p.part} of ${o.skill} is verified: task set ${p.number} stays.`);
-  return code;
-}
-
 /** Follows the pack until it is ready, failed or cancelled; prints progress to stderr. */
 function waitPack(ctx: Ctx, org: string, p: Pack, timeoutMs: number, skill: string): Promise<Pack> {
   return follow(ctx, p, {
     path: `/v2/orgs/${seg(org)}/task-sets/${seg(p.id)}`,
     terminal: PACK_TERMINAL,
     timeoutMs,
-    onTimeout: `the tasks are still being made in the cloud: orcanaut tasks show --skill ${skill}`,
+    onTimeout: `the tasks are still being checked in the cloud: orcanaut tasks show --skill ${skill}`,
     statusLine: (s) => `status: ${s.status}`,
   });
 }

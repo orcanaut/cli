@@ -48,9 +48,8 @@ memory in GB and gate rules in percent; the reference lists each key's unit. Com
 | `run.concurrency` | How many runs go at once, 1 to 8 (default 6, capped by the plan: Developer 4, Team and Enterprise 8). The two versions' runs are interleaved, so both share the same conditions. Calibration runs use it too |
 | `environment.resources` | The size of every sandbox (the agent runs, their checks, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
-| `taskSets.target` | How many tasks Orcanaut generates for a skill (default 20) |
-| `taskSets.difficulty` | The mix of easy, medium and hard tasks, in percent adding up to 100, e.g. `{"easy": 20, "medium": 40, "hard": 40}` |
-| `taskSets.calibration` | How generated tasks are calibrated; see [Eval tasks](/concepts/tasks/#calibration) |
+| `taskSets.target` | How many tasks your coding agent aims for when it writes a skill's tasks (default 20) |
+| `taskSets.calibration` | How `tasks push --calibrate` measures tasks; see [Eval tasks](/concepts/tasks/#calibration) |
 | `gate` | A new project starts with `rulesScore.maxDrop: 20`. Set the drop of the Rules score and the increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
