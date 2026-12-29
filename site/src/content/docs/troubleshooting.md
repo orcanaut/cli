@@ -9,15 +9,9 @@ Use [API error codes](/api/errors/) and [CLI exits](/reference/cli/#exit-codes) 
 
 For 401 or exit 3, check `orcanaut whoami` and the organization. An environment token overrides login. Never print it. For 403 check [permissions](/api/authentication/) and `plan_limit`. For 404 check membership and the exact project name. Developer starts with `default`.
 
-## No verified Tasks
+## No tasks
 
-For `409 tasks_required`, [write and push tasks](/guides/write-tasks-with-your-agent/) first. For `409 tasks_unverified`, run `orcanaut tasks show --skill db-migrations`. Wait for verification or [fix and upload Tasks](/guides/write-tasks-with-your-agent/). Inspect `details.issues` or `details.errors` on a 422.
-
-## Existing task folders
-
-The root manifest must be `tasks.yaml`. Keep one `task.yaml` per task. Upgrade the CLI before pulling or uploading.
-
-Back up local work first. If your manifest has another name, rename it yourself. If both files exist, reconcile them before continuing. To compare safely, pull into a separate empty folder with `--out`.
+For `409 tasks_required`, [generate tasks](/concepts/tasks/#generate-tasks) first. For `402 estimate_exceeds_credits`, ask for fewer tasks: the message says how many fit. Follow a set being made with `orcanaut tasks show --skill db-migrations`.
 
 ## rules_mismatch and rules_missing
 
@@ -38,4 +32,4 @@ The re-verify command was removed. Old API calls can return `410 gone`. Read his
 
 ## Missing evidence
 
-Check the path and line selector against the changed lines. If an older set uses scripts, preserve it and create a new set using [rule checks](/guides/task-format/#rule-checks).
+Check the path and line selector against the changed lines. If an older set uses scripts, preserve it and [generate new tasks](/concepts/tasks/#generate-tasks).

@@ -5,13 +5,13 @@
 
 Orcanaut tests the skills you give your coding agent. It runs the agent on tasks from your own repository and shows whether a new version of a skill made the agent better or worse.
 
-This CLI uploads your skills and tasks, starts evals and shows the results. Evals run in Orcanaut Cloud.
+This CLI uploads your skills, generates tasks, starts evals and shows the results. Evals run in Orcanaut Cloud.
 
 ## Before you start
 
 You need:
 
-- Node.js 22 or later, and a coding agent such as Claude Code or Codex.
+- Node.js 22 or later.
 - A GitHub repository you trust. Sign in to [Orcanaut Cloud](https://cloud.orcanaut.com/) with GitHub and [connect the repository](https://docs.orcanaut.com/get-started/quickstart/#connect-the-repository) to your **default** project.
 - A skill: a folder with a `SKILL.md` file that tells your agent how to do one kind of work.
 
@@ -29,7 +29,7 @@ orcanaut whoami
 
 Run these commands from the top folder of a clone of the connected repository, on the default branch, with everything pushed to GitHub. The example skill is `db-migrations`; use the name from your own `SKILL.md`.
 
-Uploading a skill, uploading its tasks and running an eval can use credits from your plan.
+Uploading a skill, generating its tasks and running an eval can use credits from your plan.
 
 1. **Upload the skill.** Orcanaut finds the rules in it.
 
@@ -37,25 +37,14 @@ Uploading a skill, uploading its tasks and running an eval can use credits from 
    orcanaut push ./skills/db-migrations --kind skill --wait
    ```
 
-2. **Write tasks.** A task is a piece of work for the agent, with checks for the skill's rules. This command prints instructions. Give them to your coding agent and ask it to write the tasks, but not to upload them.
+2. **Generate tasks.** A task is a piece of work for the agent that brings up some of the skill's rules. Orcanaut writes them from your repository. `--dry-run` shows the estimated cost and starts nothing.
 
    ```sh
-   orcanaut tasks instructions db-migrations --kind skill --target 3
+   orcanaut tasks generate db-migrations --count 3 --dry-run
+   orcanaut tasks generate db-migrations --count 3 --wait
    ```
 
-3. **Check the tasks.** Read them, then validate them. This does not run any code from your repository.
-
-   ```sh
-   orcanaut tasks validate .orcanaut/tasks/skill/db-migrations
-   ```
-
-4. **Upload the tasks.**
-
-   ```sh
-   orcanaut tasks push .orcanaut/tasks/skill/db-migrations --wait
-   ```
-
-5. **Run the eval.** `--dry-run` shows the estimated cost and starts nothing.
+3. **Run the eval.** `--dry-run` shows the estimated cost and starts nothing.
 
    ```sh
    orcanaut eval db-migrations --dry-run
@@ -64,13 +53,13 @@ Uploading a skill, uploading its tasks and running an eval can use credits from 
 
    The first version of a skill is compared with the agent working without the skill. Later versions are compared with the previous version.
 
-6. **Read the report.**
+4. **Read the report.**
 
    ```sh
    orcanaut report db-migrations
    ```
 
-The report gives a [verdict](https://docs.orcanaut.com/concepts/verdicts/), such as PASS or FAIL. With only three tasks it is often INCONCLUSIVE, which means there is not enough data yet. [Add more tasks](https://docs.orcanaut.com/guides/write-tasks-with-your-agent/#add-tasks-to-the-ones-you-have) for a clear answer.
+The report gives a [verdict](https://docs.orcanaut.com/concepts/verdicts/), such as PASS or FAIL. With only three tasks it is often INCONCLUSIVE, which means there is not enough data yet. [Generate more tasks](https://docs.orcanaut.com/concepts/tasks/#generate-tasks) for a clear answer.
 
 ## Use it in CI
 

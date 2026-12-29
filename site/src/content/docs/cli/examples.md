@@ -49,11 +49,11 @@ orcanaut skill diff db-migrations v2 v3
 
 ## Eval tasks
 
-[Review the prerequisites](/guides/write-tasks-with-your-agent/#before-you-start) before adding Tasks. Pull the current files to keep existing checks.
+Estimate ten more tasks, then see the ones in use.
 
 ```sh
+orcanaut tasks generate db-migrations --count 10 --dry-run
 orcanaut tasks show --skill db-migrations
-orcanaut tasks pull db-migrations
 ```
 
 ## Evals and reports

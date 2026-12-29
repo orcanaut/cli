@@ -143,7 +143,7 @@ export function phaseLine(p: EvalPhase, i: number, n: number, names?: VersionNam
   return `[${i + 1}/${n}] ${PHASE_NAMES[p.id] ?? p.id}${tail ? `  ${tail}` : ""}`;
 }
 
-const STEP_NAMES: Record<string, string> = { exploreRepository: "Explore Repository", planTasks: "Plan Tasks", writeTask: "Write Task", writeRuleChecks: "Write Rule Checks" };
+const STEP_NAMES: Record<string, string> = { exploreRepository: "Explore Repository", planTasks: "Plan Tasks", writeTask: "Write Task", confirmTasks: "Confirm Tasks" };
 /** A step of tasks being generated: `[3/4] Write Task  6/22`, `[1/4] Explore Repository  skipped`. */
 export function stepLine(s: GenerateStep, i: number, n: number): string {
   const count = s.status === "running" && s.of ? `${s.done ?? 0}/${s.of}` : s.status;

@@ -8,7 +8,7 @@ next:
 
 ## Connect the repository
 
-Run a plugin eval on Developer. You need GitHub, Node.js 22+ and a coding agent.
+Run a plugin eval on Developer. You need GitHub and Node.js 22+.
 
 - Use a clean clone of a trusted repository’s pushed default branch. A folder of text files is enough.
 
@@ -45,35 +45,24 @@ orcanaut push ./plugins/review-kit \
   --kind plugin --project default --wait
 ```
 
-## Write and check Tasks
+## Generate tasks
 
-If you already have Tasks, [pull them first](/guides/write-tasks-with-your-agent/).
-
-Give the output to your coding agent. Ask for three tasks and stop before upload. Local writing uses your agent subscription.
-
-`--target` is the total across all parts. For a larger plugin, increase it to cover each skill and [overlapping requests](/guides/write-tasks-with-your-agent/#a-plugin).
+Orcanaut writes the tasks in Cloud from your repository and the plugin's rules. This uses credits. See the estimate first.
+`--count` is for each skill.
 
 ```sh
-orcanaut tasks instructions review-kit \
-  --kind plugin --target 3
+orcanaut tasks generate review-kit \
+  --count 3 --dry-run
 ```
 
-Review the checks in each `task.yaml`. Validation checks definitions and starting commits and contacts the API to check the instructions.
-Fix failures before uploading. Stay in the same shell.
+Start it if you accept the cost. The tasks are in use as soon as they are ready.
 
 ```sh
-tasks=.orcanaut/tasks/plugin/review-kit
-orcanaut tasks validate "$tasks"
+orcanaut tasks generate review-kit \
+  --count 3 --wait
 ```
 
-## Upload Tasks
-
-Cloud checks the source of each rule against the uploaded version. Wait for the set to become ready.
-
-```sh
-orcanaut tasks push "$tasks" \
-  --wait
-```
+Read them under **All tasks** on the plugin's page.
 
 ## Check the estimate
 
@@ -104,6 +93,6 @@ orcanaut report --eval "$EVAL_ID" \
   --skill db-migrations
 ```
 
-[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [add tasks](/guides/write-tasks-with-your-agent/) for a stronger comparison.
+[Inspect the evidence](/concepts/reports/#in-orcanaut-cloud), then [generate more tasks](/concepts/tasks/#generate-tasks) for a stronger comparison.
 
 Verify checks the agent’s changes and steps. Open **Rules** for evidence. AI reads the rules no check can read, and its answers count in the Rules score. AI Review compares outputs once for **Whole plugin**, including cross-skill tasks.

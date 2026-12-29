@@ -17,7 +17,7 @@ previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
 and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
-it is NO GATE, with the measured result. Without tasks the eval does not start (exit 3), and the message says how your own agent writes them. Without `--wait` it prints the estimate, the budget and the link to the eval in
+it is NO GATE, with the measured result. Without tasks the eval does not start (exit 3), and the message says how to generate them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.

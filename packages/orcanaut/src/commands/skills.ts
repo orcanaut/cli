@@ -185,9 +185,9 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   } else if (!registry && result.registry) {
     ctx.out(`In the Skill Registry: connected agents get v${result.registry.version}.`);
   }
-  if (found?.extractRules) for (const l of extractRulesLines(found, s.name, kind, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
+  if (found?.extractRules) for (const l of extractRulesLines(found, s.name, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
   else if (result.extractRules && ["queued", "running"].includes(result.extractRules.status)) ctx.out(`Extract Rules: running in the background: ${result.extractRules.url}`);
-  else for (const l of rulesLines(s.name, kind, v)) ctx.out(l);
+  else for (const l of rulesLines(s.name, v)) ctx.out(l);
   if (!found?.extractRules && result.extractRules?.status === "off") ctx.out(`Extract Rules after a push is off for project ${skill.project}. To find the rules, click Extract Rules: ${result.extractRules.url}`);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
@@ -195,7 +195,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
     if (result.plugin) for (const l of changesLines(result.plugin, `v${v.version}`)) ctx.out(l);
     // every skill has tasks: what an eval would run and cost is the next question
     if (result.plugin && !result.plugin.noTasks.length) ctx.out(`Next: orcanaut eval ${s.name} --dry-run`);
-    else ctx.out(`Next: its task sets (orcanaut tasks instructions ${s.name} --kind plugin, then orcanaut tasks push), then orcanaut eval ${s.name}`);
+    else ctx.out(`Next: its tasks (orcanaut tasks generate ${s.name}), then orcanaut eval ${s.name}`);
   }
   ctx.out(`Project: ${skill.project}`);
   // a new skill nobody named a project for: say how to move it while that is still free
@@ -228,7 +228,7 @@ const NOT_READ: Record<NotRead, string> = {
   too_large: "The skill is too large to read.", failed: "Extract Rules could not read this skill.",
 };
 
-function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractRulesAnswer, name: string, kind: string, version: number): string[] {
+function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractRulesAnswer, name: string, version: number): string[] {
   if (a!.status === "queued" || a!.status === "running") return [`Extract Rules: still running: ${url}`];
   if (a!.status !== "done") return [`warning: ${noRules ? `v${version} has no rule list` : "the rules were not read again"}: ${noRules?.message ?? a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
   const first = r.new === r.total;
@@ -237,7 +237,7 @@ function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractR
   return [`Extract Rules: ${noRules?.reason === "none_found" ? "NO RULES FOUND" : counts} ($${a!.costUsd.toFixed(2)})`,
     ...(r.incomplete ? [`INCOMPLETE: the list may lack a rule. See why: ${list}`] : []),
     ...files.slice(0, FILES_SHOWN).map((f) => `NOT READ: ${f.path}. ${NOT_READ[f.reason] ?? f.reason}`),
-    ...(files.length > FILES_SHOWN ? [`NOT READ: ${files.length - FILES_SHOWN} more files: ${list}`] : []), ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks instructions ${name} --kind ${kind} --version ${version}`] : [])];
+    ...(files.length > FILES_SHOWN ? [`NOT READ: ${files.length - FILES_SHOWN} more files: ${list}`] : []), ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks generate ${name}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -404,10 +404,10 @@ const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 10
  * parent, and an earlier version has a rule list), so the agent tops the pack up; or the rule files are the parent's,
  * so the parent's list carries over.
  */
-function rulesLines(name: string, kind: string, v: SkillVersion): string[] {
+function rulesLines(name: string, v: SkillVersion): string[] {
   const r = v.rules;
   if (!r) return [];
   if (r.status === "missing") return [`Rules: v${v.version} has no rule list.`];
   const source = r.status === "inherited" ? `the rule files are v${r.base}'s, so its rule list carries over` : "found by Extract Rules before, in a preview with the same files";
-  return [`Rules: ${source}. ${r.topUp ? "Add tasks for new or changed rules with" : "Check task coverage with"} orcanaut tasks instructions ${name} --kind ${kind} --version ${v.version}`];
+  return [`Rules: ${source}. ${r.topUp ? "Add tasks for new or changed rules with" : "Add tasks for rules without one with"} orcanaut tasks generate ${name}`];
 }
