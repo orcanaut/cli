@@ -349,17 +349,33 @@
                 "items": {
                   "type": "object",
                   "required": [
-                    "path",
-                    "op",
-                    "value"
+                    "path"
                   ],
                   "additionalProperties": false,
+                  "anyOf": [
+                    {
+                      "required": [
+                        "op",
+                        "value"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "file"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "at"
+                      ]
+                    }
+                  ],
                   "properties": {
                     "path": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 240,
-                      "description": "Repository path with up to one * matching any text, including /"
+                      "description": "Repository path with up to one * matching any text, including /. With *, a check of whole files reads the changed ones"
                     },
                     "op": {
                       "type": "string",
@@ -368,19 +384,31 @@
                         "excludes",
                         "startsWith",
                         "endsWith",
-                        "equals"
-                      ]
+                        "equals",
+                        "matches"
+                      ],
+                      "description": "matches: value is an RE2 regular expression"
                     },
                     "value": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 256
                     },
+                    "in": {
+                      "type": "string",
+                      "enum": [
+                        "added",
+                        "removed",
+                        "file",
+                        "text"
+                      ],
+                      "description": "What to read: added lines (default), removed lines, every line of the finished file, or the finished file as one text"
+                    },
                     "where": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 256,
-                      "description": "Select added lines containing this literal"
+                      "description": "Select lines containing this literal"
                     },
                     "mode": {
                       "type": "string",
@@ -389,6 +417,60 @@
                         "some"
                       ],
                       "description": "Default all. Empty selection never passes."
+                    },
+                    "ignoreCase": {
+                      "type": "boolean",
+                      "description": "Upper and lower case are the same"
+                    },
+                    "file": {
+                      "type": "string",
+                      "enum": [
+                        "exists",
+                        "missing",
+                        "changed",
+                        "unchanged"
+                      ],
+                      "description": "The file exists or is missing after the change, or was changed or unchanged by it"
+                    },
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "description": "Values in a JSON, YAML or XML file, by a path inside its root: jobs/*/name, Filters/Filter[@Type=a], @Version"
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "json",
+                        "yaml",
+                        "xml"
+                      ],
+                      "description": "With at, when the file's extension does not say it"
+                    },
+                    "split": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8,
+                      "description": "With at: each value is a list with this separator"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "With at: exactly so many values"
+                    },
+                    "among": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "description": "With at: every value is also at this path"
+                    },
+                    "unique": {
+                      "const": true,
+                      "description": "With at: no value is there twice"
+                    },
+                    "same": {
+                      "const": true,
+                      "description": "With at: the values are the same as before the change"
                     }
                   }
                 }
