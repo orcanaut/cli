@@ -363,7 +363,7 @@ test("project use: checks the project and stores it per org; project commands us
 }));
 
 test("project settings get: the eval budget and the settings document as dotted keys; one key; --json", () => withApi(async (api) => {
-  const doc = { taskSets: { target: 12, budget: 3, "db-migrations": { difficulty: { easy: 1, hard: 2 } }, calibration: { runs: 3, min: 0.2, max: 0.8 } }, tests: { command: "pnpm test" },
+  const doc = { runs: 3, tests: { command: "pnpm test" },
     environment: { resources: { memory: 8 } }, gate: { rulesFollowed: { maxDrop: 5 }, costPerRun: { maxIncrease: 20 } } };
   api.on("GET /v2/orgs/acme/projects/shop", { json: { name: "shop", repo: null, repoStatus: "ok", evalBudget: 20, latestCheck: null } })
     .on("GET /v2/orgs/acme/projects/shop/settings", { json: { ...doc, version: 4, createdAt: "2026-12-16T00:00:00Z", createdBy: "ana" }, headers: { etag: '"4"' } });
@@ -373,18 +373,15 @@ test("project settings get: the eval budget and the settings document as dotted 
   assert.match(r.err, /Settings of shop, version 4/);
   assert.match(r.out, /evalBudget\s+\$20\.00/);
   // numbers with their unit (from the schema): no unit in a key's name
-  assert.match(r.out, /taskSets\.budget\s+\$3\n/);
   assert.match(r.out, /environment\.resources\.memory\s+8 GB/);
   assert.match(r.out, /gate\.rulesFollowed\.maxDrop\s+5 points/);
   assert.match(r.out, /gate\.costPerRun\.maxIncrease\s+20%/);
-  assert.match(r.out, /taskSets\.target\s+12/);
-  assert.match(r.out, /taskSets\.db-migrations\.difficulty\.hard\s+2/);
-  assert.match(r.out, /taskSets\.calibration\.max\s+0\.8/);
+  assert.match(r.out, /runs\s+3/);
   assert.match(r.out, /tests\.command\s+pnpm test/);
   assert.doesNotMatch(r.out, /createdBy/);
 
-  const one = await runCli(["project", "settings", "get", "taskSets.calibration", "--project", "shop"], { api, configDir: dir });
-  assert.equal(one.out, '{"runs":3,"min":0.2,"max":0.8}');
+  const one = await runCli(["project", "settings", "get", "gate.costPerRun", "--project", "shop"], { api, configDir: dir });
+  assert.equal(one.out, '{"maxIncrease":20}');
   assert.equal((await runCli(["project", "settings", "get", "budget", "--project", "shop"], { api, configDir: dir })).out, "$20.00");
   assert.equal((await runCli(["project", "settings", "get", "environment.resources.memory", "--project", "shop"], { api, configDir: dir })).out, "8 GB");
   const old = await runCli(["project", "settings", "get", "evalBudgetUsd", "--project", "shop"], { api, configDir: dir });
@@ -392,9 +389,9 @@ test("project settings get: the eval budget and the settings document as dotted 
   assert.match(old.err, /evalBudgetUsd was renamed: use evalBudget \(USD\)/);
   const j = await runCli(["project", "settings", "get", "--project", "shop", "--json"], { api, configDir: dir });
   assert.deepEqual(JSON.parse(j.out), { project: "shop", evalBudget: 20, version: 4, settings: doc });
-  const none = await runCli(["project", "settings", "get", "taskSets.nope", "--project", "shop"], { api, configDir: dir });
+  const none = await runCli(["project", "settings", "get", "gate.nope", "--project", "shop"], { api, configDir: dir });
   assert.equal(none.code, 3);
-  assert.match(none.err, /taskSets\.nope is not set/);
+  assert.match(none.err, /gate\.nope is not set/);
 }));
 
 test("project settings: the CLI only shows them; set, unset and validate are not commands and send nothing", () => withApi(async (api) => {

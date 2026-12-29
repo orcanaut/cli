@@ -82,7 +82,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--project <name>", "project"), projectLink, { json: true });
   run(project.command("use <name>").description("choose the project for later project commands in this organization"), projectUse);
   const settings = project.command("settings").description("the project's settings, read only; an admin changes them on the web");
-  run(settings.command("get [key]").description("print the settings, or one key (e.g. taskSets.target), numbers with their unit (USD, GB, percent)")
+  run(settings.command("get [key]").description("print the settings, or one key (e.g. gate.rulesScore.maxDrop), numbers with their unit (USD, GB, percent)")
     .option("--project <name>", "project"), settingsGet, { json: true });
 
   run(program.command("push <folder>").description("upload a skill or plugin. Identical content reuses a version. With --project the archive is still sent. Extract Rules uses credits for each changed skill. No eval starts")
@@ -123,8 +123,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--target <n>", "tasks to aim for (default: the project's taskSets.target, else 20)")
-    .option("--project <name>", "the project whose settings give the target (default: the skill's project)")
+    .option("--target <n>", "tasks to aim for (default: 20)")
     .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
   run(pack.command("pull <skill>").description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
@@ -139,7 +138,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
   // hidden while Orcanaut Cloud has generation switched off: the API then answers with the way to write the tasks yourself
   run(pack.command("generate <skill>", { hidden: true }).description("write new tasks in the cloud, with credits, and add them to the skill's tasks")
-    .option("--count <n>", "how many tasks, 1 to 50 (default: taskSets.target, else 20)")
+    .option("--count <n>", "how many tasks, 1 to 50 (default: 20)")
     .option("--complexity <level>", "simple (one place), medium (several files, the default) or complex (a feature across modules)")
     .option("--part <skill>", "a plugin: the skill to write tasks for (default: every skill without tasks)")
     .option("--budget <usd>", "the most it may cost; at the limit it pauses and keeps the finished tasks (default: the upper end of the estimate)")

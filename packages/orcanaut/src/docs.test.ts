@@ -84,7 +84,7 @@ test("help and public guides explain credits without hard-coded prices", () => {
     assert.doesNotMatch(read(file), price, file);
   }
   assert.doesNotMatch(cliMd, price);
-  assert.match(read("site/src/content/docs/reference/project-settings.md"), /taskSets\.budget/);
+  assert.match(read("site/src/content/docs/reference/project-settings.md"), /gate\.rulesScore\.maxDrop/);
   assert.match(cliMd, /without running project code/);
 });
 

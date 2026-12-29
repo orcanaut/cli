@@ -29,15 +29,13 @@ This example uses the default relative Rules score limit of 20%. The API also ch
 
 **Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
 rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
-`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%. No setting is a share (0 to 1): the
-calibration band (`taskSets.calibration.min: 20`) and the difficulty mix (`{"easy": 20, "medium": 40, "hard": 40}`,
-adding up to 100) are percent too; a value between 0 and 1 there is refused as a share, with the percent named.
+`gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%.
 
-A key with a unit in its name (`taskSets.budgetUsd`, `environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)
+A key with a unit in its name (`environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)
 is refused with the key to use. Pre-registered `questions` are not a setting: use the gate's limits.
 
-The eval budget is not a setting: it is a field of the project (on the web under Eval budget, in US dollars). Some values are also held to your plan (runs per task, the
-sandbox's size, difficulty and calibration): see [Plans and limits](/plans/). Stored settings with an unknown key run
+The eval budget is not a setting: it is a field of the project (on the web under Eval budget, in US dollars). Some values are also held to your plan (runs per task and the
+sandbox's size): see [Plans and limits](/plans/). Stored settings with an unknown key run
 without it; the next save must remove it (the web names it, with **Remove**).
 
 ## Keys
@@ -57,13 +55,10 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `gate.rulesFollowed.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20). |
 | `gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
-| `gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
-| `gate.cost` | any |  | Ignored (set by older versions); use costPerRun. (deprecated) |
-| `gate.minSkillUsageTasks` | integer (≥ 0) |  | Warns when the skill was used in fewer tasks (a count). |
 | `gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. |
-| `thresholds` | object |  | Gate and analysis thresholds (the older form; gate at the top level is preferred). |
+| `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
 | `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval. |
 | `thresholds.gate.rulesScore` | object |  | The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it. |
 | `thresholds.gate.rulesScore.maxDrop` | number (≥ 0, ≤ 100) | percent | Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%). |
@@ -71,16 +66,9 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `thresholds.gate.rulesFollowed.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `thresholds.gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
-| `thresholds.gate.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | The largest share of runs, of the new version or of the version it is compared with, that may end in an infrastructure error, in percent (0 to 100, e.g. 10). Above it the eval is invalid. Default 10. |
 | `thresholds.gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `thresholds.gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
-| `thresholds.gate.cost` | any |  | Ignored (set by older versions); use costPerRun. (deprecated) |
-| `thresholds.gate.minSkillUsageTasks` | integer (≥ 0) |  | Warns when the skill was used in fewer tasks (a count). |
 | `thresholds.gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. |
-| `thresholds.analysis` | object |  | Data-quality limits: when an eval's data is too thin or too broken to decide on. |
-| `thresholds.analysis.minTasks` | integer (≥ 2) |  | With gate rules, fewer tasks with a scored run in both versions make the result inconclusive: neither pass nor fail (a count; in a plugin eval, of each step). Without gate rules only a warning. Not set: not checked. |
-| `thresholds.analysis.maxInfraErrorRate` | number (≥ 0, ≤ 100) | percent | As gate.maxInfraErrorRate, in percent (0 to 100); with both set the lower one applies. Not set: only gate.maxInfraErrorRate. |
-| `thresholds.analysis.maxArmImbalance` | number (≥ 0, ≤ 100) | percentage points | The largest difference between the two versions in the share of runs without an infrastructure error, in percentage points (0 to 100). Above it the eval is invalid. Not set: not checked. |
 | `tests` | object |  | How the agent workspace is prepared. |
 | `tests.install` | string |  | Installs the dependencies, for the agent. |
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. |
@@ -93,34 +81,7 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `sandbox.agentHosts` | array of `"registry.npmjs.org"`, `"pypi.org"`, `"files.pythonhosted.org"`, `"registry.yarnpkg.com"`, `"crates.io"`, `"index.crates.io"`, `"static.crates.io"`, `"proxy.golang.org"`, `"sum.golang.org"`, `"rubygems.org"`, `"index.rubygems.org"`, `"repo1.maven.org"`, `"repo.maven.apache.org"`, `"api.nuget.org"`, `"repo.packagist.org"` (at most 20) |  | Package registries the agent may reach, added to the defaults (npm, PyPI). Only hosts from the list. |
 | `run` | object |  | How an eval's runs are scheduled. |
 | `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies. |
-| `taskSets` | object |  | How eval tasks are made: for every skill, and per skill under the skill's name. |
-| `taskSets.budget` | number | USD | Budget for checking and calibrating one skill's tasks, in USD. The project eval budget also applies. |
-| `taskSets.target` | integer (≥ 1) |  | How many tasks your coding agent aims for when it writes a skill's tasks (default 20). |
-| `taskSets.difficulty` | object |  | Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
-| `taskSets.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
-| `taskSets.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
-| `taskSets.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `taskSets.calibration` | `false` or object |  | How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only. |
-| `taskSets.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `taskSets.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
-| `taskSets.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
-| `taskSets.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
-| `taskSets.<skill>` | object |  | Settings for the eval tasks of one skill (the key is the skill's name); over the ones for every skill. |
-| `taskSets.<skill>.dir` | string |  | The folder with the skill's eval tasks in the repository (tasks.yaml and one folder per task); the first eval imports it. |
-| `taskSets.<skill>.target` | integer (≥ 1) |  | How many tasks your coding agent aims for when it writes a skill's tasks (default 20). |
-| `taskSets.<skill>.difficulty` | object |  | Not used now: share of easy, medium and hard tasks, in percent; the three add up to 100 (e.g. 20, 40, 40). Paid plans only. |
-| `taskSets.<skill>.difficulty.easy` | number (≥ 0, ≤ 100) | percent | Share of easy tasks, in percent (0 to 100). |
-| `taskSets.<skill>.difficulty.medium` | number (≥ 0, ≤ 100) | percent | Share of medium tasks, in percent (0 to 100). |
-| `taskSets.<skill>.difficulty.hard` | number (≥ 0, ≤ 100) | percent | Share of hard tasks, in percent (0 to 100). |
-| `taskSets.<skill>.calibration` | `false` or object |  | How `orcanaut tasks push --calibrate` measures the tasks with the agent without the skill; false turns it off. Paid plans only. |
-| `taskSets.<skill>.calibration.runs` | integer (≥ 0, ≤ 10) |  | How often the agent without the skill tries each task (0 to 10, default 2). |
-| `taskSets.<skill>.calibration.min` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in fewer runs than this, in percent, count as hard and stay (0 to 100, default 20). |
-| `taskSets.<skill>.calibration.max` | number (≥ 0, ≤ 100) | percent | Tasks that pass without the skill in more runs than this, in percent, count as too easy (0 to 100, default 80). |
-| `taskSets.<skill>.calibration.rounds` | integer (≥ 0, ≤ 3) |  | Not used now: rounds of replacements for tasks that are too easy (0 to 3, default 1). |
 | `extractRules` | boolean |  | After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version. |
 | `aiReview` | boolean |  | The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read. |
 | `review` | object |  | How AI reads an eval's runs. The AI Review has its own switch, aiReview. |
 | `review.checkRulesAdherence` | boolean |  | AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default. |
-| `review.limit` | integer (≥ 1) |  | How many tasks the review reads at most. |
-| `llm` | object |  | Orcanaut's own model, never the agent's. |
-| `llm.model` | string |  | The Claude model of Orcanaut's own LLM. AI Review and Check Rules Adherence do not follow it. Default: the agent's model when it is Claude, else Orcanaut's default. |

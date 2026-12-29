@@ -29,7 +29,7 @@ interface GenerationInstructions {
 export type Kind = "skill" | "plugin";
 const KINDS: readonly Kind[] = ["skill", "plugin"];
 
-/** The cloud's tasks per pack when the settings name none (taskSets.<skill>.target, taskSets.target), as the worker. */
+/** How many tasks to aim for without --target. */
 const DEFAULT_PACK_TARGET = 20;
 
 /** Where a pack of a skill or plugin lives in the repository, as the cloud imports it. */
@@ -141,7 +141,7 @@ function rulesText(list: VersionRules): string {
 
 interface InstructionsOptions {
   kind?: string; version?: string; out?: string; repo?: string; target?: string;
-  project?: string; bootstrap?: string; json?: boolean;
+  bootstrap?: string; json?: boolean;
 }
 
 /** Whether `target` lies in the folder `dir` (both absolute); `p` is the platform's path rules. */
@@ -186,8 +186,8 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   // what every task would fail on, said now and not after the agent has written them
   const { errors, warnings } = repoProblems(root, [head]);
   if (errors.length) throw new ExitError(EXIT.config, errors.join("\n"));
-  let target = o.target === undefined ? undefined : Number(o.target);
-  if (target !== undefined && (!Number.isInteger(target) || target < 1 || target > 100)) throw new ExitError(EXIT.config, "--target: 1 to 100 tasks");
+  const target = o.target === undefined ? DEFAULT_PACK_TARGET : Number(o.target);
+  if (!Number.isInteger(target) || target < 1 || target > 100) throw new ExitError(EXIT.config, "--target: 1 to 100 tasks");
 
   const org = await ctx.org();
   const api = ctx.api();
@@ -196,14 +196,6 @@ export async function packInstructions(ctx: Ctx, name: string | undefined, o: In
   const base = `/v2/orgs/${seg(org)}/skills/${seg(name)}/versions/${versionParam(o.version, "--version")}`;
   const version = await api.request<SkillVersion & { contents?: SkillContents | null }>("GET", base);
   const vbase = `/v2/orgs/${seg(org)}/skills/${seg(name)}/versions/${version.version}`;
-
-  if (target === undefined) {
-    const project = o.project ?? skill.project;
-    const s = await api.request<{ version: number; taskSets?: Record<string, unknown> }>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);
-    const taskSets = s.taskSets ?? {};
-    const own = taskSets[name] && typeof taskSets[name] === "object" ? (taskSets[name] as { target?: unknown }).target : undefined;
-    target ??= [own, taskSets.target].find((x): x is number => typeof x === "number") ?? DEFAULT_PACK_TARGET;
-  }
 
   for (const w of warnings) say(`warning: ${w}`);
 

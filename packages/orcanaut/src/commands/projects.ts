@@ -99,7 +99,7 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 // Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
 // else is the versioned settings document (GET …/settings), addressed by dotted keys
-// such as `taskSets.target`, `taskSets.<skill>.difficulty` or `taskSets.calibration.runs`.
+// such as `gate.rulesScore.maxDrop` or `environment.resources.memory`.
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
@@ -130,7 +130,7 @@ export type Doc = { [k: string]: Json };
 
 export function keyPath(key: string): string[] {
   const parts = key.split(".");
-  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. taskSets.target, taskSets.<skill>.difficulty)`);
+  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. gate.rulesScore.maxDrop)`);
   return parts;
 }
 
@@ -182,7 +182,6 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
   const org = await ctx.org();
   const project = await ctx.project(org, o.project);
   const base = `/v2/orgs/${seg(org)}/projects/${seg(project)}`;
-  if (key) key = currentKey(key);
   if (key) refuseRenamed(key);
   if (key && BUDGET_KEYS.has(key)) {
     const p = await ctx.api().request<Project>("GET", base);
@@ -199,8 +198,4 @@ export async function settingsGet(ctx: Ctx, key: string | undefined, o: { projec
   ctx.info(`Settings of ${project}, version ${s.version}. An admin changes them on the web: ${webUrl(`${seg(org)}/projects/${seg(project)}/settings`)}`);
   const rows: string[][] = [["evalBudget", p.evalBudget == null ? NO_BUDGET : usd(p.evalBudget)], ...flatten(s.doc).map(([k, v]) => [k, showAt(k, v)])];
   ctx.out(table(["KEY", "VALUE"], rows));
-}
-
-function currentKey(key: string) {
-  return key.replace(/^packs(?=\.|$)/, "taskSets");
 }

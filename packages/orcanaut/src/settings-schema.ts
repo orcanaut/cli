@@ -19,7 +19,7 @@ export interface JsonSchema {
   [k: string]: unknown;
 }
 
-/** The schema of the value at a dotted path (an object option of a union; a skill's pack for taskSets.<skill>). */
+/** The schema of the value at a dotted path (an object option of a union). */
 function schemaAt(path: readonly string[], schema: JsonSchema = PROJECT_SETTINGS_SCHEMA): JsonSchema | undefined {
   let cur: JsonSchema | undefined = schema;
   for (const k of path) {
