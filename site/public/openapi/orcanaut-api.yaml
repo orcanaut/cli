@@ -2221,6 +2221,12 @@ paths:
                   minLength: 1
                   maxLength: 4000
                   description: "text and add: the skill's own words that say the rule, when text has other words"
+                testable:
+                  enum:
+                    - yes
+                    - trajectory
+                    - no
+                  description: "text and add: where one can see that the rule was kept. yes: in the result; trajectory: only in the agent's steps; no: in neither. Without it the rule keeps its mark, and an added one is yes"
       responses:
         "200":
           description: The version's rules
@@ -5189,39 +5195,29 @@ components:
                   - difficulty
                   - calibration
               - pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+        findRules:
+          title: Find Rules
+          description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: the rules are an estimate and the gate is INCONCLUSIVE until you start Analyze on the page of the version."
+          type: boolean
         aiReview:
           title: AI Review
-          description: "false: evals have no AI Review (Compare Solutions and Summarize Review). AI still reads the rules no check can read. On by default."
+          description: "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read."
           type: boolean
         review:
-          anyOf:
-            - type: boolean
-              const: false
-              description: No AI Review and no Check Rules Adherence.
-            - type: object
-              properties:
-                enabled:
-                  title: Enabled
-                  description: false turns off the AI Review and Check Rules Adherence (default on). For the AI Review alone use aiReview.
-                  type: boolean
-                compareSolutions:
-                  title: Compare Solutions
-                  description: "false: the same as aiReview: false."
-                  type: boolean
-                checkRulesAdherence:
-                  title: Check Rules Adherence
-                  description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
-                  type: boolean
-                limit:
-                  title: Tasks
-                  description: How many tasks the review reads at most.
-                  type: integer
-                  minimum: 1
-              additionalProperties: false
-              title: Reading by AI
-              description: How AI reads an eval's runs.
+          type: object
+          properties:
+            checkRulesAdherence:
+              title: Check Rules Adherence
+              description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
+              type: boolean
+            limit:
+              title: Tasks
+              description: How many tasks the review reads at most.
+              type: integer
+              minimum: 1
+          additionalProperties: false
           title: Reading by AI
-          description: How AI reads an eval's runs; false turns off the AI Review and Check Rules Adherence. For the AI Review alone use aiReview.
+          description: How AI reads an eval's runs. The AI Review has its own switch, aiReview.
         llm:
           type: object
           properties:
@@ -6025,6 +6021,7 @@ components:
               - followed
               - score
               - evidence
+              - evaluatorChanged
             properties:
               version:
                 type: integer
@@ -6067,6 +6064,17 @@ components:
                   - type: "null"
               evidence:
                 type: boolean
+              evaluatorChanged:
+                description: What was not the same as in the eval of the version before that has one, and can change a rule's result; empty when nothing was, when one of the evals does not say who evaluated it (before 29 Dec 2026), and in compact mode
+                type: array
+                items:
+                  enum:
+                    - ruleList
+                    - findRules
+                    - checkRulesAdherence
+                    - ruleChecks
+                    - harness
+                    - image
               cells:
                 type:
                   - array
@@ -6213,7 +6221,14 @@ components:
           description: A person wrote its words
         testable:
           type: string
-          description: yes, trajectory or no
+          description: "Where one can see that the rule was kept. yes: in the result; trajectory: only in the agent's steps; no: in neither"
+        testableBy:
+          enum:
+            - person
+          description: A person set testable
+        testableBefore:
+          type: string
+          description: testable of the same rule in the version the list is compared with (base), when it was another one
         reason:
           type: string
           description: "A rule that is not testable: why it cannot be checked"
@@ -7144,7 +7159,7 @@ components:
         previewResult:
           $ref: "#/components/schemas/PreviewResultOrNull"
         analysis:
-          description: The analysis of the version's rules, which runs after the push; null when none was needed or it is not available to the organization yet
+          description: "The analysis of the version's rules, which runs after the push; `off`: `findRules` is false in the project settings, start it with `POST …/analysis`; null when none was needed or it is not available to the organization yet"
           type:
             - object
             - "null"
@@ -7159,6 +7174,7 @@ components:
                 - done
                 - failed
                 - skipped
+                - off
             url:
               type: string
               format: uri
@@ -8085,7 +8101,7 @@ components:
           type:
             - string
             - "null"
-          description: Why the tested version's rules are only an estimate, such as a failed analysis; null when there is nothing to say
+          description: Why the rules of the tested version or of the one it is compared with are only an estimate, such as a failed analysis; the gate is inconclusive then. Null when they are not
         blockedByTaskSet:
           type: object
           description: Eval detail only, instead of resume while another paused task set blocks this eval. Continue its owning eval if present, otherwise the task set.
@@ -9123,6 +9139,9 @@ components:
                         notMeasured:
                           type: integer
                           description: Runs whose check of the rule did not run. In no rate
+                        timedOut:
+                          type: integer
+                          description: Runs of its tasks that reached the time limit of a run. The rule has no result in them. Absent at 0 and in reports from before 29 Dec 2026
                         ai:
                           type: integer
                           description: Of the runs, those AI read
@@ -9203,7 +9222,7 @@ components:
                     description: "Left to AI and tested in one of the two versions only: counted in neither"
                   notTestable:
                     type: string
-                    description: A rule nothing can check (testable no, or trajectory without a check) and no task leaves to AI
+                    description: A rule nothing can check (testable no) and no task leaves to AI. In an eval from before 29 December 2026 also a rule seen only in the agent's steps
         cancelled:
           const: true
           description: "The report of a paused eval that was cancelled: partial, without a verdict"
@@ -9336,9 +9355,13 @@ components:
                       - error
                       - budget
                       - time
+                      - no-line
+                      - timed-out
+                      - too-long
+                      - infra-error
                       - insufficient
                       - inapplicable
-                    description: Why no reviewer read the rule. insufficient and inapplicable only in reports from before 28 Dec 2026.
+                    description: "Why the rule has no answer. timed-out: the run reached its time limit, so nobody read it. too-long: the text of the rule has over 2,000 characters, so nobody read it; shorten it. infra-error: the run ended with an error of its environment, so nobody read it. no-line: AI said kept or broken twice without a line of the run. insufficient and inapplicable only in reports from before 28 Dec 2026."
                   rule:
                     type: string
                     description: The rule's id in the tested version, when this version has it under another
@@ -9554,6 +9577,17 @@ components:
             planned:
               type: integer
               description: "Pairs to compare: run k of each version, per task. A pair in `pairs` was compared; the others are not ties. Absent in reports from before 29 Dec 2026."
+            summary:
+              type:
+                - object
+                - "null"
+              description: "The preference for the new version, counted by code: overall (`estimate`, `newWins`, `previousWins`, `ties`) and per criterion. Null when no pair was compared"
+              properties:
+                criteria:
+                  type: object
+                  description: "`followsSkill`, `correctness`, `scope`, `conventions`, `readability`, `risk`. `followsSkill` is there only when the new version has a rule list that is not an estimate, and in no report from before 29 Dec 2026"
+                  additionalProperties: true
+              additionalProperties: true
             summarizeReview:
               type: object
               properties:
@@ -9682,6 +9716,31 @@ components:
                         - "null"
                     listSha256:
                       type: string
+                    estimated:
+                      type: boolean
+                      enum:
+                        - true
+                      description: "The list, or the part of one of a plugin's skills, is only an estimate: the gate is inconclusive"
+                    found:
+                      type: array
+                      description: Who found the rules, one entry per skill; absent for a list from tasks.yaml or from before 29 Dec 2026
+                      items:
+                        type: object
+                        properties:
+                          skill:
+                            type: string
+                            description: The plugin's skill
+                          estimated:
+                            type: boolean
+                            enum:
+                              - true
+                          by:
+                            $ref: "#/components/schemas/Evaluator"
+                          inputSha256:
+                            type: string
+                          listSha256:
+                            type: string
+                            description: The rules as they were found; a person can have changed the list since
               ruleChecks:
                 type: integer
                 description: The version of the checks without AI
@@ -10347,7 +10406,7 @@ components:
               - kept-without
           description: |
             - `nothing-done`: the checks pass when the agent changes nothing
-            - `only-forbids`: the checks only say what must not be there
+            - `only-forbids`: the checks only say what must not be there and never when the rule applies, so no run keeps it: add the occasion with `when` and `then`, `where`, `after` or `before`
             - `never-read`: a check found nothing to read in any run (3 runs or more)
             - `kept-without`: the rule was kept in every run without the skill (3 runs or more)
     TaskSet:

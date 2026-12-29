@@ -501,6 +501,21 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
   }
 }));
 
+test("push: Find Rules is off for the project: one line says so and where to start it, and --wait has nothing to wait for", () => withApi(async (api) => {
+  const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
+  let asked = 0;
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } })
+    .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/analysis", () => { asked++; return { json: { analysis: null, url } }; })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", analysis: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "stored", extracted: true, base: 2, topUp: true } } } }));
+  for (const args of [[], ["--wait"]]) {
+    const r = await runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url) });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out.split("\n").filter((l) => /^Find Rules after a push is off for project shop\. To find the rules, click Analyze: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3$/.test(l)).length, 1, r.out);
+  }
+  assert.equal(asked, 0);
+}));
+
 test("push: the analysis of the rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
   const answer = (status: string, more = {}, rules = {}) => ({ url, analysis: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "estimate", total: 5, new: 5, changed: 0, removed: 0, withoutTask: null, ...rules } });

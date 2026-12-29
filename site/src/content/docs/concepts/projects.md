@@ -34,6 +34,13 @@ connect your repository to it instead of adding a project.
 
 **Check again** validates repository access and settings.
 
+## Rules after a push
+
+When a push changes the rule files of a skill, AI finds the skill's rules. This is paid from your credits.
+An admin can turn it off with the switch **Find Rules after a push** in Project settings, or with `findRules: false`.
+The rules are then an estimate, and the gate is INCONCLUSIVE until you click **Analyze** on the page of the version.
+The format check and the security check are free and always run. The eval of a preview still finds its rules.
+
 ## Settings
 
 Admins change a project's settings; members see them. The settings are a JSON document, saved as a new **version** on every change; each eval

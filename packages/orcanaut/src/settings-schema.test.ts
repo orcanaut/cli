@@ -36,7 +36,7 @@ test("unknown keys name the path and the closest valid key, as the API does", ()
   assert.deepEqual(validateSettings({ gate: { costPerRun: { maxIncreasePct: 20 } } }, schema)[0],
     { path: "gate.costPerRun.maxIncreasePct", message: "unknown key: renamed; use gate.costPerRun.maxIncrease (percent, e.g. 20)", suggestion: "gate.costPerRun.maxIncrease" });
   assert.equal(validateSettings({ taskSets: { "ef-migrations": { targt: 3 } } }, schema)[0]!.suggestion, "taskSets.ef-migrations.target");
-  assert.equal(validateSettings({ review: { enabld: false } }, schema)[0]!.suggestion, "review.enabled");
+  assert.equal(validateSettings({ review: { limt: 3 } }, schema)[0]!.suggestion, "review.limit");
   assert.deepEqual(validateSettings({ runs: 0 }, schema), [{ path: "runs", message: "at least 1" }]);
 });
 
