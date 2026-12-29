@@ -373,6 +373,37 @@
                       "required": [
                         "step"
                       ]
+                    },
+                    {
+                      "required": [
+                        "only"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "dependencies"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "any"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "all"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "none"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "when",
+                        "then"
+                      ]
                     }
                   ],
                   "properties": {
@@ -601,6 +632,61 @@
                           ]
                         }
                       }
+                    },
+                    "only": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "description": "Instead of path: every changed file is at one of these paths, each with up to one *"
+                    },
+                    "dependencies": {
+                      "const": "unchanged",
+                      "description": "Instead of path: no manifest (package.json, *.csproj, requirements.txt, pyproject.toml, go.mod, Cargo.toml, pom.xml and others) has another list of dependencies"
+                    },
+                    "any": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Instead of path: one of these checks passes"
+                    },
+                    "all": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Instead of path, inside another group: these checks pass together"
+                    },
+                    "none": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Instead of path: none of these checks passes"
+                    },
+                    "when": {
+                      "type": "object",
+                      "description": "Instead of path: then applies only when this check passes"
+                    },
+                    "then": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "With when: these checks pass"
                     }
                   }
                 }
