@@ -235,11 +235,13 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
 
     // verified: the line shows what the rule-broken answers (check V4) took of the sandbox cost
     const ready = { ...queued, status: "ready", sha256: "d".repeat(64), usage: { totalUsd: 0.12 },
+      tasks: [{ id: "add-fix", title: "Fix add", weakChecks: [{ rule: "R1", why: ["never-read"] }] }],
       verification: { status: "verified", tasks: [], ruleBroken: { tasks: 2, rules: 3, seconds: 41.5, usd: 0.03 } } };
     api.on("GET /v2/orgs/acme/task-sets/pk7/events", (_r, res) => { res.writeHead(200, { "content-type": "text/event-stream" }); res.end(`id: 1\nevent: done\ndata: ${JSON.stringify(ready)}\n\n`); })
       .on("GET /v2/orgs/acme/task-sets/pk7", { json: ready });
     const ok = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait"], { api, configDir: cfg });
     assert.equal(ok.code, 0, ok.err);
+    assert.match(ok.err, /warning: add-fix: the checks of R1 found nothing to read in any run/);
 
     // the wrong skill never reaches the API
     const bad = await runCli(["tasks", "push", pack, "--skill", "other"], { api, configDir: cfg });
@@ -630,6 +632,34 @@ test("rules-check refusals fail validation, offline and explicit skips remain op
     const offline = await runCli(args, { ...opts, deps: { fetch: async () => { throw Error("offline"); } } });
     assert.equal(offline.code, 0, offline.err);
     assert.equal(JSON.parse(offline.out).rulesCheck.status, "skipped");
+  } finally { await api.stop(); }
+});
+
+test("tasks validate: a check that can never pass fails its task, one that proves little is a warning with the task and the rule", async () => {
+  const api = await new FakeApi().start();
+  try {
+    const { pack } = fixture();
+    api.on("POST /v2/orgs/acme/skills/shell-math/rules-check", (r) => {
+      const body = r.json as { instructions: Record<string, string>; rules: Record<string, { id: string }[]> };
+      assert.deepEqual(Object.keys(body.rules), Object.keys(body.instructions));
+      assert.ok(body.rules["add-fix"]!.every((x) => x.id));
+      return { json: { tasks: {}, warnings: {}, checks: {
+        errors: { "add-fix": ["R1: check 1 can never pass: where selects the lines with the text it forbids"] },
+        weak: { "already-ok": [{ rule: "R2", why: ["only-forbids", "kept-without", "a-later-reason"] }] },
+      } } };
+    });
+    const opts = { api, configDir: signedIn(api.url) };
+    const r = await runCli(["tasks", "validate", pack, "--no-run", "--json"], opts);
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.err, /warning: already-ok: the checks of R2 only say what must not be there and passed in every run without the skill and a-later-reason/);
+    const out = JSON.parse(r.out) as { tasks: { id: string; reason: string }[]; rulesCheck: { checks: { weak: Record<string, unknown> } } };
+    assert.deepEqual(out.tasks.map((t) => [t.id, t.reason]), [["add-fix", "R1: check 1 can never pass: where selects the lines with the text it forbids"]]);
+    assert.deepEqual(Object.keys(out.rulesCheck.checks.weak), ["already-ok"]);
+
+    api.on("POST /v2/orgs/acme/skills/shell-math/rules-check", { json: { tasks: {}, checks: { errors: {}, weak: { "add-fix": [{ rule: "R1", why: ["nothing-done"] }] } } } });
+    const ok = await runCli(["tasks", "validate", pack, "--no-run"], opts);
+    assert.equal(ok.code, 0, ok.out + ok.err);
+    assert.match(ok.err, /warning: add-fix: the checks of R1 pass when the agent changes nothing/);
   } finally { await api.stop(); }
 });
 

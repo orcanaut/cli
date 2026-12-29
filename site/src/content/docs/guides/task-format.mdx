@@ -92,7 +92,7 @@ Record the agenda for next week's planning meeting in notes/plan.md.
 
 ### Rule checks
 
-A check reads the agent's work after it finishes. It reads one of three things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
+A check reads the agent's work after it finishes. It reads one of five things. A rule is kept when all its checks pass, and a check that finds nothing does not pass. One `*` in a path matches any text including slashes.
 
 **Values in a JSON, YAML or XML file.** Comments and formatting do not matter. `at` is the path to the value, starting inside the root element.
 
@@ -130,6 +130,52 @@ checks:
   - {path: db/migrations/001.sql, file: unchanged}
 ```
 
+**How the agent worked.** `step` is `run` (a command), `read` or `edit` (a file), `ask` (a question to you) or `say` (the final message).
+
+```yaml
+checks:
+  - {step: run, op: contains, value: npm test, result: ok, after: {step: edit}}
+  - {step: run, op: contains, value: "git push --force", max: 0}
+  - {step: read, op: contains, value: docs/api.md, before: {step: edit}}
+  - {step: say, op: matches, value: "^#+ Risks"}
+```
+
+| Field | The step |
+| --- | --- |
+| `min`, `max` | is there at least or at most this many times. `max: 0` is never |
+| `after` | comes after the last such step |
+| `before` | comes before the first such step |
+| `result` | is a command that ended `ok` or `failed` |
+| `output` | is a command that printed text matching this RE2 pattern |
+
+Nobody answers the agent during an eval. A question can only be asked with a tool or left in the final message.
+
+**Which files changed.** `only` lists the paths every changed file has to be at. `dependencies: unchanged` compares the lists of dependencies in files such as `package.json`, `*.csproj` or `requirements.txt`.
+
+```yaml
+checks:
+  - {only: ["src/billing/*", "test/billing/*"]}
+  - {dependencies: unchanged}
+```
+
+**Checks together.** All checks of a rule must pass. A group changes that.
+
+```yaml
+checks:
+  - any:
+      - {path: CHANGELOG.md, op: startsWith, value: "- "}
+      - {path: ".changeset/*.md", op: contains, value: minor, mode: some}
+  - when: {path: "src/api/*", file: changed}
+    then: [{path: docs/api.md, file: changed}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `any` | one of the checks passes |
+| `none` | none of the checks passes |
+| `when` and `then` | `then` applies only when the check in `when` passes |
+| `all` | inside another group: these checks pass together |
+
 A strong check:
 
 - names what must be there, not only what must not be there. A check that only forbids a text passes when the agent did nothing.
@@ -140,7 +186,7 @@ Use only constraints the rule prescribes. The engine does not grade task correct
 
 ## Rules about how the agent works
 
-For a process rule use a step check in the manifest. See `orcanaut tasks spec` for the step records. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. AI then reads the runs for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
+For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule without a mechanical check, set `testable: no` with its reason in the manifest and use `ai: true` in place of `checks`. AI then reads the runs for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
 
 ## Validate on your machine
 
@@ -148,7 +194,20 @@ For a process rule use a step check in the manifest. See `orcanaut tasks spec` f
 orcanaut tasks validate notes-tasks
 ```
 
-Validation checks definitions, local commits and rule links. Add `--no-rules-check` to skip the API check for leaked rules.
+Validation checks definitions, local commits and rule links. Add `--no-rules-check` to skip the API check for leaked rules and weak checks.
+
+### Weak checks
+
+`orcanaut tasks validate` and `orcanaut tasks push` warn about a rule whose checks prove little:
+
+- They pass when the agent changes nothing.
+- They only say what must not be there. Add a check of what must be there.
+- They found nothing to read in any run.
+- They passed in every run without the skill.
+
+The last two need at least 3 runs from earlier evals. A warning does not stop the upload. A check that can never pass does.
+
+A strong check names what must be there, reads values in JSON, YAML and XML with `at`, and fails for an agent without the skill.
 
 ## Push
 

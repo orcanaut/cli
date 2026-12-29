@@ -1,5 +1,22 @@
 # @orcanaut/cli
 
+## 0.46.0
+
+### Minor Changes
+
+- 53ef421: Rule checks in `task.yaml` can read which files a run changed (`only`, `dependencies: unchanged`) and can be put together: `any`, `none`, and `when` with `then`. `orcanaut tasks spec` shows each with an example.
+
+## 0.45.0
+
+### Minor Changes
+
+- 4dd4258: Rule checks in `task.yaml` can read how the agent worked (`step`): the commands it ran, files it read or changed, questions, and its final message, with how often, the order, and how a command ended. `orcanaut tasks spec` shows each with an example. Step checks in `tasks.yaml` work as before.
+- 7711c6f: `orcanaut tasks validate` and `orcanaut tasks push` warn about rule checks that prove little: they pass when the agent changes nothing, only say what must not be there, found nothing to read, or passed in every run without the skill. A check that can never pass fails validation. With `--json` they are in `rulesCheck.checks` and `tasks[].weakChecks`.
+
+### Patch Changes
+
+- 02cbc5b: The README links to our Discord for questions and feedback.
+
 ## 0.44.0
 
 ### Minor Changes

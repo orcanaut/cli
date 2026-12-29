@@ -5211,7 +5211,7 @@ components:
                   type: boolean
                 checkRulesAdherence:
                   title: Check Rules Adherence
-                  description: Check Rules Adherence assesses linked rules during Verify. Enabled by default. Excluded from the Rules score and Gate.
+                  description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
                   type: boolean
                 model:
                   title: Model
@@ -5236,9 +5236,9 @@ components:
                   minimum: 1
               additionalProperties: false
               title: AI Review
-              description: The advisory AI Review after an eval's runs.
+              description: The AI Review after an eval's runs.
           title: AI Review
-          description: The advisory AI Review after an eval's runs; false turns it off.
+          description: The AI Review after an eval's runs; false turns it off.
         llm:
           type: object
           properties:
@@ -9006,7 +9006,7 @@ components:
               description: "Explicit: of those, the runs that did not load it"
         ruleTests:
           type: object
-          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the rule checks of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. A task may supply fallback text when no link is known. Absent in older reports"
+          description: "Each rule of the candidate's rule list (and the previous list's rules it removed), checked by the rule checks of the tasks linked to it: test cases named Convention_<id>_. A run follows a rule when all of them pass. A rule no check can read counts by what AI read (`checkRulesAdherence`). A task may supply fallback text when no link is known. Absent in older reports"
           required:
             - rows
             - overall
@@ -9132,6 +9132,9 @@ components:
                         notMeasured:
                           type: integer
                           description: Runs whose check of the rule did not run. In no rate
+                        ai:
+                          type: integer
+                          description: Of the runs, those AI read
                   without:
                     type: object
                     required:
@@ -9183,9 +9186,14 @@ components:
                   checkedBy:
                     const: steps
                     description: The rule is checked by the agent's steps, not in the result
+                  aiTasks:
+                    type: array
+                    items:
+                      type: string
+                    description: Of the tasks, those that leave the rule to AI, also when it reached no clear verdict
                   notTestable:
                     type: string
-                    description: A rule nothing can check (testable no, or trajectory without a check)
+                    description: A rule nothing can check (testable no, or trajectory without a check) and no task leaves to AI
         cancelled:
           const: true
           description: "The report of a paused eval that was cancelled: partial, without a verdict"
@@ -9251,11 +9259,14 @@ components:
           additionalProperties: true
         checkRulesAdherence:
           type: object
-          description: Advisory AI findings for linked rules after the agent runs. Excluded from the Rules score and Gate.
+          description: What AI read in the runs for the rules no check can read. With `counted`, kept and broken count in the Rules score, required rules and the gate, one rule in one run each; n/a and cannot tell count neither way.
           required:
             - runs
             - rows
           properties:
+            counted:
+              const: true
+              description: Its verdicts count. Absent in reports from before 29 Dec 2026, which keep the score they were given
             model:
               type: string
             assessments:
@@ -9305,8 +9316,17 @@ components:
                       - insufficient
                       - inapplicable
                     description: Why no reviewer read the rule. insufficient and inapplicable only in reports from before 28 Dec 2026.
+                  rule:
+                    type: string
+                    description: The rule's id in the tested version, when this version has it under another
+                  lines:
+                    type: array
+                    items:
+                      type: string
+                    description: The lines of the run that kept or broken rests on, up to three, each with its place
                   evidence:
                     type: string
+                    description: The one line, in reports from before 29 Dec 2026
             runs:
               type: object
               required:
