@@ -72,7 +72,7 @@ endpoints.
 `push` refuses symbolic links and special files. It lints each uploaded `SKILL.md` after ignore rules,
 before any request. An error is a break of the [Agent Skills specification](https://agentskills.io/specification),
 our own advice is a warning. The cases in `src/test/agent-skills/` and `src/test/lint-fixtures.json` are the same
-in Orcanaut Cloud. Only the CLI knows the folder of a single skill, so only it compares that folder with the name.
+in Orcanaut Cloud. Push sends the folder's own name in `X-Folder` (URI-encoded), so the API compares it with the skill's name too.
 `validate` runs the same lint without a push; it only asks the API whether the sign-in is valid.
 Push hashes sorted, length-prefixed paths and contents with SHA-256. Without `--project` it asks `…/versions/precheck` first and uploads nothing when the content is already
 a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
