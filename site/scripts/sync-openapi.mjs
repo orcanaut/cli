@@ -3,7 +3,9 @@
 // routes and answers and leaves out what users cannot call, so nothing is changed here.
 //
 //   npm run openapi:sync [-- <file or address>]   writes the copy
-//   npm run check                                 fails while the copy is not what the API serves now
+//   node scripts/sync-openapi.mjs check           fails while the copy is not what the API serves now
+//
+// .github/workflows/openapi-sync.yml runs both once a day and opens the pull request.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';

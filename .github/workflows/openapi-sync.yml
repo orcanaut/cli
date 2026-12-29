@@ -1,0 +1,35 @@
+# Keeps the API reference's copy of the contract (site/public/openapi/orcanaut-api.yaml) equal to what the API serves.
+# The API is deployed without this repository, so the site's own check does not compare them: it would fail on main and
+# on every pull request after each change of the API. This job compares once a day and opens or updates one pull request.
+# The pull request is opened with RELEASE_PR_TOKEN, as in release.yml: GITHUB_TOKEN may not create pull requests here.
+name: OpenAPI sync
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: openapi-sync
+jobs:
+  sync:
+    if: github.repository == 'orcanaut/cli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: site
+      # the comparison lists what changed; the copy is written only when it is old
+      - run: node scripts/sync-openapi.mjs check || node scripts/sync-openapi.mjs
+        working-directory: site
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: bash scripts/openapi-sync-pr.sh

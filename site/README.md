@@ -15,7 +15,7 @@ providers, secret names, our costs).
 ```sh
 npm install
 npm run dev       # http://localhost:4321
-npm run check     # copy rules (US English, no hype words, slogan, product names) and the public API spec
+npm run check     # copy rules (US English, no hype words, slogan, product names)
 npm run build     # static site in dist/; fails on a broken link or #heading, or text Cloudflare would mask as an e-mail address
 ```
 
@@ -31,7 +31,7 @@ npm run build     # static site in dist/; fails on a broken link or #heading, or
 | `public/favicon.svg` | The favicon (the small Sken mark) |
 | `public/openapi/orcanaut-api.yaml` | The public OpenAPI spec; the API reference (`/api/reference/`) is generated from it |
 | `public/_redirects` | Redirects of renamed pages |
-| `scripts/sync-openapi.mjs` | Copies the public spec from the API, and checks that the copy is current |
+| `scripts/sync-openapi.mjs` | Copies the public spec from the API, and says where the copy is old |
 
 ## Keeping it in sync with the CLI
 
@@ -43,5 +43,7 @@ not exist.
 ## The API reference
 
 `public/openapi/orcanaut-api.yaml` is a copy of the contract the API serves about itself,
-`https://api.orcanaut.com/v1/openapi.json`. `npm run openapi:sync` writes it. `npm run check` fails while the copy
-is not what the API serves now, in a pull request, before a deploy and once a day.
+`https://api.orcanaut.com/v2/openapi.json`. `npm run openapi:sync` writes it. The API is deployed without this
+repository, so `npm run check` does not compare the two. The workflow
+[`openapi-sync.yml`](../.github/workflows/openapi-sync.yml) does it once a day and opens a pull request when the copy
+is old. To have it sooner, start that workflow by hand.

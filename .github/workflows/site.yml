@@ -9,9 +9,6 @@ on:
     paths: ["site/**", ".changeset/**", "packages/orcanaut/CHANGELOG.md", ".github/workflows/site.yml"]
   pull_request:
     paths: ["site/**", ".changeset/**", "packages/orcanaut/CHANGELOG.md", ".github/workflows/site.yml"]
-  # the API changes without this repository: the check says when the copy of its contract is old
-  schedule:
-    - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
   contents: read

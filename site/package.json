@@ -8,7 +8,7 @@
     "build": "npm run changelog && astro build && node scripts/check-rendered.mjs && node scripts/check-emails.mjs",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "node scripts/check-copy.mjs && node scripts/sync-openapi.mjs check",
+    "check": "node scripts/check-copy.mjs",
     "openapi:sync": "node scripts/sync-openapi.mjs",
     "changelog": "node scripts/sync-changelog.mjs"
   },
