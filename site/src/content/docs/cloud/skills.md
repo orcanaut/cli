@@ -101,11 +101,16 @@ A version pushed before 27 December 2026 can have no rules. Click **Extract Rule
 Each rule links to the words of this version that say it, such as `SKILL.md:11–12`; the link opens the file with those lines
 marked. **NO SOURCE** means the skill has no words that match the rule. The rule still counts, and results do not change.
 
+After the rules are found, each new or changed one is compared with its words in the skill, and its sentence is corrected when it says
+something else. **UNSURE** means the rule may still ask for something else than the skill. Click it to see why. The rule counts like any other.
+The mark goes away when you change those words in the skill and push, or when **Extract Rules again** finds nothing wrong.
+
 Each file shows how many rules it holds, or **NOT READ** with the reason. Extract Rules reads `SKILL.md` and the `.md` and `.txt` files it leads to.
 To have another such file read, name it in `SKILL.md` and push again. An open file shows its rules beside the lines.
 `orcanaut skill rules <skill>` prints the same list in the terminal.
 
-Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it.
+Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it. When only the sentence of a rule is wrong,
+**Extract Rules again** compares every rule with the skill and can correct it.
 
 ### Archived rules
 

@@ -346,13 +346,14 @@ function gapText(g: RuleGap): string {
   const at = g.file && g.line !== undefined ? `${g.file}:${g.line}: ` : "", skill = g.skill ? `${g.skill}: ` : "";
   const said = g.kind === "not_read" ? "Extract Rules could not read this skill."
     : g.kind === "refused" ? `Left out, ${g.reason}: ${g.text || "a rule without text"}`
+    : g.kind === "not_confirmed" ? `Not compared with the skill: ${(g.ids ?? []).join(", ")}`
     : g.kind === "places" ? `${g.id} stands in 10 places, the most a rule can have.`
     : g.kind === "rules" ? "256 rules, the most a list can have."
     : "Not answered";
   return `${skill}${at}${said}${g.quote ? ` "${g.quote}"` : ""}`;
 }
 
-/** `skill rules`: the rules of a version with their marks and places, what the list may lack and the files nobody read. */
+/** `skill rules`: the rules of a version with their marks and places, what is unsure, what the list may lack and the files nobody read. */
 export async function skillRules(ctx: Ctx, name: string, o: { version?: string; json?: boolean }) {
   const org = await ctx.org();
   const api = ctx.api();
@@ -368,8 +369,11 @@ export async function skillRules(ctx: Ctx, name: string, o: { version?: string; 
   const none = !list.rules.length && !gaps.length && !list.retired?.length;
   ctx.info(`${at}, ${none ? "NO RULES FOUND" : `${list.rules.length} rule${list.rules.length === 1 ? "" : "s"}`}${gaps.length ? ", INCOMPLETE" : ""}${list.base ? `, compared with v${list.base}` : ""}`);
   if (list.rules.length) {
-    const marks = (r: VersionRule) => [r.change === "new" ? "NEW" : r.change === "changed" ? "CHANGED" : "", r.scopeBefore ? "SCOPE CHANGED" : ""].filter(Boolean).join(", ");
-    ctx.out(table(["RULE", "MARK", "PLACE", "TEXT"], list.rules.map((r) => [r.skill ? `${r.skill}/${r.id}` : r.id, marks(r), (r.quotes ?? []).map((q) => `${q.file}${q.line ? `:${q.line}` : ""}`).join(", ") || "NO SOURCE", r.text ?? ""])));
+    const id = (r: VersionRule) => (r.skill ? `${r.skill}/${r.id}` : r.id);
+    const marks = (r: VersionRule) => [r.change === "new" ? "NEW" : r.change === "changed" ? "CHANGED" : "", r.scopeBefore ? "SCOPE CHANGED" : "", r.unsure ? "UNSURE" : ""].filter(Boolean).join(", ");
+    ctx.out(table(["RULE", "MARK", "PLACE", "TEXT"], list.rules.map((r) => [id(r), marks(r), (r.quotes ?? []).map((q) => `${q.file}${q.line ? `:${q.line}` : ""}`).join(", ") || "NO SOURCE", r.text ?? ""])));
+    const unsure = list.rules.filter((r) => r.unsure);
+    if (unsure.length) ctx.out(["", "UNSURE, compare them with the skill:", ...unsure.flatMap((r) => [`  ${id(r)}: ${r.unsure!.why}${r.unsure!.words ? `: "${r.unsure!.words}"` : ""}`, ...(r.unsure!.proposed ? [`    Proposed: ${r.unsure!.proposed}`] : [])])].join("\n"));
   }
   if (gaps.length) ctx.out(["", "INCOMPLETE, the list may lack a rule:", ...gaps.map((g) => `  ${gapText(g)}`)].join("\n"));
   if (unread.length) ctx.out(["", "NOT READ:", ...unread.map((f) => `  ${f.path}. ${NOT_READ[f.notRead!] ?? f.notRead}`)].join("\n"));
