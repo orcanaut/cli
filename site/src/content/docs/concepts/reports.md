@@ -44,7 +44,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   why in one line: turned off in the settings, no budget, no task with runs on both sides, the
   eval is paused, or the review failed (with its error).
 - **[Skill usage](#skill-usage)**, under cost, time and steps: how often the agent used the skill when it should, and when it should not.
-- **What changed in the skill**: the Agent Skills format checks and the SKILL.md diff by section.
+- **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
+  the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
+  also shows how many sections changed. Use **Show all** for longer lists and **Show the whole diff**
+  to compare saved versions. When the report compares the same two rule lists, select the counts above
+  the files to see the rules. Format checks and changes by section follow the table.
 
 <a id="the-result"></a>
 
