@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.51.1
+
+### Patch Changes
+
+- e46e5d7: `orcanaut report` no longer lists the rule checks AI disagrees with. AI no longer reads runs for rules a check decides, and older reports do not show the list either.
+
 ## 0.51.0
 
 ### Minor Changes
