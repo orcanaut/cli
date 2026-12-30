@@ -53,7 +53,7 @@ test("a plugin's eval: the estimate lists the steps and the tasks per skill; the
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 3, budgetUsd: 10, createdAt: "", stopped: null, summary: null,
     plugin: { skills: [{ name: "alpha", changed: false }, { name: "beta", changed: true }], tasksPerSkill: 4, steps: [{ id: "skill-beta", tasks: 4 }, { id: "whole", tasks: 9 }] },
     estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, tasksUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
-  assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)"));
+  assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill"));
   const text = reportText({ plugin: { name: "kit", steps: [{ id: "skill-beta" }, { id: "whole" }], skills: [] } });
   assert.deepEqual(text.slice(text.indexOf("Plugin kit"), text.indexOf("Plugin kit") + 3), ["Plugin kit", "  beta alone", "  the whole plugin"]);
   assert.doesNotMatch(text.join("\n"), /FAIL|PASS/);
@@ -459,7 +459,7 @@ test("a plugin's estimate: each step with its price and why, the AI Skill Review
     "  Verify                     $0.10  AI reads the rules no check can read",
     "  AI Skill Review            $0.30  why the score changed and how the tasks were done"]);
   assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
-  assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
+  assert.ok(text.includes("At most 4 tasks per skill") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
 });
 
@@ -532,6 +532,14 @@ test("the AI Skill Review tells no difference, cannot tell and not compared apar
   assert.equal(review({}, {})[0], "  previous preferred in 1 · new in 2 · no difference in 5");
 });
 
+test("reportText: the runs without the skill are named as on the web, and the hash of the environment stays in --json", () => {
+  const split = { setupMs: 1000, modelMs: 1000, toolMs: 1000, testsMs: 1000 }, time = { durationMsPerRun: 4000, split };
+  const r = { versions: { candidate: { label: "docs" }, baseline: { label: "previous", role: "previous" }, others: [{ role: "without", label: "claude" }] }, environment: { hash: "env123" }, time: { byVersion: { docs: time, previous: time, claude: time } } };
+  const text = reportText(r, { names: { cand: "v4", prev: "v1" } }).join("\n");
+  assert.match(text, /\n  v4: 4s = .*\n  v1: 4s = .*\n  Without the skill: 4s = /);
+  assert.doesNotMatch(text, /claude|env123|Environment/);
+});
+
 test("AI Skill Review: the heading, the changes of the skill with their rules, and the pairs by criterion", () => {
   const versions = { baseline: { label: "v2" }, candidate: { label: "v3" } };
   const rule = (o: object) => ({ id: "flags", text: "Give every option a long flag only.", relation: "against", status: "same", outcome: "stopped", ...o });
@@ -543,8 +551,8 @@ test("AI Skill Review: the heading, the changes of the skill with their rules, a
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, quality } }), ["", "AI Skill Review", "  The change broke 1 rule", "  Why the score changed",
     '    Added in v3 (skills/a/SKILL.md): "Give each option a short flag as well."', "      Goes against the rule: a/Give every option a long flag only.",
     '    Added in v3: "End with a comment."', "      Adds the rule: End each file with a comment.", "      Kept in 0 of 24 runs of v2, 24 of 24 of v3"]);
-  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, quality } }), ["", "Task implementation quality: better in, of 24 pairs", "  Does what the task asks: v2 2 · v3 2 · no difference in 20",
-    "  Safe change: no difference", "  No unrelated changes: v2 0 · v3 0 · no difference in 23 · cannot tell in 1", "  1 pair was not compared."]);
+  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, quality } }), ["", "Task implementation quality in 24 pairs of runs", "  Does what the task asks: v2 better in 2 · v3 better in 2 · no difference in 20",
+    "  Safe change: no difference", "  No unrelated changes: v2 better in 0 · v3 better in 0 · no difference in 23 · cannot tell in 1", "  1 pair was not compared."]);
   // the order of the eval's page: why the score changed, the rules, how the tasks were done
   const ruleTests = { version: 4, rows: [{ id: "R1", text: "Keep it short.", change: "same", tasks: ["t"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v3: { runs: 3, followed: 0, rate: 0 } } }] };
   const whole = reportText({ versions, ruleTests, aiSkillReview: { ...broke, quality } }).join("\n"), at = ["AI Skill Review", "Keep it short.", "Task implementation quality"].map((x) => whole.indexOf(x));

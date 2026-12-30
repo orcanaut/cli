@@ -221,9 +221,9 @@ const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.start
 /** A plugin's eval: its steps with their tasks, and the tasks per skill it runs. */
 function pluginStepsLines(e: Pick<Eval, "plugin" | "estimate">): string[] {
   const p = e.plugin, priced = e.estimate?.steps;
-  if (priced?.length) return p && p.tasksPerSkill !== null && p.tasksPerSkill !== undefined ? [`At most ${plural(p.tasksPerSkill, "task")} per skill (the first ids alphabetically)`] : [];
+  if (priced?.length) return p && p.tasksPerSkill !== null && p.tasksPerSkill !== undefined ? [`At most ${plural(p.tasksPerSkill, "task")} per skill`] : [];
   if (!p?.steps?.length) return [];
-  const cap = p.tasksPerSkill === null ? "every task of each skill" : `at most ${p.tasksPerSkill} ${p.tasksPerSkill === 1 ? "task" : "tasks"} per skill (the first ids alphabetically)`;
+  const cap = p.tasksPerSkill === null ? "every task of each skill" : `at most ${p.tasksPerSkill} ${p.tasksPerSkill === 1 ? "task" : "tasks"} per skill`;
   return [`Steps: ${p.steps.map((s) => `${stepName(s.id)} (${s.tasks} ${s.tasks === 1 ? "task" : "tasks"})`).join(", then ")}; ${cap}`];
 }
 
@@ -673,10 +673,11 @@ export function securityText(r: Json, at: { version?: string; webUrl?: string } 
   return out;
 }
 
-/** A report's arm label (its skill's name, "previous") as the web names the version; unchanged without names. */
+/** A report's arm label (its skill's name, "previous") as the web names the version; unchanged without names. The runs without the skill are labelled by their agent ("claude"). */
 function shownOf(r: Json, names?: Partial<VersionNames>): (label: string) => string {
   const c = obj(obj(r.versions)?.candidate)?.label, p = obj(obj(r.versions)?.baseline)?.label;
-  return (l) => (l === c && names?.cand ? names.cand : l === p && names?.prev ? names.prev : l);
+  const others = obj(r.versions)?.others, plain = (Array.isArray(others) ? others : []).map(obj).find((x) => x?.role === "without")?.label ?? obj(r.withoutSkill)?.label;
+  return (l) => (l === c && names?.cand ? names.cand : l === p && names?.prev ? names.prev : l === plain && l !== c ? "Without the skill" : l);
 }
 
 export function reportText(report: unknown, at: { evalId?: string; version?: string; webUrl?: string; names?: VersionNames } = {}): string[] {
@@ -701,8 +702,6 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
   if (!reviewed) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
-  const env = obj(r.environment);
-  if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
 }
 
@@ -846,11 +845,11 @@ export function taskQualityText(report: unknown, names?: VersionNames): string[]
   const prev = names?.prev ?? hostile(obj(versions?.baseline)?.label), cand = names?.cand ?? hostile(obj(versions?.candidate)?.label);
   const q = obj(x?.quality), skipped = obj(x?.qualitySkipped);
   if (q) {
-    out.push("", `Task implementation quality: better in, of ${plural(Array.isArray(q.pairs) ? q.pairs.length : 0, "pair")}`);
+    out.push("", `Task implementation quality in ${plural(Array.isArray(q.pairs) ? q.pairs.length : 0, "pair")} of runs`);
     for (const c of list(q.criteria)) {
       const label = QUALITY[String(c.criterion)];
       const differs = n(c.previous) + n(c.new) + n(c.cannotTell) > 0;
-      if (label) out.push(`  ${label}: ${differs ? `${prev} ${n(c.previous)} · ${cand} ${n(c.new)} · no difference in ${n(c.same)}${n(c.cannotTell) ? ` · cannot tell in ${n(c.cannotTell)}` : ""}` : "no difference"}`);
+      if (label) out.push(`  ${label}: ${differs ? `${prev} better in ${n(c.previous)} · ${cand} better in ${n(c.new)} · no difference in ${n(c.same)}${n(c.cannotTell) ? ` · cannot tell in ${n(c.cannotTell)}` : ""}` : "no difference"}`);
     }
     for (const f of Array.isArray(q.facts) ? q.facts.map((y) => hostile(y, 300)).filter(Boolean) : []) out.push(`  ${f}`);
   } else if (skipped && skipped.reason !== "off") out.push("", "Task implementation quality", `  ${hostile(skipped.message, 300)}`);

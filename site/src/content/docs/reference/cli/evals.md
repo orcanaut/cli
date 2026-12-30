@@ -31,7 +31,7 @@ orcanaut eval db-migrations --dry-run
 **A plugin** (pushed with `--kind plugin`) is evaluated in steps: each changed skill alone (the plugin with only that skill), then always the whole
 plugin on every skill's tasks; on the first eval every skill runs alone. The
 tasks come from the plugin's own, one part per skill (pushed). On the Developer plan each step runs
-at most 4 tasks per skill (the first task ids alphabetically, the same for both versions);
+at most 4 tasks per skill, the same for both versions;
 `--limit` lowers that number per skill. A skill also runs alone when a shared file it uses changed. Before the
 start, `--dry-run` lists every step with its tasks, its estimate and why it runs, and the
 skills without tasks. An eval whose estimate
@@ -107,7 +107,7 @@ versions the same way.
 |---|---|
 | `--version <vN\|label>` | The version under test, or a [preview](/reference/cli/skills/#previews)'s label (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
-| `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
+| `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill. Tasks for the rules you changed go first, and the same limit and versions run the same tasks |
 | `--tasks <ids>` | Run exactly these current tasks of a skill, separated by commas (`orcanaut tasks list <skill>` shows their IDs). A name that does not exist or is archived is refused before anything starts. Not together with `--limit`, not for a plugin |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit` or `--tasks`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
@@ -173,10 +173,10 @@ Rules (how many runs kept each, the largest change first)
   Did not come up in any run:
   R9 [new] Print the result with `console.log`.
 
-Task implementation quality: better in, of 24 pairs
-  Does what the task asks: v1 2 · v4 2 · no difference in 20
+Task implementation quality in 24 pairs of runs
+  Does what the task asks: v1 better in 2 · v4 better in 2 · no difference in 20
   Safe change: no difference
-  No unrelated changes: v1 0 · v4 0 · no difference in 23 · cannot tell in 1
+  No unrelated changes: v1 better in 0 · v4 better in 0 · no difference in 23 · cannot tell in 1
 ```
 
 The reasons for each pair are on the page of the eval and in `--json` (`aiSkillReview.quality.pairs`).

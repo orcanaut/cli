@@ -141,7 +141,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   const evalCmd = program.command("eval <skill> [id]").description("start an eval of a skill on its project in the cloud; `eval cancel <id>` permanently stops it and the tasks it was still making, keeping charges; `eval resume <id>` continues one that paused or that an infrastructure error ended")
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
-    .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
+    .option("--limit <tasks>", "run only this many tasks (a cheap trial), those for the changed rules first; a plugin: this many per skill")
     .option("--tasks <ids>", "run exactly these current tasks of a skill, separated by commas (orcanaut tasks list <skill> shows their IDs); not together with --limit")
     .option("--runs <n>", "runs of each task per version (Developer: exactly 3. Other plans: default 3, fewer only for skills with --limit or --tasks)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
