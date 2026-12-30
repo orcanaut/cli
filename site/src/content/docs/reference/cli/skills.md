@@ -54,9 +54,8 @@ in the eval of the version.
 
 For a skill selected for the Skill Registry, push reports what MCP offers or why publication is on hold.
 An unchanged push can match an older version. Check `registryStatus.publishedVersion` in `--json` for the
-version offered at push time (`null` if none). Older clients may call an older passing version the latest.
-Upgrade the CLI or check **Published version** on the skill page.
-Such a push is refused, and nothing is stored, when a file likely holds a secret or when agents could not load the skill.
+version offered at push time (`null` if none).
+A push to such a skill is refused, and nothing is stored, when a file likely holds a secret or when agents could not load the skill.
 
 | Option | Meaning |
 |---|---|

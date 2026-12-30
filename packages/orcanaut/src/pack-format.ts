@@ -162,7 +162,7 @@ it is shown whole as the description, with a warning.
 
 For each rule copy its exact id and text and add checks in task.yaml. A rule is kept when all its checks pass. Where a
 check finds nothing to read, the rule does not apply to that run and the run counts neither way; a run that changed no file
-did not keep it. So when a file, a line or a value has to be there, ask for it, with file: exists or
+did not keep it, unless the check only forbids: then the rule does not apply there. So when a file, a line or a value has to be there, ask for it, with file: exists or
 count. Paths may have one *, which matches any text including /.
 
 Values in a JSON, YAML or XML file, read as data: comments, formatting and order do not matter. Prefer this where the file
@@ -192,7 +192,7 @@ unchanged compares the lists of dependencies in the manifests; other edits of a 
 Push baseCommit to GitHub. Validation checks definitions without running project code.
 A check that only forbids (excludes, only, dependencies, file: missing, same, count: 0, max: 0, none) is broken or not
 applicable, never kept, until it names its occasion: when and then, where, after or before. file: unchanged is kept
-without one. Orcanaut refuses a required rule whose checks all only forbid.
+without one.
 
 How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user: asked with a
 tool, or written between its steps or in the final

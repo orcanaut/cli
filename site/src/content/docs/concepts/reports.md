@@ -85,7 +85,7 @@ Rules score.
 
 - **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
-- **Nothing to check**: rule checks in runs where the agent changed no file. They count as not kept.
+- **Nothing to check**: rule checks in runs where the agent changed no file. They count as not kept. A check that only forbids does not count there, unless the agent took the forbidden step.
 - **Not applicable**: the agent did work, and the check found nothing in it to read. These runs count neither as kept nor as
   broken, for either version. A rule that applied to no run is not tested.
 - **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken.
