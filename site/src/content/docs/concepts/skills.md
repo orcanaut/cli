@@ -28,7 +28,7 @@ Versions never change. In Orcanaut Cloud a version page shows `SKILL.md`, every 
 and when; **Compare versions** shows a file-by-file diff (`orcanaut skill diff` in the terminal).
 What push uploads and what it leaves out is in [Security and data](/security/#what-push-uploads).
 
-A push never starts an eval. The [Skill Registry](/cloud/skills/#skill-registry) can offer new versions immediately or wait for a passing eval. A preview never reaches connected agents.
+A push never starts an eval. The [Skill Registry](/cloud/skills/#skill-registry) offers a new version to connected agents right away, unless it has a serious security finding. A preview never reaches connected agents.
 
 ## Plugins
 

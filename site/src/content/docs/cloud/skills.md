@@ -44,26 +44,19 @@ With a connected repository, choose **Add tasks**. Choose how many and how compl
 
 On Team and Enterprise an organization admin can turn on **Enable Skill Registry** in
 **Organization settings → Skill Registry**. New organizations start with it off. Orcanaut Cloud has
-no control for publishing a skill or taking one out for now; skills published before stay published. The organization's
-**Publication policy** applies to all of them.
+no control for publishing a skill or taking one out for now; skills published before stay published.
 
-- **Latest version** (default) offers the newest regular version as soon as anyone pushes it, including CI.
-- **Latest passing version** offers the highest version number with a final PASS as the candidate
-  on the skill's current project. One PASS qualifies even if a later
-  eval of that version fails. Previews and results without a gate never qualify. No eval starts automatically.
+Agents get the newest version as soon as anyone pushes it, including CI. No eval is needed, and no result of an eval
+holds a version back. Previews are never offered.
 
-If v2 passed, v3 failed and v4 is running, MCP offers v2. Once v4 passes it replaces v2.
-Changing project or policy changes which versions qualify. With no qualifying version, agents cannot load
-the skill.
-
-**A version with a serious [security finding](/security/#the-security-check) is held back.** Agents get the newest version the
-policy allows without one, or no version. To release it, push a fixed version, or have an admin
+**A version with a serious [security finding](/security/#the-security-check) is held back.** Agents get the newest
+version without one, or no version. To release it, push a fixed version, or have an admin
 [accept the finding](/cloud/evals/#accept-a-serious-finding). **Held back** in **Organization settings → Skill Registry** lists these versions and what agents
 get instead.
 
 Copy the server address or choose **Connect an agent** in **Organization settings → Skill Registry → Distribution**. **Connections** lists
 your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
-connections, listing and loading while keeping the policy and selections for when you turn it back on.
+connections, listing and loading while keeping the selections for when you turn it back on.
 It does not remove copies agents already loaded.
 
 Every member sees on the **Skills** list which skills are published. A plugin cannot be published.

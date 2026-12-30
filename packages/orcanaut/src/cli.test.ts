@@ -512,7 +512,7 @@ test("push: only the lint speaks about the files; what an older API found beside
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", () => ({ json: status === "upload" ? { status } : { status, version: VERSION(2, 1), ...found } }))
     .on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(2, 1), ...found } })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", project: "shop", latestVersion: VERSION(2, 1),
-      registryStatus: { enabled: true, policy: "latest", publishedVersion: 1, latestVersion: 2, status: "held_back", reason: "Agents get v1: v2 has a serious security finding." } } });
+      registryStatus: { enabled: true, publishedVersion: 1, latestVersion: 2, status: "held_back", reason: "Agents get v1: v2 has a serious security finding." } } });
   for (status of ["upload", "unchanged"]) {
     const r = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
@@ -740,12 +740,12 @@ test("push: a skill in the Skill Registry says which version connected agents ge
   const run = (...more: string[]) => runCli(["push", skillDir(), "--kind", "skill", ...more], { api, configDir: signedIn().with(api.url) });
   assert.match((await run()).out, /In the Skill Registry: connected agents get v3\.\n/);
   assert.deepEqual(JSON.parse((await run("--json")).out).registry, { version: 3 });
-  const held = { enabled: true, policy: "latest_passing", publishedVersion: 2, latestVersion: 3, status: "held_back", reason: "Agents get v2, the latest version with a passing eval in this project." };
+  const held = { enabled: true, publishedVersion: 2, latestVersion: 3, status: "held_back", reason: "Agents get v2: v3 has a serious security finding." };
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions", { status: 201, json: { status: "created", version: VERSION(3, 2), registry: { version: 2 }, registryStatus: held } });
   const pushed = (await run()).out;
   assert.ok(pushed.includes(held.reason));
   assert.doesNotMatch(pushed, /get v3|push them with a change/);
-  for (const [status, reason] of [["waiting", "Waiting for a passing eval."], ["disabled", "The Skill Registry is off."]]) {
+  for (const [status, reason] of [["withheld", "Agents get no version of this skill: v3 has a serious security finding."], ["disabled", "The Skill Registry is off."]]) {
     const registryStatus = { ...held, status, reason, enabled: status !== "disabled", publishedVersion: null };
     api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "unchanged", version: VERSION(3, 2), registry: null, registryStatus } });
     assert.ok((await run()).out.includes(`Skill Registry: ${reason}`));
