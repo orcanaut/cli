@@ -76,6 +76,6 @@ export function gateLines(marks: unknown, set?: Json | null): string[] {
 const NO_LIMIT = ["requiredRules", "maxInfraErrorRate", "minSkillUsageTasks", "security", "cost"];
 /** The limits a report's eval ran with; null: none. An older one may have had a limit that is no longer shown. */
 export function limitsSet(r: Json): Json | null {
-  const gate = obj(obj(obj(obj(r.verdict)?.thresholds)?.values)?.gate) ?? {};
+  const gate = obj(obj(obj(r.thresholds)?.values)?.gate) ?? {};
   return Object.entries(gate).every(([k, v]) => v == null || NO_LIMIT.includes(k)) ? null : gate;
 }

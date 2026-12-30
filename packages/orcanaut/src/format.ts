@@ -187,7 +187,6 @@ export function estimateLines(e: Eval): string[] {
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
   out.push(...old);
-  if (x.gateWarning) out.push(`Warning: ${x.gateWarning}`);
   for (const w of x.warnings) out.push(`Warning: ${w}`);
   if (x.warnings.length) out.push("If the budget runs out, the eval pauses and keeps its finished runs: orcanaut eval resume <id> continues it.");
   return out;
@@ -358,7 +357,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
   } else if (e.status === "paused" && e.reverify) {
     // stopped at its maximum cost: never continued, so nothing about resuming or cancelling it
     out.push("The re-verification stopped at its maximum cost.");
-    for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
+    for (const r of e.stopped?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
     out.push(`Original eval: orcanaut report --eval ${e.reverify.sourceEvalId}`);
   } else if (e.status === "paused" || (e.status === "error" && e.blockedByTaskSet)) {
     const block = e.blockedByTaskSet;
@@ -371,14 +370,14 @@ export function evalResult(e: Eval, report?: unknown): string[] {
       // paused in the AI Skill Review: every run and reading is there, so it has its result
       if (e.result) out.push("The eval paused in the AI Skill Review. The Rules score is complete.", ...listedResult(e));
       else out.push("The eval paused. It has no Rules score until it is resumed.");
-      for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
+      for (const r of e.stopped?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
       out.push(`Continue it${untilDay(e)}: orcanaut eval resume ${e.id} [--budget <usd>]`);
     } else out.push(resumeOver(e) ? `The eval paused. It could be resumed until ${e.resumeUntil!.slice(0, 10)}. Start a new eval.` : "The eval paused. Continue is unavailable.");
     if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This also stops the tasks it was still making. Money already spent stays spent.`);
   } else {
-    out.push(`The eval ${e.status === "cancelled" ? "was canceled" : e.status === "done" ? "could not measure" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.map(taskWords).join("; ")}` : ""}`);
+    out.push(`The eval ${e.status === "cancelled" ? "was canceled" : e.status === "done" ? "could not measure" : `ended with status ${e.status}`}${e.stopped?.reasons.length ? `: ${e.stopped.reasons.map(taskWords).join("; ")}` : ""}`);
     if (e.status === "cancelled" && e.partialReport) out.push(`Partial report: orcanaut report --eval ${e.id}`);
-    if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${taskWords(e.verdict.next.text)}`);
+    if (typeof e.stopped?.next?.text === "string") out.push(`Next: ${taskWords(e.stopped.next.text)}`);
     if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
     else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval${untilDay(e)} (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
@@ -388,7 +387,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
 }
 
 /** The model provider refused the agent's calls on Orcanaut's side (its quota or billing): Continue would meet it again. */
-const providerRefused = (e: Eval) => e.status === "error" && !!e.verdict?.reasons[0]?.startsWith("infra: the model provider refused");
+const providerRefused = (e: Eval) => e.status === "error" && !!e.stopped?.reasons[0]?.startsWith("infra: the model provider refused");
 
 function summaryLines(s: EvalSummary | null | undefined): string[] {
   if (!s) return [];
@@ -601,7 +600,7 @@ function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
 function measuredText(r: Json): string[] {
   const c = obj(r.conclusion), why = typeof c?.why === "string" ? ` ${c.why}` : "";
   if (c?.kind === "invalid") {
-    const reasons = obj(obj(r.verdict)?.decision)?.reasons;
+    const reasons = obj(r.stopped)?.reasons;
     return [`No reliable result.${why}`, ...(Array.isArray(reasons) ? reasons.map((x) => `  - ${taskWords(String(x))}`) : [])];
   }
   const out: string[] = [];

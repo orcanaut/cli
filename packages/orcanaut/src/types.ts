@@ -175,8 +175,8 @@ export interface EvalPhase {
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[];
   /** tasks being generated: the four steps, one with nothing to do is skipped */ steps?: GenerateStep[] }
 export interface GenerateStep { id: string; status: "waiting" | "running" | "done" | "skipped"; done?: number; of?: number }
-/** Why an eval paused or could not measure; what else the API says in it is not a result and is not read. */
-export interface Verdict { reasons: string[];
+/** Why an eval paused, ended with an error or could not measure. */
+export interface Stopped { reasons: string[];
   /** the project's settings or its tasks cause it: what to do (absent otherwise, and from an older API) */
   next?: { kind: string; text: string } }
 /** A limit of the project and its mark: whether the change passed it. */
@@ -261,7 +261,8 @@ export interface Eval {
   resumeUntil?: string | null;
   /** null: not finished, or it could not measure */
   result?: EvalResult | null;
-  verdict: Verdict | null;
+  /** why it paused, ended with an error or could not measure; null: it did not */
+  stopped: Stopped | null;
   summary: EvalSummary | null;
   webUrl?: string;
   createdAt: string;
@@ -302,8 +303,6 @@ export interface EvalEstimate {
   monthLeftUsd: number | null;
   fitsTasks: number | null;
   warnings: string[];
-  /** the gate allows so small a drop that the eval's tasks can hardly pass it (the eval starts anyway); absent when they can */
-  gateWarning?: string;
 }
 
 export const TERMINAL: readonly EvalStatus[] = ["done", "error", "cancelled", "paused"];

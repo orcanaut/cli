@@ -51,18 +51,18 @@ const result = (previous: number | null, now: number, points?: number, proven: "
   rules: 4, compared: points === undefined ? 0 : 3, change: points === undefined ? null : { points, proven, p: 0.01 }, results: [], notTested: [], ...more });
 
 test("a plugin's eval: the estimate lists the steps and the tasks per skill; the report says how each step started", () => {
-  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 3, budgetUsd: 10, createdAt: "", verdict: null, summary: null,
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 3, budgetUsd: 10, createdAt: "", stopped: null, summary: null,
     plugin: { skills: [{ name: "alpha", changed: false }, { name: "beta", changed: true }], tasksPerSkill: 4, steps: [{ id: "skill-beta", tasks: 4 }, { id: "whole", tasks: 9 }] },
     estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, tasksUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
   assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)"));
-  const text = reportText({ plugin: { name: "kit", steps: [{ id: "skill-beta", verdict: "fail" }, { id: "whole", verdict: "pass" }], skills: [] } });
+  const text = reportText({ plugin: { name: "kit", steps: [{ id: "skill-beta" }, { id: "whole" }], skills: [] } });
   assert.deepEqual(text.slice(text.indexOf("Plugin kit"), text.indexOf("Plugin kit") + 3), ["Plugin kit", "  beta alone", "  the whole plugin"]);
   assert.doesNotMatch(text.join("\n"), /FAIL|PASS/);
 });
 
 test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", () => {
-  const text = reportText({ verdict: { decision: { verdict: "fail", reasons: [] } },
-    plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", verdict: "fail", rulesChange: null, tasks: { alpha: ["a1"], beta: ["n1", "n2"] } }] },
+  const text = reportText({ 
+    plugin: { name: "kit", skills: [], steps: [{ id: "whole", kind: "whole", rulesChange: null, tasks: { alpha: ["a1"], beta: ["n1", "n2"] } }] },
     skillUsage: [{ name: "kit:alpha", tasks: ["a1", "n1"] }, { name: "kit:beta", tasks: ["n1"] }, { name: "other", tasks: ["n2"] }],
     plugins: { byVersion: { "kit.v2": [{ name: "kit", runs: 6, notLoaded: 1,
       servers: [{ name: "plugin:kit:probe", started: 5, notRun: [] }, { name: "plugin:kit:sec", started: 0, notRun: [{ reason: "its runtime uvx is not in the sandbox", runs: 5 }] }],
@@ -136,14 +136,14 @@ test("skill not used in any run: said once, from skillUsage; unknown runs never 
     { name: "cmdkit:help-text", byVersion: { v2: { runs, runsUsed: 0 }, v3: { runs, runsUsed } } },
     { name: "cmdkit:option-api", byVersion: { v3: { runs, runsUsed: 0 } } },
   ];
-  const old = (skillUsage: unknown) => reportText({ versions: { candidate: { label: "v3" } }, verdict: { decision: { verdict: "inconclusive", reasons: ["x. More tasks would help."] } }, skillUsage });
+  const old = (skillUsage: unknown) => reportText({ versions: { candidate: { label: "v3" } }, skillUsage });
   assert.ok(old(usage(0)).includes("Not used: Plugin cmdkit (its skills help-text, option-api) was not used in any of the new version's 15 runs, so this eval says nothing about it. Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."));
   assert.ok(!old(usage(4)).some((l) => l.includes("Not used")), "used in some runs: no line");
   assert.ok(!old(usage(0, 0)).some((l) => l.includes("Not used")), "no run with a trajectory: not reported as not used");
   assert.ok(!old([{ name: "s", notMeasured: "codex", byVersion: { v3: { runs: 3, runsUsed: 0 } } }]).some((l) => l.includes("Not used")));
   const stored = reportText({ versions: { candidate: { label: "v3" } }, skillUsage: usage(0),
-    verdict: { decision: { verdict: "inconclusive", reasons: ["Skill s was not used in any of the new version's 15 runs, so this eval says nothing about it."], skillUse: { notUsed: { skills: ["s"], runs: 15, calledInstead: [] } } } } });
-  assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a newer report says it once, in its reasons");
+    skillUse: { notUsed: { skills: ["s"], runs: 15, calledInstead: [] } } });
+  assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a report that names it says it once too");
 });
 
 test("report text: reused runs in one line per source eval, the tasks in short only when a part was reused", () => {
@@ -170,13 +170,13 @@ test("report text: reused runs in one line per source eval, the tasks in short o
 
 test("eval result: the model provider refused the agent's calls on Orcanaut's side: said so, no resume hint; another infra error keeps it", () => {
   const e = (reason: string, resume?: object) => evalResult({ resume, id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "error",
-    verdict: { verdict: "error", reasons: [`infra: ${reason}`], exitCode: 4 }, summary: null, phases: [{ id: "execute", status: "failed", done: 2 }] } as unknown as Eval);
+    stopped: { reasons: [`infra: ${reason}`] }, summary: null, phases: [{ id: "execute", status: "failed", done: 2 }] } as unknown as Eval);
   const refused = e("the model provider refused the agent's calls on Orcanaut's side (the quota or billing of Orcanaut's account with it), so the eval stopped early; nothing on your side needs to change, and this says nothing about the skill");
   assert.ok(refused.includes("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill."));
   assert.ok(!refused.some((l) => l.includes("eval resume")));
   assert.ok(!e("the run ended with exit code 4").some((l) => l.includes("eval resume")));
   assert.ok(e("the run ended with exit code 4", {}).some((l) => l.includes("orcanaut eval resume e1")));
-  const paused = (more: object) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "paused", verdict: null, summary: null, ...more } as never).join("\n");
+  const paused = (more: object) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "paused", stopped: null, summary: null, ...more } as never).join("\n");
   assert.match(paused({ resume: {}, resumeUntil: "2999-01-28T10:00:00Z" }), /^Continue it \(until 2999-01-28\): orcanaut eval resume e1 /m);
   assert.match(paused({ resumeUntil: "2026-01-28T10:00:00Z" }), /^The eval paused\. It could be resumed until 2026-01-28\. Start a new eval\.$/m);
 });
@@ -241,7 +241,7 @@ test("ruleTestsText: the largest change first with the runs of each version, the
 });
 
 test("report: an explicit eval says the agent was told to use the skill and counts runs that did not load it; natural and older reports say it chose", () => {
-  const base = { versions: { candidate: { label: "v2" } }, verdict: { decision: { verdict: "pass", reasons: [], skillUse: {} } } };
+  const base = { versions: { candidate: { label: "v2" } }, skillUse: {} };
   const explicit = reportText({ ...base, skillStart: { mode: "explicit", skill: "db-migrations", told: "/db-migrations ", runs: 18, notLoaded: 2 } });
   assert.ok(explicit.includes("Skill start: the agent was told to use the skill db-migrations. This eval does not measure whether the agent would find the skill by itself."));
   assert.ok(explicit.includes("The skill did not load in 2 of 18 runs."));
@@ -251,8 +251,8 @@ test("report: an explicit eval says the agent was told to use the skill and coun
     .includes("Skill start: the agent chose the skills itself. Only the skill's description changed between v1 and v2."));
   assert.ok(reportText(base).includes("Skill start: the agent chose the skills itself."));
   // a plugin's steps: how each started
-  const plugin = reportText({ ...base, plugin: { name: "kit", steps: [{ id: "skill-a", verdict: "pass", skillStart: { mode: "explicit", skill: "kit:a", runs: 6, notLoaded: 1 } },
-    { id: "whole", verdict: "pass", skillStart: { mode: "natural" } }], skills: [] } });
+  const plugin = reportText({ ...base, plugin: { name: "kit", steps: [{ id: "skill-a", skillStart: { mode: "explicit", skill: "kit:a", runs: 6, notLoaded: 1 } },
+    { id: "whole", skillStart: { mode: "natural" } }], skills: [] } });
   assert.ok(plugin.some((l) => l.startsWith("  a alone (told to use kit:a; did not load in 1 of 6 runs)")), plugin.join("\n"));
   assert.ok(plugin.some((l) => l.startsWith("  the whole plugin (the agent chose the skills)")));
 });
@@ -261,16 +261,16 @@ test("report text: the Rules score with its change, the Gate with its limits, th
   const cost = { byVersion: { v2: { usdPerRun: 0.07 }, v3: { usdPerRun: 0.1 } }, effect: { perRunPct: { value: 41.6, ciLow: 37, ciHigh: 47 } } };
   const time = { byVersion: { v2: { durationMsPerRun: 60000, stepsPerRun: 10 }, v3: { durationMsPerRun: 90000, stepsPerRun: 12 } } };
   const base = { versions: { baseline: { label: "v2", role: "previous" }, candidate: { label: "v3" } }, cost, time, ruleTests: { version: 6, rows: [] },
-    conclusion: { kind: "cannot-tell", headline: "Cannot tell", why: "8 tasks are too few", rules: { previous: 0.99, new: 0.43 } }, verdict: { decision: { verdict: "inconclusive", reasons: ["A larger drop cannot be ruled out."] }, thresholds: { values: { gate: {} } } } };
+    conclusion: { kind: "cannot-tell", headline: "Cannot tell", why: "8 tasks are too few", rules: { previous: 0.99, new: 0.43 } }, thresholds: { values: { gate: {} } }, skillUse: {} };
   const text = reportText({ ...base, result: result(99, 60, -39.1667, "worse") });
   assert.deepEqual(text.slice(0, 6), ["Rules score: 99% → 60%, −39.2 points, proven worse", "Gate: no limits set", "Cost per run: $0.07 → $0.10, +42%", "Time per run: 1m 00s → 1m 30s, +50%", "Steps per run: 10.0 → 12.0, +20%", "Skill start: the agent chose the skills itself."]);
   assert.doesNotMatch(text.join("\n"), /43%|Cannot tell|too few|ruled out|Verdict|CI/);
   // the Gate reads the unrounded change, and exactly at the limit is PASS
   const gate = { rulesScore: { maxDropPoints: 10 }, costPerRun: { maxIncreasePct: 40 }, timePerRun: { maxIncreasePct: 50 } };
-  const marked = reportText({ ...base, verdict: { thresholds: { values: { gate } } }, result: result(90, 80, -10), limits: { rulesScore: { maxDropPoints: 10, points: -10, mark: "pass" }, costPerRun: { limit: 40, change: 41.6, mark: "fail" }, timePerRun: { limit: 50, change: 50, mark: "pass" } } });
+  const marked = reportText({ ...base, thresholds: { values: { gate } }, result: result(90, 80, -10), limits: { rulesScore: { maxDropPoints: 10, points: -10, mark: "pass" }, costPerRun: { limit: 40, change: 41.6, mark: "fail" }, timePerRun: { limit: 50, change: 50, mark: "pass" } } });
   assert.deepEqual(marked.slice(0, 5), ["Rules score: 90% → 80%, −10.0 points, not proven", "Gate: FAIL", "  Rules score: −10.0 points, limit −10 points, PASS", "  Cost per run: +41.6%, limit +40%, FAIL", "  Time per run: +50%, limit +50%, PASS"]);
   // limits, but nothing to compare: no Gate line; no rule compared: no change
-  const none = reportText({ ...base, verdict: { thresholds: { values: { gate } } }, result: result(90, 80) });
+  const none = reportText({ ...base, thresholds: { values: { gate } }, result: result(90, 80) });
   assert.equal(none[0], "Rules score: 90% → 80%");
   assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
@@ -293,7 +293,7 @@ test("report text: paused in the AI Skill Review it has its score; paused earlie
   const early = reportText({ ...base, paused: { phase: "execute" }, conclusion: { kind: "not-finished", why: "4 of 12 runs are done." } });
   assert.equal(early[0], "Partial result. 4 of 12 runs are done.");
   assert.ok(!early.some((l) => /Rules score|Gate/.test(l)));
-  const invalid = reportText({ ...base, conclusion: { kind: "invalid", why: "Too many runs failed." }, verdict: { decision: { verdict: "error", reasons: ["9 of 12 runs ended in an infrastructure error"] } } });
+  const invalid = reportText({ ...base, conclusion: { kind: "invalid", why: "Too many runs failed." }, stopped: { reasons: ["9 of 12 runs ended in an infrastructure error"] } });
   assert.deepEqual(invalid.slice(0, 2), ["No reliable result. Too many runs failed.", "  - 9 of 12 runs ended in an infrastructure error"]);
   assert.ok(!invalid.some((l) => l.startsWith("Rules score")));
 });
@@ -353,12 +353,6 @@ test("ruleTestsText: two readings that differ show what each said", () => {
       { id: "R1", taskId: "t1", arm: "v3", trial: "run2", status: "broken", lines: ["a.ts:7 new"], readings: [{ status: "broken", lines: ["a.ts:7 new"] }, { status: "broken", lines: ["a.ts:9 other"] }] }] },
     ruleTests: { version: 3, overall: {}, rows: [{ id: "R1", text: "Write short answers", change: "same", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v3: { runs: 1, followed: 0, rate: 0, ai: 1 } }, result: "not-enough-tasks" }] } });
   assert.deepEqual(lines.filter((x) => /^ +(AI ·|a\.ts|reading)/.test(x)), ["      AI · t1 · v3 · run1 · cannot tell", "        reading 1 · broken", "          a.ts:4 (removed) old", "        reading 2 · n/a", "      AI · t1 · v3 · run2 · broken", "        a.ts:7 new"]);
-});
-
-test("estimateLines: a gate the tasks can hardly pass is a warning of its own, without the budget sentence", () => {
-  const gateWarning = "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6.";
-  const e = { estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1, perRunUsd: 0.05, basis: "default", tasks: 6, runs: 3, totalRuns: 36, tasksUsd: 0, budgetUsd: 10, warnings: [], gateWarning } } as unknown as Eval;
-  assert.deepEqual(estimateLines(e).slice(1), [`Warning: ${gateWarning}`]);
 });
 
 test("pluginSkillText: the versions as the eval names them (v3, preview), not the report's arm labels", () => {
@@ -476,7 +470,7 @@ test("a plugin's estimate: each step with its price and why, the AI Skill Review
 });
 
 test("eval --wait of a plugin: the skills table with the report, else only the skills the eval says nothing about", () => {
-  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", result: { score: { previous: 75, new: 70 }, changePoints: -5, proven: null, limits: {} }, verdict: null,
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", result: { score: { previous: 75, new: 70 }, changePoints: -5, proven: null, limits: {} }, stopped: null,
     summary: { skills: { results: [{ skill: "notes", kind: "not-tested" }, { skill: "api", kind: "not-used" }] } } } as unknown as Eval;
   const withTable = evalResult(e, pluginReport);
   assert.equal(withTable[0], "Rules score: 75% → 70%, −5.0 points, not proven (kit v1 → v2 on p)");
@@ -510,10 +504,10 @@ test("the agent without the skill: its price before the start, its runs in the p
 });
 
 test("a cancelled eval has its partial report", () => {
-  const text = reportText({ cancelled: true, verdict: { decision: { verdict: "no_gate", reasons: [] } } }).join("\n");
+  const text = reportText({ cancelled: true, skillUse: {} }).join("\n");
   assert.match(text, /^Eval cancelled: a partial report\./);
   assert.doesNotMatch(text, /Verdict|Gate/);
-  const e = { id: "e1", status: "cancelled", partialReport: true, verdict: null, summary: null } as unknown as Eval;
+  const e = { id: "e1", status: "cancelled", partialReport: true, stopped: null, summary: null } as unknown as Eval;
   assert.ok(evalResult(e).includes("Partial report: orcanaut report --eval e1"));
   assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));
 });
