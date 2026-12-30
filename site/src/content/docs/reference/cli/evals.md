@@ -165,13 +165,13 @@ AI Skill Review
       Goes against the rule: Give every option a long flag only.
 
 Rules (how many runs kept each, the largest change first)
-  R100003 Give every option a long flag only.
+  R3 Give every option a long flag only.
       v1 24 of 24 runs · v4 0 of 24 runs · −100.0 points
-  R100005 End each example with one command to run.
+  R5 End each example with one command to run.
       v1 23 of 24 runs · v4 24 of 24 runs · +4.2 points
   Not tested (1 rule, without a result in v4; they do not change the score):
   No task:
-  R100009 [new] Print the result with `console.log`.
+  R9 [new] Print the result with `console.log`.
 
 Task implementation quality: better in, of 24 pairs
   Does what the task asks: v1 2 · v4 2 · no difference in 20
