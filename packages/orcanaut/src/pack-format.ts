@@ -10,7 +10,7 @@ import { TASK_BRIEF_FORM, taskBriefCheck } from "./task-brief.js";
 import { type Validation } from "./validation.js";
 import { parse, stringify } from "yaml";
 
-export const PACK_FORMAT_VERSION = 1;
+const PACK_FORMAT_VERSION = 1;
 /** A task.yaml without rules: a pack written before check V4 (the per-rule check) must have them added; no default. */
 const NO_RULES = "rules: required. Copy the exact rule id and text from tasks.yaml and supply checks or ai: true.";
 
@@ -48,7 +48,7 @@ export const PACK_SCHEMA = {
         kind: { enum: ["skill", "plugin"], description: "What skill names, as it was uploaded (orcanaut push --kind); default skill. A plugin's task set has one task set per skill of the plugin (parts)" },
         skillVersion: {
           type: "integer", minimum: 1,
-          description: "The uploaded version the task set was last written against (orcanaut tasks instructions); default the newest. The task set belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
+          description: "The uploaded version the task set was last written against; default the newest. The task set belongs to the skill, not to one version: tasks of rules a newer version keeps stay",
         },
         parts: {
           type: "array", items: { type: "string", minLength: 1 },
@@ -71,7 +71,7 @@ export const PACK_SCHEMA = {
           properties: {
             instructions: { type: "string", pattern: "^[0-9]+$", description: "The instructions' version" },
             sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Their SHA-256, as served" },
-            where: { enum: ["local", "engine"], description: "local: written by the developer's own agent on their machine, following orcanaut tasks instructions" },
+            where: { enum: ["local", "engine"], description: "local: written by the developer's own agent on their machine" },
             agent: { type: "string", description: "The agent that wrote the tasks (e.g. claude)" },
             model: { type: "string" },
             cli: { type: "string", description: "The CLI's version" },
@@ -237,7 +237,7 @@ type Schema = Record<string, unknown>;
 const typeOf = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v === "number" && Number.isInteger(v) ? "integer" : typeof v);
 
 /** Problems of a value against a schema of the subset PACK_SCHEMA uses, each as "path: what". */
-export function schemaProblems(schema: Schema, value: unknown, path = ""): string[] {
+function schemaProblems(schema: Schema, value: unknown, path = ""): string[] {
   const at = path || "(top)";
   const out: string[] = [];
   if ("const" in schema && value !== schema.const) return [`${at}: must be ${JSON.stringify(schema.const)}`];

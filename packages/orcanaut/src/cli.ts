@@ -5,7 +5,6 @@ import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
-import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillRules, skillShow, validate } from "./commands/skills.js";
@@ -122,15 +121,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .requiredOption("--skill <skill>", "skill or plugin")
     .option("--part <skill>", "a plugin: the skill the tasks belong to, when two of its skills have a task of the same name"),
     (ctx: Ctx, ids: string[], o: ArchiveOptions) => packArchive(ctx, "restore", ids, o), { json: true });
-  // tasks written by the user's own agent (owner, 29 Dec 2026): these commands work and are not listed
-  run(pack.command("instructions [name]", { hidden: true }).description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
-    .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
-    .option("--version <vN>", "the uploaded version to write against (default: latest)")
-    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
-    .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--target <n>", "tasks to aim for (default: 20)")
-    .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
-  run(pack.command("pull <skill>", { hidden: true }).description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
+  // tasks written on the user's machine: these commands work and are not listed
+  run(pack.command("pull <skill>", { hidden: true }).description("write the current tasks of a skill or plugin to their folder in this checkout")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
   run(pack.command("spec", { hidden: true }).description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,

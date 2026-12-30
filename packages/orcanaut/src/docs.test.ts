@@ -61,8 +61,8 @@ test("every `orcanaut <command>` in the docs exists", () => {
     }
   };
   walk("site/src/content/docs");
-  // the pages for tasks a user's own agent writes: reachable, not listed, about commands that are not listed either
-  const unlisted = ["site/src/content/docs/guides/write-tasks-with-your-agent.md", "site/src/content/docs/guides/task-format.mdx"];
+  // the page of the task format: reachable, not listed, about commands that are not listed either
+  const unlisted = ["site/src/content/docs/guides/task-format.mdx"];
   const sidebar = read("site/astro.config.mjs");
   for (const f of unlisted) {
     assert.match(read(f), /^pagefind: false$/m, f);

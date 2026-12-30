@@ -1,17 +1,16 @@
 // orcanaut tasks pull: the skill's or plugin's current pack from Orcanaut into the pack folder of the checkout, so the
-// developer's agent can add tasks to it and push it again. It never writes over local work: a folder with other content
+// developer can change them and push them again. It never writes over local work: a folder with other content
 // stops it (--replace takes the folder's place, only when it is a pack). Every file is written inside a new folder next
 // to the target, which then takes its place; a path that leads out of it, and a link on the way, are refused.
 import { spawnSync } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import path, { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
 import { seg } from "./api.js";
 import type { Ctx } from "./context.js";
 import { ApiError, EXIT, ExitError } from "./errors.js";
 import { readPackFolder } from "./pack-check.js";
 import { PACK_FILE } from "./pack-format.js";
-import { insideFolder, packFolder, type Kind } from "./pack-instructions.js";
 
 /** What GET …/skills/:skill/tasks/files answers. */
 interface PulledPack {
@@ -24,6 +23,17 @@ interface PullOptions { out?: string; replace?: boolean; json?: boolean }
 
 const stat = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+type Kind = "skill" | "plugin";
+
+/** Where the tasks of a skill or plugin lie in the repository. */
+const packFolder = (kind: Kind, name: string) => join(".orcanaut", "tasks", kind, name);
+
+/** Whether `target` lies in the folder `dir` (both absolute); `p` is the platform's path rules. */
+export function insideFolder(dir: string, target: string, p: typeof path = path): boolean {
+  const rel = p.relative(dir, target);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel);
+}
 
 /** Why a path of the answer is not written; null when it is a plain relative path inside the folder. */
 export function badPath(path: string, dir: string): string | null {
@@ -51,14 +61,14 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
   try {
     pack = await ctx.api().request<PulledPack>("GET", `/v2/orgs/${seg(org)}/skills/${seg(skill)}/tasks/files`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) throw new ExitError(EXIT.config, `${e.message}. To write tasks: orcanaut tasks instructions ${skill} --kind <skill|plugin>`);
+    if (e instanceof ApiError && e.status === 404) throw new ExitError(EXIT.config, `${e.message}. To add tasks: orcanaut tasks generate ${skill}`);
     throw e;
   }
 
   // its name becomes a folder's name
   if (pack.skill !== skill || !/^[a-z0-9][a-z0-9-]*$/.test(pack.skill)) throw new ExitError(EXIT.infra, `The API answered with the tasks of ${JSON.stringify(pack.skill)}, not of ${skill}. Nothing was written`);
 
-  // where it goes: the pack folder of this checkout, as tasks instructions writes it, or --out
+  // where it goes: the pack folder of this checkout, or --out
   let dir: string;
   let link: string | null;
   if (o.out !== undefined) {
@@ -87,7 +97,6 @@ export async function packPull(ctx: Ctx, skill: string, o: PullOptions): Promise
   const done = (written: boolean) => {
     if (o.json) return ctx.json({ skill: pack.skill, kind: pack.kind, project: pack.project, taskSets: pack.taskSets, dir, files: files.size, tasks, written });
     ctx.out(written ? `${name}, ${plural(tasks, "task")}, is in ${dir}` : `${dir} already holds ${name.replace(/^T/, "t")}, ${plural(tasks, "task")}: nothing to write`);
-    ctx.out(`Add tasks: give your coding agent the output of orcanaut tasks instructions ${pack.skill} --kind ${pack.kind}, then orcanaut tasks push ${relative(ctx.deps.cwd, dir) || "."}`);
   };
 
   const there = stat(dir);
