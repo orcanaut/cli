@@ -144,8 +144,8 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
-compared, the rules, the time of each
-run, [AI Skill Review](/concepts/reports/#ai-skill-review), and the link
+compared, [AI Skill Review](/concepts/reports/#ai-skill-review), the rules,
+[Task implementation quality](/concepts/reports/#task-implementation-quality), the time of each run, and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
@@ -153,6 +153,12 @@ Rules score: 99% → 60%, −39.2 points, proven worse
 Gate: no limits set
 Time per run: 34s → 33s, −2%
 Steps per run: 7.2 → 6.6, −8%
+
+AI Skill Review
+  The change broke 1 rule
+  Why the score changed
+    Added in v4: "Give each option a short flag as well."
+      Goes against the rule: Give every option a long flag only.
 
 Rules (how many runs kept each, the largest change first)
   R100003 Give every option a long flag only.
@@ -162,20 +168,11 @@ Rules (how many runs kept each, the largest change first)
   Not tested (1 rule, without a result in v4; they do not change the score):
   No task:
   R100009 [new] Print the result with `console.log`.
-```
 
-[AI Skill Review](/concepts/reports/#ai-skill-review) says why the score changed and how the tasks were done:
-
-```text
-AI Skill Review
-  The change broke 1 rule
-  Why the score changed
-    Added in v4: "Give each option a short flag as well."
-      Goes against the rule: Give every option a long flag only.
-  Task implementation quality: better in, of 24 pairs
-    Does what the task asks: v1 2 · v4 2 · no difference in 20
-    Safe change: v1 0 · v4 0 · no difference in 24
-    No unrelated changes: v1 0 · v4 0 · no difference in 23 · cannot tell in 1
+Task implementation quality: better in, of 24 pairs
+  Does what the task asks: v1 2 · v4 2 · no difference in 20
+  Safe change: no difference
+  No unrelated changes: v1 0 · v4 0 · no difference in 23 · cannot tell in 1
 ```
 
 The reasons for each pair are on the page of the eval and in `--json` (`aiSkillReview.quality.pairs`).

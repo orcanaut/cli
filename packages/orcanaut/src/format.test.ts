@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeValidation } from "./validation.js";
-import { aiReviewText, aiSkillReviewText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, aiSkillReviewText, taskQualityText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -554,14 +554,18 @@ test("AI Skill Review: the heading, the changes of the skill with their rules, a
     { what: "y", how: "added", line: "End with a comment.", in: "new", rules: [rule({ relation: "adds", status: "new", text: "End each file with a comment.", previous: { kept: 0, runs: 24 }, new: { kept: 24, runs: 24 } })] }] };
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, quality } }), ["", "AI Skill Review", "  The change broke 1 rule", "  Why the score changed",
     '    Added in v3 (skills/a/SKILL.md): "Give each option a short flag as well."', "      Goes against the rule: a/Give every option a long flag only.",
-    '    Added in v3: "End with a comment."', "      Adds the rule: End each file with a comment.", "      Kept in 0 of 24 runs of v2, 24 of 24 of v3",
-    "  Task implementation quality: better in, of 24 pairs", "    Does what the task asks: v2 2 · v3 2 · no difference in 20", "    Safe change: v2 0 · v3 0 · no difference in 24",
-    "    No unrelated changes: v2 0 · v3 0 · no difference in 23 · cannot tell in 1", "    1 pair was not compared."]);
+    '    Added in v3: "End with a comment."', "      Adds the rule: End each file with a comment.", "      Kept in 0 of 24 runs of v2, 24 of 24 of v3"]);
+  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, quality } }), ["", "Task implementation quality: better in, of 24 pairs", "  Does what the task asks: v2 2 · v3 2 · no difference in 20",
+    "  Safe change: no difference", "  No unrelated changes: v2 0 · v3 0 · no difference in 23 · cannot tell in 1", "  1 pair was not compared."]);
+  // the order of the eval's page: why the score changed, the rules, how the tasks were done
+  const ruleTests = { version: 4, rows: [{ id: "R1", text: "Keep it short.", change: "same", tasks: ["t"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v3: { runs: 3, followed: 0, rate: 0 } } }] };
+  const whole = reportText({ versions, ruleTests, aiSkillReview: { ...broke, quality } }).join("\n"), at = ["AI Skill Review", "Keep it short.", "Task implementation quality"].map((x) => whole.indexOf(x));
+  assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1]!)), whole);
   // the older card stays for evals from before, the new one takes over where the report has it
   assert.doesNotMatch(reportText({ versions, aiSkillReview: broke }).join("\n"), /blind comparison|has no AI Skill Review/);
   // turned off: nothing about quality; paused: why
-  assert.equal(aiSkillReviewText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "off", message: "Turned off." } } }).join("\n").includes("quality"), false);
-  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "paused", message: "The eval budget ran out." } } }).slice(-2), ["  Task implementation quality", "    The eval budget ran out."]);
+  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "off", message: "Turned off." } } }), []);
+  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "paused", message: "The eval budget ran out." } } }), ["", "Task implementation quality", "  The eval budget ran out."]);
   // nothing got better or worse
   const none = { heading: { kind: "none", text: "No rule got better or worse", broke: 0, helped: 0 } };
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...none, changes: [] } }).slice(3), ["  What changed in the skill", "    No change of the skill's text touches a rule."]);
