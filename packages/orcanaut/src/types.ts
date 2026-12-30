@@ -331,7 +331,7 @@ export interface Pack {
   commit: string | null;
   sha256: string | null;
   taskCount: number | null;
-  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; weakChecks?: WeakCheck[] }[];
+  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string }[];
   createPurposeBrief?: string | null;
   meta?: { dir?: string; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck;
     /** of a generated set: the rules it has no task for (a set from before 29 Dec 2026 has no text) */ ruleLinks?: { without?: { id: string; text?: string; why: string }[] }; [k: string]: unknown };
@@ -374,8 +374,3 @@ export interface PackTaskDetail {
 }
 export const PACK_TERMINAL: readonly PackStatus[] = ["ready", "error", "cancelled", "paused"];
 
-/** A rule whose checks in a task prove little, and why; skill: in a plugin, the skill the rule is from. */
-export interface WeakCheck { rule: string; skill?: string; why: string[] }
-/** One hit of the rules check (POST …/rules-check): what of the skill's text an instruction contains, and where it is from. */
-/** A rules check hit: name, token, format and phrase refuse; example (a name of the skill's example code) only warns. */
-export interface LeakHit { kind: "name" | "token" | "format" | "phrase" | "example"; text: string; from: string }

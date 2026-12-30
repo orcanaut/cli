@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { truncateSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readPackFolder } from "./pack-check.js";
 import { uploadReader, collectFiles, hashFiles, leftOutHeader, readFolder, tarGz } from "./skill.js";
 import { tempDir } from "./test/fake-api.js";
 import { ExitError } from "./errors.js";
@@ -155,7 +154,6 @@ test("skill, plugin and pack walks stop on the first file over either limit", ()
   const dir = skillDir({ a: "é", "b/c": "b", z: "" });
   for (const walk of [
     (read: ReturnType<typeof uploadReader>) => collectFiles(dir, [], read).files,
-    (read: ReturnType<typeof uploadReader>) => readPackFolder(dir, read),
   ]) {
     assert.equal(walk(uploadReader(3, 3)).length, 3);
     for (const [bytes, count] of [[2, 3], [3, 1]] as const) {

@@ -48,8 +48,10 @@
 /api/reference/operations/tags/packs/ /api/reference/operations/tags/tasks/ 301
 /concepts/task-packs /concepts/tasks/ 301
 /concepts/task-packs/ /concepts/tasks/ 301
-/guides/author-a-task-pack /guides/task-format/ 301
-/guides/author-a-task-pack/ /guides/task-format/ 301
+/guides/author-a-task-pack /concepts/tasks/ 301
+/guides/author-a-task-pack/ /concepts/tasks/ 301
+/guides/task-format /concepts/tasks/ 301
+/guides/task-format/ /concepts/tasks/ 301
 /guides/write-a-pack-with-your-agent /concepts/tasks/ 301
 /guides/write-a-pack-with-your-agent/ /concepts/tasks/ 301
 /guides/write-tasks-with-your-agent /concepts/tasks/ 301

@@ -61,16 +61,8 @@ test("every `orcanaut <command>` in the docs exists", () => {
     }
   };
   walk("site/src/content/docs");
-  // the page of the task format: reachable, not listed, about commands that are not listed either
-  const unlisted = ["site/src/content/docs/guides/task-format.mdx"];
-  const sidebar = read("site/astro.config.mjs");
-  for (const f of unlisted) {
-    assert.match(read(f), /^pagefind: false$/m, f);
-    assert.ok(!sidebar.includes(f.replace(/^site\/src\/content\/docs\/|\.mdx?$/g, "")), f);
-    for (const other of files) if (!unlisted.includes(other)) assert.ok(!read(other).includes(f.replace(/^site\/src\/content\/docs|\.mdx?$/g, "")), `${other} links to ${f}`);
-  }
   const top = new Map(shown(tree).map((c) => [c.name(), c]));
-  for (const f of files.filter((x) => !unlisted.includes(x))) {
+  for (const f of files) {
     for (const m of read(f).matchAll(/\borcanaut ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/g)) {
       const c = top.get(m[1]!);
       assert.ok(c, `${f}: "orcanaut ${m[1]}" is not a command`);

@@ -40,11 +40,11 @@ Every error has the same shape:
 | 403 | `plan_not_available` | Another plan was asked for (`PATCH /v2/orgs/{org}` with `plan`); a plan is bought in Orcanaut Cloud, Organization settings → Billing. `details` has `plan`, `requested` and `docsUrl` |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Generate tasks](/concepts/tasks/#generate-tasks) first. |
-| 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
+| 409 | `tasks_unverified` | The check of tasks pushed earlier is not done or failed. [Generate tasks](/concepts/tasks/#generate-tasks). |
 | 409 | `tasks_invalid` | An eval cannot run a task, as when the tasks are in an older format. `details.errors` has each reason. Nothing was started or charged. |
 | 409 | `skill_cannot_start` | The two versions cannot be started the same way, or nothing can start the version. The message names the settings to change in `SKILL.md`. Nothing was started or charged. |
 | 409 | `extract_rules_off` | Extract Rules is unavailable for this skill. |
-| 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Extract Rules** on its page, then push the tasks again. |
+| 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Extract Rules** on its page, then generate the tasks. |
 | 409 | `no_version` | Push a regular version first. |
 | 409 | `registry_full` | The registry has reached its limit. |
 | 409 | `conflict` | It conflicts with the current state (a name taken, the last admin) |
@@ -56,9 +56,9 @@ Every error has the same shape:
 | 409 | `kind_conflict` | The name is a skill and the upload a plugin, or the other way; `details.kind` has the stored kind. Push it under another name |
 | 409 | `plugin_not_supported` | The skill is a plugin and this is not available for plugins (importing its tasks from the repo). Nothing was started or charged |
 | 409 | `project_required` | A skill or plugin is always in a project: move it to another one (`PUT …/skills/{skill}/project`), it cannot be taken out |
-| 409 | `tasks_exists` | The skill has tasks already; `regenerate` imports them again |
-| 409 | `tasks_in_progress` | Tasks for the skill are being checked |
-| 409 | `tasks_paused` | The check of the skill's tasks paused when the budget ran out; continue it (or the eval that imports them, `details.evalId`) instead of starting another |
+| 409 | `tasks_exists` | Every skill of the plugin has tasks. Name the skill to add tasks for (`part`) |
+| 409 | `tasks_in_progress` | Tasks for the skill are being made |
+| 409 | `tasks_paused` | Making the skill's tasks paused, as when the limit is used up; continue it (or its eval, `details.evalId`) instead of starting another |
 | 409 | `concurrency_limit` | The organization already has its plan's evals at a time queued or running (Developer 1, Team 10); `details` has `limit` (`concurrentEvals`), `plan`, `allowed`, `active` and `docsUrl`. Wait for one to finish or cancel one. See [Evals at a time](/plans/#evals-at-a-time) |
 | 409 | `eval_not_finished` | The eval has no report yet (a paused eval has one once a task has all its runs) |
 | 410 | `gone` | This operation was removed. Nothing was started or charged; the message says what to use instead |

@@ -48,7 +48,7 @@ export function uploadReader(bytes = MAX_UNPACKED, count = MAX_FILES) {
   };
 }
 
-export interface SkillFile {
+interface SkillFile {
   path: string;
   data: Buffer;
 }
