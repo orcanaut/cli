@@ -21,7 +21,7 @@ and in the checkout. For Enterprise, [contact us](mailto:info@orcanaut.com?subje
 | Eval tasks | Written by your own coding agent, without credits; one set in use per skill, a push replaces it | The same, with calibration | As Team |
 | Plugin tasks per skill per step | Up to 4 | No plan cap | No plan cap |
 | Runs per task | 3 | 3 by default, or your choice | 3 by default, or your choice |
-| Runs at once in an eval | 4 | 8 | 8 |
+| Runs at once in an eval | 2 | 6 | 6 |
 | Sandbox size (default and largest) | 2 vCPU, 4 GB | 8 vCPU, 8 GB | 8 vCPU, 8 GB |
 | Evals at a time | 1 | 10 | Unlimited |
 | CI and API tokens | Yes | Yes | Yes |
@@ -80,7 +80,7 @@ the CLI and CI:
 | `taskCalibration` | No | Yes | Yes | `orcanaut tasks push --calibrate` |
 | `pluginTasksPerSkill` | 4 | No cap | No cap | Developer limits each plugin step to four tasks per skill. Plugins need at least three runs per task on every plan. |
 | `runsPerTask` | 3 | Your choice | Your choice | An eval with `runs` other than 3, and project settings that set another `runs`. A Developer eval always runs each task 3 times |
-| `runsAtOnce` | 4 | 8 | 8 | Nothing: `run.concurrency` above it is lowered to it |
+| `runsAtOnce` | 2 | 6 | 6 | Nothing: it is how many runs of an eval go at the same time. No setting changes it |
 | `sandboxMax` | 2 vCPU, 4096 MB | 8 vCPU, 8192 MB | 8 vCPU, 8192 MB | Saving project settings whose `environment.resources` asks for more (HTTP 422, see below). Without `environment.resources` every sandbox gets this size (`sandboxDefault`, the same values) |
 | `concurrentEvals` | 1 | 10 | No limit | Starting (or continuing) an eval while the organization already has this many queued or running (HTTP 409 `concurrency_limit`, see below). Finished, failed, canceled and paused evals free their place |
 | `apiTokens` | Yes | Yes | Yes | Nothing: every plan has CI and API tokens. What a token starts counts toward the limits above and the credits |

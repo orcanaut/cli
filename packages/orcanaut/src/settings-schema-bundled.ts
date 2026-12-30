@@ -322,21 +322,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "title": "Sandbox network",
       "description": "The agent's network during its runs."
     },
-    "run": {
-      "type": "object",
-      "properties": {
-        "concurrency": {
-          "title": "Runs at once",
-          "description": "Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 8
-        }
-      },
-      "additionalProperties": false,
-      "title": "Run",
-      "description": "How an eval's runs are scheduled."
-    },
     "extractRules": {
       "title": "Extract Rules",
       "description": "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version.",
