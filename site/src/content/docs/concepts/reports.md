@@ -28,7 +28,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
 - **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
-- **AI Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
+- **AI Skill Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
   twice with the order swapped. It answers each criterion on its own, and correctness and safety decide first which version it prefers.
   You see the share of tasks where it preferred the new version, the same by
   criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that no criterion favors a version,
@@ -38,8 +38,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
   eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on
-  from there. Turn it off with the switch **AI Review** in Project settings or with `aiReview: false`; the eval page then leaves the section out,
-  and AI still [reads the rules no check can read](/concepts/where-ai/). When an eval has no AI Review for another reason, the section says
+  from there. Turn it off with the switch **AI Skill Review** in Project settings or with `aiReview: false`; the eval page then leaves the section out,
+  and AI still [reads the rules no check can read](/concepts/where-ai/). When an eval has no AI Skill Review for another reason, the section says
   why in one line: no task with runs on both sides, the eval is paused, or the review failed (with its error).
 - **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether

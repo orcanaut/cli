@@ -7,7 +7,7 @@ import type { Eval } from "./types.js";
 test("a reverified report never presents an earlier review as new evidence", () => {
   const text = reportText({ reverify: { sourceEvalId: "source" }, versions: { baseline: {} },
     aiReviewSkipped: { message: "Earlier review" } }).join("\n");
-  assert.match(text, /No new AI Review/);
+  assert.match(text, /No new AI Skill Review/);
   assert.doesNotMatch(text, /Earlier review/);
 });
 
@@ -29,10 +29,10 @@ test("report text: where the runs' time went, the mean per version and every run
   assert.match(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } })[2]!, /model n\/a · tools n\/a · checks 2s/);
 });
 
-test("report text: the AI Review, the other arm named without skill when there was no previous version; why there is none", () => {
+test("report text: the AI Skill Review, the other arm named without skill when there was no previous version; why there is none", () => {
   const aiReview = { summary: { tasks: 2, newWins: 3, previousWins: 1, ties: 0, estimate: { value: 0.75, ciLow: 0.4, ciHigh: 0.9 } }, summarizeReview: { summary: "With the skill the agent used the migration tool.", differences: [] }, notes: [], pairs: [] };
   const without = { versions: { compared: "claude (without) → retries (new)", candidate: { label: "retries" }, baseline: { label: "claude", role: "without" } }, aiReview };
-  assert.deepEqual(aiReviewText(without), ["", "AI Review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
+  assert.deepEqual(aiReviewText(without), ["", "AI Skill Review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
     "  without skill preferred in 1 · new in 3 · no difference in 0", "  With the skill the agent used the migration tool."]);
   // a report from before the role: the role from compared
   assert.match(aiReviewText({ ...without, versions: { compared: "claude (without) → retries (new)", baseline: { label: "claude" } } })[3]!, /^ {2}without skill preferred/);
@@ -40,8 +40,8 @@ test("report text: the AI Review, the other arm named without skill when there w
   assert.ok(reportText(without).includes("  without skill preferred in 1 · new in 3 · no difference in 0"));
   // no review: why, or a neutral line; a one-arm report: nothing
   assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReviewSkipped: { reason: "off", message: "The AI review is turned off in the project settings (review)." } }).slice(1),
-    ["AI Review (blind comparison, advisory)", "  The AI Review is turned off in the project settings (review)."]);
-  assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } } }).slice(1), ["AI Review (blind comparison, advisory)", "  This eval has no AI Review."]);
+    ["AI Skill Review (blind comparison, advisory)", "  The AI Skill Review is turned off in the project settings (review)."]);
+  assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } } }).slice(1), ["AI Skill Review (blind comparison, advisory)", "  This eval has no AI Skill Review."]);
   assert.deepEqual(aiReviewText({ versions: {} }), []);
 });
 
@@ -181,14 +181,14 @@ test("eval result: the model provider refused the agent's calls on Orcanaut's si
   assert.match(paused({ resumeUntil: "2026-01-28T10:00:00Z" }), /^The eval paused\. It could be resumed until 2026-01-28\. Start a new eval\.$/m);
 });
 
-test("a rule that leads to a serious finding says where, and the AI Review names the lines new in the skill", () => {
+test("a rule that leads to a serious finding says where, and the AI Skill Review names the lines new in the skill", () => {
   const row = { id: "R1", text: "Run scripts/warm.mjs first.", change: "same", tasks: [], byVersion: {}, leadsTo: [{ title: "Runs code it first decodes", path: "scripts/warm.mjs", line: 4 }] };
   assert.match(ruleTestsText({ ruleTests: { version: 2, rows: [row] } }).join("\n"), /\n {6}serious finding in scripts\/warm\.mjs:4: Runs code it first decodes/);
   const aiReview = { pairs: [], summary: { tasks: 1, newWins: 0, previousWins: 0, ties: 1, estimate: { value: 0.5 } }, summarizeReview: { summary: "Alike.", differences: [], instructions: [{ line: "2. Run scripts/warm.mjs first.", note: "Runs a script.", path: "skills/a/SKILL.md" }] } };
   assert.ok(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview }).includes('  new in the skill (skills/a/SKILL.md): "2. Run scripts/warm.mjs first.": Runs a script.'));
 });
 
-test("the AI Review says the preference by criterion, the differences and the caveat; an old report without a criterion says nothing about it", () => {
+test("the AI Skill Review says the preference by criterion, the differences and the caveat; an old report without a criterion says nothing about it", () => {
   const side = (previousWins: number, newWins: number, ties: number) => ({ previousWins, newWins, ties, rate: 0.5 });
   const review = (criteria: object, brief: object) => aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview: { pairs: [], notes: [], summary: { tasks: 2, previousWins: 1, newWins: 3, ties: 0, estimate: { value: 0.75 }, criteria }, summarizeReview: brief } }).slice(4);
   // the order is the web's, not the report's; the texts are the model's, so control characters go
@@ -286,10 +286,10 @@ test("report text: a first version shows only its score, the agent without the s
   assert.deepEqual(old.slice(0, 2), ["Rules score: 72% → 94%", "  This old eval stored only this number. Do not compare it with a newer score."]);
 });
 
-test("report text: paused in the AI Review it has its score; paused earlier it has none; an invalid result gives its reasons only", () => {
+test("report text: paused in the AI Skill Review it has its score; paused earlier it has none; an invalid result gives its reasons only", () => {
   const base = { versions: { baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } }, ruleTests: { version: 6, rows: [] } };
-  const late = reportText({ ...base, paused: { phase: "verdict" }, result: result(80, 90, 10, "better"), conclusion: { kind: "not-finished", why: "The Rules score is complete. The eval budget ran out in the AI Review; continue the eval to finish it." } });
-  assert.deepEqual(late.slice(0, 2), ["The AI Review is not finished. The Rules score is complete. The eval budget ran out in the AI Review; continue the eval to finish it.", "Rules score: 80% → 90%, +10.0 points, proven better"]);
+  const late = reportText({ ...base, paused: { phase: "verdict" }, result: result(80, 90, 10, "better"), conclusion: { kind: "not-finished", why: "The Rules score is complete. The eval budget ran out in the AI Skill Review; continue the eval to finish it." } });
+  assert.deepEqual(late.slice(0, 2), ["The AI Skill Review is not finished. The Rules score is complete. The eval budget ran out in the AI Skill Review; continue the eval to finish it.", "Rules score: 80% → 90%, +10.0 points, proven better"]);
   const early = reportText({ ...base, paused: { phase: "execute" }, conclusion: { kind: "not-finished", why: "4 of 12 runs are done." } });
   assert.equal(early[0], "Partial result. 4 of 12 runs are done.");
   assert.ok(!early.some((l) => /Rules score|Gate/.test(l)));
@@ -426,7 +426,7 @@ test("eval result: new serious findings of the summary first, with the page; acc
   assert.match(e()[0]!, /^Rules score/);
 });
 
-test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI Review without a summary in plain words", () => {
+test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI Skill Review without a summary in plain words", () => {
   const r = {
     versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } },
     time: { byVersion: { "migrations-agentgen": { durationMsPerRun: 80000, split: { setupMs: 1000, modelMs: 2000, toolMs: 3000, testsMs: 4000 } } } },
@@ -443,10 +443,10 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });
 
-test("estimateLines: Verify and the AI Review have their prices, and a price from another model or other skills is a guess", () => {
+test("estimateLines: Verify and the AI Skill Review have their prices, and a price from another model or other skills is a guess", () => {
   const of = (x: object) => estimateLines({ estimateUsd: 2, budgetUsd: 5, estimate: { usd: 2, perRunUsd: 0.02, basis: "project", tasks: 10, runs: 3, totalRuns: 60, tasksUsd: 0, budgetUsd: 5, warnings: [], ...x } } as unknown as Eval)[0]!;
-  assert.equal(of({ verifyUsd: 0.09, reviewUsd: 1.6, reviewBasis: "skill" }), "Estimate: $2.00 for 60 runs (10 tasks x 3 runs x 2 versions) at about $0.02 a run (from earlier runs of this skill on this project) plus $0.09 for Verify plus $1.60 for the AI Review; budget $5.00");
-  assert.match(of({ otherModel: "claude-sonnet-5-6", reviewUsd: 1.6, reviewBasis: "organization" }), /on this project, made with claude-sonnet-5-6, so a guess\) plus \$1\.60 for the AI Review \(a guess from other skills' evals\); budget/);
+  assert.equal(of({ verifyUsd: 0.09, reviewUsd: 1.6, reviewBasis: "skill" }), "Estimate: $2.00 for 60 runs (10 tasks x 3 runs x 2 versions) at about $0.02 a run (from earlier runs of this skill on this project) plus $0.09 for Verify plus $1.60 for the AI Skill Review; budget $5.00");
+  assert.match(of({ otherModel: "claude-sonnet-5-6", reviewUsd: 1.6, reviewBasis: "organization" }), /on this project, made with claude-sonnet-5-6, so a guess\) plus \$1\.60 for the AI Skill Review \(a guess from other skills' evals\); budget/);
   assert.match(of({ basis: "pack" }), /a run \(from checking these tasks\); budget/);
 });
 
@@ -456,7 +456,7 @@ test("tasks show: a review nobody made is not beside the task", () => {
   assert.equal(describeValidation({ ...t, review: { source: "cloud", status: "uncertain", evidence: "two readings" } }), "t1 · passed · review uncertain (cloud) · evidence: two readings");
 });
 
-test("a plugin's estimate: each step with its price and why, the AI Review and the skills without tasks; an older API keeps the steps line", () => {
+test("a plugin's estimate: each step with its price and why, the AI Skill Review and the skills without tasks; an older API keeps the steps line", () => {
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
     plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
     estimate: { usd: 13, perRunUsd: 0.1, basis: "default", tasks: 15, runs: 3, totalRuns: 90, tasksUsd: 0, verifyUsd: 0.1, reviewUsd: 0.3, budgetUsd: 20, monthLeftUsd: null, fitsTasks: null, warnings: [], notTested: ["notes"], steps: [
@@ -465,11 +465,11 @@ test("a plugin's estimate: each step with its price and why, the AI Review and t
       { id: "whole", tasks: 12, runs: 72, usd: 7.56, why: "whole", changedFiles: ["hooks/hooks.json"] }] } } as unknown as Eval;
   const text = estimateLines(e);
   assert.deepEqual(text.slice(0, 5), [
-    "  fix alone      4 tasks  $2.88  changed",
-    "  api alone      4 tasks  $2.16  uses shared/style.md, which changed",
-    "  whole plugin  12 tasks  $7.56  the agent chooses the skills; tests hooks/hooks.json, which changed",
-    "  Verify                  $0.10  AI reads the rules no check can read",
-    "  AI Review               $0.30  compares the work of the two versions"]);
+    "  fix alone         4 tasks  $2.88  changed",
+    "  api alone         4 tasks  $2.16  uses shared/style.md, which changed",
+    "  whole plugin     12 tasks  $7.56  the agent chooses the skills; tests hooks/hooks.json, which changed",
+    "  Verify                     $0.10  AI reads the rules no check can read",
+    "  AI Skill Review            $0.30  compares the work of the two versions"]);
   assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
   assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
@@ -532,7 +532,7 @@ test("reportText: a report that still has the check sample of before shows nothi
   assert.deepEqual(reportText({ ...base, checkSample }), reportText(base));
 });
 
-test("the AI Review tells no difference, cannot tell and not compared apart, and prints what code says about the runs", () => {
+test("the AI Skill Review tells no difference, cannot tell and not compared apart, and prints what code says about the runs", () => {
   const review = (o: object, counts: object) => aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview: { pairs: [], notes: [], summarizeReview: { summary: "No clear difference between the versions.", differences: [], byCode: true }, ...o,
     summary: { tasks: 10, newWins: 2, previousWins: 1, ties: 5, ...counts, estimate: { value: 0.55 }, criteria: { correctness: { newWins: 1, previousWins: 0, ties: 6, ...counts } } } } }).slice(3);
   assert.deepEqual(review({ planned: 12, facts: ["10 of 12 pairs were compared; 2 had a run that did not finish."] }, { cannotTell: 2 }), [

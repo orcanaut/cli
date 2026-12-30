@@ -788,7 +788,7 @@ paths:
         `409 github_not_connected`. The name defaults to the repo name. A project with the same
         name, or one that already uses the repo, is `409 conflict` (`details.project`). A
         `ProjectCheck` is queued at once. The project's settings start with
-        `gate.rulesScore.maxDrop: 20`, unless `gate` is sent or the organization has its own limit on the rules.
+        `gate.rulesScore.maxDropPoints: 10`, unless `gate` is sent or the organization has its own limit on the rules.
       requestBody:
         required: true
         content:
@@ -2216,7 +2216,7 @@ paths:
       summary: Start Extract Rules of a version again; answers with the one that waits or runs when there is one
       responses:
         "202":
-          description: Queued
+          description: Queued, or why it could not start (`status` skipped)
           content:
             application/json:
               schema:
@@ -2394,7 +2394,7 @@ paths:
     post:
       tags:
         - taskSets
-      summary: Import eval tasks from the repository
+      summary: Generate eval tasks, or import them from the repository
       description: |
         Runs on the skill's project with the same checks as
         starting an eval (`plugin_not_supported`, `repo_required`, `repo_unavailable`,
@@ -2403,12 +2403,14 @@ paths:
          `details` as starting an eval: the task set holds its budget while it is queued or being checked);
         - `409 tasks_in_progress` while a task set of project × skill is queued or being checked;
         - `409 tasks_paused` while a task set of project × skill is paused (continue it: `POST …/task-sets/{taskSetId}/resume`);
-        - `409 tasks_exists` when the skill already has a current task set, unless `regenerate: true`
+        - `409 tasks_exists` when an import finds a current task set, unless `regenerate: true`
          (the old task set stays for the evals that used it);
         both with the task set in `details.taskSet`.
-        `source: repo` (or just `dir`) is required; without it the answer is `409 tasks_required`: push a task set
-        written by your own coding agent (`…/task-sets/push`). A plugin's tasks are only pushed. It imports the folder `dir`, default
-        `.orcanaut/tasks/<skill>`. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
+        Without `source` it generates tasks from the skill and the project's repository: `count` tasks of one
+        `complexity`, added to the tasks in use. The new set is in use as soon as it is ready. `dryRun: true` gives only the
+        estimate. `402 estimate_exceeds_credits` when the estimate is above the credits left; nothing is stored then.
+        `source: repo` (or just `dir`) imports the folder `dir` instead, default
+        `.orcanaut/tasks/<skill>`; a plugin's tasks cannot be imported. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
         organization's monthly budget (a task set an eval imports is inside the eval's budget instead). An empty
         body is `{}`.
       requestBody:
@@ -2425,6 +2427,24 @@ paths:
                 source:
                   const: repo
                   description: Import a folder of the repository; may be left out when `dir` is given
+                count:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                  description: "Generate Tasks: how many tasks to write. Default 20. A plugin: per skill"
+                complexity:
+                  enum:
+                    - simple
+                    - medium
+                    - complex
+                  description: "Generate Tasks: how much of the repository each task changes: one place, several files (the default), a feature across modules"
+                part:
+                  type: string
+                  minLength: 1
+                  description: "Generate Tasks for a plugin: the skill to write tasks for. Default every skill without tasks"
+                dryRun:
+                  type: boolean
+                  description: "Generate Tasks: only the estimate; nothing is stored, held or started"
                 dir:
                   type: string
                   minLength: 1
@@ -2433,7 +2453,7 @@ paths:
                 budget:
                   type: number
                   exclusiveMinimum: 0
-                  description: "The most the import may spend, in USD (was budgetUsd): at most the project's eval budget and the fixed limit of a task set"
+                  description: "The most it may spend, in USD (was budgetUsd): at most the fixed limit of a task set and the credits left, for an import also the project's eval budget"
       responses:
         "202":
           description: "Queued (a plugin: one task set per skill that has none for its files)"
@@ -2460,6 +2480,15 @@ paths:
                         items:
                           $ref: "#/components/schemas/TaskSet"
                         description: The skills whose current task set stays
+                  - type: object
+                    required:
+                      - dryRun
+                      - estimate
+                    properties:
+                      dryRun:
+                        const: true
+                      estimate:
+                        $ref: "#/components/schemas/GenerationEstimate"
         "402":
           $ref: "#/components/responses/Error"
         "403":
@@ -3089,7 +3118,24 @@ paths:
                   type: number
                   minimum: 0.0001
                   description: USD (was budgetUsd)
+                dryRun:
+                  type: boolean
+                  description: "Generate Tasks: only what the rest would cost; nothing goes on"
       responses:
+        "200":
+          description: "With `dryRun`: the estimate for the rest of a generation; nothing is queued"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - dryRun
+                  - estimate
+                properties:
+                  dryRun:
+                    const: true
+                  estimate:
+                    $ref: "#/components/schemas/RestEstimate"
         "202":
           description: Queued again
           content:
@@ -3459,7 +3505,7 @@ paths:
       description: |
         Counts the evals created in the last `days` UTC days (today included). For the totals and for
         each group: evals, how many are active (queued, building, running), finished with a result, not measured, done, errors and
-        cancelled; the verdicts (pass, fail, inconclusive, and noGate for evals without gate rules); spend (sum of
+        cancelled; spend (sum of
         `usage.totalUsd`); and the median and 90th percentile of the duration of done evals.
         Grouped by project, or by skill with one `?project=`. `series` has one entry per day (zero on
         days without evals); `month` is the spend of the whole organization since its credits renewed (on Team its billing
@@ -3738,19 +3784,12 @@ components:
       name: gate
       in: query
       description: |
-        Only evals with this result: the gate's verdict of a finished eval (`error`: its results cannot be trusted), else
-        how the eval stands. `running` also covers `queued` and `building`; `error` also covers an eval that broke. A paused
-        eval is `paused`, whatever its finished runs say so far. Anything else is `422`.
+        Only finished evals with this Gate (`result.gate`). How an eval stands is `state`. Anything else is `422`.
       schema:
         type: string
         enum:
-          - running
           - pass
           - fail
-          - inconclusive
-          - no_gate
-          - error
-          - paused
     idempotencyKey:
       name: Idempotency-Key
       description: Responses replay for 24 hours or longer while the eval is queued, building, running or paused.
@@ -4294,7 +4333,7 @@ components:
           description: "Sets of eval tasks in use per skill; null: no limit (Developer 1: pushed tasks replace the current ones, nothing is refused)"
         taskGeneration:
           type: boolean
-          description: "Always false: tasks are written by your own coding agent and pushed"
+          description: Whether Orcanaut generates tasks on this plan
         taskCalibration:
           type: boolean
           description: "May calibrate pushed eval tasks (`calibrate=true`; Developer: no)"
@@ -4709,37 +4748,23 @@ components:
             - natural
         gate:
           title: Gate
-          description: "The gate's rules in percent, e.g. {\"rulesScore\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's."
+          description: "The project's limits, e.g. {\"rulesScore\": {\"maxDropPoints\": 10}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 10 points, cost per run grow by at most 20%); over thresholds.gate and the organization's."
           type: object
           properties:
             rulesScore:
               type: object
               properties:
-                maxDrop:
+                maxDropPoints:
                   type: number
                   minimum: 0
                   maximum: 100
-                  title: Largest drop (%)
-                  description: "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                  title: Max drop (points)
+                  description: "Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%)."
               required:
-                - maxDrop
+                - maxDropPoints
               additionalProperties: false
               title: Rules score
-              description: The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it.
-            rulesFollowed:
-              type: object
-              properties:
-                maxDrop:
-                  type: number
-                  minimum: 0
-                  maximum: 100
-                  title: Largest drop (points)
-                  description: Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20).
-              required:
-                - maxDrop
-              additionalProperties: false
-              title: Kept, tested rules only
-              description: "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+              description: How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions.
             timePerRun:
               type: object
               properties:
@@ -4778,31 +4803,17 @@ components:
                 rulesScore:
                   type: object
                   properties:
-                    maxDrop:
+                    maxDropPoints:
                       type: number
                       minimum: 0
                       maximum: 100
-                      title: Largest drop (%)
-                      description: "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                      title: Max drop (points)
+                      description: "Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%)."
                   required:
-                    - maxDrop
+                    - maxDropPoints
                   additionalProperties: false
                   title: Rules score
-                  description: The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it.
-                rulesFollowed:
-                  type: object
-                  properties:
-                    maxDrop:
-                      type: number
-                      minimum: 0
-                      maximum: 100
-                      title: Largest drop (points)
-                      description: Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20).
-                  required:
-                    - maxDrop
-                  additionalProperties: false
-                  title: Kept, tested rules only
-                  description: "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+                  description: How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions.
                 timePerRun:
                   type: object
                   properties:
@@ -4831,7 +4842,7 @@ components:
                   description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
               additionalProperties: false
               title: Gate rules
-              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
+              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore or a required rule: the other limits can only fail an eval."
           additionalProperties: false
         tests:
           type: object
@@ -4922,7 +4933,7 @@ components:
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
         aiReview:
-          title: AI Review
+          title: AI Skill Review
           description: "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read."
           type: boolean
       additionalProperties: false
@@ -4948,26 +4959,16 @@ components:
       additionalProperties: true
     SkillLimits:
       type: object
-      description: Limits a start may tighten relative to the project; units as in `GateRules` (percent, and points for `rulesFollowed`).
+      description: Limits a start may tighten relative to the project; units as in `GateRules`.
       additionalProperties: false
       properties:
         rulesScore:
           type: object
           additionalProperties: false
           required:
-            - maxDrop
+            - maxDropPoints
           properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-        rulesFollowed:
-          type: object
-          additionalProperties: false
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
+            maxDropPoints:
               type: number
               minimum: 0
               maximum: 100
@@ -5090,29 +5091,19 @@ components:
         The project's gate (https://docs.orcanaut.com/concepts/gate/), over `thresholds.gate` rule by rule. Without it an
         eval only shows what was measured.
         Limits on the correctness of the work (`success`, `taskWorks`, `passHatK`, `floor`, `tokens`) were removed on
-        26 Dec 2026: a new document with one is refused, a stored `success` or `taskWorks` is read as `rulesFollowed`.
+        26 Dec 2026: a new document with one is refused. So are the older names of the limit on the rules since 30 Dec 2026: `rulesFollowed`, and `rulesScore.maxDrop` in percent.
+        In stored settings a limit in percent is read as 10 points, and `rulesFollowed` (or a stored `success` or `taskWorks`) as its own number of points.
       properties:
         rulesScore:
           type: object
           required:
-            - maxDrop
+            - maxDropPoints
           properties:
-            maxDrop:
+            maxDropPoints:
               type: number
               minimum: 0
               maximum: 100
-              description: "Largest drop of the Rules score against the previous version, in percent of the previous score: with 20, 80% may drop to 64%. Rules without a task count in the score. A PASS needs a limit on the rules or a required rule"
-          additionalProperties: false
-        rulesFollowed:
-          type: object
-          required:
-            - maxDrop
-          properties:
-            maxDrop:
-              type: number
-              minimum: 0
-              maximum: 100
-              description: "The older limit: largest drop in how often the agent kept the tested rules, in points. It keeps its meaning and is never read as percent; with `rulesScore` too, both apply"
+              description: "The largest drop of the Rules score against the previous version, in points: with 10, 80% may drop to 70%"
           additionalProperties: false
         timePerRun:
           type: object
@@ -5136,16 +5127,16 @@ components:
           additionalProperties: false
       example:
         rulesScore:
-          maxDrop: 20
+          maxDropPoints: 10
         costPerRun:
           maxIncrease: 20
     Thresholds:
       type: object
       description: |
         The gate's thresholds: `gate`
-        (`rulesScore.maxDrop`, `rulesFollowed.maxDrop`, `timePerRun.maxIncrease`,
+        (`rulesScore.maxDropPoints`, `timePerRun.maxIncrease`,
         `costPerRun.maxIncrease`).
-        Every rate in percent (since 18 Dec 2026): `rulesScore.maxDrop: 20` and `maxIncrease: 20` are 20% of the previous version's number, `rulesFollowed.maxDrop: 5` is 5 points.
+        `rulesScore.maxDropPoints: 10` is 10 points, from 80% to 70%. `maxIncrease: 20` is 20% of the previous version's number.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
         gate:
@@ -5434,7 +5425,6 @@ components:
             - id
             - version
             - result
-            - gate
             - baseline
             - finishedAt
           properties:
@@ -5445,14 +5435,6 @@ components:
               description: The version the result is of
             result:
               $ref: "#/components/schemas/EvalResultOrNull"
-            gate:
-              enum:
-                - pass
-                - fail
-                - inconclusive
-                - no_gate
-                - error
-              description: As the `gate` filter of the evals lists
             baseline:
               type:
                 - integer
@@ -5469,7 +5451,7 @@ components:
               type:
                 - array
                 - "null"
-              description: "A plugin's: what the eval found about each skill (`plugin.skills[].result` of its report); null when it is not known. Absent for a skill"
+              description: "A plugin's skills the eval ran, each with its state: not used or not tested, else null, because its numbers say the rest. Null when it is not known. Absent for a skill"
               items:
                 type: object
                 required:
@@ -5479,7 +5461,9 @@ components:
                   skill:
                     type: string
                   result:
-                    type: object
+                    type:
+                      - object
+                      - "null"
                     required:
                       - kind
                       - word
@@ -5487,19 +5471,12 @@ components:
                     properties:
                       kind:
                         enum:
-                          - got-worse
-                          - worse-alone-only
-                          - worse-in-plugin
                           - not-used
-                          - works
-                          - not-proven
                           - not-tested
                       word:
                         type: string
                       tone:
                         enum:
-                          - good
-                          - bad
                           - none
                       why:
                         type: string
@@ -5710,7 +5687,6 @@ components:
               - independent
               - tested
               - total
-              - followed
               - score
               - evidence
               - evaluatorChanged
@@ -5734,26 +5710,11 @@ components:
                 type:
                   - integer
                   - "null"
-              followed:
-                type:
-                  - number
-                  - "null"
-                description: Share of checks of the tested rules the agent kept
               score:
+                type:
+                  - integer
+                  - "null"
                 description: The Rules score of the version's eval in percent, as the eval shows it
-                oneOf:
-                  - type: object
-                    required:
-                      - of
-                      - kept
-                    properties:
-                      of:
-                        enum:
-                          - all-rules
-                          - tested-rules
-                      kept:
-                        type: integer
-                  - type: "null"
               evidence:
                 type: boolean
               evaluatorChanged:
@@ -5793,6 +5754,14 @@ components:
                       description: "How the rule is checked: by a check of the result, by the agent's steps, or not at all"
                     unknown:
                       type: boolean
+                    notTested:
+                      enum:
+                        - no-task
+                        - not-run
+                        - not-applicable
+                        - no-clear-result
+                        - cannot-check
+                      description: Why the version's eval has no result of the rule; absent with a result and without an eval
                     archived:
                       type:
                         - object
@@ -6314,7 +6283,6 @@ components:
             - id
             - status
             - result
-            - gate
             - baseline
             - preview
             - createdAt
@@ -6326,16 +6294,6 @@ components:
               $ref: "#/components/schemas/EvalStatus"
             result:
               $ref: "#/components/schemas/EvalResultOrNull"
-            gate:
-              enum:
-                - running
-                - pass
-                - fail
-                - inconclusive
-                - no_gate
-                - error
-                - paused
-              description: As the `gate` filter of the evals lists
             baseline:
               type:
                 - integer
@@ -6508,6 +6466,7 @@ components:
             - label
             - evalId
             - verdict
+            - result
             - baseline
             - settingsVersion
             - finishedAt
@@ -6524,6 +6483,8 @@ components:
               type:
                 - string
                 - "null"
+            result:
+              $ref: "#/components/schemas/EvalResultOrNull"
             baseline:
               type:
                 - integer
@@ -6938,7 +6899,7 @@ components:
       properties:
         usd:
           type: number
-          description: "The whole eval: its runs, Verify, the AI Review, and the task set when it makes it first; the middle of the range"
+          description: "The whole eval: its runs, Verify, the AI Skill Review, and the task set when it makes it first; the middle of the range"
         lowUsd:
           type: number
           description: The low end of what the eval likely costs
@@ -6965,12 +6926,21 @@ components:
             - organization
             - default
           description: "Where perRunUsd comes from: earlier runs of this project and skill, the task set's calibration, earlier runs of the organization, or a typical run at the model's prices"
+        otherModel:
+          type: string
+          description: "The model those runs were made with, when this eval uses another: their tokens at this model's prices, which is a guess. Absent when it is the same"
         verifyUsd:
           type: number
           description: "Verify's part: the runs AI reads for the rules no check can read"
         reviewUsd:
           type: number
-          description: The AI Review's part, without Verify's
+          description: The AI Skill Review's part, without Verify's
+        reviewBasis:
+          enum:
+            - skill
+            - organization
+            - default
+          description: "Where reviewUsd comes from: earlier evals of this skill; earlier evals of the organization's other skills, which is a guess, because their changes can be larger or smaller; or a typical comparison. Absent without the AI Skill Review"
         tasks:
           type: integer
         runs:
@@ -6984,7 +6954,7 @@ components:
           description: "Of totalRuns, the previous version's runs reused from earlier evals on the same task set: not paid again. Absent when none"
         rebuiltRuns:
           type: integer
-          description: Of totalRuns, the previous version's runs from earlier evals that are made and paid again, because their sandbox image was built again or deleted since. Absent when none
+          description: Of totalRuns, the previous version's runs from earlier evals that are made and paid again, because their sandbox image was built again, deleted or changed since. Absent when none
         withoutSkill:
           type: object
           required:
@@ -6997,13 +6967,16 @@ components:
               type: integer
             reusedRuns:
               type: integer
-              description: Of runs
+              description: Of runs, those taken from earlier evals
             usd:
               type: number
               description: What the others likely cost
             skipped:
               const: true
               description: The eval's budget does not cover them beside the two versions, so they do not run
+            minBudgetUsd:
+              type: number
+              description: "With `skipped`: an eval budget that covers them too"
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
@@ -7013,7 +6986,7 @@ components:
           type: number
         gateWarning:
           type: string
-          description: "The gate cannot end in PASS (it has neither a limit on the rules nor a required rule), or allows so small a drop that this eval's tasks can hardly prove it: how many tasks it needs. A warning; the eval starts anyway"
+          description: The gate cannot end in PASS (it has neither a limit on the rules nor a required rule). A warning; the eval starts anyway
         monthLeftUsd:
           type:
             - number
@@ -7094,6 +7067,83 @@ components:
           items:
             type: string
           description: A plugin's skills without tasks; absent when every skill has some
+    RestEstimate:
+      type: object
+      description: What the rest of a paused generation would likely cost
+      required:
+        - tasks
+        - finished
+        - lowUsd
+        - highUsd
+        - basis
+        - budgetUsd
+        - maxBudgetUsd
+      properties:
+        tasks:
+          type: integer
+          description: The tasks still to write
+        finished:
+          type: integer
+          description: The tasks it finished
+        lowUsd:
+          type: number
+          description: In USD. A resume is refused only when the limit or the credits left are below it
+        highUsd:
+          type: number
+        basis:
+          enum:
+            - project
+            - organization
+            - default
+          description: Where the price of a task comes from, as in GenerationEstimate
+        budgetUsd:
+          type: number
+          description: "The limit the rest gets in USD: `budget`, else the upper end of the estimate"
+        maxBudgetUsd:
+          type: number
+          description: "The most the limit can be: the maximum of a set, or the credits left when they are less"
+    GenerationEstimate:
+      type: object
+      description: What Generate Tasks would write and likely cost
+      required:
+        - tasks
+        - complexity
+        - lowUsd
+        - highUsd
+        - basis
+        - budgetUsd
+        - maxBudgetUsd
+      properties:
+        tasks:
+          type: integer
+          description: The tasks asked for (a plugin, for each of its skills)
+        complexity:
+          enum:
+            - simple
+            - medium
+            - complex
+        parts:
+          type: array
+          items:
+            type: string
+          description: "A plugin: the skills that get tasks"
+        lowUsd:
+          type: number
+        highUsd:
+          type: number
+          description: In USD, all skills of a plugin together. A start is refused only when the limit or the credits left are below `lowUsd`
+        basis:
+          enum:
+            - project
+            - organization
+            - default
+          description: "Where the price of a task comes from: the project's last generated sets, the organization's, or measured ones"
+        budgetUsd:
+          type: number
+          description: "The limit it gets in USD, all skills of a plugin together: `budget`, else the upper end of the estimate"
+        maxBudgetUsd:
+          type: number
+          description: "The most the limit can be: the maximum of each set, or the credits left when they are less"
     EvalProgress:
       type: object
       properties:
@@ -7328,6 +7378,7 @@ components:
           description: It changed only through these shared files
         result:
           type: object
+          description: "Only when it has no numbers: the agent did not use the skill, or no task tested it"
           required:
             - kind
             - word
@@ -7335,23 +7386,13 @@ components:
           properties:
             kind:
               enum:
-                - got-worse
-                - worse-alone-only
-                - worse-in-plugin
                 - not-used
-                - works
-                - not-proven
                 - not-tested
             word:
               type: string
             tone:
               enum:
-                - good
-                - bad
                 - none
-            by:
-              type: string
-              description: The measure the result was read from
             why:
               type: string
               description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
@@ -7408,7 +7449,7 @@ components:
                           - tasks
                       maxDrop:
                         type: number
-                        description: "A share: with `score` of the previous score, otherwise in points"
+                        description: "A share: in points (0.1 is 10 points); with `score`, only in evals from before 30 Dec 2026, of the previous score"
                       holds:
                         type: boolean
         used:
@@ -7438,6 +7479,41 @@ components:
       properties:
         tasks:
           type: integer
+        result:
+          type: object
+          description: The Rules score since 30 December 2026 in whole percents, previous first; absent when no rule was tested
+          required:
+            - previous
+            - new
+            - tested
+            - compared
+            - results
+          properties:
+            previous:
+              type:
+                - integer
+                - "null"
+            new:
+              type: integer
+            points:
+              type: number
+              description: The change in points on the rules compared, with one decimal; absent when none was
+            proven:
+              enum:
+                - better
+                - worse
+              description: The change is larger than chance gives; absent when it is not proven
+            tested:
+              type: integer
+              description: Rules of the new version with a result
+            rules:
+              type: integer
+              description: Its rules something can check
+            compared:
+              type: integer
+            results:
+              type: integer
+              description: Rules with a result in either version
         rules:
           $ref: "#/components/schemas/RateChange"
           description: "The tested rules only: the share the agent kept; absent when no rule was measured"
@@ -7496,8 +7572,8 @@ components:
     RulesScore:
       type: object
       description: |
-        The Rules score: the part of the skill's rules that is tested and that the agent kept. The gate's
-        `rulesScore` limit reads `change`; the older `rulesFollowed` limit reads the tested rules only (`conclusion.rules`).
+        The Rules score: the part of the skill's rules that is tested and that the agent kept. The score
+        of an eval from before 30 Dec 2026; the pages show `result`.
         Absent when no rule was checked.
       required:
         - of
@@ -7785,7 +7861,7 @@ components:
                     description: "Only in evals from before 27 Dec 2026: the admin who set the skill's own limit looser than the project's"
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, rulesFollowed, timePerRun, costPerRun, requiredRules for this target, or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, timePerRun, costPerRun, requiredRules for this target, or in older evals rulesFollowed or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -7803,7 +7879,7 @@ components:
           description: "A `cancelled` eval that was paused: the report of its finished runs still opens, without a verdict"
         progress:
           $ref: "#/components/schemas/EvalProgress"
-          description: The latest progress (without `phases`
+          description: The latest progress (without `phases`, which is its own field)
         phases:
           description: The four phases with status, times and cost; kept once the eval ended. Null for evals from before phases.
           oneOf:
@@ -8077,13 +8153,10 @@ components:
           type: string
         skills:
           type: object
-          description: "A plugin eval: what it found about each skill, and the skills together in a sentence. Not a verdict. Absent on results from before 26 Dec 2026"
+          description: "A plugin eval: the skills without numbers, because the agent did not use them or no task tested them. Absent when there is none"
           required:
-            - headline
             - results
           properties:
-            headline:
-              type: string
             results:
               type: array
               items:
@@ -8097,12 +8170,7 @@ components:
                     type: string
                   kind:
                     enum:
-                      - got-worse
-                      - worse-alone-only
-                      - worse-in-plugin
                       - not-used
-                      - works
-                      - not-proven
                       - not-tested
                   word:
                     type: string
@@ -8141,7 +8209,7 @@ components:
             - object
             - "null"
           description: |
-            Read `kind` for the comparison and `verdict` for the gate decision. The Rules score accounts for coverage when measured over all rules. Rules followed counts only tested rules. See https://docs.orcanaut.com/concepts/reports/#the-rules-score.
+            Whether the change of the Rules score is proven, in words. It always says the same as `result.proven`, also for an older eval. See https://docs.orcanaut.com/concepts/reports/#the-rules-score.
           properties:
             kind:
               type: string
@@ -8455,23 +8523,6 @@ components:
           description: A plugin eval's steps and skills. Only what each skill's result needs is described here
           additionalProperties: true
           properties:
-            conclusion:
-              type: object
-              description: The skills together. Not a verdict. Absent in a paused or invalid eval, or with one version only
-              required:
-                - headline
-                - detail
-                - tone
-              properties:
-                headline:
-                  type: string
-                detail:
-                  type: string
-                  description: Which skills, and where each got worse; empty when the headline says it all
-                tone:
-                  enum:
-                    - bad
-                    - none
             gateBy:
               type: string
               description: What the eval's gate verdict stands on, e.g. rules followed or cost per run, or the skill alone that holds a pass back. Absent when no measure decided
@@ -8492,7 +8543,7 @@ components:
                         description: What the verdict of the skill's own step stands on
                   result:
                     type: object
-                    description: "got-worse: worse alone, and the whole plugin is not proven not worse on its tasks. worse-alone-only: worse alone, but the plugin holds. worse-in-plugin: proven worse in the whole plugin only. not-used: no run of the whole plugin used it"
+                    description: "Only for a skill without numbers. not-used: no run of the whole plugin used it. not-tested: the eval had no task of it"
                     required:
                       - kind
                       - word
@@ -8500,24 +8551,14 @@ components:
                     properties:
                       kind:
                         enum:
-                          - got-worse
-                          - worse-alone-only
-                          - worse-in-plugin
                           - not-used
-                          - works
-                          - not-proven
                           - not-tested
                       word:
                         type: string
                         description: As shown
                       tone:
                         enum:
-                          - good
-                          - bad
                           - none
-                      by:
-                        type: string
-                        description: "The measure the result was read from: rules followed, or what the gate of the skill's own step stands on. Absent for not-used and not-tested"
                       why:
                         type: string
                         description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
@@ -9200,7 +9241,7 @@ components:
                   type: boolean
                   enum:
                     - true
-                  description: No difference was found to name, so code wrote the summary
+                  description: The step named no difference, so code wrote the summary. When its differences were all left out, the summary is empty instead
                 caveat:
                   type: string
                   description: Only in reports from before 30 Dec 2026
@@ -9219,7 +9260,7 @@ components:
                         type: string
                       path:
                         type: string
-                        description: In a plugin
+                        description: In a plugin, the SKILL.md the line is in.
           additionalProperties: true
         taskSet:
           type: object
@@ -9254,7 +9295,7 @@ components:
                       - compareSolutions
                       - summarizeReview
                       - aiReview
-                    description: AI Review combines both Verdict operations in historical usage.
+                    description: AI Skill Review combines both Verdict operations in historical usage.
                 additionalProperties: true
           additionalProperties: true
         aiReviewSkipped:
@@ -9884,7 +9925,7 @@ components:
           description: "What evals, task sets made on their own and Extract Rules spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
         reservedUsd:
           type: number
-          description: What evals
+          description: What evals, task sets and Extract Rules still queued or running may still spend (their budget's rest)
         extractRules:
           type: object
           required:
@@ -9955,7 +9996,7 @@ components:
         - generated
         - repo
         - pushed
-      description: "`pushed` from the CLI (written on the user's machine), imported from a folder of the repo, or `generated`: made by Orcanaut before 29 Dec 2026"
+      description: "`pushed` from the CLI (written on the user's machine), imported from a folder of the repo, or `generated` by Orcanaut"
     TaskValidation:
       type: object
       description: Definition validation. Historical reports may include additional evidence.
@@ -10373,7 +10414,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaskSet"
             - type: "null"
-          description: Newest queued or generating task set
+          description: Newest queued or generating task set, otherwise the newest paused task set. Cancel through evalId when present.
         failed:
           oneOf:
             - $ref: "#/components/schemas/TaskSet"
@@ -10558,16 +10599,17 @@ components:
           format: uri
     EvalResultOrNull:
       description: |
-        What the eval measured, for a list: the Rules score and its change. Null while the eval has not finished, and when it could
-        not be measured. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
+        What the eval measured, for a list: the Rules score and its change. Null while runs or readings are missing, and when the eval could
+        not be measured; an eval that paused in the AI Skill Review has it. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
       oneOf:
         - type: object
           required:
             - score
-            - change
+            - changePoints
             - proven
             - rules
             - limits
+            - gate
             - serious
           properties:
             score:
@@ -10586,11 +10628,11 @@ components:
                     new:
                       type: integer
                 - type: "null"
-            change:
+            changePoints:
               type:
-                - integer
+                - number
                 - "null"
-              description: Relative, in whole percents, on the rules both versions have a clear result of on at least three tasks (71% to 89% is 25). Null when there is no such rule, when the previous version kept none of them, and on an older eval
+              description: The change in points, with one decimal, on the rules both versions have a clear result of on at least three tasks (71% to 89% is 18). Null when there is no such rule, and when only an older eval's number is known (`older`)
             proven:
               enum:
                 - better
@@ -10598,7 +10640,7 @@ components:
                 - null
               description: "The change is larger than chance gives. Null: it is not proven, which does not mean that nothing changed"
             rules:
-              description: How many rules stand behind it; null on an older eval
+              description: How many rules stand behind it; null when only a number is known (`older`)
               oneOf:
                 - type: object
                   required:
@@ -10630,11 +10672,17 @@ components:
                 - timePerRun
               properties:
                 rulesScore:
-                  $ref: "#/components/schemas/LimitMark"
+                  $ref: "#/components/schemas/PointsMark"
                 costPerRun:
                   $ref: "#/components/schemas/LimitMark"
                 timePerRun:
                   $ref: "#/components/schemas/LimitMark"
+            gate:
+              enum:
+                - pass
+                - fail
+                - null
+              description: "The Gate, one word made of the marks in `limits`: fail when any of them is fail, else pass. Null without a mark. It informs and stops nothing"
             serious:
               type: integer
               description: New serious security findings nobody accepted
@@ -10642,7 +10690,27 @@ components:
               type: boolean
               enum:
                 - true
-              description: "An eval from before 30 December 2026: its score is as it was counted then, when a rule without a task lowered it. Do not compare it with a newer one"
+              description: "An eval from before 30 December 2026 whose stored results do not say enough for the score of today: it has the number it was given then, when a rule without a task lowered it. Do not compare it with a newer one"
+        - type: "null"
+    PointsMark:
+      oneOf:
+        - type: object
+          required:
+            - maxDropPoints
+            - points
+            - mark
+          properties:
+            maxDropPoints:
+              type: number
+              description: The largest drop of the Rules score the project allows
+            points:
+              type: number
+              description: The measured change in points, with one decimal, or as many as it takes to agree with the mark
+            mark:
+              enum:
+                - pass
+                - fail
+              description: "fail: the drop is past the limit. Exactly at the limit is pass"
         - type: "null"
     LimitMark:
       oneOf:
@@ -10654,12 +10722,10 @@ components:
           properties:
             limit:
               type: number
-              description: "Percent of the previous version's number: the largest drop of the Rules score, or the largest increase of the cost or the time per run"
+              description: The largest increase of the cost or the time per run, in percent of the previous version's number
             change:
-              type:
-                - number
-                - "null"
-              description: The measured change in percent, with as many decimals as it takes to agree with the mark. Null when the previous version kept none of the compared rules
+              type: number
+              description: The measured change in percent, with as many decimals as it takes to agree with the mark
             mark:
               enum:
                 - pass
@@ -10676,7 +10742,6 @@ components:
         - done
         - errors
         - cancelled
-        - verdicts
         - totalUsd
         - durationSeconds
         - lastEvalAt
@@ -10698,23 +10763,6 @@ components:
           type: integer
         cancelled:
           type: integer
-        verdicts:
-          type: object
-          required:
-            - pass
-            - fail
-            - inconclusive
-            - noGate
-          properties:
-            pass:
-              type: integer
-            fail:
-              type: integer
-            inconclusive:
-              type: integer
-            noGate:
-              type: integer
-              description: Evals without gate rules (`no_gate`)
         totalUsd:
           type: number
         durationSeconds:
