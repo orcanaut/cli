@@ -145,8 +145,7 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
 compared, the rules, the time of each
-run, the AI Skill Review (the preference for the new version and the tally, or one line saying why there
-is none), and the link
+run, [AI Skill Review](/concepts/reports/#ai-skill-review), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
@@ -164,6 +163,22 @@ Rules (how many runs kept each, the largest change first)
   No task:
   R100009 [new] Print the result with `console.log`.
 ```
+
+[AI Skill Review](/concepts/reports/#ai-skill-review) says why the score changed and how the tasks were done:
+
+```text
+AI Skill Review
+  The change broke 1 rule
+  Why the score changed
+    Added in v4: "Give each option a short flag as well."
+      Goes against the rule: Give every option a long flag only.
+  Task implementation quality: better in, of 24 pairs
+    Does what the task asks: v1 2 · v4 2 · no difference in 20
+    Safe change: v1 0 · v4 0 · no difference in 24
+    No unrelated changes: v1 0 · v4 0 · no difference in 23 · cannot tell in 1
+```
+
+The reasons for each pair are on the page of the eval and in `--json` (`aiSkillReview.quality.pairs`).
 
 Before the score it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:

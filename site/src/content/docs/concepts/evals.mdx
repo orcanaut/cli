@@ -32,7 +32,7 @@ one line per change:
 | **1. Prepare** | Reuse the current tasks, or make the first ones. Then clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **2. Execute** | The agent works on every task with each version, in separate sandboxes |
 | **3. Verify** | Once all runs are over, the rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built). Then AI reads the runs for the rules no check can read |
-| **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, the AI Skill Review runs and the report is written |
+| **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, AI Skill Review compares how the tasks were done and the report is written |
 
 ```text
 [1/4] Prepare  reused task set 5 · cached (done, 2m 05s)

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeValidation } from "./validation.js";
-import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, aiSkillReviewText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -469,7 +469,7 @@ test("a plugin's estimate: each step with its price and why, the AI Skill Review
     "  api alone         4 tasks  $2.16  uses shared/style.md, which changed",
     "  whole plugin     12 tasks  $7.56  the agent chooses the skills; tests hooks/hooks.json, which changed",
     "  Verify                     $0.10  AI reads the rules no check can read",
-    "  AI Skill Review            $0.30  compares the work of the two versions"]);
+    "  AI Skill Review            $0.30  why the score changed and how the tasks were done"]);
   assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
   assert.ok(text.includes("At most 4 tasks per skill (the first ids alphabetically)") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
@@ -542,4 +542,31 @@ test("the AI Skill Review tells no difference, cannot tell and not compared apar
     "  10 of 12 pairs were compared; 2 had a run that did not finish."]);
   // a report from before 30 Dec 2026 has neither
   assert.equal(review({}, {})[0], "  previous preferred in 1 · new in 2 · no difference in 5");
+});
+
+test("AI Skill Review: the heading, the changes of the skill with their rules, and the pairs by criterion", () => {
+  const versions = { baseline: { label: "v2" }, candidate: { label: "v3" } };
+  const rule = (o: object) => ({ id: "flags", text: "Give every option a long flag only.", relation: "against", status: "same", outcome: "stopped", ...o });
+  const quality = { planned: 24, tasks: 8, pairs: Array.from({ length: 24 }, () => ({})), facts: ["1 pair was not compared."], criteria: [
+    { criterion: "correctness", previous: 2, same: 20, new: 2, cannotTell: 0 }, { criterion: "risk", previous: 0, same: 24, new: 0, cannotTell: 0 }, { criterion: "scope", previous: 0, same: 23, new: 0, cannotTell: 1 }] };
+  const broke = { heading: { kind: "broke", text: "The change broke 1 rule", broke: 1, helped: 0 }, changes: [
+    { what: "x", how: "added", line: "Give each option a \u001b[31mshort flag as well.", in: "new", path: "skills/a/SKILL.md", rules: [rule({ skill: "a" })] },
+    { what: "y", how: "added", line: "End with a comment.", in: "new", rules: [rule({ relation: "adds", status: "new", text: "End each file with a comment.", previous: { kept: 0, runs: 24 }, new: { kept: 24, runs: 24 } })] }] };
+  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, quality } }), ["", "AI Skill Review", "  The change broke 1 rule", "  Why the score changed",
+    '    Added in v3 (skills/a/SKILL.md): "Give each option a short flag as well."', "      Goes against the rule: a/Give every option a long flag only.",
+    '    Added in v3: "End with a comment."', "      Adds the rule: End each file with a comment.", "      Kept in 0 of 24 runs of v2, 24 of 24 of v3",
+    "  Task implementation quality: better in, of 24 pairs", "    Does what the task asks: v2 2 · v3 2 · no difference in 20", "    Safe change: v2 0 · v3 0 · no difference in 24",
+    "    No unrelated changes: v2 0 · v3 0 · no difference in 23 · cannot tell in 1", "    1 pair was not compared."]);
+  // the older card stays for evals from before, the new one takes over where the report has it
+  assert.doesNotMatch(reportText({ versions, aiSkillReview: broke }).join("\n"), /blind comparison|has no AI Skill Review/);
+  // turned off: nothing about quality; paused: why
+  assert.equal(aiSkillReviewText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "off", message: "Turned off." } } }).join("\n").includes("quality"), false);
+  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "paused", message: "The eval budget ran out." } } }).slice(-2), ["  Task implementation quality", "    The eval budget ran out."]);
+  // nothing got better or worse
+  const none = { heading: { kind: "none", text: "No rule got better or worse", broke: 0, helped: 0 } };
+  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...none, changes: [] } }).slice(3), ["  What changed in the skill", "    No change of the skill's text touches a rule."]);
+  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...none, changesMissing: "The changes were not read." } }).slice(3), ["  What changed in the skill", "    The changes were not read."]);
+  assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { heading: { text: "The change broke 1 rule", broke: 1, helped: 0 }, changes: [], unexplained: true } }).slice(3), ["  Why the score changed", "    No change of the skill's text touches that rule."]);
+  // a first version has no card
+  assert.deepEqual(aiReviewText({ versions: { baseline: { label: "claude", role: "without" } } }), []);
 });

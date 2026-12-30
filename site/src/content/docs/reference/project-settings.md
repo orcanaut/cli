@@ -56,7 +56,7 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
-| `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore or a required rule: the other limits can only fail an eval. |
+| `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore: the other limits can only fail an eval. |
 | `thresholds.gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
 | `thresholds.gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |
@@ -74,4 +74,4 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `sandbox` | object |  | The agent's network during its runs. |
 | `sandbox.agentHosts` | array of `"registry.npmjs.org"`, `"pypi.org"`, `"files.pythonhosted.org"`, `"registry.yarnpkg.com"`, `"crates.io"`, `"index.crates.io"`, `"static.crates.io"`, `"proxy.golang.org"`, `"sum.golang.org"`, `"rubygems.org"`, `"index.rubygems.org"`, `"repo1.maven.org"`, `"repo.maven.apache.org"`, `"api.nuget.org"`, `"repo.packagist.org"` (at most 20) |  | Package registries the agent may reach, added to the defaults (npm, PyPI). Only hosts from the list. |
 | `extractRules` | boolean |  | After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version. |
-| `aiReview` | boolean |  | The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read. |
+| `aiSkillReview` | boolean |  | Part of AI Skill Review: AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed. |
