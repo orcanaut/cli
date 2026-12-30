@@ -16,16 +16,21 @@ Three boxes show where the skill stands:
   on the current ones.
 - **Versions**: how many there are, and **All versions**.
 
-Below it is **Rules**: every rule of the newest version, with how often it was kept in the last version with a result
-and in the newest one. The lowest result comes first. Click **RULE** or a version above the list to sort by it, and click again to
-turn the order round. Open a rule for its ID, tasks, source and earlier versions.
+Below them are the rules of the newest version, for example **Rules in v4**. After an eval of that version they are in two lists:
+
+- **Tested**: how often each rule was kept in the last version with a result and in the newest one. The lowest result comes
+  first. The link opens the eval the numbers come from. Click **RULE** or a version above the list to sort by it, and click again to turn the order round.
+- **Not tested**: the rules without a result, and why. They are not in the score.
+
+Before the first eval there is one list. Open a rule for its ID, tasks, source and earlier versions.
 
 | Result | It means |
 |---|---|
 | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
 | **No clear change** | The eval did not prove a change |
 | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
-| **Cannot be tested** | No task can check it. It still counts in "12 of 14 tested" |
+| **No task** | No task tests the rule |
+| **Cannot be checked** | No task can check it |
 
 ### Versions
 
