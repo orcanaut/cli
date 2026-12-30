@@ -25,7 +25,7 @@ function leaves(c: Command, prefix: string[] = []): Leaf[] {
   return shown(c).flatMap((sub) => {
     const path = [...prefix, sub.name()];
     if (shown(sub).length) return leaves(sub, path);
-    const args = sub.registeredArguments.map((a) => (a.required ? `<${a.name()}>` : `[${a.name()}]`));
+    const args = sub.registeredArguments.map((a) => { const n = a.variadic ? `${a.name()}...` : a.name(); return a.required ? `<${n}>` : `[${n}]`; });
     const options = sub.options.filter((o) => !o.hidden).map((o) => o.long!).filter((l) => l !== "--org" && l !== "--json");
     return [{ path: path.join(" "), usage: ["orcanaut", ...path, ...args].join(" "), options }];
   });

@@ -362,7 +362,11 @@ export interface PackVerification {
 }
 /** GET …/skills/:skill/pack: the current pack on the skill's project, the one being made, and a newer one whose check failed. */
 interface PackState { current: Pack | null; inProgress: Pack | null; failed?: Pack | null }
-export interface SkillPack extends PackState { project: string; parts?: (PackState & { part: string })[] | null }
+/** A task taken out of use (`tasks archive`), with the last set that has it. */
+export interface ArchivedTask { id: string; title: string; part: string | null; archivedAt: string; archivedBy: string; taskSet: { id: string; number: number } }
+/** POST …/skills/:skill/tasks/archive and /restore: the tasks changed, the sets now in use, and every archived task. */
+export interface ArchiveAnswer { tasks: { id: string; part: string | null }[]; taskSets: Pack[]; archived: ArchivedTask[] }
+export interface SkillPack extends PackState { project: string; /** absent from an older API */ archived?: ArchivedTask[]; parts?: (PackState & { part: string })[] | null }
 /** GET /v2/orgs/:org/task-sets/:taskSetId/tasks/:taskId, what the CLI reads of it. An API from before the parts has the whole text only. */
 export interface PackTaskDetail {
   task: { id: string; title: string; difficulty?: string; instruction: string; description?: string; acceptanceCriteria?: string[] };

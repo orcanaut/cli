@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
+import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
 import { packInstructions } from "./pack-instructions.js";
 import { packPull } from "./pack-pull.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
@@ -114,6 +114,14 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
+  run(pack.command("archive <task...>").description("take tasks out of use: new evals run without them, earlier evals keep them, and nothing is deleted. No credits")
+    .requiredOption("--skill <skill>", "skill or plugin")
+    .option("--part <skill>", "a plugin: the skill the tasks belong to, when two of its skills have a task of the same name"),
+    (ctx: Ctx, ids: string[], o: ArchiveOptions) => packArchive(ctx, "archive", ids, o), { json: true });
+  run(pack.command("restore <task...>").description("put archived tasks back into use. No credits")
+    .requiredOption("--skill <skill>", "skill or plugin")
+    .option("--part <skill>", "a plugin: the skill the tasks belong to, when two of its skills have a task of the same name"),
+    (ctx: Ctx, ids: string[], o: ArchiveOptions) => packArchive(ctx, "restore", ids, o), { json: true });
   // tasks written by the user's own agent (owner, 29 Dec 2026): these commands work and are not listed
   run(pack.command("instructions [name]", { hidden: true }).description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
     .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
@@ -160,7 +168,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
-    .option("--runs <n>", "runs of each task per version (Developer: exactly 3. Other plans: default 3, fewer only for skills with --limit)")
+    .option("--tasks <ids>", "run exactly these current tasks of a skill, separated by commas (orcanaut tasks show lists them); not together with --limit")
+    .option("--runs <n>", "runs of each task per version (Developer: exactly 3. Other plans: default 3, fewer only for skills with --limit or --tasks)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
