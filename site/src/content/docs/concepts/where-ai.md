@@ -34,13 +34,17 @@ For a task that [asks for it](/guides/task-format/#rules-about-how-the-agent-wor
 | Answer | Counts? |
 |---|---|
 | **kept** | Yes |
-| **broken** | Yes, when a second reading agrees |
+| **broken** | Yes, when both steps below agree |
 | **n/a**: the rule did not apply to the run | No |
 | **cannot tell** | No |
 
+It works in two steps:
+
+1. **Evaluate Rules** reads the run for all its rules: the skill, the task, the whole change and every step of the agent.
+2. **Confirm Broken** asks again about every rule that came out broken, without the first answer. When the two differ, the result is **cannot tell**.
+   A [required rule](/concepts/gate/#required-rules) is always asked again.
+
 - Kept and broken must name the lines of the run they rest on. Open the rule in the report to see them.
-- **Every broken is read a second time**, without the first answer. When the two readings differ, the result is **cannot tell**.
-  For a [required rule](/concepts/gate/#required-rules) every answer is read twice.
 - AI is not told which version it reads.
 - AI reads every task with such rules, within the eval budget.
 
