@@ -93,10 +93,31 @@ function header(source: string, folder: string | undefined, error: Report, warn:
     } else if (typeof tools === "string" && commaBetweenTools(tools)) {
       warn("comma_separated_tools", "Separate the tools in allowed-tools with spaces, not commas.", line("allowed-tools"));
     }
-    return typeof name === "string" ? name : undefined;
+    return { name: typeof name === "string" ? name : undefined, fields, line };
   } catch {
     // Parser exceptions may contain arbitrary source text.
     invalid();
+  }
+}
+
+const word = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : typeof value === "boolean" || typeof value === "number" ? String(value) : "";
+
+// How Claude Code starts the skill: a setting closes a way, or it replaces a dollar with a number by a word of the
+// request. Only the forms it replaces: not $1.50, $5k or awk '{print $1}'. Never an error.
+function starting(source: string, start: number, { fields, line }: { fields: Map<unknown, unknown>; line: (key: string) => number }, warn: Report) {
+  const byName = !/^(?:false|no|off|0)$/.test(word(fields.get("user-invocable")));
+  const byAgent = !/^(?:true|yes|on|1)$/.test(word(fields.get("disable-model-invocation")));
+  if (!byName && !byAgent) warn("cannot_start", "Nothing can start this skill: neither a user nor the agent.", line("user-invocable"));
+  else if (!byName) warn("not_started_by_name", "This skill cannot be started by name. An eval asks the agent to use it instead.", line("user-invocable"));
+  else if (!byAgent) warn("not_started_by_agent", "The agent never picks this skill itself, so an eval that lets the agent choose proves nothing.", line("disable-model-invocation"));
+  const body = source.slice(start);
+  if (fields.has("argument-hint") || fields.has("arguments") || body.includes("$ARGUMENTS")) return;
+  const first = source.slice(0, start).split("\n").length;
+  for (const [index, row] of body.split("\n").entries()) {
+    const found = /(?<!\\)\$\d+(?!\w|[.,]\d)/.exec(row.replace(/awk '\{\s*print [^']*'/g, ""))?.[0];
+    if (!found) continue;
+    warn("replaced_dollar", `Claude Code replaces "${found}" on line ${first + index} when the skill is started by name. Write "\\${found}" to keep it.`, first + index);
+    return;
   }
 }
 
@@ -174,7 +195,8 @@ export function lintSkills(files: Map<string, Buffer>, paths: string[], rootFold
     } else {
       const folder = path === "SKILL.md" ? rootFolder : posix.basename(posix.dirname(path));
       const parsed = header(source.slice(opening[0].length, closing.index) + "\n", folder, error, warn);
-      if (path === "SKILL.md") name = parsed;
+      if (path === "SKILL.md") name = parsed?.name;
+      if (parsed) starting(source, closing.index + closing[0].length, parsed, warn);
     }
     references(source, opening && closing ? closing.index + closing[0].length : source.length, path, uploaded, warn);
   }

@@ -20,6 +20,8 @@ export interface SpecCase {
 const skill = (fields: string, body = "Body\n") => ({ "SKILL.md": `---\n${fields}\n---\n${body}` });
 /** A skill `my-skill` that is valid but for the given fields. */
 const withFields = (fields: string) => ({ folder: "my-skill", files: skill(`name: my-skill\ndescription: Converts lists\n${fields}`) });
+/** A valid skill `my-skill` with a text. */
+const withBody = (body: string) => ({ folder: "my-skill", files: skill("name: my-skill\ndescription: Converts lists", body) });
 /** A skill in a folder of the same name. */
 const named = (name: string) => ({ folder: name, files: skill(`name: ${name}\ndescription: Converts lists`) });
 const described = (description: string) => ({ folder: "my-skill", files: skill(`name: my-skill\ndescription: ${description}`) });
@@ -97,4 +99,14 @@ export const SPEC_CASES: SpecCase[] = [
   { id: "a comma inside a tool's pattern", ...withFields("allowed-tools: Bash(cut -d, -f1) Read"), errors: [] },
   { id: "files beyond the recommended folders", folder: "my-skill", files: { ...skill("name: my-skill\ndescription: Converts lists"), "examples/deep/one.txt": "x" }, errors: [] },
   { id: "501 lines", folder: "my-skill", files: skill("name: my-skill\ndescription: Converts lists", "a\n".repeat(497)), errors: [], warnings: ["too_many_lines"] },
+  // ---- how Claude Code starts a skill: a warning, never an error
+  { id: "not started by name", ...withFields("user-invocable: false"), errors: [], warnings: ["not_started_by_name"] },
+  { id: "started only by name", ...withFields("disable-model-invocation: true"), errors: [], warnings: ["not_started_by_agent"] },
+  { id: "started by nothing", ...withFields("user-invocable: \"no\"\ndisable-model-invocation: on"), errors: [], warnings: ["cannot_start"] },
+  { id: "both ways open", ...withFields("user-invocable: true\ndisable-model-invocation: false"), errors: [] },
+  { id: "a price Claude Code replaces", ...withBody("Costs $5 a month, or $6.\n"), errors: [], warnings: ["replaced_dollar"] },
+  { id: "a sum in awk", ...withBody("```\nawk '{s+=$1}'\n```\n"), errors: [], warnings: ["replaced_dollar"] },
+  { id: "dollars that stay", ...withBody("$1.50, $5,000, $5k, \\$1, ${1}, $HOME, awk '{print $1}'\n"), errors: [] },
+  { id: "a skill that takes arguments", ...withBody("Fix $ARGUMENTS, first $1\n"), errors: [] },
+  { id: "a skill with an argument hint", folder: "my-skill", files: skill("name: my-skill\ndescription: Converts lists\nargument-hint: <issue>", "Fix $1\n"), errors: [] },
 ];
