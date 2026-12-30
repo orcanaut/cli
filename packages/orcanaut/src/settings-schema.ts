@@ -1,6 +1,6 @@
 // The project settings' JSON Schema, bundled with this CLI version (settings-schema-bundled.ts, a copy of what Orcanaut
 // Cloud publishes at docs.orcanaut.com/schemas/project-settings-v3.json; `node scripts/sync-settings-schema.mjs <cloud
-// checkout>` refreshes it): the units `orcanaut project settings get` and `orcanaut skill settings get` print.
+// checkout>` refreshes it): the units `orcanaut project settings get` prints.
 import { PROJECT_SETTINGS_SCHEMA } from "./settings-schema-bundled.js";
 
 /** Keys that had a unit in their name (renamed 18 Dec 2026, before schema v1): the new key and its unit. */

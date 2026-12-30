@@ -192,7 +192,7 @@ unchanged compares the lists of dependencies in the manifests; other edits of a 
 Push baseCommit to GitHub. Validation checks definitions without running project code.
 A check that only forbids (excludes, only, dependencies, file: missing, same, count: 0, max: 0, none) is broken or not
 applicable, never kept, until it names its occasion: when and then, where, after or before. file: unchanged is kept
-without one. Orcanaut refuses a required rule whose checks all only forbid.
+without one.
 
 How the agent worked. step instead of path: run (a command), read or edit (a file), ask (a question to the user: asked with a
 tool, or written between its steps or in the final
