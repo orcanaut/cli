@@ -68,7 +68,7 @@ One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
 If the LLM budget runs out while the agents run, the eval **pauses**: the valid runs are kept,
-and the eval has no Rules score until it is continued. One that pauses in the AI Review has its score. `--wait` exits with 4 in both cases.
+and the eval has no Rules score until it is continued. One that pauses in the AI Skill Review has its score. `--wait` exits with 4 in both cases.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
 It can be continued for 29 days after it stopped; `orcanaut status --eval <id>` shows until when. Later it is refused (`409 conflict`).
@@ -95,7 +95,7 @@ With `--wait` it prints the eval's four phases to stderr as they change, one lin
 
 Prepare is the tasks, the clone, the dependency install and the sandbox templates (`cached` when they were
 reused). When no tasks are ready, it shows them being made (writing tasks) and their cost. Execute counts the runs per version, named as on the web
-(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Results is the Rules score, the AI Review and the report. A phase is printed again only while it changes; once it
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Results is the Rules score, the AI Skill Review and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
 the eval spent. The report text (`orcanaut report`) names the
 versions the same way.
@@ -145,7 +145,7 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
 compared, the rules, the time of each
-run, the AI Review (the preference for the new version and the tally, or one line saying why there
+run, the AI Skill Review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 

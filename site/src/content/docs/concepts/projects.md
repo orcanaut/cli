@@ -74,7 +74,7 @@ model. Choose the model under **Evals**, **Agent** in the project's settings; wi
 for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 
 One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. The models
-Orcanaut itself uses ([finding rules, reading runs, AI Review](/concepts/where-ai/)) are Claude too.
+Orcanaut itself uses ([finding rules, reading runs, AI Skill Review](/concepts/where-ai/)) are Claude too.
 
 Change them in Orcanaut Cloud with the gear at the project in the [project switcher](/cloud/projects/). `orcanaut project settings get` shows them. Every
 key is in the [project settings reference](/reference/project-settings/).

@@ -172,10 +172,10 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
 
 /** Where the price of a run comes from. Runs of another model give a guess only. */
 const runBasis = (x: NonNullable<Eval["estimate"]>): string => (BASIS[x.basis] ?? x.basis) + (x.otherModel ? `, made with ${hostile(x.otherModel)}, so a guess` : "");
-/** The AI Review's price says when it does not come from this skill's own evals. */
+/** The AI Skill Review's price says when it does not come from this skill's own evals. */
 const reviewGuess = (x: NonNullable<Eval["estimate"]>): string => (x.reviewBasis === "organization" ? "a guess from other skills' evals" : x.reviewBasis === "default" ? "a guess, no evals yet" : "");
 /** What AI reads after the runs, for an eval without steps (a plugin's steps have rows of their own). */
-const aiPrice = (x: NonNullable<Eval["estimate"]>): string => (x.steps?.length ? "" : `${x.verifyUsd ? ` plus ${usd(x.verifyUsd)} for Verify` : ""}${x.reviewUsd ? ` plus ${usd(x.reviewUsd)} for the AI Review${reviewGuess(x) ? ` (${reviewGuess(x)})` : ""}` : ""}`);
+const aiPrice = (x: NonNullable<Eval["estimate"]>): string => (x.steps?.length ? "" : `${x.verifyUsd ? ` plus ${usd(x.verifyUsd)} for Verify` : ""}${x.reviewUsd ? ` plus ${usd(x.reviewUsd)} for the AI Skill Review${reviewGuess(x) ? ` (${reviewGuess(x)})` : ""}` : ""}`);
 
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
@@ -236,12 +236,12 @@ function stepWhy(s: EstimateStep): string {
   return s.why === "first" ? "no previous version" : s.why;
 }
 
-/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with Verify and the AI Review they add up to the estimate. */
+/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with Verify and the AI Skill Review they add up to the estimate. */
 function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.verifyUsd) rows.push(["Verify", "", usd(x.verifyUsd), "AI reads the rules no check can read"]);
-  if (x.reviewUsd) rows.push(["AI Review", "", usd(x.reviewUsd), `compares the work of the two versions${reviewGuess(x) ? `; ${reviewGuess(x)}` : ""}`]);
+  if (x.reviewUsd) rows.push(["AI Skill Review", "", usd(x.reviewUsd), `compares the work of the two versions${reviewGuess(x) ? `; ${reviewGuess(x)}` : ""}`]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
@@ -368,8 +368,8 @@ export function evalResult(e: Eval, report?: unknown): string[] {
       const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.taskSetId}`;
       out.push(`Waiting for tasks whose making is paused (${block.taskSetId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
-      // paused in the AI Review: every run and reading is there, so it has its result
-      if (e.result) out.push("The eval paused in the AI Review. The Rules score is complete.", ...listedResult(e));
+      // paused in the AI Skill Review: every run and reading is there, so it has its result
+      if (e.result) out.push("The eval paused in the AI Skill Review. The Rules score is complete.", ...listedResult(e));
       else out.push("The eval paused. It has no Rules score until it is resumed.");
       for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
       out.push(`Continue it${untilDay(e)}: orcanaut eval resume ${e.id} [--budget <usd>]`);
@@ -458,7 +458,7 @@ export function reusedText(r: Json, webUrl?: string): string[] {
 
 /**
  * The text form of an `orcanaut.report/v1` report: the Rules score with its change, the Gate, cost and time,
- * the rules and the AI Review. The whole report is `--json`; the full sections are on the web.
+ * the rules and the AI Skill Review. The whole report is `--json`; the full sections are on the web.
  */
 /** The web app's words at a run that reached its time limit, and at one whose environment failed. */
 const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gives no result for its rules";
@@ -576,7 +576,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   return out;
 }
 
-/** A report's numbers are not all there: it paused before the AI Review. One that paused in the AI Review has its score. */
+/** A report's numbers are not all there: it paused before the AI Skill Review. One that paused in the AI Skill Review has its score. */
 const unmeasured = (r: Json) => !!obj(r.paused) && obj(r.paused)!.phase !== "verdict";
 
 /** "Cost per run: $0.10 → $0.12, +20%"; the change is the one the Gate compared, else the paired one, else that of the two means. Nothing without a number. */
@@ -605,7 +605,7 @@ function measuredText(r: Json): string[] {
     return [`No reliable result.${why}`, ...(Array.isArray(reasons) ? reasons.map((x) => `  - ${taskWords(String(x))}`) : [])];
   }
   const out: string[] = [];
-  if (c?.kind === "not-finished") out.push(`${unmeasured(r) ? "Partial result." : "The AI Review is not finished."}${why}`);
+  if (c?.kind === "not-finished") out.push(`${unmeasured(r) ? "Partial result." : "The AI Skill Review is not finished."}${why}`);
   const v = obj(r.versions), cand = String(obj(v?.candidate)?.label ?? ""), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
@@ -697,7 +697,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
-  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Review was performed.");
+  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
   else out.push(...aiReviewText(r, at.names));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
@@ -802,14 +802,14 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
   return out;
 }
 
-/** The criteria of the AI Review in the order and words of the web; a report from before a criterion has none of it. */
+/** The criteria of the AI Skill Review in the order and words of the web; a report from before a criterion has none of it. */
 const REVIEW_CRITERIA: Record<string, string> = {
   followsSkill: "Follows the skill", correctness: "Correctness", scope: "No unrelated changes",
   conventions: "Follows the project's conventions", readability: "Simplicity", risk: "Safety of the change",
 };
 
 /**
- * The blind AI Review in a few lines: the preference for the new version, the tally, the same by criterion and the
+ * The blind AI Skill Review in a few lines: the preference for the new version, the tally, the same by criterion and the
  * model's summary with its differences, and what code says about the runs; the other
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
@@ -822,12 +822,12 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const prev = names?.prev ?? (without ? "without skill" : "previous");
   const cand = names?.cand ?? "new";
   const p = obj(r.aiReview);
-  const head = ["", "AI Review (blind comparison, advisory)"];
+  const head = ["", "AI Skill Review (blind comparison, advisory)"];
   if (!p) {
     const why = obj(r.aiReviewSkipped)?.message;
     // a report stored before 28 Dec 2026 has the old spelling
-    if (typeof why === "string") return [...head, `  ${why.replace(/\bAI r(?=eview\b)/g, "AI R")}`];
-    return base ? [...head, "  This eval has no AI Review."] : [];
+    if (typeof why === "string") return [...head, `  ${why.replace(/\bAI [Rr]eview\b/g, "AI Skill Review")}`];
+    return base ? [...head, "  This eval has no AI Skill Review."] : [];
   }
   const s = obj(p.summary);
   const n = (x: unknown) => (typeof x === "number" ? x : 0);

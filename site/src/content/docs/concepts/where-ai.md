@@ -10,14 +10,14 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
 | Generating tasks | The work of each task and the rules it brings up | Yes. Every version gets the same tasks |
 | Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score |
-| AI Review | Which version's change it prefers | No. It only informs |
+| AI Skill Review | Which version's change it prefers | No. It only informs |
 
 <div class="eval-flow">
 <p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/#generate-tasks" data-ai><b>AI</b> Generating tasks</a></span></p>
 <p><strong>1. Prepare</strong><span><a href="/concepts/evals/#phases">Repository and sandboxes</a></span></p>
 <p><strong>2. Execute</strong><span><a href="/concepts/evals/#phases">Your agent works on every task with each version</a></span></p>
 <p><strong>3. Verify</strong><span><a href="/concepts/tasks/#what-a-task-is">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
-<p><strong>4. Results</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a><a href="#ai-review" data-informs>AI Review, only informs</a></span></p>
+<p><strong>4. Results</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a><a href="#ai-skill-review" data-informs>AI Skill Review, only informs</a></span></p>
 </div>
 
 ## Finding the rules
@@ -51,7 +51,7 @@ It works in two steps:
 Orcanaut does not read a run it cannot reach in the time it has: 5 to 15 minutes, more when there are more runs. Such a run does not count, and the report says how many were read.
 AI can be wrong. Open the rule in the report to see the lines its answer rests on.
 
-## AI Review
+## AI Skill Review
 
 AI compares the changes the two versions made in the same task and says which it prefers and why. It is not told which version is which. It compares the first 20 tasks.
 Each pair is compared twice, in reverse order. AI answers each criterion on its own, and correctness and safety decide first which version it prefers. When the two answers disagree or AI is not sure, the result is cannot tell. Values that look like secrets are hidden from it.
@@ -61,7 +61,7 @@ It never changes the Rules score or the gate. See [Read a result](/concepts/repo
 
 | To turn off | Do this | What happens |
 |---|---|---|
-| AI Review | Switch off **AI Review** in Project settings | The eval has no AI Review. Nothing else changes |
+| AI Skill Review | Switch off **AI Skill Review** in Project settings | The eval has no AI Skill Review. Nothing else changes |
 | Finding the rules | Switch off **Extract Rules after a push** in Project settings | A version with changed rule files has no rules, and an eval has no Rules score until you click **Extract Rules** on the page of the version |
 
 Both are in the [project's settings](/cloud/projects/#a-projects-settings), and an admin changes them. Reading the runs cannot be turned off: without it, rules no check can read would have no result.

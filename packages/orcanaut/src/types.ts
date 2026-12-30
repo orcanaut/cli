@@ -290,7 +290,7 @@ export interface EvalEstimate {
   tasksUsd: number;
   /** Verify's part of usd: the runs AI reads for the rules no check can read (absent from an older API) */
   verifyUsd?: number;
-  /** the AI Review's part of usd (absent from an older API) */
+  /** the AI Skill Review's part of usd (absent from an older API) */
   reviewUsd?: number;
   /** where reviewUsd comes from; anything but skill is a guess (absent from an older API) */
   reviewBasis?: "skill" | "organization" | "default";
