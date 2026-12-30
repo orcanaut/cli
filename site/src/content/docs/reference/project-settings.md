@@ -56,7 +56,7 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
-| `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore: the other limits can only fail an eval. |
+| `thresholds.gate` | object |  | Limits of the project: each eval says whether it kept them. They stop nothing; one left out is not checked. |
 | `thresholds.gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
 | `thresholds.gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |

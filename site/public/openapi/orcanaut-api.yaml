@@ -4727,8 +4727,8 @@ components:
                   title: Cost per run
                   description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
               additionalProperties: false
-              title: Gate rules
-              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore: the other limits can only fail an eval."
+              title: Limits
+              description: "Limits of the project: each eval says whether it kept them. They stop nothing; one left out is not checked."
           additionalProperties: false
         tests:
           type: object
@@ -5228,7 +5228,7 @@ components:
               type:
                 - array
                 - "null"
-              description: "A plugin's skills the eval ran, each with its state: not used or not tested, else null, because its numbers say the rest. Null when it is not known. Absent for a skill"
+              description: "A plugin's skills without numbers, each with its state: not used or not tested. Empty when every skill has numbers, null when it is not known. Absent for a skill"
               items:
                 type: object
                 required:
@@ -5238,13 +5238,10 @@ components:
                   skill:
                     type: string
                   result:
-                    type:
-                      - object
-                      - "null"
+                    type: object
                     required:
                       - kind
                       - word
-                      - tone
                     properties:
                       kind:
                         enum:
@@ -5252,9 +5249,6 @@ components:
                           - not-tested
                       word:
                         type: string
-                      tone:
-                        enum:
-                          - none
                       why:
                         type: string
                         description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
@@ -7135,7 +7129,6 @@ components:
           required:
             - kind
             - word
-            - tone
           properties:
             kind:
               enum:
@@ -7143,9 +7136,6 @@ components:
                 - not-tested
             word:
               type: string
-            tone:
-              enum:
-                - none
             why:
               type: string
               description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
@@ -7165,36 +7155,6 @@ components:
           properties:
             tasks:
               type: integer
-            proof:
-              type: object
-              description: Whether the whole plugin is proven not worse on these tasks, for each limit on a drop the gate has. Absent in older reports
-              required:
-                - holds
-                - on
-              properties:
-                holds:
-                  type: boolean
-                on:
-                  type: array
-                  items:
-                    type: object
-                    required:
-                      - measure
-                      - maxDrop
-                      - holds
-                    additionalProperties: true
-                    properties:
-                      measure:
-                        enum:
-                          - success
-                          - rules
-                          - score
-                          - tasks
-                      maxDrop:
-                        type: number
-                        description: "A share: in points (0.1 is 10 points); with `score`, only in evals from before 30 Dec 2026, of the previous score"
-                      holds:
-                        type: boolean
         used:
           type: object
           required:
@@ -8307,7 +8267,6 @@ components:
                     required:
                       - kind
                       - word
-                      - tone
                     properties:
                       kind:
                         enum:
@@ -8316,9 +8275,6 @@ components:
                       word:
                         type: string
                         description: As shown
-                      tone:
-                        enum:
-                          - none
                       why:
                         type: string
                         description: "Under Not used: which other skill the agent used most in the runs of the whole plugin, and where it comes from (the repository or the same plugin), or that it used none. It does not say that one replaced the other. Absent when the eval did not store it"
