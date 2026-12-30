@@ -1,5 +1,13 @@
 # @orcanaut/cli
 
+## 0.68.0
+
+### Minor Changes
+
+- 0cb4e1e: AI Review is now called **AI Skill Review**, in what the commands print and in the docs.
+  
+  **Breaking for scripts that read the text:** the heading in `orcanaut report`, the row in the estimate of a plugin's eval and the sentences about a paused eval have the new name. `--json` and the setting `aiReview` stay the same.
+
 ## 0.67.0
 
 ### Minor Changes
