@@ -41,6 +41,7 @@ Every error has the same shape:
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
 | 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Add tasks](/guides/write-tasks-with-your-agent/) first. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
+| 409 | `tasks_invalid` | An eval cannot run a task, as when the tasks are in an older format. `details.errors` has each reason. Nothing was started or charged. |
 | 409 | `skill_cannot_start` | The two versions cannot be started the same way, or nothing can start the version. The message names the settings to change in `SKILL.md`. Nothing was started or charged. |
 | 409 | `extract_rules_off` | Extract Rules is unavailable for this skill. |
 | 409 | `rules_missing` | The version has no rules, so tasks cannot check any. Start **Extract Rules** on its page, then push the tasks again. |
