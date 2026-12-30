@@ -10,14 +10,6 @@ import { PACK_TERMINAL, type ArchiveAnswer, type GenerationEstimate, type Genera
 
 const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
-/** The rules a run wrote no task for, each with why. */
-function showRulesWithoutTask(ctx: Ctx, p: Pack) {
-  const rules = (p.meta?.ruleLinks?.without ?? []).filter((r) => r.text);
-  if (!rules.length) return;
-  ctx.out(`${plural(rules.length, "rule")} without a task:`);
-  for (const r of rules) ctx.out(`  ${hostile(r.id)}  ${hostile(r.text!, 300)}\n      ${hostile(r.why, 300)}`);
-}
-
 const NO_RUN_ID = "The generation run's ID must not be empty (orcanaut tasks runs <skill> shows it)";
 
 export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
@@ -187,7 +179,6 @@ export async function packGenerate(ctx: Ctx, skill: string, o: GenerateOptions):
     if (final.status === "ready") ctx.out(`Generation run ${final.id} is done: ${name(final)} has ${plural(final.taskCount ?? 0, "task")}${final.usage?.totalUsd != null ? `, ${usd(final.usage.totalUsd)} spent` : ""}`);
     else if (final.status === "paused") ctx.out(pausedRun({ ...final, evalId: final.evalId ?? null, pauseReason: final.pauseReason ?? null, error: final.error ?? null, resumeUntil: final.resumeUntil ?? null }));
     else ctx.out(`Generation run ${final.id} for ${name(final)} ${final.status === "error" ? "failed" : final.status}${final.error ? `: ${taskWords(final.error)}` : ""}`);
-    showRulesWithoutTask(ctx, final);
   }
   if (o.json) ctx.json(plugin ? { ...plugin, taskSets: finals } : finals[0]);
   return finals.every((p) => p.status === "ready") ? EXIT.ok : EXIT.infra;

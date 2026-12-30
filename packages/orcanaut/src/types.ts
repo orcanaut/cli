@@ -36,9 +36,9 @@ export interface ProjectSettings { version: number; createdAt?: string; createdB
 
 /**
  * Whether a version has a rule list (`VersionRules`): found by Extract Rules, inherited from its parent (the rule files did
- * not change), or missing; topUp: new or changed rules, or missing with an earlier list. Older APIs do not send it.
+ * not change), or missing. Older APIs do not send it.
  */
-export interface VersionRulesStatus { status: "stored" | "inherited" | "missing"; base: number | null; topUp: boolean }
+export interface VersionRulesStatus { status: "stored" | "inherited" | "missing"; base: number | null }
 export interface LintIssue {
   severity: "error" | "warning";
   code: string;
@@ -112,7 +112,7 @@ export interface ExtractRulesAnswer {
   extractRules: { status: ExtractRulesStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
   /** unread: the skills of a plugin Extract Rules could not read */
-  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; withoutTask: number | null; unread: string[]; /** the list may lack a rule */ incomplete?: boolean; /** files no rule was looked for in */ filesNotRead?: { path: string; skill?: string; reason: NotRead }[] };
+  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; unread: string[]; /** the list may lack a rule */ incomplete?: boolean; /** files no rule was looked for in */ filesNotRead?: { path: string; skill?: string; reason: NotRead }[] };
   /** why the version has no rule list; null: it has one */
   noRules: { reason: string; message: string } | null;
 }
@@ -328,7 +328,7 @@ export interface Pack {
   sha256: string | null;
   taskCount: number | null;
   tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string }[];
-  meta?: { /** the rules it has no task for (without a text from before 29 Dec 2026) */ ruleLinks?: { without?: { id: string; text?: string; why: string }[] }; [k: string]: unknown };
+  meta?: { [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
   budgetUsd?: number | null;

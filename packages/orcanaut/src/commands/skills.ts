@@ -188,7 +188,7 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   }
   if (found?.extractRules) for (const l of extractRulesLines(found, s.name, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
   else if (result.extractRules && ["queued", "running"].includes(result.extractRules.status)) ctx.out(`Extract Rules: running in the background: ${result.extractRules.url}`);
-  else for (const l of rulesLines(s.name, v)) ctx.out(l);
+  else for (const l of rulesLines(v)) ctx.out(l);
   if (!found?.extractRules && result.extractRules?.status === "off") ctx.out(`Extract Rules after a push is off for project ${skill.project}. To find the rules, click Extract Rules: ${result.extractRules.url}`);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
@@ -233,12 +233,12 @@ function extractRulesLines({ extractRules: a, rules: r, noRules, url }: ExtractR
   if (a!.status === "queued" || a!.status === "running") return [`Extract Rules: still running: ${url}`];
   if (a!.status !== "done") return [`warning: ${noRules ? `v${version} has no rule list` : "the rules were not read again"}: ${noRules?.message ?? a!.error ?? "Extract Rules failed."}`, `Extract Rules: ${url}`];
   const first = r.new === r.total;
-  const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : "", r.withoutTask ? `${r.withoutTask} without a task` : ""].filter(Boolean).join(", ");
+  const counts = [`${r.total} rule${r.total === 1 ? "" : "s"}`, !first && r.new ? `${r.new} new` : "", r.changed ? `${r.changed} changed` : ""].filter(Boolean).join(", ");
   const list = `orcanaut skill rules ${name} --version ${version}`, files = r.filesNotRead ?? [];
   return [`Extract Rules: ${noRules?.reason === "none_found" ? "NO RULES FOUND" : counts} ($${a!.costUsd.toFixed(2)})`,
     ...(r.incomplete ? [`INCOMPLETE: the list may lack a rule. See why: ${list}`] : []),
     ...files.slice(0, FILES_SHOWN).map((f) => `NOT READ: ${f.path}. ${NOT_READ[f.reason] ?? f.reason}`),
-    ...(files.length > FILES_SHOWN ? [`NOT READ: ${files.length - FILES_SHOWN} more files: ${list}`] : []), ...(r.withoutTask ? [`Add tasks for them: orcanaut tasks generate ${name}`] : [])];
+    ...(files.length > FILES_SHOWN ? [`NOT READ: ${files.length - FILES_SHOWN} more files: ${list}`] : [])];
 }
 
 function gzipOf(s: { files: Parameters<typeof tarGz>[0] }) {
@@ -401,15 +401,11 @@ export async function skillDiff(ctx: Ctx, name: string, a: string, b: string, o:
 
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-/**
- * What a new version means for the tasks: its rules may have changed (SKILL.md or a file it names differs from the
- * parent, and an earlier version has a rule list), so new and changed rules need tasks; or the rule files are the parent's,
- * so the parent's list carries over.
- */
-function rulesLines(name: string, v: SkillVersion): string[] {
+/** Where the rule list of a new version comes from: found before in a preview, or the parent's, when the rule files are the same. */
+function rulesLines(v: SkillVersion): string[] {
   const r = v.rules;
   if (!r) return [];
   if (r.status === "missing") return [`Rules: v${v.version} has no rule list.`];
   const source = r.status === "inherited" ? `the rule files are v${r.base}'s, so its rule list carries over` : "found by Extract Rules before, in a preview with the same files";
-  return [`Rules: ${source}. ${r.topUp ? "Add tasks for new or changed rules with" : "Add tasks for rules without one with"} orcanaut tasks generate ${name}`];
+  return [`Rules: ${source}.`];
 }

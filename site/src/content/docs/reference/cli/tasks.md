@@ -12,7 +12,7 @@ generates them. A skill has one list of tasks, and each generation run adds to i
 Write new tasks in Cloud and add them to the skill's tasks. This uses credits. The CLI prints the estimate, then starts. When the
 estimate is above the credits left, nothing starts (exit 3). See [Generate tasks](/concepts/tasks/#generate-tasks).
 
-`--wait` prints the four steps, then the rules left without a task. It exits 0 when the tasks are ready and 4 otherwise.
+`--wait` prints the four steps. It exits 0 when the tasks are ready and 4 otherwise.
 For a plugin one `--timeout` covers all its skills. Without `--wait`, follow the run with `orcanaut tasks runs <skill>`.
 
 | Option | Meaning |

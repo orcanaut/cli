@@ -436,7 +436,7 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
 }));
 
 test("push: a new version whose rules may have changed prints the command that adds tasks; unchanged rule files carry the list over", () => withApi(async (api) => {
-  let rules: Record<string, unknown> = { status: "missing", base: 2, topUp: true };
+  let rules: Record<string, unknown> = { status: "missing", base: 2 };
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(3, 2), rules } } }))
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
@@ -444,11 +444,10 @@ test("push: a new version whose rules may have changed prints the command that a
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Rules: v3 has no rule list\.$/m);
   for (const status of ["stored", "inherited"]) {
-    rules = { status, base: 2, topUp: status === "stored" };
+    rules = { status, base: 2 };
     const extracted = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
     assert.match(extracted.out, status === "stored" ? /Rules: found by Extract Rules before, in a preview with the same files/ : /Rules: the rule files are v2's, so its rule list carries over/);
-    assert.match(extracted.out, status === "stored" ? /Add tasks for new or changed rules/ : /Add tasks for rules without one with/);
-    assert.match(extracted.out, /orcanaut tasks generate db-migrations$/m);
+    assert.doesNotMatch(extracted.out, /Add tasks|tasks generate/);
   }
 }));
 
@@ -458,7 +457,7 @@ test("push: Find Rules is off for the project: one line says so and where to sta
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } })
     .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => { asked++; return { json: { extractRules: null, url } }; })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2, topUp: true } } } }));
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "off", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2 } } } }));
   for (const args of [[], ["--wait"]]) {
     const r = await runCli(["push", skillDir(), "--kind", "skill", ...args], { api, configDir: signedIn().with(api.url) });
     assert.equal(r.code, 0, r.err);
@@ -469,10 +468,10 @@ test("push: Find Rules is off for the project: one line says so and where to sta
 
 test("push: Extract Rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
-  const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "none", total: 0, new: 0, changed: 0, removed: 0, withoutTask: null, unread: [], ...rules }, noRules: rules && "source" in rules ? null : { reason: more && "reason" in more ? more.reason : "waiting", message: more && "error" in more ? more.error : "Extract Rules is running." } });
+  const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "none", total: 0, new: 0, changed: 0, removed: 0, unread: [], ...rules }, noRules: rules && "source" in rules ? null : { reason: more && "reason" in more ? more.reason : "waiting", message: more && "error" in more ? more.error : "Extract Rules is running." } });
   let answers: unknown[] = [];
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
-    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2, topUp: true } } } }))
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules: { status: "queued", url }, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2 } } } }))
     .on("GET /v2/orgs/acme/skills/db-migrations/versions/3/extract-rules", () => ({ json: answers.length > 1 ? answers.shift() : answers[0] }))
     .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
   let now = 0;
@@ -481,12 +480,12 @@ test("push: Extract Rules runs in the background; --wait waits for it and never 
   assert.match(plain.out, /Extract Rules: running in the background: https:\/\/cloud\.test\/acme\/skills\/db-migrations\/versions\/3/);
   assert.doesNotMatch(plain.out, /Add tasks|no rule list/);
   const filesNotRead = ["a.sh", "b.sh", "c.sh", "d.sh", "e.sh", "f.sh"].map((path) => ({ path, reason: "not_document" }));
-  const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, withoutTask: 2, incomplete: true, filesNotRead });
+  const over = answer("done", { costUsd: 0.0079 }, { source: "extractRules", total: 17, new: 1, changed: 1, incomplete: true, filesNotRead });
   answers = [answer("queued"), answer("running"), over];
   const waited = await go("--wait");
   assert.equal(waited.code, 0, waited.err);
-  assert.match(waited.out, /Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
-  assert.match(waited.out, /Add tasks for them: orcanaut tasks generate db-migrations$/m);
+  assert.match(waited.out, /Extract Rules: 17 rules, 1 new, 1 changed \(\$0\.01\)/);
+  assert.doesNotMatch(waited.out, /without a task|Add tasks/);
   assert.match(waited.out, /INCOMPLETE: the list may lack a rule\. See why: orcanaut skill rules db-migrations --version 3/);
   assert.match(waited.out, /NOT READ: e\.sh\. Only \.md and \.txt files are read\.\nNOT READ: 1 more files: orcanaut skill rules/);
   answers = [{ ...answer("done", {}, { source: "extractRules", new: 0 }), noRules: { reason: "none_found", message: "No rules found." } }];
@@ -774,7 +773,7 @@ test("skill list says which skills are in the Skill Registry", () => withApi(asy
 }));
 
 test("skill rules: the rules with marks and places, what the list may lack and the files not read; without a list it says why", () => withApi(async (api) => {
-  const list = { skill: "db-migrations", version: 3, status: "stored", base: 2, topUp: false, storedAt: null, removed: [], retired: [],
+  const list = { skill: "db-migrations", version: 3, status: "stored", base: 2, storedAt: null, removed: [], retired: [],
     rules: [{ id: "R1", text: "Back up first.", change: "same", quotes: [{ file: "SKILL.md", line: 8, quote: "Back up first." }], scopeBefore: [] },
       { id: "R4", text: "Never drop a column.", change: "changed", from: "R2", quotes: [{ file: "SKILL.md", line: 9, quote: "x" }, { file: "ref.md", line: 2, quote: "x" }] },
       { id: "R5", text: "Name the table.", change: "new", quotes: [], unsure: { why: "words the skill does not say there", words: "the table", proposed: "Name it." } }],
@@ -1370,8 +1369,8 @@ const PACK = {
 const GENERATE = "POST /v2/orgs/acme/skills/db-migrations/task-sets";
 const ESTIMATE = { tasks: 5, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 10.55, maxBudgetUsd: 30 };
 
-test("tasks generate: in the help, the commands for tasks written by hand are not; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
-  const made = { ...PACK, id: "pk2", number: 2, meta: { ruleLinks: { rules: 2, covered: ["R1"], without: [{ id: "R2", text: "Name the index", why: "No table has one" }] } } };
+test("tasks generate: in the help, the commands for tasks written by hand are not; the estimate comes first and its limit goes along; the steps, a skipped one too, are shown", () => withApi(async (api) => {
+  const made = { ...PACK, id: "pk2", number: 2 };
   api.on(GENERATE, (r) => (r.json as { dryRun?: boolean }).dryRun ? { status: 202, json: { dryRun: true, estimate: ESTIMATE } }
     : { status: 202, json: { ...PACK, id: "pk2", number: 2, status: "queued", current: false, commit: null, sha256: null, taskCount: null } })
     .on("GET /v2/orgs/acme/task-sets/pk2/events", (_r, res) => {
@@ -1403,7 +1402,8 @@ test("tasks generate: in the help, the commands for tasks written by hand are no
   const wait = await runCli([...args, "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
   assert.match(wait.err, /\[1\/4\] Explore Repository  skipped\n\[2\/4\] Plan Tasks  done\n\[3\/4\] Write Task  1\/7\n\[3\/4\] Write Task  done\n\[4\/4\] Confirm Tasks  done/);
-  assert.match(wait.out, /Generation run pk2 is done: db-migrations has 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
+  assert.match(wait.out, /Generation run pk2 is done: db-migrations has 2 tasks, \$1\.20 spent$/m);
+  assert.doesNotMatch(wait.out, /rule/);
 }));
 
 test("tasks written elsewhere cannot be added: push, pull, validate and spec are not commands", () => withApi(async (api) => {
