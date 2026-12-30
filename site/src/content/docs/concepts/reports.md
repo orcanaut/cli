@@ -33,11 +33,12 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection. Read the plugin verdict. A solo regression can block PASS unless the full plugin rules out a regression on those tasks.
 - **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval and its phases.
 - **AI Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
-  twice with the order swapped. You see the share of tasks where it preferred the new version, the same by
-  criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that both answers say so,
-  **cannot tell** that the two answers disagree, and **not compared** that one of the runs is missing. When AI cannot tell in more than
+  twice with the order swapped. It answers each criterion on its own, and correctness and safety decide first which version it prefers.
+  You see the share of tasks where it preferred the new version, the same by
+  criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that no criterion favors a version,
+  **cannot tell** that the two answers disagree or AI is not sure, and **not compared** that one of the runs is missing. When AI cannot tell in more than
   a third of the pairs, no version is called better. In evals from before 30 December 2026, no difference also counts the pairs where the answers disagree. The criterion **Follows the skill**
-  uses the rules of the new version. It never changes the gate. `orcanaut report` shows the same without the reasons. The first version
+  holds each version to its own rules; in evals from before 30 December 2026, both to the rules of the new version. It never changes the gate. `orcanaut report` shows the same without the reasons. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
   eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on

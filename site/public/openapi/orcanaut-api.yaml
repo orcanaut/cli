@@ -1319,6 +1319,9 @@ paths:
         `409 tasks_unverified` while the skill's newest task set is a pushed one that is not verified yet (its tasks are
         being checked), or whose check failed and the skill has no verified task set before it (`details`: `taskSetId`,
         `number`, `status`). When it has one, the eval runs on that one and says so in its task warnings.
+        `409 tasks_invalid` when the engine cannot run a task of the set, as with a set in an older format: the message
+        and `details.errors` give the reason. `409 skill_cannot_start` when the two versions cannot be started the
+        same way. The dry run says both too, and nothing is charged.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -1403,7 +1406,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `tasks_paused`, `tasks_unverified`, `idempotency_conflict`, `tasks_required` (the skill has no tasks yet, also with `dryRun`: the message names the commands that write and push them; a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
+          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `tasks_paused`, `tasks_unverified`, `tasks_invalid` (a task the engine cannot run), `skill_cannot_start`, `idempotency_conflict`, `tasks_required` (the skill has no tasks yet, also with `dryRun`: the message names the commands that write and push them; a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
           content:
             application/json:
               schema:
@@ -3930,6 +3933,7 @@ components:
                 - tasks_unverified
                 - tasks_invalid
                 - tasks_required
+                - skill_cannot_start
                 - hash_mismatch
                 - kind_mismatch
                 - kind_conflict
@@ -8565,7 +8569,7 @@ components:
                   at:
                     type: string
                     format: date-time
-                    description: When that eval started
+                    description: When the run itself was made; before 30 Dec 2026, and when the run does not say, when its eval started
             rebuilt:
               type: array
               description: Runs of earlier evals that were made again instead of reused, because their sandbox image was deleted and built again since. Absent when none
@@ -8587,7 +8591,7 @@ components:
                   at:
                     type: string
                     format: date-time
-                    description: When that eval started
+                    description: When the run itself was made; before 30 Dec 2026, and when the run does not say, when its eval started
         withoutSkill:
           type: object
           description: "How the agent did without the skill on the same tasks. Information beside the two versions: neither the gate nor the conclusion reads it. Absent when it was not measured, and when the eval itself compares with no skill"
@@ -9186,15 +9190,17 @@ components:
               properties:
                 summary:
                   type: string
+                  description: One sentence. Empty when it was left out because it said more than the comparison shows; the differences then stand alone
                 differences:
                   type: array
                   items:
                     type: string
+                  description: Up to 3; one that said more than the comparison shows is left out
                 byCode:
                   type: boolean
                   enum:
                     - true
-                  description: No pair had a side in both answers, so code wrote the summary
+                  description: No difference was found to name, so code wrote the summary
                 caveat:
                   type: string
                   description: Only in reports from before 30 Dec 2026

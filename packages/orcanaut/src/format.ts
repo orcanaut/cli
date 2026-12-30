@@ -991,7 +991,9 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const brief = obj(p.summarizeReview);
   const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
   if (typeof brief?.summary === "string") {
-    out.push(`  ${hostile(brief.summary, 600)}`);
+    // empty when code took the sentence out: then the differences stand alone, or nothing does
+    const sentence = hostile(brief.summary, 600);
+    if (sentence.trim()) out.push(`  ${sentence}`);
     for (const d of Array.isArray(brief.differences) ? brief.differences.map((x) => hostile(x, 300)).filter(Boolean) : []) out.push(`    - ${d}`);
     const caveat = hostile(brief.caveat, 300);
     if (caveat) out.push(`  ${caveat}`);
