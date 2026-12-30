@@ -1112,102 +1112,6 @@ paths:
                 $ref: "#/components/schemas/SkillWithResult"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/settings:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    get:
-      tags:
-        - skills
-      summary: skill settings get <skill> — the skill's or plugin's required rules, and what its evals run with
-      responses:
-        "200":
-          description: Settings; `version` 0 when it has none of its own
-          headers:
-            ETag:
-              schema:
-                type: string
-              description: The settings version, quoted (`"0"` when there are none); send it back as `If-Match`
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillSettings"
-        "404":
-          $ref: "#/components/responses/Error"
-    put:
-      tags:
-        - skills
-      summary: skill settings set|unset — save the whole document as a new version (users only)
-      description: |
-        `If-Match: <version>` as for the project's settings (`0` when there are none). Every member can set the
-        required rules. The eval budget and the gate's limits are the project's: `evalBudget` or a limit here is
-        `422 settings_invalid`, and one saved before 27 Dec 2026 is not used. Running and paused evals keep what they started with.
-      parameters:
-        - name: If-Match
-          in: header
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SkillSettingsInput"
-      responses:
-        "201":
-          description: New version
-          headers:
-            ETag:
-              schema:
-                type: string
-              description: The new settings version, quoted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillSettings"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "412":
-          $ref: "#/components/responses/Error"
-        "422":
-          $ref: "#/components/responses/Error"
-        "428":
-          $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/settings/versions:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    get:
-      tags:
-        - skills
-      summary: History of a skill's settings, newest first
-      parameters:
-        - $ref: "#/components/parameters/cursor"
-        - $ref: "#/components/parameters/limit"
-      responses:
-        "200":
-          description: Page
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - items
-                  - nextCursor
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/SkillSettingsVersion"
-                  nextCursor:
-                    type:
-                      - string
-                      - "null"
-        "404":
-          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/project:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -1507,7 +1411,7 @@ paths:
       tags:
         - orgs
       summary: Set the Skill Registry switch and version policy (Team and Enterprise admins, no API tokens)
-      description: Turning it off pauses delivery and new connections. Selections and existing sign-ins are retained. Changing policy never starts an eval.
+      description: Turning it off pauses delivery and new connections. Selections and existing sign-ins are retained.
       requestBody:
         required: true
         content:
@@ -1517,12 +1421,9 @@ paths:
               additionalProperties: false
               required:
                 - enabled
-                - policy
               properties:
                 enabled:
                   type: boolean
-                policy:
-                  $ref: "#/components/schemas/RegistryPolicy"
       responses:
         "200":
           description: Saved settings
@@ -2528,8 +2429,6 @@ paths:
         stored for the evals that used it), or `error` with every task's outcome in `verification.tasks`, and the
         task set before stays in use. A push that is refused changes nothing. The
         check reserves credits per changed part and uses sandbox time only.
-        `calibrate=true` (plans with `taskCalibration`) also has the agent without the skill run every task to measure
-        how often it passes without the skill (tokens; the task set cap as its budget); a pushed task set keeps every task.
         `tasks.yaml`'s `kind` (default `skill`) must be what was uploaded under the name (`409 kind_conflict`), and its
         `skillVersion` (the version the task set was last written against; the task set belongs to the skill) an uploaded
         version (`404`; default the newest). Before any sandbox, every instruction is matched
@@ -2537,16 +2436,7 @@ paths:
         A plugin's task set (`kind: plugin`) has one task set per skill of the plugin (`skills/<skill>/`),
         listed in `parts`; it is stored as one task set per part (`part`), and the answer is
         `{ kind: plugin, task sets, unchanged }`: a part whose files did not change since its current task set is not pushed
-        again. A skill's task set without a change is not pushed again either: `200` with its current task set (with
-        `calibrate=true` it is). Calibration is refused for a plugin (`409 plugin_not_supported`).
-      parameters:
-        - name: calibrate
-          in: query
-          schema:
-            enum:
-              - "true"
-              - "false"
-          description: Measure how often each task passes without the skill (default false)
+        again. A skill's task set without a change is not pushed again either: `200` with its current task set.
       requestBody:
         required: true
         content:
@@ -4299,7 +4189,6 @@ components:
         - historyDays
         - taskSetsPerSkill
         - taskGeneration
-        - taskCalibration
         - runsPerTask
         - pluginTasksPerSkill
         - apiTokens
@@ -4334,9 +4223,6 @@ components:
         taskGeneration:
           type: boolean
           description: Whether Orcanaut generates tasks on this plan
-        taskCalibration:
-          type: boolean
-          description: "May calibrate pushed eval tasks (`calibrate=true`; Developer: no)"
         runsPerTask:
           type:
             - integer
@@ -4355,10 +4241,10 @@ components:
           description: "May buy extra credits (Team through its subscription; Enterprise by contract when switched on for the organization; Developer: no)"
         runsAtOnce:
           type: integer
-          description: Runs of one eval or task calibration at once, both arms together (Developer 2, Team and Enterprise 6). No setting changes it
+          description: Runs of one eval at once, both arms together (Developer 2, Team and Enterprise 6). No setting changes it
         sandboxDefault:
           $ref: "#/components/schemas/SandboxSize"
-          description: The size of every sandbox (agent runs, rule checks, task checks, calibration) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
+          description: The size of every sandbox (agent runs, rule checks, task checks) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
         sandboxMax:
           $ref: "#/components/schemas/SandboxSize"
           description: "The largest size settings `environment.resources` may ask for; a larger new or changed value is refused with `422 settings_invalid` (`details.limit: sandboxMax`). Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB"
@@ -4842,7 +4728,7 @@ components:
                   description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
               additionalProperties: false
               title: Gate rules
-              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore or a required rule: the other limits can only fail an eval."
+              description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore: the other limits can only fail an eval."
           additionalProperties: false
         tests:
           type: object
@@ -4990,94 +4876,6 @@ components:
             maxIncrease:
               type: number
               exclusiveMinimum: 0
-    SkillSettingsInput:
-      type: object
-      description: "A skill's or plugin's own settings: its required rules. The eval budget and the gate's limits are the project's."
-      additionalProperties: false
-      properties:
-        gate:
-          type: object
-          additionalProperties: false
-          properties:
-            requiredRules:
-              type: array
-              items:
-                type: string
-              description: Report rule IDs the new version must follow in every checked run; missing or ambiguous evidence is inconclusive
-    SkillSettingsVersion:
-      type: object
-      required:
-        - version
-        - settings
-        - createdAt
-        - createdBy
-      properties:
-        version:
-          type: integer
-          description: "0: the skill has no settings of its own"
-        settings:
-          $ref: "#/components/schemas/SkillSettingsInput"
-        createdAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        createdBy:
-          type:
-            - string
-            - "null"
-    SkillSettings:
-      allOf:
-        - $ref: "#/components/schemas/SkillSettingsVersion"
-        - type: object
-          required:
-            - inherited
-            - effective
-          properties:
-            inherited:
-              $ref: "#/components/schemas/AppliedSettings"
-              description: What applies without the skill's own settings
-            effective:
-              $ref: "#/components/schemas/AppliedSettings"
-              description: What the next eval runs with
-    AppliedSettings:
-      type: object
-      required:
-        - evalBudget
-        - gate
-      properties:
-        evalBudget:
-          type: object
-          required:
-            - value
-            - from
-          properties:
-            value:
-              type: number
-              description: USD
-            from:
-              $ref: "#/components/schemas/BudgetFrom"
-        gate:
-          type: object
-          description: The gate rules by name, each with its `value` as in `GateRules`
-          additionalProperties:
-            type: object
-            required:
-              - value
-              - from
-            properties:
-              value:
-                type:
-                  - object
-                  - array
-                  - string
-                  - number
-                additionalProperties: true
-              from:
-                enum:
-                  - skill
-                  - project
-                  - organization
     BudgetFrom:
       enum:
         - eval
@@ -5167,17 +4965,10 @@ components:
         createdAt:
           type: string
           format: date-time
-    RegistryPolicy:
-      type: string
-      enum:
-        - latest
-        - latest_passing
-      description: Latest numbered version (default), or highest numbered candidate with at least one completed PASS in its project. A later failure does not erase a PASS.
     RegistrySettings:
       type: object
       required:
         - enabled
-        - policy
         - available
         - canManage
         - publishedSkills
@@ -5188,8 +4979,6 @@ components:
         enabled:
           type: boolean
           description: Saved switch. New organizations start off.
-        policy:
-          $ref: "#/components/schemas/RegistryPolicy"
         available:
           type: boolean
           description: The plan and service allow the registry.
@@ -5198,7 +4987,7 @@ components:
           description: The caller can change settings.
         publishedSkills:
           type: integer
-          description: Selected skills including paused and waiting skills
+          description: Selected skills including those agents cannot get now
         distributedSkills:
           type: integer
           description: Skills agents can get now
@@ -5207,7 +4996,7 @@ components:
           description: Live sign-ins across the organization for admins and the caller's own for members
         withheld:
           type: array
-          description: Versions the policy allows and agents do not get, because the security check found something serious in their files that no admin accepted
+          description: Versions agents do not get, because the security check found something serious in their files that no admin accepted
           items:
             type: object
             required:
@@ -5235,7 +5024,6 @@ components:
       type: object
       required:
         - enabled
-        - policy
         - latestVersion
         - publishedVersion
         - status
@@ -5243,8 +5031,6 @@ components:
       properties:
         enabled:
           type: boolean
-        policy:
-          $ref: "#/components/schemas/RegistryPolicy"
         latestVersion:
           type:
             - integer
@@ -5270,7 +5056,7 @@ components:
           type: string
     SkillPublished:
       type: object
-      description: Who published the skill to the Skill Registry, and when. Delivery follows the organization policy.
+      description: Who published the skill to the Skill Registry, and when. Agents get its newest version without a serious security finding.
       required:
         - by
         - at
@@ -6925,7 +6711,7 @@ components:
             - taskSet
             - organization
             - default
-          description: "Where perRunUsd comes from: earlier runs of this project and skill, the task set's calibration, earlier runs of the organization, or a typical run at the model's prices"
+          description: "Where perRunUsd comes from: earlier runs of this project and skill, earlier runs of the organization, or a typical run at the model's prices. task set: only on evals from before 30 Dec 2026"
         otherModel:
           type: string
           description: "The model those runs were made with, when this eval uses another: their tokens at this model's prices, which is a guess. Absent when it is the same"
@@ -6986,7 +6772,7 @@ components:
           type: number
         gateWarning:
           type: string
-          description: The gate cannot end in PASS (it has neither a limit on the rules nor a required rule). A warning; the eval starts anyway
+          description: The gate cannot end in PASS (it has no limit on the rules). A warning; the eval starts anyway
         monthLeftUsd:
           type:
             - number
@@ -7171,13 +6957,9 @@ components:
           enum:
             - waiting
             - writing
-            - calibrating
             - importing
             - storing
           description: What a task set being made does now (Prepare)
-        round:
-          type: integer
-          description: Its calibration round or round of replacement tasks
         steps:
           type: array
           description: The steps of Generate Tasks in the order they run; one with nothing to do is `skipped`
@@ -7249,7 +7031,7 @@ components:
           description: "USD the phase spent: prepare (the eval's tasks, 0 when reused, and the sandboxes around the runs), execute (the arms' LLM calls so far), verify (AI that reads the runs; absent when it read none)"
         detail:
           type: string
-          description: 'A short line: "reused task set 5", "calibration round 2", "cached", "made task set 6"'
+          description: 'A short line: "reused task set 5", "cached", "made task set 6"'
         taskSetNumber:
           type: integer
           description: "prepare: the stored task set's number"
@@ -7260,13 +7042,9 @@ components:
           enum:
             - waiting
             - writing
-            - calibrating
             - importing
             - storing
           description: "prepare: what making the task set does now"
-        round:
-          type: integer
-          description: "prepare: calibration round (from 1) or round of replacement tasks"
         cached:
           type: boolean
           description: "prepare: the sandbox templates existed (nothing built)"
@@ -7861,7 +7639,7 @@ components:
                     description: "Only in evals from before 27 Dec 2026: the admin who set the skill's own limit looser than the project's"
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, timePerRun, costPerRun, requiredRules for this target, or in older evals rulesFollowed or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, timePerRun, costPerRun, or in older evals rulesFollowed or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -9008,7 +8786,7 @@ components:
           additionalProperties: true
         checkRulesAdherence:
           type: object
-          description: What AI read in the runs for the rules no check can read. With `counted`, kept and broken count in the Rules score, required rules and the gate, one rule in one run each; n/a and cannot tell count neither way.
+          description: What AI read in the runs for the rules no check can read. With `counted`, kept and broken count in the Rules score and the gate, one rule in one run each; n/a and cannot tell count neither way.
           required:
             - runs
             - rows
@@ -9108,7 +8886,7 @@ components:
                           type: array
                           items:
                             type: string
-                    description: "Both readings of a rule read twice: a broken one, or a required rule. The status is cannot tell when they differ"
+                    description: "Both readings of a rule read twice: a broken one, until 30 Dec 2026 also a required rule. The status is cannot tell when they differ"
                   evidence:
                     type: string
                     description: The one line, in reports from before 29 Dec 2026
@@ -9501,7 +9279,7 @@ components:
           type: number
         byRole:
           type: object
-          description: Roles include candidate, baseline, checkRulesAdherence, aiReview (combined proxy spend), sandbox, task set and calibration.
+          description: Roles include candidate, baseline, checkRulesAdherence, aiReview (combined proxy spend), sandbox and task set; calibration only on evals from before 30 Dec 2026.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:
@@ -10160,7 +9938,7 @@ components:
       description: "`paused`: its budget ran out; the tasks checked so far are kept"
     EvalTaskSummary:
       type: object
-      description: One task as the task set lists it; calibration may add `solveRate` (0 to 1), how often the agent without the skill kept the task's rules.
+      description: One task as the task set lists it.
       required:
         - id
         - title
