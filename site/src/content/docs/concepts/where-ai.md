@@ -49,6 +49,7 @@ How these answers reach the gate is in [The Rules score and the gate](/concepts/
 ## AI Review
 
 AI compares the changes the two versions made in the same task and says which it prefers and why. It is not told which version is which. It compares the first 20 tasks.
+Each pair is compared twice, in reverse order. When the two answers disagree, the result is cannot tell. Values that look like secrets are hidden from it.
 It never changes the Rules score or the gate. See [Read a result](/concepts/reports/#in-orcanaut-cloud).
 
 ## Turn it off
