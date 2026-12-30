@@ -30,7 +30,8 @@ The list is a proposal. On the page of the version you can reword a rule, take o
 ## Reading the runs
 
 A rule check decides a rule where there is one. Most rules have none, for example "Explain why you chose the library".
-AI reads each run for every rule of the version, whatever its task was written for, and gives one answer for each rule:
+AI reads each run for every rule of the version, whatever its task was written for, and gives one answer for each rule.
+It leaves out the rules marked **Cannot be checked** and those the task's own text tells.
 
 | Answer | Counts? |
 |---|---|
