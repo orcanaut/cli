@@ -293,8 +293,6 @@ export interface EvalEstimate {
   verifyUsd?: number;
   /** the AI Skill Review's part of usd (absent from an older API) */
   reviewUsd?: number;
-  /** where reviewUsd comes from; anything but skill is a guess (absent from an older API) */
-  reviewBasis?: "skill" | "organization" | "default";
   /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
   steps?: EstimateStep[];
   /** a plugin's skills no task tests; absent when every skill has tasks */
