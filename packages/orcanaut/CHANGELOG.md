@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.79.0
+
+### Minor Changes
+
+- 7cf4457: A report names one more reason why a rule was not tested: **Told in every task**. The text of each task says the rule itself, so no run is read for it.
+
 ## 0.78.1
 
 ### Patch Changes
