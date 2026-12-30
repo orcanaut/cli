@@ -1415,7 +1415,7 @@ test("tasks generate: a bad option asks nothing; too few credits or generation s
   }
   assert.equal(api.find(GENERATE).length, 0);
   for (const [status, code, message] of [[402, "estimate_exceeds_credits", "These tasks are estimated at $4.45 to $30.00, but $10.00 of credits are left. At most 4 tasks fit."],
-    [409, "tasks_required", "Orcanaut does not make tasks. Write them with `orcanaut tasks instructions db-migrations --kind skill`"]] as const) {
+    [409, "tasks_required", "Orcanaut does not make tasks. Tasks cannot be added now"]] as const) {
     const before = api.find(GENERATE).length;
     api.on(GENERATE, () => apiError(status, code, message));
     const r = await runCli(["tasks", "generate", "db-migrations"], { api, configDir: dir });

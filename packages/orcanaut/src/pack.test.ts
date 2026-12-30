@@ -2,13 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, readdirSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Store } from "./config.js";
 import { checkPackFiles, checkPluginPackFiles, yamlLimits, PACK_SCHEMA } from "./pack-format.js";
-import { insideFolder } from "./pack-instructions.js";
+import { insideFolder } from "./pack-pull.js";
 import { FakeApi, runCli, tempDir } from "./test/fake-api.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -312,7 +311,7 @@ test("tasks show: the first pushed pack, still being verified, is not called a m
 });
 
 
-// ---- tasks instructions: the document the developer's own agent follows; tasks validate's rules check; a plugin's pack
+// ---- tasks validate's rules check; a plugin's pack
 
 const INSTRUCTIONS = {
   version: "2", sha256: "e".repeat(64), status: "current",
@@ -338,63 +337,6 @@ function skillApi(api: FakeApi, o: { fresh?: boolean; name?: string; project?: s
   return name;
 }
 
-test("tasks instructions: checks the kind, downloads the version, writes tasks.yaml and prints the document for the agent; a second run lists what the pack holds", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo, base } = fixture();
-    skillApi(api, { kind: "skill" });
-    const cfg = signedIn(api.url);
-    const deps = { gitRepo: () => "acme/math" };
-    const wrong = await runCli(["tasks", "instructions", "shell-math", "--kind", "plugin", "--repo", repo], { api, configDir: cfg, deps });
-    assert.equal(wrong.code, 3);
-    assert.match(wrong.err, /shell-math was uploaded as a skill, not a plugin/);
-    const none = await runCli(["tasks", "instructions", "shell-math", "--repo", repo], { api, configDir: cfg, deps });
-    assert.equal(none.code, 3);
-    assert.match(none.err, /--kind <skill\|plugin> is required/);
-
-    const r = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo], { api, configDir: cfg, deps });
-    assert.equal(r.code, 0, r.err);
-    const tasksDir = join(realpathSync(repo), ".orcanaut", "tasks", "skill", "shell-math");
-    assert.match(r.out, new RegExp(`Pack for skill shell-math v2 in .*orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+\\.`));
-    assert.match(r.out, /PARTS The task set has one part: every task goes into `.*\/\.orcanaut\/tasks\/skill\/shell-math\/<task-id>\/`/);
-    assert.match(r.out, /EXISTING\nNothing: there are no tasks yet/);
-    assert.ok(r.out.endsWith(`repo acme/math at ${base}; 20 tasks; into ${tasksDir}`), r.out);
-    assert.match(r.err, /left out: logo\.png \(binary\)/);
-    const skillDir = /in (\S+orcanaut-acme-skill-shell-math-v2-[a-zA-Z0-9]+)\./.exec(r.out)![1]!;
-    assert.match(readFileSync(join(skillDir, "SKILL.md"), "utf8"), /Say NaN for a word/);
-    const manifest = readFileSync(join(tasksDir, "tasks.yaml"), "utf8");
-    for (const l of ["skill: shell-math", "kind: skill", "skillVersion: 2", "repo: acme/math", `commit: ${base}`, "instructions: \"2\"", "where: local", "cli: 1.2.3"]) assert.ok(manifest.includes(l), l);
-    // the developer's checkout is untouched apart from the pack folder
-    assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: repo, encoding: "utf8" }).trim(), "?? .orcanaut/");
-
-    // tasks.yaml names rules and holds a task: the next run shows them and keeps the rules
-    writeFileSync(join(tasksDir, "tasks.yaml"), `${manifest}rules:\n  - { id: R1, text: NaN for a word }\n  - { id: R2, text: gone }\n`);
-    mkdirSync(join(tasksDir, "add-fix"));
-    writeFileSync(join(tasksDir, "add-fix", "task.yaml"), "id: add-fix\nskillVersion: 1\nrules: [{ id: R1 }]\n");
-    const again = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], { api, configDir: cfg, deps });
-    assert.equal(again.code, 0, again.err);
-    assert.notEqual(JSON.parse(again.out).skillDir, skillDir);
-    const doc = (JSON.parse(again.out) as { document: string }).document;
-    assert.match(doc, /- R1: NaN for a word\n- R2: gone/);
-    assert.match(doc, /- add-fix: rules R1; written against version 1/);
-    assert.match(readFileSync(join(tasksDir, "tasks.yaml"), "utf8"), /id: R2/);
-  } finally { await api.stop(); }
-});
-
-test("tasks instructions: a version without a rule list stops before anything is written, and says how to get one", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo } = fixture();
-    const name = skillApi(api, { kind: "skill" });
-    api.on(`GET /v2/orgs/acme/skills/${name}/versions/latest`, { json: { skill: name, version: 2, contents: null, rules: { status: "missing", base: 1, topUp: true } } });
-    const out = join(tempDir(), "tasks");
-    const r = await runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out], { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
-    assert.equal(r.code, 3);
-    assert.match(r.err, /shell-math v2 has no rules yet, so its tasks have nothing to check\. Wait for them with orcanaut push <folder> --kind skill --wait, or start Extract Rules/);
-    assert.ok(!existsSync(out));
-  } finally { await api.stop(); }
-});
-
 test("a rule left to AI that has a check of the agent's steps is refused with what to change", () => {
   const refused = (rule: string) => checkPackFiles(new Map([
     ["tasks.yaml", `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: "${"a".repeat(40)}"\nrules:\n  - {id: R1${rule}}\n`],
@@ -405,82 +347,6 @@ test("a rule left to AI that has a check of the agent's steps is refused with wh
   assert.deepEqual(refused(", text: Ask first"), []);
   assert.deepEqual(refused(""), [], "a rule may be named by its id alone");
   assert.match(refused(", text: Ask later").join(), /must match one rule in tasks\.yaml/);
-});
-
-test("tasks instructions gives the version's rules with their words, and leaves existing files byte for byte", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo, pack } = fixture();
-    const name = skillApi(api, { kind: "skill" });
-    const versions = `/v2/orgs/acme/skills/${name}/versions`;
-    api.on(`GET ${versions}/2/rules`, { json: { ...STORED, version: 2, rules: [{ id: "R78", text: "Keep {{head}} literal", change: "new", quotes: [{ file: "SKILL.md", quote: "Say NaN\n  for a word.", line: 7 }] }, { id: "R79", text: "Ask first", change: "same", testable: "trajectory", testableBefore: "yes" }] } })
-      .on("GET /v2/generation-instructions", { json: { ...INSTRUCTIONS, prompts: { agent: { text: "{{previousRules}}\n{{existing}}", vars: ["previousRules", "existing"] } } } });
-    const run = (out: string) => runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", out],
-      { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
-    const dir = tempDir(), first = await run(dir);
-    assert.equal(first.code, 0, first.err);
-    assert.match(first.out, /Rules of v2:\n- R78 \[new\]: Keep \{\{head\}\} literal\n  The skill says \(SKILL\.md:7\): "Say NaN for a word\."/);
-    // a kept rule with another kind than in the version before says both, previous first
-    assert.ok(first.out.includes("R79 [same] [testable: yes → trajectory]: Ask first"));
-    assert.match(first.out, /tasks\.yaml never changes this list/);
-    assert.doesNotMatch(readFileSync(join(dir, "tasks.yaml"), "utf8"), /^rules:/m);
-    const file = join(pack, "tasks.yaml"), task = join(pack, "add-fix", "task.yaml");
-    const authored = readFileSync(file, "utf8") + "# reviewed\nrules: [{ id: R55, text: Custom }]\n";
-    writeFileSync(file, authored);
-    const before = readFileSync(task);
-    const next = await run(pack);
-    assert.equal(next.code, 0, next.err);
-    assert.match(next.out, /R55: Custom/);
-    assert.match(next.out, /add-fix: rules R1 "add says NaN for a word"/);
-    assert.match(next.out, /keep only those listed here/);
-    assert.equal(readFileSync(file, "utf8"), authored);
-    assert.deepEqual(readFileSync(task), before);
-    // a version whose text has no rules: no task has anything to check
-    api.on(`GET ${versions}/2/rules`, { json: { ...STORED, version: 2, rules: [], removed: [] } });
-    const empty = join(tempDir(), "tasks"), none = await run(empty);
-    assert.equal(none.code, 3);
-    assert.match(none.err, /v2 has no rules, so its tasks have nothing to check\. Nothing was written\./);
-    assert.ok(!existsSync(empty));
-  } finally { await api.stop(); }
-});
-
-test("tasks instructions names a plugin rule with its skill", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo } = fixture();
-    const name = skillApi(api, { kind: "plugin" });
-    const versions = `/v2/orgs/acme/skills/${name}/versions`;
-    const status = { status: "inherited", base: 1, extracted: true, topUp: false };
-    const contents = { skills: ["adder", "muler"].map((name) => ({ name, path: `skills/${name}` })) };
-    api.on(`GET ${versions}/latest`, { json: { version: 2, rules: status, contents } })
-      .on(`GET ${versions}/2/rules`, { json: { ...status, version: 2, inheritedFrom: 1,
-        rules: contents.skills.map(({ name }) => ({ id: "R7", skill: name, text: name, change: "same" })), removed: [{ id: "R9", skill: "adder" }] } });
-    const r = await runCli(["tasks", "instructions", name, "--kind", "plugin", "--repo", repo, "--json"],
-      { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
-    assert.equal(r.code, 0, r.err);
-    const doc = JSON.parse(r.out).document;
-    assert.match(doc, /R7 \(adder\) \[same\]: adder\n- R7 \(muler\) \[same\]: muler/);
-    assert.match(doc, /In a plugin an id belongs to its skill\./);
-    assert.equal(api.find(`GET ${versions}/1/rules`).length, 0);
-  } finally { await api.stop(); }
-});
-
-test("tasks instructions --bootstrap prints a SKILL.md for Claude Code or an AGENTS.md section for Codex, offline", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const c = await runCli(["tasks", "instructions", "--bootstrap", "claude-code"], { api });
-    assert.equal(c.code, 0, c.err);
-    assert.match(c.out, /^---\nname: orcanaut-tasks\ndescription: /);
-    assert.match(c.out, /orcanaut tasks instructions <name> --kind <skill\|plugin>/);
-    const x = await runCli(["tasks", "instructions", "--bootstrap", "codex"], { api });
-    assert.match(x.out, /^## Orcanaut eval tasks/);
-    const bad = await runCli(["tasks", "instructions", "--bootstrap", "cursor"], { api });
-    assert.equal(bad.code, 3);
-    for (const doc of [x.out, c.out]) {
-      assert.match(doc, /never write rules of your own/);
-    }
-    assert.equal(api.requests.length, 0);
-  } finally { await api.stop(); }
 });
 
 test("tasks validate: the rules check flags an instruction that gives a rule away, unless the repository has the text; skipped with a warning when offline", async () => {
@@ -554,57 +420,6 @@ test("a plugin's pack: validated part by part, pushed as one upload; the answer 
   } finally { await api.stop(); }
 });
 
-test("tasks instructions leaves invalid and unreadable manifests untouched", async () => {
-  const api = await new FakeApi().start();
-  try {
-    const { repo } = fixture();
-    const dir = tempDir(), file = join(dir, "tasks.yaml");
-    const name = skillApi(api, { kind: "skill" });
-    const run = () => runCli(["tasks", "instructions", name, "--kind", "skill", "--repo", repo, "--out", dir],
-      { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } });
-    for (const raw of ["skill: shell-math\nrules: [broken", "draft", "[]", "", "{}", "rules: pending"]) {
-      const bytes = Buffer.from(raw);
-      writeFileSync(file, bytes);
-      const r = await run();
-      assert.deepEqual(readFileSync(file), bytes);
-      assert.equal(r.code, 3, r.err);
-      assert.match(r.err, /tasks\.yaml/);
-    }
-    rmSync(file);
-    assert.equal((await run()).code, 0);
-    const valid = readFileSync(file, "utf8");
-    for (const suffix of ["rules: pending", "rules: [null]", "rules:"]) {
-      const bytes = Buffer.from(valid + suffix);
-      writeFileSync(file, bytes);
-      assert.equal((await run()).code, 3);
-      assert.deepEqual(readFileSync(file), bytes);
-    }
-    writeFileSync(file, valid);
-    if (process.platform !== "win32" && process.getuid?.() !== 0) {
-      chmodSync(file, 0);
-      try { assert.equal((await run()).code, 3); } finally { chmodSync(file, 0o600); }
-      assert.equal(readFileSync(file, "utf8"), valid);
-    }
-    // A user edits the file while the CLI fetches the rules.
-    api.on("GET /v2/orgs/acme/skills/shell-math/versions/latest", { json: { version: 2, rules: STORED } })
-      .on("GET /v2/orgs/acme/skills/shell-math/versions/2/rules", () => {
-        writeFileSync(file, "editing");
-        return { json: { rules: [] } };
-      });
-    for (const initial of [true, false]) {
-      if (!initial) rmSync(file);
-      assert.equal((await run()).code, 3);
-      assert.equal(readFileSync(file, "utf8"), "editing");
-      assert.deepEqual(readdirSync(dir), ["tasks.yaml"]);
-    }
-    rmSync(file);
-    mkdirSync(file);
-    writeFileSync(join(file, "keep"), "original");
-    assert.equal((await run()).code, 3);
-    assert.equal(readFileSync(join(file, "keep"), "utf8"), "original");
-  } finally { await api.stop(); }
-});
-
 test("rules-check refusals fail validation, offline and explicit skips remain optional", async () => {
   const api = await new FakeApi().start();
   try {
@@ -672,31 +487,6 @@ test("YAML byte limits apply before parsing and across plugin parts", () => {
     const check = checkPluginPackFiles(new Map([["tasks.yaml", JSON.stringify({ kind: "plugin", parts })]]), { skills: parts });
     assert.equal(check.errors.some(e => e.includes("200 plugin parts")), n > 200);
   }
-});
-
-test("tasks instructions isolates overlapping checkouts and removes only a failed transfer", async () => {
-  const api = await new FakeApi().start();
-  try {
-    skillApi(api, { kind: "skill" });
-    const opts = { api, configDir: signedIn(api.url), deps: { gitRepo: () => "acme/math" } };
-    const prepare = (repo: string) => runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo, "--json"], opts);
-    const repos = [fixture().repo, fixture().repo];
-    const runs = await Promise.all(repos.map(prepare));
-    const dirs = runs.map(r => {
-      assert.equal(r.code, 0, r.err);
-      return JSON.parse(r.out).skillDir as string;
-    });
-    assert.notEqual(dirs[0], dirs[1]);
-    const copies = () => readdirSync(tmpdir()).filter(n => n.startsWith("orcanaut-acme-skill-shell-math-v2-")).sort();
-    const before = copies();
-    const path = "GET /v2/orgs/acme/skills/shell-math/versions/2/file";
-    api.on(path + "s", { json: { files: [{ path: "SKILL.md" }, { path: "next" }] } })
-      .on(path, r => r.query.get("path") === "next" ? { status: 503 } : { json: { content: "partial" } });
-    const interrupted = await prepare(repos[0]!);
-    assert.equal(interrupted.code, 4, interrupted.err);
-    assert.deepEqual(copies(), before);
-    for (const dir of dirs) assert.match(readFileSync(join(dir, "SKILL.md"), "utf8"), /Say NaN for a word/);
-  } finally { await api.stop(); }
 });
 
 test("tasks validate JSON distinguishes selection errors, explicit skip, rule failures and executed tasks", async () => {
@@ -853,7 +643,7 @@ test("offline task definitions reject malformed checks, conflicting citations an
   }finally{await api.stop();}
 });
 
-test("boundary tasks are refused, and the instructions say to delete the folder", async () => {
+test("boundary tasks are refused", async () => {
   const api = await new FakeApi().start();
   try {
     const { repo, pack, base } = fixture();
@@ -870,13 +660,5 @@ test("boundary tasks are refused, and the instructions say to delete the folder"
     // a task needs rules
     const files = checkPackFiles(new Map(Object.entries({ "tasks.yaml": `formatVersion: 1\nskill: s\nrepo: a/b\ncommit: ${base}\n`, "x/task.yaml": `id: x\nbaseCommit: ${base}\n`, "x/instruction.md": "# X\n\nDo it.\n" })));
     assert.match(files.errors.join("\n"), /x\/task\.yaml: rules: required/);
-
-    skillApi(api, { kind: "skill" });
-    const dir = join(repo, ".orcanaut", "tasks", "skill", "shell-math");
-    mkdirSync(join(dir, "boundary", "slow-report"), { recursive: true });
-    writeFileSync(join(dir, "tasks.yaml"), `formatVersion: 1\nskill: shell-math\nrepo: acme/math\ncommit: ${base}\n`);
-    const doc = await runCli(["tasks", "instructions", "shell-math", "--kind", "skill", "--repo", repo], { api, configDir: cfg, deps: { gitRepo: () => "acme/math" } });
-    assert.match(doc.out, /boundary\/: such tasks are no longer part of a task set\. Ask the developer to delete the folder/);
-    assert.doesNotMatch(doc.out, /a boundary task into/);
   } finally { await api.stop(); }
 });

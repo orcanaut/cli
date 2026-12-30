@@ -50,8 +50,10 @@
 /concepts/task-packs/ /concepts/tasks/ 301
 /guides/author-a-task-pack /guides/task-format/ 301
 /guides/author-a-task-pack/ /guides/task-format/ 301
-/guides/write-a-pack-with-your-agent /guides/write-tasks-with-your-agent/ 301
-/guides/write-a-pack-with-your-agent/ /guides/write-tasks-with-your-agent/ 301
+/guides/write-a-pack-with-your-agent /concepts/tasks/ 301
+/guides/write-a-pack-with-your-agent/ /concepts/tasks/ 301
+/guides/write-tasks-with-your-agent /concepts/tasks/ 301
+/guides/write-tasks-with-your-agent/ /concepts/tasks/ 301
 # PASS, FAIL and INCONCLUSIVE of a whole eval ended on 30 Dec 2026: a limit has its own mark.
 /concepts/verdicts /concepts/gate/ 301
 /concepts/verdicts/ /concepts/gate/ 301

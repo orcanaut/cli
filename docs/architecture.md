@@ -15,8 +15,8 @@ endpoints.
   skill's rules and the starting commits. Whether the agent kept the rules is measured in the cloud, in
   Verify, after each agent run.
 - **Few local writes.** The CLI reads the current folder's `git remote origin` to find the project and
-  keeps its state in its config folder (`~/.config/orcanaut`). Only `tasks instructions` and `tasks pull`
-  write into the repository, by default under `.orcanaut/tasks/`.
+  keeps its state in its config folder (`~/.config/orcanaut`). Only `tasks pull`
+  writes into the repository, by default under `.orcanaut/tasks/`.
 - **The API is the contract.** Requests and responses follow the Orcanaut OpenAPI contract;
   errors are `{ "error": { "code", "message", "details" } }` and the CLI prints the message as is.
   The report (`orcanaut.report/v1`) is read as JSON: `report --json` passes it through, the text
@@ -43,7 +43,6 @@ endpoints.
 | `task-brief.ts` | The form of `instruction.md`: title, description, acceptance criteria |
 | `pack-check.ts` | Reads a folder of tasks and checks its definitions and starting commits, for `tasks validate` and `tasks push` |
 | `pack-pull.ts` | `tasks pull`: the current tasks written to the checkout |
-| `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write eval tasks |
 | `validation.ts` | How the validation stored with a task set is printed |
 | `answer-check.ts`, `test-report.ts` | Left from the older task format; no command uses them |
 | `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`: the settings' JSON Schema, for the units |
@@ -114,7 +113,6 @@ the work in the cloud.
 | `tasks show` | `GET …/skills/:skill/tasks`, `GET …/task-sets/:taskSetId/tasks/:task` |
 | `tasks cancel`, `resume` | `POST …/task-sets/:taskSetId/cancel`, `/resume` |
 | `tasks pull` | `GET …/skills/:skill/tasks/files` |
-| `tasks instructions` | `GET /v2/generation-instructions`, `GET …/versions/:version` with its files and rules, `GET …/projects/:project/settings` |
 | `tasks validate` | Local, except `POST …/skills/:skill/rules-check` |
 | `tasks push` | `POST …/skills/:skill/task-sets/push`, `GET …/task-sets/:taskSetId[/events]` (`tasks spec` is local) |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v2/orgs/:org/evals/:evalId[/events]` |

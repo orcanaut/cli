@@ -7,7 +7,7 @@ description: The tasks an eval runs, generated once for your repository and reus
 
 ## Generate tasks
 
-Orcanaut writes the tasks from your repository and the rules of the skill. Open the skill, then **All tasks** and **Add tasks**, or run:
+Orcanaut writes the tasks from your repository and the rules of the skill. This is the only way to add tasks. Open the skill or plugin, then **All tasks** and **Add tasks**, or run:
 
 ```sh
 orcanaut tasks generate db-migrations
@@ -15,7 +15,7 @@ orcanaut tasks generate db-migrations
 
 You choose two things:
 
-- **Number of tasks**, 20 by default. When there is no work for so many, the set pauses and says why.
+- **Number of tasks**, 20 by default. When there is no work for so many, the generation pauses and says why.
 - **Complexity**. *Simple* changes one place, *Medium* changes several files, *Complex* is a feature across modules. Medium is the default.
 
 It uses credits. You see the estimate before the start. When the estimate is above the credits you have left, nothing starts, and the
@@ -33,12 +33,10 @@ Each task has:
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
 - **Its rules**: the ones the work brings up. The agent does not see this list. After the run, AI reads the work and says whether each was kept, for the [Rules score](/concepts/reports/#the-rules-score).
 
-Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
+## Which tasks an eval runs
 
-## One set in use
-
-- The **current** set is the newest one that is ready; every eval uses it.
-- **New tasks are added** to the ones you have, as a new set. Finished evals keep their results. Evals with the new tasks do not compare
+- **An eval runs the skill's current tasks.**
+- **New tasks are added** to the ones you have. Finished evals keep their results. Evals with the new tasks do not compare
   with earlier ones.
 - **Archive** a task you do not want in new evals: `orcanaut tasks archive <task> --skill <skill>`. Finished evals keep it, and
   `orcanaut tasks restore` puts it back. Generating tasks later can write a similar one again.
@@ -48,6 +46,5 @@ An eval of a skill without tasks is refused (`tasks_required`): generate tasks f
 [change](/concepts/reports/#the-change) counts.
 
 ```sh
-orcanaut tasks show --skill db-migrations   # the current tasks, and a set being made
-orcanaut tasks list --skill db-migrations   # every set of tasks, the current one marked
+orcanaut tasks show --skill db-migrations   # the current tasks, and those being made
 ```

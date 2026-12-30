@@ -44,7 +44,6 @@ test("tasks pull writes the pack to the checkout's pack folder; a second pull ha
   const r = await pull();
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /^Task set 3 of retries, 1 task, is in .*\.orcanaut\/tasks\/skill\/retries$/m);
-  assert.match(r.out, /orcanaut tasks instructions retries --kind skill, then orcanaut tasks push \.orcanaut\/tasks\/skill\/retries/);
   for (const f of FILES) assert.deepEqual(readFileSync(join(dir, f.path)), Buffer.from(f.content, f.encoding), f.path);
   assert.deepEqual(readdirSync(join(repo, ".orcanaut", "tasks", "skill")), ["retries"]); // no temporary folder stays
 
@@ -129,11 +128,11 @@ test("tasks pull writes only inside the pack folder: paths that lead out and lin
   assert.match((await pull("--out", "copy", "--replace")).err, /x is a symbolic link/);
 }));
 
-test("tasks pull without tasks says how to write them", () => setup(async ({ api, pull }) => {
+test("tasks pull without tasks says how to add them", () => setup(async ({ api, pull }) => {
   api.on(ROUTE, apiError(404, "not_found", "retries has no tasks yet on project shop, so there is no pack to pull"));
   const r = await pull();
   assert.equal(r.code, 3);
-  assert.match(r.err, /no pack to pull\. To write tasks: orcanaut tasks instructions retries --kind/);
+  assert.match(r.err, /no pack to pull\. To add tasks: orcanaut tasks generate retries/);
 }));
 
 test("a failed install restores the original or reports and keeps its backup", () => {
