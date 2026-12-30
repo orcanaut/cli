@@ -175,8 +175,8 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             }
           },
           "additionalProperties": false,
-          "title": "Gate rules",
-          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore: the other limits can only fail an eval."
+          "title": "Limits",
+          "description": "Limits of the project: each eval says whether it kept them. They stop nothing; one left out is not checked."
         }
       },
       "additionalProperties": false
