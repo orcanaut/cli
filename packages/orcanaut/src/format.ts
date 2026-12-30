@@ -464,10 +464,10 @@ const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gi
 const INFRA_ERROR = "Infrastructure error: the environment failed, so the run gives no result for its rules";
 /** Why AI did not read a rule, for its author. */
 const TOO_LONG = "Not read: the rule has over 2,000 characters. Shorten its text";
-const NOT_READABLE = "Not read: the task no longer matches the rule in this version. Update the task";
+const NOT_READABLE = "Not read: this version has no words of this rule that AI can read";
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 /** Why a rule has no result, in the web's words, the most useful to act on first. */
-const NOT_TESTED_GROUPS = [["no-task", "No task"], ["no-clear-result", "No clear result"], ["not-run", "Not run"], ["not-applicable", "Did not apply in any run"], ["cannot-check", "Cannot be checked"]] as const;
+const NOT_TESTED_GROUPS = [["no-task", "No task"], ["no-clear-result", "No clear result"], ["not-come-up", "Did not come up in any run"], ["not-run", "Not run"], ["not-applicable", "Did not apply in any run"], ["cannot-check", "Cannot be checked"]] as const;
 /** A rule is compared from this many tasks with a clear result in both versions (SCORE_TASKS of the engine). */
 const SCORE_TASKS = 3;
 

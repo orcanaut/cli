@@ -170,7 +170,7 @@ Rules (how many runs kept each, the largest change first)
   R5 End each example with one command to run.
       v1 23 of 24 runs · v4 24 of 24 runs · +4.2 points
   Not tested (1 rule, without a result in v4; they do not change the score):
-  No task:
+  Did not come up in any run:
   R9 [new] Print the result with `console.log`.
 
 Task implementation quality: better in, of 24 pairs
