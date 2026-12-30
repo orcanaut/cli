@@ -32,11 +32,11 @@ test("report text: the AI Review, the other arm named without skill when there w
   const aiReview = { summary: { tasks: 2, newWins: 3, previousWins: 1, ties: 0, estimate: { value: 0.75, ciLow: 0.4, ciHigh: 0.9 } }, summarizeReview: { summary: "With the skill the agent used the migration tool.", differences: [] }, notes: [], pairs: [] };
   const without = { versions: { compared: "claude (without) → retries (new)", candidate: { label: "retries" }, baseline: { label: "claude", role: "without" } }, aiReview };
   assert.deepEqual(aiReviewText(without), ["", "AI Review (blind comparison, advisory)", "  preference for new: 75% [40%, 90%] over 2 tasks (50% = no preference)",
-    "  without skill preferred in 1 · new in 3 · tie in 0", "  With the skill the agent used the migration tool."]);
+    "  without skill preferred in 1 · new in 3 · no difference in 0", "  With the skill the agent used the migration tool."]);
   // a report from before the role: the role from compared
   assert.match(aiReviewText({ ...without, versions: { compared: "claude (without) → retries (new)", baseline: { label: "claude" } } })[3]!, /^ {2}without skill preferred/);
   assert.match(aiReviewText({ versions: { compared: "v1 (previous) → v2 (new)", baseline: { label: "v1" } }, aiReview })[3]!, /^ {2}previous preferred in 1/);
-  assert.ok(reportText(without).includes("  without skill preferred in 1 · new in 3 · tie in 0"));
+  assert.ok(reportText(without).includes("  without skill preferred in 1 · new in 3 · no difference in 0"));
   // no review: why, or a neutral line; a one-arm report: nothing
   assert.deepEqual(aiReviewText({ versions: { baseline: { label: "v1" } }, aiReviewSkipped: { reason: "off", message: "The AI review is turned off in the project settings (review)." } }).slice(1),
     ["AI Review (blind comparison, advisory)", "  The AI Review is turned off in the project settings (review)."]);
@@ -223,14 +223,14 @@ test("the AI Review says the preference by criterion, the differences and the ca
   // the order is the web's, not the report's; the texts are the model's, so control characters go
   assert.deepEqual(review({ correctness: side(0, 0, 4), risk: side(1, 0, 3), followsSkill: side(0, 3, 1) },
     { summary: "The versions query\u001b[31m differently.", differences: ["The previous version joins in memory, the new one in the database.", ""], caveat: "One run of the previous version timed out." }), [
-    "    Follows the skill: previous in 0 · new in 3 · tie in 1",
-    "    Correctness: previous in 0 · new in 0 · tie in 4",
-    "    Safety of the change: previous in 1 · new in 0 · tie in 3",
+    "    Follows the skill: previous in 0 · new in 3 · no difference in 1",
+    "    Correctness: previous in 0 · new in 0 · no difference in 4",
+    "    Safety of the change: previous in 1 · new in 0 · no difference in 3",
     "  The versions query differently.",
     "    - The previous version joins in memory, the new one in the database.",
     "  One run of the previous version timed out.",
   ]);
-  assert.deepEqual(review({ correctness: side(0, 0, 4) }, { summary: "Alike.", differences: [] }), ["    Correctness: previous in 0 · new in 0 · tie in 4", "  Alike."]);
+  assert.deepEqual(review({ correctness: side(0, 0, 4) }, { summary: "Alike.", differences: [] }), ["    Correctness: previous in 0 · new in 0 · no difference in 4", "  Alike."]);
 });
 
 test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
@@ -561,10 +561,10 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.deepEqual(text.slice(0, 2), ["Verdict: INCONCLUSIVE", "Compared: v3 → v4"]);
   assert.ok(text.some((l) => l.startsWith("  v4: 1m 20s = ")));
   assert.ok(text.includes("  preference for v4: 50% over 3 tasks (50% = no preference)"));
-  assert.ok(text.includes("  v3 preferred in 0 · v4 in 0 · tie in 3"));
-  assert.ok(text.includes("  No preference: all 3 pairs were ties. No summary: the review budget ran out."));
+  assert.ok(text.includes("  v3 preferred in 0 · v4 in 0 · no difference in 3"));
+  assert.ok(text.includes("  No difference in any of 3 pairs. No summary: the review budget ran out."));
   assert.ok(text.includes("  Compared 3 of 6 pairs: the review budget ran out."));
-  assert.equal(noSummaryText(1, 0, 0, []), "No summary was written.");
+  assert.equal(noSummaryText(1, 0, []), "No summary was written.");
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });
 
@@ -674,4 +674,16 @@ test("reportText: a report that still has the check sample of before shows nothi
   const base = { versions: { candidate: { label: "v2" } } };
   const checkSample = { runs: { planned: 1, read: 1 }, compared: 1, disagreements: [{ id: "R1", text: "Pin the version", taskId: "t1", run: 1, trial: "x", check: "kept", ai: "broken", lines: ["a.csproj:4"] }] };
   assert.deepEqual(reportText({ ...base, checkSample }), reportText(base));
+});
+
+test("the AI Review tells no difference, cannot tell and not compared apart, and prints what code says about the runs", () => {
+  const review = (o: object, counts: object) => aiReviewText({ versions: { baseline: { label: "v1" } }, aiReview: { pairs: [], notes: [], summarizeReview: { summary: "No clear difference between the versions.", differences: [], byCode: true }, ...o,
+    summary: { tasks: 10, newWins: 2, previousWins: 1, ties: 5, ...counts, estimate: { value: 0.55 }, criteria: { correctness: { newWins: 1, previousWins: 0, ties: 6, ...counts } } } } }).slice(3);
+  assert.deepEqual(review({ planned: 12, facts: ["10 of 12 pairs were compared; 2 had a run that did not finish."] }, { cannotTell: 2 }), [
+    "  previous preferred in 1 · new in 2 · no difference in 5 · cannot tell in 2 · not compared 2",
+    "    Correctness: previous in 0 · new in 1 · no difference in 6 · cannot tell in 2",
+    "  No clear difference between the versions.",
+    "  10 of 12 pairs were compared; 2 had a run that did not finish."]);
+  // a report from before 30 Dec 2026 has neither
+  assert.equal(review({}, {})[0], "  previous preferred in 1 · new in 2 · no difference in 5");
 });

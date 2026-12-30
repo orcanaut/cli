@@ -945,7 +945,7 @@ const REVIEW_CRITERIA: Record<string, string> = {
 
 /**
  * The blind AI Review in a few lines: the preference for the new version, the tally, the same by criterion and the
- * model's summary with its differences and caveat; the other
+ * model's summary with its differences, and what code says about the runs; the other
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
  */
@@ -968,14 +968,19 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
   const n = (x: unknown) => (typeof x === "number" ? x : 0);
   if (!s) {
     const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
+    if (Array.isArray(p.facts)) notes.unshift(...p.facts.map((x) => hostile(x, 300)));
     return [...head, `  ${notes.length ? notes.join(" ") : "The review compared no pairs."}`];
   }
+  // the pairs without a side: both answers say there is no difference, or they disagree (a report from before 30 Dec 2026 counts both as ties)
+  const undecided = (c: Record<string, unknown>) => `no difference in ${n(c.ties)}${typeof c.cannotTell === "number" ? ` · cannot tell in ${c.cannotTell}` : ""}`;
+  const left = n(p.planned) - n(s.previousWins) - n(s.newWins) - n(s.ties) - n(s.cannotTell);
+  const facts = Array.isArray(p.facts) ? p.facts.map((x) => hostile(x, 300)).filter(Boolean) : [];
   const est = s.estimate as Estimate | undefined;
   const out = [...head, `  preference for ${cand}: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
-    `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · tie in ${n(s.ties)}`];
+    `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · ${undecided(s)}${left > 0 ? ` · not compared ${num(left)}` : ""}`];
   for (const [id, label] of Object.entries(REVIEW_CRITERIA)) {
     const c = obj(obj(s.criteria)?.[id]);
-    if (c && [c.previousWins, c.newWins, c.ties].every((x) => typeof x === "number")) out.push(`    ${label}: ${prev} in ${n(c.previousWins)} · ${cand} in ${n(c.newWins)} · tie in ${n(c.ties)}`);
+    if (c && [c.previousWins, c.newWins, c.ties].every((x) => typeof x === "number")) out.push(`    ${label}: ${prev} in ${n(c.previousWins)} · ${cand} in ${n(c.newWins)} · ${undecided(c)}`);
   }
   const brief = obj(p.summarizeReview);
   const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
@@ -984,8 +989,9 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
     for (const d of Array.isArray(brief.differences) ? brief.differences.map((x) => hostile(x, 300)).filter(Boolean) : []) out.push(`    - ${d}`);
     const caveat = hostile(brief.caveat, 300);
     if (caveat) out.push(`  ${caveat}`);
-  } else out.push(`  ${noSummaryText(n(s.newWins), n(s.previousWins), n(s.ties), notes)}`);
+  } else out.push(`  ${noSummaryText(n(s.newWins) + n(s.previousWins) + n(s.cannotTell), n(s.ties), notes)}`);
   for (const i of Array.isArray(brief?.instructions) ? brief.instructions.map((y) => obj(y) ?? {}) : []) out.push(`  new in the skill${typeof i.path === "string" ? ` (${hostile(i.path)})` : ""}: "${hostile(i.line, 300)}": ${hostile(i.note, 300)}`);
+  for (const f of facts) out.push(`  ${f}`);
   const compared = comparedText(notes);
   if (compared) out.push(`  ${compared}`);
   return out;
@@ -994,11 +1000,10 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
 const plainWhy = (why: string) => (/^review budget reached\b/.test(why) || why === "the review budget ran out" ? "the review budget ran out" : why);
 const num = (x: number) => x.toLocaleString("en-US");
 
-/** The line where the summary would be when none was written, as on the web: "No preference: all 3 pairs were ties. No summary: the review budget ran out." */
-export function noSummaryText(newWins: number, previousWins: number, ties: number, notes: string[]): string {
+/** The line where the summary would be when none was written, as on the web: "No difference in any of 3 pairs. No summary: the review budget ran out." */
+export function noSummaryText(others: number, ties: number, notes: string[]): string {
   const why = notes.find((x) => /no summary written/.test(x));
-  const n = newWins + previousWins + ties;
-  const lead = ties === n && n > 0 ? (n === 1 ? "No preference: the pair was a tie. " : `No preference: all ${num(n)} pairs were ties. `) : "";
+  const lead = !others && ties > 0 ? (ties === 1 ? "No difference in the pair. " : `No difference in any of ${num(ties)} pairs. `) : "";
   return `${lead}No summary${why ? `: ${plainWhy(why.replace(/: no summary written$/, ""))}` : " was written"}.`;
 }
 
