@@ -1,5 +1,17 @@
 # @orcanaut/cli
 
+## 0.69.0
+
+### Minor Changes
+
+- 763549d: **Breaking:** no rule is required any more; every rule a task tested counts the same in the Rules score. The API refuses `gate.requiredRules` in a project's settings, and its endpoints for the settings of a skill are gone. `orcanaut tasks spec` no longer mentions required rules, and a push is not refused because of one.
+
+### Patch Changes
+
+- 763549d: `tasks spec` says it: in a run that changed no file, a check that only forbids does not count.
+  
+  The Skill Registry offers the newest version without a serious finding, so `registryStatus` in `--json` has no `policy` any more.
+
 ## 0.68.0
 
 ### Minor Changes
