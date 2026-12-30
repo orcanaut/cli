@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.75.0
+
+### Minor Changes
+
+- aef3b45: **Breaking:** `orcanaut tasks instructions` is gone. Tasks come only from Orcanaut's generator: use **Add tasks** in the web app or `orcanaut tasks generate <skill>`. The tasks you have, also those you once pushed, stay in use.
+
 ## 0.74.0
 
 ### Minor Changes
