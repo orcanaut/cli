@@ -1511,7 +1511,7 @@ paths:
               properties:
                 eval:
                   type: string
-                  description: The eval whose report shows the finding
+                  description: "The eval whose report shows the finding: its whole ID, or its first 8 or more characters"
                 finding:
                   type: string
                   description: The finding's `id` in that report
@@ -3634,12 +3634,14 @@ components:
       name: evalId
       in: path
       required: true
+      description: "The whole ID, or its first 8 or more characters. When more than one eval of the organization fits: `409 conflict`; give the whole ID."
       schema:
         type: string
     taskSetId:
       name: taskSetId
       in: path
       required: true
+      description: "The whole ID, or its first 8 or more characters. When more than one task set of the organization fits: `409 conflict`; give the whole ID."
       schema:
         type: string
     cursor:

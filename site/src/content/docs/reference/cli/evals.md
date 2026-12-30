@@ -4,6 +4,9 @@ title: CLI · Evals and reports
 
 ## Evals and reports
 
+Wherever a command takes the `<id>` of an eval, its first 8 characters are enough, as Orcanaut Cloud shows them: `orcanaut report --eval 2cdc0e4e`.
+If they fit more than one eval of the organization, the command asks for the whole ID.
+
 ### `orcanaut eval <skill> [id]`
 
 Use `orcanaut eval cancel <id>` to stop a running or paused eval permanently, including the tasks it was still making.
