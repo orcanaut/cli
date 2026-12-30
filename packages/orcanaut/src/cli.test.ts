@@ -1346,7 +1346,7 @@ test("eval resume --dry-run: asks for the estimate only and says the smallest bu
   const j = await runCli(["eval", "resume", "ev1", "--dry-run", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out).resume.minBudgetUsd, 3);
   const n = api.requests.length;
-  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skill-start", "natural"]]) {
+  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--tasks", "t1"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skill-start", "natural"]]) {
     const x = await runCli(["eval", "resume", "ev1", ...o], { api, configDir: dir });
     assert.equal(x.code, 3, o[0]);
     assert.ok(x.err.includes(`${o[0]} does not go with eval resume`), x.err);
@@ -1437,6 +1437,41 @@ test("tasks generate of a plugin: a set per skill, or one part; --json is the AP
   assert.match(r.out, /Task set 2 of part beta of kit on project shop is queued\./);
   assert.deepEqual(api.find("POST /v2/orgs/acme/skills/kit/task-sets").at(-1)!.json, { part: "beta", budget: 10.55 });
   assert.equal(JSON.parse((await runCli(["tasks", "generate", "kit", "--json"], { api, configDir: dir })).out).taskSets[0].id, "pa");
+}));
+
+test("eval --tasks: exactly these tasks, once each, also fewer runs; not with --limit, no empty name, before any request", () => withApi(async (api) => {
+  const at = "POST /v2/orgs/acme/skills/db-migrations/evals";
+  api.on(at, { status: 202, json: EVAL });
+  const dir = signedIn().with(api.url);
+  for (const [args, why] of [[["--tasks", "t1", "--limit", "2"], /--tasks does not go with --limit/], [["--tasks", "t1,,t2"], /none of them empty/]] as const) {
+    const bad = await runCli(["eval", "db-migrations", ...args], { api, configDir: dir });
+    assert.equal(bad.code, 3);
+    assert.match(bad.err, why);
+  }
+  assert.equal(api.requests.length, 0);
+  const ok = await runCli(["eval", "db-migrations", "--tasks", "t1, t2,t1", "--runs", "1", "--dry-run"], { api, configDir: dir });
+  assert.equal(ok.code, 0, ok.err);
+  assert.deepEqual(api.find(at)[0]!.json, { tasks: ["t1", "t2"], runs: 1, dryRun: true });
+}));
+
+test("tasks archive and restore: several at once, the set new evals run; an empty name asks nothing; tasks show lists them", () => withApi(async (api) => {
+  const old = { id: "old-one", title: "Rename a column", part: null, archivedAt: "2026-12-30T10:00:00Z", archivedBy: "me", taskSet: { id: "pk1", number: 1 } };
+  const at = "/v2/orgs/acme/skills/db-migrations/tasks";
+  api.on(`POST ${at}/archive`, (r) => ({ json: { tasks: (r.json as { tasks: string[] }).tasks.map((id) => ({ id, part: null })), taskSets: [{ ...PACK, id: "pk2", number: 2, taskCount: 1 }], archived: [old] } }))
+    .on(`POST ${at}/restore`, { json: { tasks: [{ id: "old-one", part: "alpha" }], taskSets: [{ ...PACK, id: "pk3", number: 3, part: "alpha" }], archived: [] } })
+    .on(`GET ${at}`, { json: { project: "shop", current: PACK, inProgress: null, archived: [old] } });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const r = await runCli(["tasks", "archive", "old-one", "t9", "old-one", "--skill", "db-migrations"], opts);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(api.find(`POST ${at}/archive`)[0]!.json, { tasks: ["old-one", "t9"] });
+  assert.match(r.out, /Archived 2 tasks: old-one, t9\nNew evals run task set 2 with 1 task\. Earlier evals keep their tasks\./);
+  const back = await runCli(["tasks", "restore", "old-one", "--skill", "db-migrations", "--part", "alpha"], opts);
+  assert.deepEqual(api.find(`POST ${at}/restore`)[0]!.json, { tasks: ["old-one"], part: "alpha" });
+  assert.match(back.out, /Restored 1 task: old-one\nNew evals run task set 3 of alpha with 2 tasks/);
+  assert.match((await runCli(["tasks", "show", "--skill", "db-migrations"], opts)).out, /1 archived task, not in new evals:[^]*Rename a column\s+old-one\s+2026-12-30 10:00/);
+  const n = api.requests.length;
+  for (const args of [["", "--skill", "x"], ["a", "--skill", ""], ["a", "--skill", "x", "--part", " "], ["a"]]) assert.equal((await runCli(["tasks", "archive", ...args], opts)).code, 3, JSON.stringify(args));
+  assert.equal(api.requests.length, n);
 }));
 
 test("eval --runs: sent to the API; fewer than 3 only with --limit, else exit 3 before any request", () => withApi(async (api) => {
@@ -1699,7 +1734,7 @@ test("eval rejects empty CI arguments before org discovery or a POST", () => wit
     .on("POST /v2/orgs/acme/evals/ev1/resume", { json: EVAL });
   const configDir = signedIn(null).with(api.url);
   for (const cmd of [["eval", "db-migrations"], ["eval", "resume", "ev1"]]) {
-    const flags = ["--version", "--against", "--limit", "--runs", "--model", "--harness", "--skill-start", "--budget", "--timeout", "--org"];
+    const flags = ["--version", "--against", "--limit", "--tasks", "--runs", "--model", "--harness", "--skill-start", "--budget", "--timeout", "--org"];
     for (const args of [...flags.flatMap((f) => [[...cmd, f, ""], [...cmd, f + "="], [...cmd, f, "  "]]),
       ["--org", "", ...cmd], ["eval", ""], ["eval", "resume", ""], ["eval", "db-migrations", ""]]) {
       const r = await runCli(args, { api, configDir });
@@ -2005,11 +2040,11 @@ test("eval re-verify was removed: every old form is refused in words and sends n
     assert.match(r.err, /eval re-verify was removed\. Nothing was started or charged\. Start a new eval .*spends new credits/);
     assert.equal(r.out, "");
   }
-  for (const old of ["--tasks", "--confirm", "--max-cost", "--pack"]) assert.equal((await runCli(["eval", "shell", old, "1"], opts)).code, 3, old);
+  for (const old of ["--confirm", "--max-cost", "--pack"]) assert.equal((await runCli(["eval", "shell", old, "1"], opts)).code, 3, old);
   assert.equal(api.requests.length, 0);
   const help = (await runCli(["eval", "--help"], opts)).out;
   assert.match(help, /eval \[options\] <skill> \[id\]/);
-  assert.doesNotMatch(help, /verify|--tasks|--confirm|--max-cost|--pack\b|^Commands:/im);
+  assert.doesNotMatch(help, /verify|--confirm|--max-cost|--pack\b|^Commands:/im);
 }));
 
 test("status of an earlier re-verification still shows its original, spend, gate and warning; the original points back", () => withApi(async api => {

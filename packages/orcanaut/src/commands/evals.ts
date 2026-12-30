@@ -13,7 +13,7 @@ import { TERMINAL, type Eval } from "../types.js";
  * 4 when it could not measure or did not finish (paused, cancelled, error). */
 const evalExitCode = (e: Eval): number => (e.status === "done" && e.result ? EXIT.ok : EXIT.infra);
 
-interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; tasks?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -41,12 +41,19 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
-const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
+const START_ONLY = { version: "--version", against: "--against", limit: "--limit", tasks: "--tasks", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
 
 function budgetOf(raw: string): number {
   const n = Number(raw);
   if (n < 0.0001 || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: at least 0.0001 US dollars");
   return n;
+}
+
+/** "a,b, c" as task ids. An empty name (a lost shell variable) starts nothing. */
+function taskIds(raw: string): string[] {
+  const ids = raw.split(",").map((s) => s.trim());
+  if (ids.some((id) => !id)) throw new ExitError(EXIT.config, "--tasks: task names separated by commas, none of them empty");
+  return [...new Set(ids)];
 }
 
 /** Continues an eval that paused or that an infrastructure error ended: only its missing runs, on the same commit and pack, within a new budget. */
@@ -103,10 +110,14 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   // a preview is always compared with the latest version when the eval starts (the API says the same)
   if (typeof body.version === "string" && o.against) throw new ExitError(EXIT.config, "--against does not go with a preview: it is compared with the latest version when the eval starts");
   if (o.limit) body.limit = count(o.limit, "--limit", "a positive number of tasks");
+  if (o.tasks) {
+    if (o.limit) throw new ExitError(EXIT.config, "--tasks does not go with --limit: --tasks names the tasks, --limit takes the first ones");
+    body.tasks = taskIds(o.tasks);
+  }
   if (o.runs) {
     const n = count(o.runs, "--runs", "1 to 20 runs of each task", 1, 20);
-    // a score needs 3 runs per task; fewer is for a trial with --limit (the API says the same)
-    if (n < 3 && !body.limit) throw new ExitError(EXIT.config, "--runs below 3 is only for a trial run: add --limit <tasks>");
+    // a score needs 3 runs per task; fewer is for a trial with --limit or --tasks (the API says the same)
+    if (n < 3 && !body.limit && !body.tasks) throw new ExitError(EXIT.config, "--runs below 3 is only for a trial run: add --limit <tasks> or --tasks <ids>");
     body.runs = n;
   }
   if (o.harness) {

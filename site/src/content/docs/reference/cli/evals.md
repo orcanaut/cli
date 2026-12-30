@@ -19,7 +19,7 @@ with each version on every current task of the skill in sandboxes, checks whethe
 and counts the [Rules score](/concepts/reports/#the-rules-score) of both versions. Without tasks the eval does not start (exit 3), and the message says how to generate them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
-Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.
+Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` or `--tasks` and check again.
 
 ```sh
 orcanaut eval db-migrations --dry-run
@@ -77,7 +77,7 @@ Like a start, it is refused when the plan does not allow it (`403 plan_limit`), 
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
 `--dry-run` starts nothing: it prints the estimate of the missing runs and the smallest budget that
-likely finishes them. The options that choose what a new eval runs (`--version`, `--limit`, `--model` and so on) are
+likely finishes them. The options that choose what a new eval runs (`--version`, `--limit`, `--tasks`, `--model` and so on) are
 refused with exit 3: the eval goes on as it was started.
 
 ```sh
@@ -105,7 +105,8 @@ versions the same way.
 | `--version <vN\|label>` | The version under test, or a [preview](/reference/cli/skills/#previews)'s label (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
-| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit`). The Developer plan always runs 3 |
+| `--tasks <ids>` | Run exactly these current tasks of a skill, separated by commas (`orcanaut tasks show` lists them). A name that does not exist or is archived is refused before anything starts. Not together with `--limit`, not for a plugin |
+| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit` or `--tasks`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Estimate without starting work. Both start and resume check [available places](/plans/#evals-at-a-time) (`409 concurrency_limit`) and queue capacity (`429 rate_limited`) |

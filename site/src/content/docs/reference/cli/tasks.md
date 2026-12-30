@@ -37,7 +37,7 @@ it is verified, tasks, commit, hash and when it was made. Both the table and `--
 
 ### `orcanaut tasks show`
 
-The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; and a set being made, with its steps. The tasks are listed by title,
+The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; a set being made, with its steps; and the archived tasks. The tasks are listed by title,
 each with the ID that `--task` takes. A task that did not pass its check has a line with the reason.
 
 `--task <id>` prints one of these tasks instead: its title, its difficulty, its description and its
@@ -53,6 +53,35 @@ rules: the rule checks do that. Every instruction is checked against the skill's
 |---|---|
 | `--skill <skill>` | The skill (required) |
 | `--task <id>` | One task in full: its title, description and acceptance criteria |
+
+### `orcanaut tasks archive <task...>`
+
+Take one or more tasks out of use. Your next evals run without them. Earlier evals and sets keep them, and nothing is deleted.
+The change makes a new set of tasks at once, without credits. At least one task has to stay.
+
+```sh
+orcanaut tasks archive add-index rename-column --skill db-migrations
+```
+
+A set that is still being made or is paused would bring the tasks back, so the command refuses until it is ready or canceled (exit 3).
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill or plugin (required) |
+| `--part <skill>` | For a plugin, the skill the tasks belong to. Needed only when two of its skills have a task of the same name |
+
+Supports `--org` and `--json`.
+
+### `orcanaut tasks restore <task...>`
+
+Put archived tasks back into use, also as a new set and without credits.
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill or plugin (required) |
+| `--part <skill>` | For a plugin, the skill the tasks belong to, as in `tasks archive` |
+
+Supports `--org` and `--json`.
 
 ### `orcanaut tasks cancel <id>`
 

@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { hostile, resumeOver, stepLine, table, taskWords, untilDay, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate } from "../types.js";
+import { PACK_TERMINAL, type ArchiveAnswer, type ArchivedTask, type Pack, type PackTaskDetail, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -106,9 +106,30 @@ export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json
       ctx.out(`Part ${part.part} of ${o.skill}`);
       showPack(ctx, o, { ...part, project: r.project });
     }
-    return;
-  }
-  showPack(ctx, o, r);
+  } else showPack(ctx, o, r);
+  showArchived(ctx, r.archived ?? []);
+}
+
+function showArchived(ctx: Ctx, archived: ArchivedTask[]) {
+  if (!archived.length) return;
+  const parts = archived.some((t) => t.part);
+  ctx.out(`${plural(archived.length, "archived task")}, not in new evals:`);
+  ctx.out(table(["TITLE", "TASK", ...(parts ? ["PART"] : []), "ARCHIVED"], archived.map((t) => [cell(t.title), t.id, ...(parts ? [t.part ?? "-"] : []), when(t.archivedAt)])));
+}
+
+export interface ArchiveOptions { skill: string; part?: string; json?: boolean }
+
+/** `orcanaut tasks archive <task...>` and `restore`: the change makes the next set; earlier sets and evals stay as they are. */
+export async function packArchive(ctx: Ctx, what: "archive" | "restore", ids: string[], o: ArchiveOptions) {
+  // an empty value is a lost shell variable: never another skill's tasks
+  if (ids.some((id) => !id.trim())) throw new ExitError(EXIT.config, "The task's ID must not be empty (orcanaut tasks show --skill <skill> lists them)");
+  if (!o.skill.trim() || (o.part !== undefined && !o.part.trim())) throw new ExitError(EXIT.config, `--${o.skill.trim() ? "part" : "skill"} must not be empty`);
+  const org = await ctx.org();
+  const r = await ctx.api().request<ArchiveAnswer>("POST", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}/tasks/${what}`, { body: { tasks: [...new Set(ids)], ...(o.part ? { part: o.part } : {}) } });
+  if (o.json) return ctx.json(r);
+  ctx.out(`${what === "archive" ? "Archived" : "Restored"} ${plural(r.tasks.length, "task")}: ${r.tasks.map((t) => t.id).join(", ")}`);
+  for (const p of r.taskSets) ctx.out(`New evals run task set ${p.number}${p.part ? ` of ${p.part}` : ""} with ${plural(p.taskCount ?? 0, "task")}. Earlier evals keep their tasks.`);
+  if (what === "archive") ctx.out(`Put them back: orcanaut tasks restore <task> --skill ${o.skill}`);
 }
 
 /** One task of the current pack (of a plugin: of any part's): what the agent is asked, in its parts. */
