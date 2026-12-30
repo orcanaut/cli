@@ -32,16 +32,16 @@
 /api/reference/operations/orgsorgprojectsprojectpacks/ /api/reference/operations/orgsorgprojectsprojecttask-sets/ 301
 /api/reference/operations/orgsorgskillsskillpack /api/reference/operations/orgsorgskillsskilltasks/ 301
 /api/reference/operations/orgsorgskillsskillpack/ /api/reference/operations/orgsorgskillsskilltasks/ 301
-/api/reference/operations/orgsorgskillsskillpackfiles /api/reference/operations/orgsorgskillsskilltasksfiles/ 301
-/api/reference/operations/orgsorgskillsskillpackfiles/ /api/reference/operations/orgsorgskillsskilltasksfiles/ 301
+/api/reference/operations/orgsorgskillsskillpackfiles /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskillpackfiles/ /concepts/tasks/ 301
 /api/reference/operations/orgsorgskillsskillpacks/get /api/reference/operations/orgsorgskillsskilltask-sets/get/ 301
 /api/reference/operations/orgsorgskillsskillpacks/get/ /api/reference/operations/orgsorgskillsskilltask-sets/get/ 301
 /api/reference/operations/orgsorgskillsskillpacks/post /api/reference/operations/orgsorgskillsskilltask-sets/post/ 301
 /api/reference/operations/orgsorgskillsskillpacks/post/ /api/reference/operations/orgsorgskillsskilltask-sets/post/ 301
-/api/reference/operations/orgsorgskillsskillpackspush /api/reference/operations/orgsorgskillsskilltask-setspush/ 301
-/api/reference/operations/orgsorgskillsskillpackspush/ /api/reference/operations/orgsorgskillsskilltask-setspush/ 301
-/api/reference/operations/pack-format /api/reference/operations/task-format/ 301
-/api/reference/operations/pack-format/ /api/reference/operations/task-format/ 301
+/api/reference/operations/orgsorgskillsskillpackspush /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskillpackspush/ /concepts/tasks/ 301
+/api/reference/operations/pack-format /concepts/tasks/ 301
+/api/reference/operations/pack-format/ /concepts/tasks/ 301
 /api/reference/operations/schemasproject-settings-v1json /api/reference/operations/schemasproject-settings-v3json/ 301
 /api/reference/operations/schemasproject-settings-v1json/ /api/reference/operations/schemasproject-settings-v3json/ 301
 /api/reference/operations/tags/packs /api/reference/operations/tags/tasks/ 301
@@ -59,3 +59,14 @@
 # PASS, FAIL and INCONCLUSIVE of a whole eval ended on 30 Dec 2026: a limit has its own mark.
 /concepts/verdicts /concepts/gate/ 301
 /concepts/verdicts/ /concepts/gate/ 301
+# Pushed and pulled tasks ended on 30 Dec 2026: tasks come only from the generator.
+/api/reference/operations/orgsorgskillsskilltasksfiles /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskilltasksfiles/ /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskilltask-setspush /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskilltask-setspush/ /concepts/tasks/ 301
+/api/reference/operations/task-format /concepts/tasks/ 301
+/api/reference/operations/task-format/ /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskillrules-check /concepts/tasks/ 301
+/api/reference/operations/orgsorgskillsskillrules-check/ /concepts/tasks/ 301
+/api/reference/operations/generation-instructions /concepts/tasks/ 301
+/api/reference/operations/generation-instructions/ /concepts/tasks/ 301
