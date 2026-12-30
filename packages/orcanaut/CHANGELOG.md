@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.65.0
+
+### Minor Changes
+
+- cc46d56: A paused or failed eval, and paused tasks, can be continued for 29 days after they stopped. `orcanaut status --eval <id>` and `orcanaut tasks show` say until when.
+
 ## 0.64.1
 
 ### Patch Changes
