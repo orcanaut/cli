@@ -40,13 +40,14 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
     last = line;
   };
   // an eval's phases: a line for each phase whose line changed (`[2/4] Execute  31/48`); a phase printed as
-  // finished is not printed again (a late cost update, or the whole list again after a dropped stream)
+  // finished is not printed again (a late cost update, or the whole list again after a dropped stream), only once at the
+  // end when it reads another way: what the phase cost is known a little after it ended
   const shown = new Map<string, string>();
   const ended = new Set<string>();
-  const phases = (p: Progress): boolean => {
+  const phases = (p: Progress, atEnd = false): boolean => {
     if (!Array.isArray(p.phases) || !p.phases.length) return false;
     p.phases.forEach((ph, i) => {
-      if (ph.status === "waiting" || ended.has(ph.id)) return;
+      if (ph.status === "waiting" || (ended.has(ph.id) && !atEnd)) return;
       const line = phaseLine(ph, i, p.phases!.length, o.names);
       if (shown.get(ph.id) !== line) ctx.info(line);
       shown.set(ph.id, line);
@@ -79,7 +80,7 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
         if (ev.event === "done") {
           final = data as T;
           const ph = (data as { phases?: Progress["phases"] | null }).phases;
-          if (ph) phases({ phases: ph });
+          if (ph) phases({ phases: ph }, true);
           return true;
         }
         if (ev.event === "status") {
@@ -88,7 +89,7 @@ export async function follow<T extends Followed>(ctx: Ctx, start: T, o: FollowOp
           if (o.terminal.includes(s.status)) {
             // the eval as it ended: its last phase lines (the verdict) before waiting stops
             const ph = (s as { phases?: Progress["phases"] | null }).phases;
-            if (ph) phases({ phases: ph });
+            if (ph) phases({ phases: ph }, true);
             final = s;
             return true;
           }

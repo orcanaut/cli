@@ -17,7 +17,8 @@ export function describeValidation(t: Validation): string {
   return [
     t.id + " · " + t.status + (t.reason ? " · " + t.reason : ""),
     ...(Array.isArray(t.names) && t.names.length ? ["not proven independent of the names " + t.names.join(", ")] : []),
-    "review " + (review?.status ?? "not_run") + " (" + (review?.source ?? "none") + ")",
+    // a review nobody made says nothing about the task
+    review?.status && review.status !== "not_run" ? "review " + review.status + " (" + review.source + ")" : "",
     ...(["evidence", "uncertainty", "fix"] as const).map(k => review?.[k] ? k + ": " + hostile(review[k], 500) : ""),
   ].filter(Boolean).map(line => hostile(line, 1000)).join(" · ");
 }

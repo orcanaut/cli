@@ -1143,7 +1143,7 @@ test("eval --wait: prints each phase as it changes ([1/4] Prepare, [2/4] Execute
       res.write(`id: 3\n${ev(late)}`);
       const verify = { status: "running", done: 48, total: 48, infraErrors: 0, startedAt: "2026-12-16T10:30:00Z", pausedMs: 0 };
       res.write(`id: 4\n${ev(PH({ status: "done", done: 48, total: 48, costUsd: 2 }, verify))}`);
-      const final = PH({ status: "done", done: 48, total: 48, costUsd: 2 }, { ...verify, status: "done", costUsd: 0.07, finishedAt: "2026-12-16T10:32:35Z" }, { status: "done", verdict: "pass" });
+      const final = PH({ status: "done", done: 48, total: 48, costUsd: 2.4 }, { ...verify, status: "done", costUsd: 0.07, finishedAt: "2026-12-16T10:32:35Z" }, { status: "done", verdict: "pass" });
       res.end(`id: 5\nevent: done\ndata: ${sseEval({ status: "done", phases: final })}\n\n`);
     })
     .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", verdict: { verdict: "pass", reasons: [], exitCode: 0 } } });
@@ -1156,7 +1156,8 @@ test("eval --wait: prints each phase as it changes ([1/4] Prepare, [2/4] Execute
   assert.match(r.err, /^\[4\/4\] Verdict  PASS \(done\)$/m);
   assert.ok(r.err.includes(`[3/4] Verify  48/48 completed, 0 infra errors, 48 valid (done, $0.07, 2m 35s)\n[4/4] Verdict  PASS (done)`), r.err);
   assert.equal(r.err.match(/Execute  31\/48/g)!.length, 1);
-  assert.match(r.err, /Execute  48\/48 \(done, \$2\.00\)/);
+  // its cost was read before its last runs were counted: the end says what it was
+  assert.deepEqual(r.err.match(/Execute  48\/48 .*$/gm), ["Execute  48/48 (done, $2.00)", "Execute  48/48 (done, $2.40)"]);
   // no old-style progress line when there are phases
   assert.doesNotMatch(r.err, /^execute$/m);
 }));

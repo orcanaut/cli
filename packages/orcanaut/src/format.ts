@@ -161,7 +161,7 @@ export function currentPhase(phases: EvalPhase[] | null | undefined): string {
   return phaseLine(phases[i]!, i, phases.length).replace(/^\[(\d+\/\d+)\] /, "$1 ").replace(/  /, " ");
 }
 
-const BASIS = { project: "from earlier runs of this skill on this project", organization: "from earlier runs in this organization", default: "no runs yet, a cautious default" } as const;
+const BASIS = { project: "from earlier runs of this skill on this project", pack: "from checking these tasks", organization: "from earlier runs in this organization", default: "no runs yet, a cautious default" } as const;
 
 /** The runs without the skill beside the two versions: made once for these tasks, then reused. */
 const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): string => {
@@ -171,12 +171,19 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
   return more > 0 ? ` plus ${more} runs without the skill, about ${usd(w.usd)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
 };
 
+/** Where the price of a run comes from. Runs of another model give a guess only. */
+const runBasis = (x: NonNullable<Eval["estimate"]>): string => (BASIS[x.basis] ?? x.basis) + (x.otherModel ? `, made with ${hostile(x.otherModel)}, so a guess` : "");
+/** The AI Review's price says when it does not come from this skill's own evals. */
+const reviewGuess = (x: NonNullable<Eval["estimate"]>): string => (x.reviewBasis === "organization" ? "a guess from other skills' evals" : x.reviewBasis === "default" ? "a guess, no evals yet" : "");
+/** What AI reads after the runs, for an eval without steps (a plugin's steps have rows of their own). */
+const aiPrice = (x: NonNullable<Eval["estimate"]>): string => (x.steps?.length ? "" : `${x.verifyUsd ? ` plus ${usd(x.verifyUsd)} for Verify` : ""}${x.reviewUsd ? ` plus ${usd(x.reviewUsd)} for the AI Review${reviewGuess(x) ? ` (${reviewGuess(x)})` : ""}` : ""}`);
+
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
   const x = e.estimate;
   const old = (e.taskWarnings ?? []).map((w) => `Warning: ${taskWords(w)}`);
   if (!x) return [`Estimate: ${usd(e.estimateUsd)}, budget ${usd(e.budgetUsd)}`, ...old];
-  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${BASIS[x.basis] ?? x.basis})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${x.tasksUsd > 0 ? ` plus ${usd(x.tasksUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
+  const out = [...stepPriceLines(x), `Estimate: ${usd(x.usd)} for ${x.totalRuns} runs (${x.tasks} ${x.tasks === 1 ? "task" : "tasks"} x ${x.runs} runs x ${x.totalRuns / Math.max(1, x.tasks * x.runs)} versions) at about ${usd(x.perRunUsd)} a run (${runBasis(x)})${x.reusedRuns ? `, of which ${x.reusedRuns} of the previous version's runs are reused from earlier evals (not paid again; --fresh runs them)` : ""}${x.keptRuns ? `, of which ${x.keptRuns} were kept before the eval paused (not run again)` : ""}${withoutSkillPrice(x.withoutSkill)}${aiPrice(x)}${x.tasksUsd > 0 ? ` plus ${usd(x.tasksUsd)} for making the tasks` : ""}; budget ${usd(x.budgetUsd)}`];
   out.push(...pluginStepsLines(e));
   if (x.notTested?.length) out.push(`Not tested: ${x.notTested.map((n) => hostile(n)).join(", ")} (no tasks)`);
   out.push(...skillStartLines(e));
@@ -235,7 +242,7 @@ function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.verifyUsd) rows.push(["Verify", "", usd(x.verifyUsd), "AI reads the rules no check can read"]);
-  if (x.reviewUsd) rows.push(["AI Review", "", usd(x.reviewUsd), "compares the work of the two versions"]);
+  if (x.reviewUsd) rows.push(["AI Review", "", usd(x.reviewUsd), `compares the work of the two versions${reviewGuess(x) ? `; ${reviewGuess(x)}` : ""}`]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);

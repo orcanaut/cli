@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { describeValidation } from "./validation.js";
 import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
@@ -574,6 +575,19 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.ok(text.includes("  Compared 3 of 6 pairs: the review budget ran out."));
   assert.equal(noSummaryText(1, 0, []), "No summary was written.");
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
+});
+
+test("estimateLines: Verify and the AI Review have their prices, and a price from another model or other skills is a guess", () => {
+  const of = (x: object) => estimateLines({ estimateUsd: 2, budgetUsd: 5, estimate: { usd: 2, perRunUsd: 0.02, basis: "project", tasks: 10, runs: 3, totalRuns: 60, tasksUsd: 0, budgetUsd: 5, warnings: [], ...x } } as unknown as Eval)[0]!;
+  assert.equal(of({ verifyUsd: 0.09, reviewUsd: 1.6, reviewBasis: "skill" }), "Estimate: $2.00 for 60 runs (10 tasks x 3 runs x 2 versions) at about $0.02 a run (from earlier runs of this skill on this project) plus $0.09 for Verify plus $1.60 for the AI Review; budget $5.00");
+  assert.match(of({ otherModel: "claude-sonnet-5-6", reviewUsd: 1.6, reviewBasis: "organization" }), /on this project, made with claude-sonnet-5-6, so a guess\) plus \$1\.60 for the AI Review \(a guess from other skills' evals\); budget/);
+  assert.match(of({ basis: "pack" }), /a run \(from checking these tasks\); budget/);
+});
+
+test("tasks show: a review nobody made is not beside the task", () => {
+  const t = { id: "t1", status: "passed" as const, alternatives: [], review: { source: "none" as const, status: "not_run" as const } };
+  assert.equal(describeValidation(t), "t1 · passed");
+  assert.equal(describeValidation({ ...t, review: { source: "cloud", status: "uncertain", evidence: "two readings" } }), "t1 · passed · review uncertain (cloud) · evidence: two readings");
 });
 
 test("a plugin's estimate: each step with its price and why, the AI Review and the skills without tasks; an older API keeps the steps line", () => {
