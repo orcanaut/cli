@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.71.0
+
+### Minor Changes
+
+- c96ee5e: `orcanaut report` prints AI Skill Review before the rules and Task implementation quality after them, as the page of an eval does. A criterion in which no pair of runs differs says "no difference".
+
 ## 0.70.0
 
 ### Minor Changes
