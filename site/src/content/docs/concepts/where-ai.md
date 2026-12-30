@@ -46,6 +46,7 @@ It works in two steps:
 
 - Kept and broken must name the lines of the run they rest on. Open the rule in the report to see them.
 - AI is not told which version it reads.
+- A rule the text of a task tells is not read in the runs of that task: the agent would keep it without the skill too.
 - AI reads every run, within the eval budget. In a plugin it reads a run for the rules of the skill its task belongs to.
 
 Orcanaut does not read a run it cannot reach in the time it has: at least 5 minutes, more with more runs and rules. Such a run does not count, and the report says how many were read.
