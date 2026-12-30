@@ -14,8 +14,7 @@ An **eval** runs your agent with two versions of a skill on every task of the sk
   decide. Developer requires exactly 3. Plugins require at least 3. On flexible plans, a skill trial with `--limit` and fewer than 3 runs ends with NO GATE when complete.
 - **The commit**: the head of the repository's default branch when the eval starts.
 - **The budget** limits what an eval can spend. A budget set at the start overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. Review **Estimate** in Cloud or use `--dry-run` before starting. Reduce the task limit if the estimate exceeds available credits.
-- **Runs at once**: runs go in parallel (`run.concurrency` in the project settings, default 6),
-  the two versions interleaved.
+- **Runs at once**: 6 runs go at the same time, 2 on Developer, the two versions interleaved.
 - **Sandbox size**: every run gets the same sandbox, 8 vCPU and 8 GB on paid plans and 2 vCPU and
   4 GB on Developer by default (`environment.resources` in the project settings, up to the plan's
   largest; see [Sandbox size](/concepts/projects/#sandbox-size)). The estimate and the usage price

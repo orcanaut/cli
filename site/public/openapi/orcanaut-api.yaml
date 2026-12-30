@@ -3069,7 +3069,7 @@ paths:
       summary: Continue a paused task set made on its own
       description: |
         A task set whose check ran out of budget is `paused` and keeps the tasks checked so far. This queues it
-        again with a new budget (at most the task set cap and the eval budget). A task set an eval imports is continued
+        again with a new budget (at most the task set cap and the eval budget), for 29 days after it stopped (`resumeUntil`), then `409 conflict`. A task set an eval imports is continued
         with the eval (`POST …/evals/{evalId}/resume`, `409` here). A `generated` one cannot be continued
         (`409 tasks_required`).
         Uses the original project and commit. A different repository returns `409 conflict`.
@@ -3306,7 +3306,7 @@ paths:
         An eval whose LLM budget ran out mid-run is `paused` (`pauseReason: budget`): its finished runs are kept and
         its report covers the tasks with all their runs (verdict `inconclusive` while paused). This queues it again
         with a new budget (`budget`, USD, default the project's budget, then the plan's) on the same commit and tasks; only the
-        missing runs run, nothing already paid for runs again. `budgetUsd` of the eval becomes what it spent plus the
+        missing runs run, nothing already paid for runs again. It can be resumed for 29 days after it stopped (`resumeUntil`), then `409 conflict`; resumed and stopped again, the days start again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
         (`402 budget_exceeded`) like a start; a task set the eval was making and that paused is continued with it.
         An eval can continue its own unfinished task set only from a confirmed pause. Its own queued,
@@ -4312,7 +4312,7 @@ components:
           description: "May buy extra credits (Team through its subscription; Enterprise by contract when switched on for the organization; Developer: no)"
         runsAtOnce:
           type: integer
-          description: Runs of one eval or task calibration at once, both arms together; settings `run.concurrency` above it is lowered to it (Developer 4, Team and Enterprise 8)
+          description: Runs of one eval or task calibration at once, both arms together (Developer 2, Team and Enterprise 6). No setting changes it
         sandboxDefault:
           $ref: "#/components/schemas/SandboxSize"
           description: The size of every sandbox (agent runs, rule checks, task checks, calibration) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
@@ -4913,18 +4913,6 @@ components:
           additionalProperties: false
           title: Sandbox network
           description: The agent's network during its runs.
-        run:
-          type: object
-          properties:
-            concurrency:
-              title: Runs at once
-              description: Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies.
-              type: integer
-              minimum: 1
-              maximum: 8
-          additionalProperties: false
-          title: Run
-          description: How an eval's runs are scheduled.
         extractRules:
           title: Extract Rules
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
@@ -5555,7 +5543,8 @@ components:
         Errors include missing_skill_md, invalid_frontmatter, invalid_name, invalid_description,
         folder_mismatch, invalid_metadata, invalid_compatibility, invalid_license and invalid_allowed_tools: breaks
         of the Agent Skills specification. Warnings include too_many_lines, generic_description,
-        metadata_not_text, comma_separated_tools, missing_link and missing_script. folder_mismatch is checked where the upload holds the
+        metadata_not_text, comma_separated_tools, missing_link, missing_script and, for how Claude Code starts a skill,
+        not_started_by_name, not_started_by_agent, cannot_start and replaced_dollar. folder_mismatch is checked where the upload holds the
         skill's folder; in versions pushed before 28 Dec 2026 it is a warning.
       type:
         - object
@@ -5773,6 +5762,7 @@ components:
                     - confirmRules
                     - checkRulesAdherence
                     - ruleChecks
+                    - executeTask
                     - harness
                     - image
               cells:
@@ -6988,6 +6978,9 @@ components:
         reusedRuns:
           type: integer
           description: "Of totalRuns, the previous version's runs reused from earlier evals on the same task set: not paid again. Absent when none"
+        rebuiltRuns:
+          type: integer
+          description: Of totalRuns, the previous version's runs from earlier evals that are made and paid again, because their sandbox image was built again or deleted since. Absent when none
         withoutSkill:
           type: object
           required:
@@ -7855,6 +7848,12 @@ components:
         budgetUsd:
           type: number
           description: "The most the eval may spend in all: its start's budget; after a resume what it spent before plus the resume's budget"
+        resumeUntil:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Until when a paused eval, or one an infrastructure error ended, can be resumed: 29 days after it stopped. The time stays when it is over. null: it cannot be resumed"
         resumeBudgetUsd:
           type:
             - number
@@ -9350,6 +9349,12 @@ components:
               rulesScore:
                 type: integer
                 description: The version of how the Rules score is counted
+              aiVerdicts:
+                type: integer
+                description: The version of how the answers of Check Rules Adherence are counted. Absent on evals from before 30 Dec 2026
+              executeTaskSha256:
+                type: string
+                description: "A hash of what the agents read beside the task: the text around it, how the skill was started and how its copy was written. Absent on evals from before 30 Dec 2026"
               harness:
                 type: array
                 items:
@@ -10284,6 +10289,12 @@ components:
                 - failed
             - type: "null"
           description: "Why a `paused` task set paused: its budget ran out, or a step failed (`error` says which)"
+        resumeUntil:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Until when a paused task set made on its own can be resumed: 29 days after it stopped. The time stays when it is over. null: it cannot be resumed on its own"
         cancelRequested:
           type: boolean
         webUrl:
