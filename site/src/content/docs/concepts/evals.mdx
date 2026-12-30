@@ -112,7 +112,8 @@ previous version's runs**). **Run again** always runs both versions fresh.
 An eval of two versions also runs the agent **without the skill** on the same tasks, so the report can say what the skill
 does for each rule. This happens once for the same tasks, model and agent version. Later evals reuse the runs, whatever
 versions they compare. The estimate names these runs and their estimated usage before you start, and they are paid from the eval's
-budget. When the budget does not cover them, they are left out.
+budget. When the budget does not cover them, they are left out. When it runs out while they run, the report says how many of the
+tasks and runs were made, and a later eval reuses these runs.
 
 To start an eval without them, untick **Also run without the skill**, or use `--skip-without-skill`. The report then has no numbers without the
 skill and no marks. An eval that compares the version with no skill always needs these runs.
