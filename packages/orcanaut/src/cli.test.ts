@@ -1251,6 +1251,20 @@ test("eval --fresh sends reuse: false; the estimate says how many of the previou
   assert.deepEqual(bodies, [{ dryRun: true }, { dryRun: true, reuse: false }]);
 }));
 
+test("eval --skip-without-skill sends withoutSkill: false and the dry run says what it saves; against no skill it is refused before anything is sent", () => withApi(async (api) => {
+  const bodies: unknown[] = [];
+  const estimate = { usd: 2.4, perRunUsd: 0.05, basis: "project", tasks: 8, runs: 3, totalRuns: 48, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: 8, warnings: [], withoutSkill: { runs: 24, reusedRuns: 0, usd: 0.6, readUsd: 0.1, off: true } };
+  api.on("POST /v2/orgs/acme/skills/db-migrations/evals", (r) => { bodies.push(r.json); return { status: 202, json: { ...EVAL, id: "", estimateUsd: 2.4, budgetUsd: 5, estimate } }; });
+  const dir = signedIn().with(api.url);
+  const r = await runCli(["eval", "db-migrations", "--dry-run", "--skip-without-skill"], { api, configDir: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /the runs without the skill left out \(about \$0\.70 less\)/);
+  const none = await runCli(["eval", "db-migrations", "--against", "none", "--skip-without-skill"], { api, configDir: dir });
+  assert.equal(none.code, 3);
+  assert.match(none.err, /--skip-without-skill does not go with --against none: the runs without the skill are what the version is compared with/);
+  assert.deepEqual(bodies, [{ dryRun: true, withoutSkill: false }]);
+}));
+
 test("eval --wait: a paused eval is exit 4 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
   let final: Record<string, unknown> = { status: "paused", resume: {}, pauseReason: "budget", stopped: { reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"] } };
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
@@ -1345,7 +1359,7 @@ test("eval resume --dry-run: asks for the estimate only and says the smallest bu
   const j = await runCli(["eval", "resume", "ev1", "--dry-run", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out).resume.minBudgetUsd, 3);
   const n = api.requests.length;
-  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--tasks", "t1"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skill-start", "natural"]]) {
+  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--tasks", "t1"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skip-without-skill"], ["--skill-start", "natural"]]) {
     const x = await runCli(["eval", "resume", "ev1", ...o], { api, configDir: dir });
     assert.equal(x.code, 3, o[0]);
     assert.ok(x.err.includes(`${o[0]} does not go with eval resume`), x.err);

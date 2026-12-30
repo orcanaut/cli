@@ -13,7 +13,7 @@ import { TERMINAL, type Eval } from "../types.js";
  * 4 when it could not measure or did not finish (paused, cancelled, error). */
 const evalExitCode = (e: Eval): number => (e.status === "done" && e.result ? EXIT.ok : EXIT.infra);
 
-interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; tasks?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
+interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; tasks?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; skipWithoutSkill?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -41,7 +41,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
-const START_ONLY = { version: "--version", against: "--against", limit: "--limit", tasks: "--tasks", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
+const START_ONLY = { version: "--version", against: "--against", limit: "--limit", tasks: "--tasks", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skipWithoutSkill: "--skip-without-skill", skillStart: "--skill-start" } as const;
 
 function budgetOf(raw: string): number {
   const n = Number(raw);
@@ -129,6 +129,11 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   if (o.dryRun) body.dryRun = true;
   // both versions run every task: none of the previous version's runs is taken from earlier evals
   if (o.fresh) body.reuse = false;
+  if (o.skipWithoutSkill) {
+    // the API says the same of a first version and of a plugin, which only it knows
+    if (body.against === "none") throw new ExitError(EXIT.config, "--skip-without-skill does not go with --against none: the runs without the skill are what the version is compared with");
+    body.withoutSkill = false;
+  }
   if (o.skillStart) {
     if (o.skillStart !== "explicit" && o.skillStart !== "natural") throw new ExitError(EXIT.config, "--skill-start: explicit (every run is told to use the skill) or natural (the agent chooses)");
     body.skillStart = o.skillStart;

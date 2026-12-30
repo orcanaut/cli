@@ -1292,6 +1292,10 @@ paths:
                   type: boolean
                   default: true
                   description: "`false`: both versions run every task; none of the previous version's runs is taken from earlier evals. By default the previous version's runs on unchanged tasks are reused from earlier evals of this organization, project, skill and commit with the same agent, agent version, template, sandbox, run settings and skill start; the report lists them (`reused`)."
+                withoutSkill:
+                  type: boolean
+                  default: true
+                  description: "`false`: the agent does not also run without the skill beside the two versions, so the report cannot say what the skill does for each rule. `estimate.withoutSkill` says what these runs cost. Against no skill they are the comparison and `false` is `422 validation_failed`; a plugin has none and the field is `422 validation_failed`. A trial (fewer than 3 runs) has none either."
                 skillStart:
                   enum:
                     - explicit
@@ -5291,8 +5295,9 @@ components:
                         - not-run
                         - not-applicable
                         - no-clear-result
+                        - told
                         - cannot-check
-                      description: "Why the version's eval has no result of the rule; absent with a result and without an eval. `not-come-up`: every run was read for the rule and its situation came up in none. `no-task` and `not-applicable` are of evals that read a run only for the rules of its task"
+                      description: "Why the version's eval has no result of the rule; absent with a result and without an eval. `not-come-up`: every run was read for the rule and its situation came up in none. `told`: the text of every task tells the rule, so no run was read for it. `cannot-check`: the rule is marked testable no, so AI reads no run for it. `no-task` and `not-applicable` are of evals that read a run only for the rules of its task"
                     archived:
                       type:
                         - object
@@ -6497,6 +6502,12 @@ components:
             minBudgetUsd:
               type: number
               description: "With `skipped`: an eval budget that covers them too"
+            readUsd:
+              type: number
+              description: What AI reads of them likely costs, beside `usd`. Absent when nothing
+            off:
+              const: true
+              description: "The start leaves them out (`withoutSkill: false`): they do not run, and none of these costs is in the estimate"
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
@@ -7296,6 +7307,9 @@ components:
                 - natural
             reason:
               type: string
+        withoutSkill:
+          const: false
+          description: The start left the runs without the skill out. Absent otherwise
         setIn:
           type:
             - object
@@ -8214,7 +8228,7 @@ components:
               type: boolean
               enum:
                 - true
-              description: "Each run was read for every rule of its version that AI can read. Absent: only for the rules of its task"
+              description: "Each run was read for every rule of its version that AI can read (testable no is left out). Absent: only for the rules of its task"
             overall:
               type: object
               description: "Per version label: every rule check of the runs (a run × a rule of its task) and how many followed"
@@ -8356,6 +8370,58 @@ components:
                           - number
                           - "null"
                     description: The agent without the skill on the rule's tasks; information
+                  skillEffect:
+                    type: object
+                    required:
+                      - tasks
+                    description: The new version against the agent without the skill, for information. Absent when the eval has no runs without the skill, and for a rule of the previous version only
+                    properties:
+                      tasks:
+                        type: integer
+                        description: Tasks with a clear result both with and without the skill
+                      with:
+                        type: object
+                        required:
+                          - kept
+                          - runs
+                        properties:
+                          kept:
+                            type: integer
+                          runs:
+                            type: integer
+                      without:
+                        type: object
+                        required:
+                          - kept
+                          - runs
+                        properties:
+                          kept:
+                            type: integer
+                          runs:
+                            type: integer
+                      mark:
+                        enum:
+                          - helps
+                          - anyway
+                          - mostly-broken
+                        description: "`helps`: kept more often with the skill, more than chance gives. `anyway`: the agent keeps it without the skill too, in at least 90% of runs. `mostly-broken`: broken in more than half of the runs with the skill. Absent when it cannot be told, always with fewer than 3 `tasks`"
+                      place:
+                        type: object
+                        required:
+                          - file
+                          - line
+                          - text
+                          - taskId
+                        properties:
+                          file:
+                            type: string
+                          line:
+                            type: integer
+                          text:
+                            type: string
+                          taskId:
+                            type: string
+                        description: "Of `helps`: where a run with the skill kept the rule, as the Evaluator stored it. Absent when no place was stored"
                   difference:
                     type: object
                     required:
@@ -8417,9 +8483,14 @@ components:
                   leftOut:
                     const: true
                     description: "Left to AI and tested in one of the two versions only: counted in neither"
+                  toldIn:
+                    type: array
+                    items:
+                      type: string
+                    description: The tasks of the eval whose own text tells the rule. Their runs are not read for it; with no other task the rule is not tested
                   notTestable:
                     type: string
-                    description: A rule nothing can check (testable no) and no task leaves to AI. In an eval from before 29 December 2026 also a rule seen only in the agent's steps
+                    description: "A rule nothing can check (testable no): AI does not read it, and no check of a task decides it. In an eval from before 29 December 2026 also a rule seen only in the agent's steps"
         cancelled:
           const: true
           description: "The report of a paused eval that was cancelled: partial, without a conclusion"
