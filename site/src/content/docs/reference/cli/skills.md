@@ -99,6 +99,14 @@ against the files included in the upload. Lint also flags these exact descriptio
 trimming spaces, ignoring case and an optional final period — “a skill”, “this is a skill”,
 “test”, “test skill”, “example skill”, “does things” and “helps with tasks”.
 
+Lint also warns about how Claude Code starts a skill:
+
+- `user-invocable: false`: nobody can start the skill by its name. An eval asks the agent to use it instead.
+- `disable-model-invocation: true`: the agent never picks the skill itself. With both settings nothing can start it.
+- A dollar sign right before a number, as in a price or an `awk` command: Claude Code puts a word of the request
+  there. Write a backslash before the dollar sign to keep it. Skills that take arguments (`$ARGUMENTS`,
+  `argument-hint` or `arguments`) are not flagged.
+
 `orcanaut push ./tools --kind plugin --preview --json` returns `lint.checked` (skills
 checked) and up to 100 entries in `lint.issues`, errors first. Each has a severity,
 code, upload-relative path, optional line (starting at 1) and a suggested fix.
