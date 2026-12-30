@@ -448,6 +448,12 @@ const day = (iso: unknown) => {
  * eval's own.
  */
 export function reusedText(r: Json, webUrl?: string): string[] {
+  // the first and the last day the runs were made; one when it was the same
+  const days = (xs: { at: unknown }[]) => {
+    const at = xs.flatMap((x) => (typeof x.at === "string" ? [x.at] : [])).sort();
+    const named = [...new Set([day(at[0]), day(at.at(-1))])].filter(Boolean);
+    return named.length ? `, ${named.join(" to ")}` : "";
+  };
   const reused = obj(r.reused);
   const runs = (Array.isArray(reused?.runs) ? (reused!.runs as Json[]) : []).map((x) => ({ taskId: hostile(x.taskId), series: Number(x.series), evalId: hostile(x.evalId), at: x.at }));
   if (!runs.length) return [];
@@ -459,7 +465,7 @@ export function reusedText(r: Json, webUrl?: string): string[] {
   const total = (Array.isArray(stats) ? (stats as Json[]) : []).reduce((a, t) => a + (Number(t.n) || 0) + (Number(t.infra) || 0), 0);
   const all = total > 0 && runs.length >= total, base = webUrl?.includes("/evals/") ? webUrl.split("/evals/")[0] : undefined;
   return [...by].flatMap(([id, xs]) => [
-    `${total > runs.length ? `${xs.length} of ${total} runs` : plural(xs.length, "run")} of v${String(reused!.version)} reused from eval ${base ? id.slice(0, 8) : id}${day(xs[0]!.at) && `, ${day(xs[0]!.at)}`}${base ? ` (${base}/evals/${id})` : ""}`,
+    `${total > runs.length ? `${xs.length} of ${total} runs` : plural(xs.length, "run")} of v${String(reused!.version)} reused from eval ${base ? id.slice(0, 8) : id}${days(xs)}${base ? ` (${base}/evals/${id})` : ""}`,
     ...(all ? [] : [`  ${reusedTasks(xs)}`]),
   ]);
 }

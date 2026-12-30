@@ -194,6 +194,8 @@ test("report text: reused runs in one line per source eval, the tasks in short o
   assert.deepEqual(reusedText(report(runs([...ids(1, 12), "15"], "e1"))), ["39 of 120 runs of v1 reused from eval e1, 25 Dec 2026", "  tasks 01–12, 15, 3 runs each"]);
   assert.deepEqual(reusedText(report([...runs(ids(1, 30), "e1"), ...runs(ids(31, 40), "e2")])), ["90 runs of v1 reused from eval e1, 25 Dec 2026", "30 runs of v1 reused from eval e2, 25 Dec 2026"]);
   // a paused eval: no total is claimed
+  const [first, ...others] = runs(ids(1, 40), "e1");
+  assert.deepEqual(reusedText(report([...others, { ...first!, at: "2026-12-20T08:00:00Z" }])), ["120 runs of v1 reused from eval e1, 20 Dec 2026 to 25 Dec 2026"]);
   assert.deepEqual(reusedText(report(runs(["01"], "e1", 1), { paused: {} })), ["1 run of v1 reused from eval e1, 25 Dec 2026", "  task 01, 1 run"]);
   assert.equal(reusedTasks([...runs(["01", "02"]), ...runs(["20"], "e1", 1)]), "tasks 01, 02, 3 runs each; task 20, 1 run");
   assert.equal(reusedTasks(runs(ids(1, 40).filter((x) => Number(x) % 2))), "20 tasks, 3 runs each");
