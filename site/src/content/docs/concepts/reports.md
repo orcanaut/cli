@@ -28,19 +28,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
 - **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
-- **AI Skill Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
-  twice with the order swapped. It answers each criterion on its own, and correctness and safety decide first which version it prefers.
-  You see the share of tasks where it preferred the new version, the same by
-  criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that no criterion favors a version,
-  **cannot tell** that the two answers disagree or AI is not sure, and **not compared** that one of the runs is missing. When AI cannot tell in more than
-  a third of the pairs, no version is called better. In evals from before 30 December 2026, no difference also counts the pairs where the answers disagree. The criterion **Follows the skill**
-  holds each version to its own rules; in evals from before 30 December 2026, both to the rules of the new version. It never changes the Rules score or the gate. `orcanaut report` shows the same without the reasons. The first version
-  of a skill is compared with the same agent **without skill**, and the report names that side so.
-  It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
-  eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on
-  from there. Turn it off with the switch **AI Skill Review** in Project settings or with `aiReview: false`; the eval page then leaves the section out,
-  and AI still [reads the rules no check can read](/concepts/where-ai/). When an eval has no AI Skill Review for another reason, the section says
-  why in one line: no task with runs on both sides, the eval is paused, or the review failed (with its error).
+- **[AI Skill Review](#ai-skill-review)**: what the change of the skill did to its rules, and how the tasks were done. It never changes the Rules score or the gate.
 - **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
   the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
@@ -72,6 +60,25 @@ The table of rules says why a rule is not compared, for example **New in v4** or
 
 Orcanaut counts an eval from before 30 December 2026 in the same way when you open it, so you can compare it with a newer one.
 Its limits get no mark. When its rules were not stored, the page shows the number it stored then. Do not compare that number with a newer score.
+
+## AI Skill Review
+
+Beside the Rules score, an eval against a previous version says what the change of the skill did. The first version of a skill has no AI Skill Review.
+
+- **The heading** says how many rules the change broke or helped. A rule counts when its difference is larger than chance gives.
+- **Why the score changed** lists the changes of the skill's text that touch those rules, each with its rule. Open a rule to see its runs.
+  For a rule that is new, you see how often each version kept it. When no rule got better or worse, the list is **What changed in the skill**.
+- **Task implementation quality** compares each run of the new version with a run of the previous version on the same task, on three criteria:
+  **Does what the task asks**, **Safe change** and **No unrelated changes**. The number at each end of a bar says in how many pairs that version was better.
+  Grey is no difference. **Cannot tell** appears only when AI could not decide a pair. **Notes by task** has the reasons.
+
+AI Skill Review never changes the Rules score or the gate, and it does not say which version is better as a whole.
+AI can be wrong, so read the notes before you act on a number. See [where an eval uses AI](/concepts/where-ai/#ai-skill-review).
+
+It is paid from the eval budget. When that budget runs out, the eval pauses and keeps what is finished. Resume it with more budget and it goes on from there.
+To leave out the comparison, switch off **Task implementation quality** in Project settings (`aiSkillReview: false`). Why the score changed stays.
+
+Evals from before 30 December 2026 keep their earlier review: which version AI preferred, by criterion, with a summary.
 
 ## Skill loaded
 

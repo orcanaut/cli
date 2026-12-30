@@ -291,9 +291,9 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "description": "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version.",
       "type": "boolean"
     },
-    "aiReview": {
-      "title": "AI Skill Review",
-      "description": "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read.",
+    "aiSkillReview": {
+      "title": "Task implementation quality",
+      "description": "Part of AI Skill Review: AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed.",
       "type": "boolean"
     }
   },

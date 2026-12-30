@@ -241,7 +241,7 @@ function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.verifyUsd) rows.push(["Verify", "", usd(x.verifyUsd), "AI reads the rules no check can read"]);
-  if (x.reviewUsd) rows.push(["AI Skill Review", "", usd(x.reviewUsd), `compares the work of the two versions${reviewGuess(x) ? `; ${reviewGuess(x)}` : ""}`]);
+  if (x.reviewUsd) rows.push(["AI Skill Review", "", usd(x.reviewUsd), `why the score changed and how the tasks were done${reviewGuess(x) ? `; ${reviewGuess(x)}` : ""}`]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
@@ -698,7 +698,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
   if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
-  else out.push(...aiReviewText(r, at.names));
+  else out.push(...(obj(r.aiSkillReview) ? aiSkillReviewText(r, at.names) : aiReviewText(r, at.names)));
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
@@ -802,14 +802,56 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
   return out;
 }
 
-/** The criteria of the AI Skill Review in the order and words of the web; a report from before a criterion has none of it. */
+/** Task implementation quality in the web's order and words. */
+const QUALITY: Record<string, string> = { correctness: "Does what the task asks", risk: "Safe change", scope: "No unrelated changes" };
+
+/** How a change of the skill's text touches a rule, in the web's words. */
+const touches = (x: Json): string => x.relation === "against" ? "Goes against the rule" : x.relation === "adds" ? (x.status === "changed" ? "Changes the rule" : "Adds the rule")
+  : x.status === "gone" ? "Removes the rule" : "No longer explains the rule";
+
+/**
+ * AI Skill Review as the card on the web: what the change did to the rules, the changes of the skill's text that say why, and per criterion
+ * in how many pairs of runs each version was better. No version is preferred as a whole. The notes to each pair are on the web and in `--json`.
+ */
+export function aiSkillReviewText(report: unknown, names?: VersionNames): string[] {
+  const r = obj(report) ?? {}, x = obj(r.aiSkillReview), heading = obj(x?.heading), versions = obj(r.versions);
+  if (!x || !heading) return [];
+  const list = (v: unknown): Json[] => (Array.isArray(v) ? v.map((y) => obj(y) ?? {}) : []), n = (v: unknown) => (typeof v === "number" ? v : 0);
+  const prev = names?.prev ?? hostile(obj(versions?.baseline)?.label), cand = names?.cand ?? hostile(obj(versions?.candidate)?.label);
+  const out = ["", "AI Skill Review", `  ${hostile(heading.text, 300)}`], changes = list(x.changes), moved = n(heading.broke) + n(heading.helped);
+  const gap = !Array.isArray(x.changes) ? hostile(x.changesMissing, 300)
+    : x.unexplained ? (changes.length ? "No change of the skill's text touches the other rules." : `No change of the skill's text touches ${moved === 1 ? "that rule" : "those rules"}.`)
+    : changes.length ? "" : "No change of the skill's text touches a rule.";
+  if (changes.length || gap) out.push(`  ${moved ? "Why the score changed" : "What changed in the skill"}`);
+  for (const c of changes) {
+    out.push(`    ${c.in === "new" ? "Added" : "Removed"} in ${cand}${typeof c.path === "string" ? ` (${hostile(c.path)})` : ""}: "${hostile(c.line, 300).trim()}"`);
+    for (const y of list(c.rules)) {
+      const was = obj(y.previous), now = obj(y.new);
+      out.push(`      ${touches(y)}: ${typeof y.skill === "string" ? `${hostile(y.skill)}/` : ""}${hostile(y.text, 300)}`);
+      if (y.status === "new" && was && now) out.push(`      Kept in ${n(was.kept)} of ${n(was.runs)} runs of ${prev}, ${n(now.kept)} of ${n(now.runs)} of ${cand}`);
+    }
+  }
+  if (gap) out.push(`    ${gap}`);
+  const q = obj(x.quality), skipped = obj(x.qualitySkipped);
+  if (q) {
+    out.push(`  Task implementation quality: better in, of ${plural(Array.isArray(q.pairs) ? q.pairs.length : 0, "pair")}`);
+    for (const c of list(q.criteria)) {
+      const label = QUALITY[String(c.criterion)];
+      if (label) out.push(`    ${label}: ${prev} ${n(c.previous)} · ${cand} ${n(c.new)} · no difference in ${n(c.same)}${n(c.cannotTell) ? ` · cannot tell in ${n(c.cannotTell)}` : ""}`);
+    }
+    for (const f of Array.isArray(q.facts) ? q.facts.map((y) => hostile(y, 300)).filter(Boolean) : []) out.push(`    ${f}`);
+  } else if (skipped && skipped.reason !== "off") out.push("  Task implementation quality", `    ${hostile(skipped.message, 300)}`);
+  return out;
+}
+
+/** The criteria of the AI Skill Review in evals from before 30 Dec 2026, in the order and words of the web; a report from before a criterion has none of it. */
 const REVIEW_CRITERIA: Record<string, string> = {
   followsSkill: "Follows the skill", correctness: "Correctness", scope: "No unrelated changes",
   conventions: "Follows the project's conventions", readability: "Simplicity", risk: "Safety of the change",
 };
 
 /**
- * The blind AI Skill Review in a few lines: the preference for the new version, the tally, the same by criterion and the
+ * The AI Skill Review of an eval from before 30 Dec 2026 in a few lines: the preference for the new version, the tally, the same by criterion and the
  * model's summary with its differences, and what code says about the runs; the other
  * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
  * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
@@ -827,7 +869,8 @@ export function aiReviewText(report: unknown, names?: VersionNames): string[] {
     const why = obj(r.aiReviewSkipped)?.message;
     // a report stored before 28 Dec 2026 has the old spelling
     if (typeof why === "string") return [...head, `  ${why.replace(/\bAI [Rr]eview\b/g, "AI Skill Review")}`];
-    return base ? [...head, "  This eval has no AI Skill Review."] : [];
+    // a first version has nothing to compare with
+    return base && base.role !== "without" ? [...head, "  This eval has no AI Skill Review."] : [];
   }
   const s = obj(p.summary);
   const n = (x: unknown) => (typeof x === "number" ? x : 0);
