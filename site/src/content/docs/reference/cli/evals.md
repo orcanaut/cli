@@ -74,6 +74,7 @@ the report covers the tasks that have all their runs, and the verdict is INCONCL
 until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
+It can be continued for 29 days after it stopped; `orcanaut status --eval <id>` shows until when. Later it is refused (`409 conflict`).
 A changed repository or deleted preview prevents resuming the eval (`409 conflict`). If an eval reports `409 tasks_paused`, continue the eval that imports the tasks, or use `orcanaut tasks resume <taskSetId>` when no eval does. Check `orcanaut status --eval <id>` again for availability. 
 Like a start, it is refused when the plan does not allow it (`403 plan_limit`), when the plan's evals at a time are all queued or running (`409 concurrency_limit`), or the new budget
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,

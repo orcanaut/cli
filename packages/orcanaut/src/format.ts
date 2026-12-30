@@ -349,6 +349,10 @@ function skillResultLines(report: unknown, evalId: string, names?: VersionNames)
     `One skill: orcanaut report --eval ${evalId} --skill ${hostile(skills[0]!.skill)}`];
 }
 
+/** " (until 2027-01-28)": the last day it can be resumed; nothing when the API does not say. */
+export const untilDay = (x: { resumeUntil?: string | null }) => (x.resumeUntil ? ` (until ${x.resumeUntil.slice(0, 10)})` : "");
+export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUntil && Date.parse(x.resumeUntil) < Date.now();
+
 /** The lines `eval --wait` prints for a finished eval; a plugin's with its report have a table of its skills. */
 export function evalResult(e: Eval, report?: unknown): string[] {
   const out: string[] = [];
@@ -383,15 +387,15 @@ export function evalResult(e: Eval, report?: unknown): string[] {
     } else if (e.resume) {
       out.push(`The eval paused. ${e.gateRules === false ? "The result is partial" : "The verdict is INCONCLUSIVE"} until it is resumed.`);
       for (const r of e.verdict?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
-      out.push(`Continue it: orcanaut eval resume ${e.id} [--budget <usd>]`);
-    } else out.push("The eval paused. Continue is unavailable.");
+      out.push(`Continue it${untilDay(e)}: orcanaut eval resume ${e.id} [--budget <usd>]`);
+    } else out.push(resumeOver(e) ? `The eval paused. It could be resumed until ${e.resumeUntil!.slice(0, 10)}. Start a new eval.` : "The eval paused. Continue is unavailable.");
     if (e.status === "paused") out.push(`To stop permanently: orcanaut eval cancel ${e.id}. This also stops the tasks it was still making. Money already spent stays spent.`);
   } else {
     out.push(`The eval ${e.status === "cancelled" ? "was canceled" : `ended with status ${e.status}`}${e.verdict?.reasons.length ? `: ${e.verdict.reasons.map(taskWords).join("; ")}` : ""}`);
     if (e.status === "cancelled" && e.partialReport) out.push(`Partial report: orcanaut report --eval ${e.id}`);
     if (typeof e.verdict?.next?.text === "string") out.push(`Next: ${taskWords(e.verdict.next.text)}`);
     if (providerRefused(e)) out.push("The model provider refused the agent's calls on Orcanaut's side; nothing on your side needs to change, and this says nothing about the skill.");
-    else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
+    else if (e.status === "error" && e.resume) out.push(`An infrastructure error says nothing about the skill. Continue the eval${untilDay(e)} (runs only the missing runs): orcanaut eval resume ${e.id} [--budget <usd>]`);
   }
   out.push(...summaryLines(e.summary));
   if (e.webUrl) out.push(`Report: ${e.webUrl}`);

@@ -1922,6 +1922,24 @@ test("tasks resume of tasks Orcanaut writes: the rest is estimated first when as
   }
 }));
 
+test("until when a paused eval or paused tasks can be resumed is said; when it is over no command is offered, and the API's refusal is printed", () => withApi(async (api) => {
+  const configDir = signedIn().with(api.url), day = (n: number) => new Date(Date.now() + n * 24 * 3600_000).toISOString();
+  const show = async (resumeUntil: string) => {
+    api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: null, inProgress: { ...PACK, id: "pk2", number: 2, status: "paused", current: false, resumeUntil }, failed: null } });
+    return (await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir })).out;
+  };
+  const ahead = day(3), over = day(-3);
+  assert.ok((await show(ahead)).includes(`Continue (until ${ahead.slice(0, 10)}): orcanaut tasks resume pk2`));
+  const late = await show(over);
+  assert.ok(late.includes(`It could be resumed until ${over.slice(0, 10)}. Stop permanently: orcanaut tasks cancel pk2`));
+  assert.doesNotMatch(late, /tasks resume/);
+  const why = "The eval stopped on 2026-12-01 and could be resumed for 29 days; start a new eval";
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", apiError(409, "conflict", why));
+  const r = await runCli(["eval", "resume", "ev1"], { api, configDir });
+  assert.equal(r.code, 3);
+  assert.ok(r.err.includes(why));
+}));
+
 test("a direct resume conflict names the exact tasks command", () => withApi(async (api) => {
   api.on("POST /v2/orgs/acme/evals/ev1/resume", apiError(409, "tasks_paused", "Paused pack.", { taskSetId: "p1" }));
   const r = await runCli(["eval", "resume", "ev1"], { api, configDir: signedIn().with(api.url) });

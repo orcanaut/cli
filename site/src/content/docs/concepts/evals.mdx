@@ -173,8 +173,11 @@ commit and tasks; the phases say `resumed` and their time and cost count every a
 for a start, Orcanaut first checks the plan and that the new budget fits into the month. What the eval
 spends from then on counts in the month you continue it, not in the month it started.
 
+You can continue an eval for **29 days** after it stopped; the eval's page shows the last day. If it stops again,
+the 29 days start again. After that the eval and everything it has stay, but to get a result you start a new eval.
+
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
-about the skill. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
+about the skill. It can be continued for 29 days as well. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
 
 If paused tasks block the eval, continue them, or the eval that imports them, first. Refresh the eval page
 or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
