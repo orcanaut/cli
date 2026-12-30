@@ -1,5 +1,18 @@
 # @orcanaut/cli
 
+## 0.64.0
+
+### Minor Changes
+
+- 6db5929: `orcanaut push` and `orcanaut validate` warn about how Claude Code starts a skill: a skill that cannot be started by name (`user-invocable: false`), one the agent never picks itself (`disable-model-invocation: true`), and a dollar sign right before a number, as in a price or an `awk` command, which Claude Code replaces by a word of the request. A warning never stops a push.
+- 1067c28: How many runs of an eval go at the same time is fixed by the plan: 2 on Developer, 6 on Team and Enterprise.
+  
+  **Breaking:** the project setting `run.concurrency` is gone. A stored one is not read, `orcanaut project settings get` no longer shows it, and the API refuses to save it.
+
+### Patch Changes
+
+- fc616f1: `orcanaut report` names the days the reused runs were made: the first and the last one.
+
 ## 0.63.0
 
 ### Minor Changes
