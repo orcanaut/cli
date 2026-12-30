@@ -29,6 +29,7 @@ Before the first eval there is one list. Open a rule for its ID, tasks, source a
 | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
 | **No clear change** | The eval did not prove a change |
 | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
+| **Did not come up in any run** | No run of the eval had to do with the rule |
 | **No task** | No task tests the rule |
 | **Cannot be checked** | No task can check it |
 

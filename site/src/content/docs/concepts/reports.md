@@ -41,11 +41,11 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 ## The Rules score
 
-How often the agent kept the rules a task tested. Every tested rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score
+How often the agent kept the rules that came up in the runs. Every tested rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score
 is the average of the rules. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
 
-- **Not tested** rules do not change the score. The list says why each has no result: no task tests it, its tasks did not run, it did not apply in any run,
-  its runs gave no clear result, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to test more rules.
+- **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
+  its runs gave no clear result, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
 - **Rules no check can read** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
 - **The first version** has only its score. The agent without the skill stands further down, for information.
@@ -106,11 +106,13 @@ Rules score.
   broken, for either version. A rule that applied to no run is not tested.
 - **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken.
 - **Not read**: AI does not read a rule with over 2,000 characters. Shorten its text.
-  It also cannot read a rule when the task no longer matches it. Update the task.
+  It also cannot read a rule of which the version has no words.
+
+An eval from before 31 December 2026 read a run only for the rules of its task. It keeps its numbers, and a rule in it can say **No task** or **Did not apply in any run**.
 
 In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 
-**No rule tested** in the place of the score means that no task tested a rule: [generate tasks](/concepts/tasks/#generate-tasks). **Rules not read** means that
+**No rule tested** in the place of the score means that no rule came up in a run: [generate tasks](/concepts/tasks/#generate-tasks). **Rules not read** means that
 the rules of the version are not known: open the page of the version and choose **Extract Rules**.
 
 ### When a change is proven

@@ -9,7 +9,7 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 |---|---|---|
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
 | Generating tasks | The work of each task and the rules it brings up | Yes. Every version gets the same tasks |
-| Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score |
+| Reading the runs | Whether the agent kept a rule that no check decides | Yes, in the Rules score |
 | AI Skill Review | Which change of the skill touches which rule, and which version did a task better | No. It only informs |
 
 <div class="eval-flow">
@@ -29,8 +29,8 @@ The list is a proposal. On the page of the version you can reword a rule, take o
 
 ## Reading the runs
 
-A check in a task decides a rule whenever a check can. Some rules no check can read, for example "Explain why you chose the library".
-For a task with such a rule, AI reads each run and gives one answer for the rule:
+A rule check decides a rule where there is one. Most rules have none, for example "Explain why you chose the library".
+AI reads each run for every rule of the version, whatever its task was written for, and gives one answer for each rule:
 
 | Answer | Counts? |
 |---|---|
@@ -46,9 +46,9 @@ It works in two steps:
 
 - Kept and broken must name the lines of the run they rest on. Open the rule in the report to see them.
 - AI is not told which version it reads.
-- AI reads every task with such rules, within the eval budget.
+- AI reads every run, within the eval budget. In a plugin it reads a run for the rules of the skill its task belongs to.
 
-Orcanaut does not read a run it cannot reach in the time it has: 5 to 15 minutes, more when there are more runs. Such a run does not count, and the report says how many were read.
+Orcanaut does not read a run it cannot reach in the time it has: at least 5 minutes, more with more runs and rules. Such a run does not count, and the report says how many were read.
 AI can be wrong. Open the rule in the report to see the lines its answer rests on.
 
 ## AI Skill Review
