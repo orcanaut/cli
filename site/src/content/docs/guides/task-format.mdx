@@ -59,7 +59,7 @@ Record the agenda for next week's planning meeting in notes/plan.md.
 
 ### Rule checks
 
-A check reads the agent's work after it finishes. It reads one of five things. A rule is kept when all its checks pass. A run where a check finds nothing to read does not count, unless the agent changed no file. When something has to be there, ask for it with `file: exists` or `count`. One `*` in a path matches any text including slashes.
+A check reads the agent's work after it finishes. It reads one of five things. A rule is kept when all its checks pass. A run where a check finds nothing to read does not count. When the agent changed no file, a check that asks for something is not kept, and one that only forbids does not count, unless the agent took the forbidden step. When something has to be there, ask for it with `file: exists` or `count`. One `*` in a path matches any text including slashes.
 
 **Values in a JSON, YAML or XML file.** Comments and formatting do not matter. `at` is the path to the value, starting inside the root element.
 

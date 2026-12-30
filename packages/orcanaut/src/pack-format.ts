@@ -162,7 +162,7 @@ it is shown whole as the description, with a warning.
 
 For each rule copy its exact id and text and add checks in task.yaml. A rule is kept when all its checks pass. Where a
 check finds nothing to read, the rule does not apply to that run and the run counts neither way; a run that changed no file
-did not keep it. So when a file, a line or a value has to be there, ask for it, with file: exists or
+did not keep it, unless the check only forbids: then the rule does not apply there. So when a file, a line or a value has to be there, ask for it, with file: exists or
 count. Paths may have one *, which matches any text including /.
 
 Values in a JSON, YAML or XML file, read as data: comments, formatting and order do not matter. Prefer this where the file
