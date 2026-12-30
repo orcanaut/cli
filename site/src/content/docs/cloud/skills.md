@@ -31,7 +31,7 @@ Before the first eval there is one list. Open a rule for its ID, source and earl
 | **Did not come up in any run** | No run of the eval had to do with the rule |
 | **Told in every task** | The text of each task says the rule itself, so keeping it shows nothing of the skill |
 | **No task** | Only in evals from before 31 December 2026: no task was written for the rule |
-| **Cannot be checked** | Nothing in a run can show whether the rule was kept |
+| **Cannot be checked** | Nothing in a run can show whether the rule was kept, so AI does not read the runs for it |
 
 ### Versions
 
