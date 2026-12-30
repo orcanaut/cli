@@ -63,7 +63,7 @@ Every sandbox of an eval or of making tasks has the same size, both versions ali
 their checks, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
 by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
-Set **vCPUs** and **Memory (GB)** under **Environment** in the project's settings. A save that asks for more than the
+Set **vCPUs** and **Memory (GB)** under **Evals**, **Environment** in the project's settings. A save that asks for more than the
 plan allows is refused with the plan's largest size. An eval shows
 the size it ran on: `Sandbox: 8 vCPU · 8 GB` in `orcanaut status --eval` and `orcanaut report`,
 and on the eval's page.
@@ -71,7 +71,7 @@ and on the eval's page.
 ### The agent
 
 An eval runs one agent, the same for both versions: **Claude Code** with a Claude
-model. Choose the model under **Agent** in the project's settings; without a choice the agent uses `claude-sonnet-5-5`. Other models are
+model. Choose the model under **Evals**, **Agent** in the project's settings; without a choice the agent uses `claude-sonnet-5-5`. Other models are
 for example `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`.
 
 One eval can use another model with `orcanaut eval --model`; **Run again** keeps the project's. The models
