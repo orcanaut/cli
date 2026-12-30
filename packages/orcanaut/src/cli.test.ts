@@ -11,7 +11,7 @@ const ME = { user: { id: "u1", githubLogin: "ana", name: "Ana" }, orgs: [{ name:
 const VERSION = (n: number, parent: number | null) => ({ skill: "db-migrations", version: n, sha256: "a".repeat(64), parent, createdAt: "2026-12-01T00:00:00Z" });
 const EVAL = {
   id: "ev1", project: "shop", skill: "db-migrations", candidate: { version: 3 }, baseline: { kind: "version", version: 2 },
-  commit: "abcdef1234", status: "queued", progress: {}, estimateUsd: 4.5, budgetUsd: 20, verdict: null, summary: null,
+  commit: "abcdef1234", status: "queued", progress: {}, estimateUsd: 4.5, budgetUsd: 20, stopped: null, summary: null,
   webUrl: "https://orcanaut.com/acme/evals/ev1", createdAt: "2026-12-16T10:00:00Z",
 };
 
@@ -1045,7 +1045,7 @@ test("eval: one started right after a push says that it waits for Extract Rules"
   assert.match(started.out, /Eval ev1 queued: .*\nIt is waiting for Extract Rules, at most 10 minutes\.\n/);
   const status = await runCli(["status", "--eval", "ev1"], opts);
   assert.match(status.out, /Status: queued \(waiting for Extract Rules, at most 10 minutes\)/);
-  const done = { status: "done", verdict: "pass", waitsForExtractRules: false };
+  const done = { status: "done", waitsForExtractRules: false };
   api.on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.write(`id: 1\nevent: status\ndata: ${sseEval({ waitsForExtractRules: true })}\n\n`);
@@ -1074,7 +1074,7 @@ test("eval --wait: streams progress, resumes with Last-Event-ID, exits with 0 al
       res.end(`id: 5\nevent: done\ndata: ${sseEval({ status: "done" })}\n\n`);
     })
     .on("GET /v2/orgs/acme/evals/ev1", {
-      json: { ...EVAL, status: "done", verdict: { verdict: "fail", reasons: ["kept rules dropped by 20 points"], exitCode: 1 },
+      json: { ...EVAL, status: "done", stopped: null,
         result: RESULT({ limits: LIMITS, gate: "fail", serious: 1 }), summary: { tasks: 4, runs: 12, security: { newSerious: 1, open: 1 } } },
     });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
@@ -1151,14 +1151,14 @@ test("report and status print the same score as eval --wait, from `result`, neve
   // the shape of a real eval whose older count said 43% and whose older conclusion could not tell
   const report = {
     versions: { baseline: { label: "v2", role: "previous" }, candidate: { label: "v3" } },
-    verdict: { decision: { verdict: "fail", reasons: ["A larger drop cannot be ruled out."] }, thresholds: { values: { gate: { rulesScore: { maxDropPoints: 10 } } } } },
+    thresholds: { values: { gate: { rulesScore: { maxDropPoints: 10 } } } }, skillUse: {},
     conclusion: { kind: "worse-rules", rules: { previous: 0.99, new: 0.43, change: -57 } }, rulesScore: { previous: 99, new: 43 },
     result: { new: { kept: 0.596, percent: { kept: 60, broken: 40 }, tested: 5 }, previous: { kept: 0.988, percent: { kept: 99, broken: 1 }, tested: 5 }, rules: 7, compared: 5, change: { points: -39.1667, proven: "worse", p: 0.0078 }, results: [], notTested: [] },
     limits: { rulesScore: { maxDropPoints: 10, points: -39.1667, mark: "fail" } },
   };
   const final = { ...EVAL, status: "done", progress: { tasksDone: 48, tasksTotal: 48, spentUsd: 1.32 }, result: RESULT({ limits: { ...RESULT().limits, rulesScore: LIMITS.rulesScore }, gate: "fail" }) };
   api.on("GET /v2/orgs/acme/evals/ev1", { json: final }).on("GET /v2/orgs/acme/evals/ev1/report", { json: report })
-    .on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [final, { ...final, id: "ev2", verdict: { reasons: ["x"] }, result: null }], nextCursor: null } });
+    .on("GET /v2/orgs/acme/skills/db-migrations/evals", { json: { items: [final, { ...final, id: "ev2", stopped: { reasons: ["x"] }, result: null }], nextCursor: null } });
   const opts = { api, configDir: signedIn().with(api.url) };
   const text = await runCli(["report", "--eval", "ev1"], opts);
   assert.match(text.out, /^Rules score: 99% → 60%, −39\.2 points, proven worse$/m);
@@ -1184,7 +1184,7 @@ test("a first version's trial has its score without a change, no Gate, and exit 
 }));
 
 test("eval --wait: an eval that ends in error or could not measure is exit 4; a finished one is 0", () => withApi(async (api) => {
-  let final: Record<string, unknown> = { status: "error", verdict: null };
+  let final: Record<string, unknown> = { status: "error", stopped: null };
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
     .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -1195,7 +1195,7 @@ test("eval --wait: an eval that ends in error or could not measure is exit 4; a 
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(r.code, 4);
   assert.match(r.out, /ended with status error/);
-  final = { status: "done", result: null, verdict: { verdict: "error", reasons: ["No run was valid."] } };
+  final = { status: "done", result: null, stopped: { reasons: ["No run was valid."] } };
   const none = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(none.code, 4, none.err);
   assert.match(none.out, /The eval could not measure: No run was valid\./);
@@ -1222,7 +1222,7 @@ test("a pack older than the project: the start warns, and the eval's end says wh
   const shown = warning.replace("pack 3", "task set 3"); // stored before 26 Dec 2026, printed in the words of today
   const next = "Make the pack again on the current commit.";
   const estimate = { usd: 1, perRunUsd: 0.15, basis: "project", tasks: 1, runs: 3, totalRuns: 6, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: null, warnings: [] };
-  const final = { status: "error", taskWarnings: [warning], verdict: { verdict: "error", reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], exitCode: 4, next: { kind: "taskSet", text: next } } };
+  const final = { status: "error", taskWarnings: [warning], stopped: { reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], next: { kind: "taskSet", text: next } } };
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: { ...EVAL, estimate, taskWarnings: [warning] } })
     .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -1253,7 +1253,7 @@ test("eval --fresh sends reuse: false; the estimate says how many of the previou
 }));
 
 test("eval --wait: a paused eval is exit 4 and says how to resume; eval resume sends the budget and follows it to the end", () => withApi(async (api) => {
-  let final: Record<string, unknown> = { status: "paused", resume: {}, pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  let final: Record<string, unknown> = { status: "paused", resume: {}, pauseReason: "budget", stopped: { reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"] } };
   api.on("POST /v2/orgs/acme/skills/db-migrations/evals", { status: 202, json: EVAL })
     .on("POST /v2/orgs/acme/evals/ev1/resume", (r) => ({ status: 202, json: { ...EVAL, status: "queued", resumes: 1, echo: r.json } }))
     .on("GET /v2/orgs/acme/evals/ev1/events", (_r, res) => {
@@ -1302,19 +1302,19 @@ test("eval --wait: paused, error and cancelled are exit 4, each with its own wor
     })
     .on("GET /v2/orgs/acme/evals/ev1", () => ({ json: { ...EVAL, ...final } }));
   const dir = signedIn().with(api.url);
-  final = { status: "paused", resume: {}, verdict: { verdict: "inconclusive", reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"], exitCode: 2 } };
+  final = { status: "paused", resume: {}, stopped: { reasons: ["Paused: the LLM budget ran out after 4 of 12 runs"] } };
   const paused = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(paused.code, 4, paused.err);
   assert.match(paused.out, /ran out after 4 of 12 runs\nContinue it: orcanaut eval resume ev1/);
   assert.doesNotMatch(paused.out, /INCONCLUSIVE|Verdict|Gate/);
-  for (const end of [{ status: "error", verdict: { verdict: "error", reasons: ["x"], exitCode: 4 } }, { status: "cancelled", verdict: null }]) {
+  for (const end of [{ status: "error", stopped: { reasons: ["x"] } }, { status: "cancelled", stopped: null }]) {
     final = end;
     const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
     assert.equal(r.code, 4, end.status);
     assert.doesNotMatch(r.out, /eval resume/);
   }
   // ended by the infrastructure, not by the skill or the input: its finished runs are kept, so it can be continued
-  final = { status: "error", resume: {}, verdict: { verdict: "error", reasons: ["infra: cannot store the report: HTTP 503"], exitCode: 4 }, phases: [{ id: "execute", status: "done", done: 12, total: 12 }] };
+  final = { status: "error", resume: {}, stopped: { reasons: ["infra: cannot store the report: HTTP 503"] }, phases: [{ id: "execute", status: "done", done: 12, total: 12 }] };
   const infra = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(infra.code, 4);
   assert.match(infra.out, /says nothing about the skill\. Continue the eval \(runs only the missing runs\): orcanaut eval resume ev1/);
@@ -2005,7 +2005,7 @@ test("eval re-verify was removed: every old form is refused in words and sends n
 
 test("status of an earlier re-verification still shows its original, spend, gate and warning; the original points back", () => withApi(async api => {
   const opts = { api, configDir: signedIn().with(api.url) };
-  const final = { ...EVAL, reverify, status: "done", verdict: { verdict: "fail", reasons: [] }, summary: { reliability, conclusion: { headline: "New result" } } };
+  const final = { ...EVAL, reverify, status: "done", stopped: null, summary: { reliability, conclusion: { headline: "New result" } } };
   api.on("GET /v2/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.21 } })
     .on("GET /v2/orgs/acme/evals/source", { json: { ...final, reverify: undefined, reverifiedBy: ["ev1"], id: "source" } })
     .on("GET /v2/orgs/acme/evals/ev1", { json: final });
@@ -2020,7 +2020,7 @@ test("an earlier re-verification that stopped at its maximum says why and offers
   const why = "Re-verify stopped at its maximum cost of $0.54: 10 of 12 archived runs were checked.";
   api.on("GET /v2/orgs/acme/evals/ev1/usage", { json: { totalUsd: 0.54 } })
     .on("GET /v2/orgs/acme/evals/source", { json: { ...EVAL, id: "source", status: "done" } })
-    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, reverify, status: "paused", pauseReason: "budget", verdict: { verdict: "inconclusive", reasons: [why] }, summary: null } });
+    .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, reverify, status: "paused", pauseReason: "budget", stopped: { reasons: [why] }, summary: null } });
   const r = await runCli(["status", "--eval", "ev1"], { api, configDir: signedIn().with(api.url) });
   assert.ok(r.out.includes(why), r.out);
   assert.match(r.out, /orcanaut report --eval source/);
