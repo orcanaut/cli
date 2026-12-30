@@ -82,14 +82,14 @@ export default defineConfig({
 				{ label: 'Workflows', items: [
 					{ label: 'Connect a repository', slug: 'cloud/projects' },
 					{ label: 'Change a skill', slug: 'guides/test-a-skill' },
-					{ label: 'Write & verify Tasks', slug: 'guides/write-tasks-with-your-agent' },
+					{ label: 'Generate tasks', link: '/concepts/tasks/#generate-tasks' },
 					{ label: 'Read a result', slug: 'concepts/reports' },
 					{ label: 'Gate a pull request', slug: 'guides/ci' },
 					'guides/mcp',
 				] },
 				{ label: 'Troubleshooting', items: [
 					'troubleshooting',
-					{ label: 'No verified Tasks', link: '/troubleshooting/#no-verified-tasks' },
+					{ label: 'No tasks', link: '/troubleshooting/#no-tasks' },
 					{ label: 'Rules in tasks.yaml', link: '/troubleshooting/#rules_mismatch-and-rules_missing' },
 					{ label: 'Budget', link: '/troubleshooting/#budget-and-budget_exceeded' },
 					{ label: 'Paused vs failed', link: '/troubleshooting/#paused-vs-failed' },
@@ -101,7 +101,7 @@ export default defineConfig({
 						'reference/cli/skills', 'reference/cli/tasks', 'reference/cli/evals', 'cli/examples',
 					] },
 					{ label: 'API', collapsed: true, items: ['api', 'api/authentication', 'api/errors', ...openAPISidebarGroups] },
-					'reference/schemas', 'guides/task-format', 'reference/project-settings', 'plans',
+					'reference/schemas', 'reference/project-settings', 'plans',
 				] },
 				{ label: 'How it works', collapsed: true, items: [
 					'get-started/introduction', 'concepts/organizations', 'concepts/projects', 'concepts/skills',

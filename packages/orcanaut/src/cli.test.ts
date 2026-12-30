@@ -429,7 +429,7 @@ test("push: precheck, tarball with Idempotency-Key and the content hash", () => 
   assert.match(r.out, /Project: shop/);
 }));
 
-test("push: a new version whose rules may have changed asks for a top-up and prints the command; unchanged rule files carry the list over", () => withApi(async (api) => {
+test("push: a new version whose rules may have changed prints the command that adds tasks; unchanged rule files carry the list over", () => withApi(async (api) => {
   let rules: Record<string, unknown> = { status: "missing", base: 2, topUp: true };
   api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
     .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", version: { ...VERSION(3, 2), rules } } }))
@@ -441,8 +441,8 @@ test("push: a new version whose rules may have changed asks for a top-up and pri
     rules = { status, base: 2, topUp: status === "stored" };
     const extracted = await runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
     assert.match(extracted.out, status === "stored" ? /Rules: found by Extract Rules before, in a preview with the same files/ : /Rules: the rule files are v2's, so its rule list carries over/);
-    assert.match(extracted.out, status === "stored" ? /Add tasks for new or changed rules/ : /Check task coverage/);
-    assert.match(extracted.out, /tasks instructions db-migrations --kind skill --version 3/);
+    assert.match(extracted.out, status === "stored" ? /Add tasks for new or changed rules/ : /Add tasks for rules without one with/);
+    assert.match(extracted.out, /orcanaut tasks generate db-migrations$/m);
   }
 }));
 
@@ -480,7 +480,7 @@ test("push: Extract Rules runs in the background; --wait waits for it and never 
   const waited = await go("--wait");
   assert.equal(waited.code, 0, waited.err);
   assert.match(waited.out, /Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task \(\$0\.01\)/);
-  assert.match(waited.out, /Add tasks for them: orcanaut tasks instructions db-migrations --kind skill --version 3/);
+  assert.match(waited.out, /Add tasks for them: orcanaut tasks generate db-migrations$/m);
   assert.match(waited.out, /INCOMPLETE: the list may lack a rule\. See why: orcanaut skill rules db-migrations --version 3/);
   assert.match(waited.out, /NOT READ: e\.sh\. Only \.md and \.txt files are read\.\nNOT READ: 1 more files: orcanaut skill rules/);
   answers = [{ ...answer("done", {}, { source: "extractRules", new: 0 }), noRules: { reason: "none_found", message: "No rules found." } }];
@@ -635,7 +635,7 @@ test("push --kind plugin: shared files, what changed, skills without tasks and t
   const changes = ["  fix               changed", "  old               removed", "  shared/style.md   changed, used by api and fix", "  hooks/hooks.json  added", "No tasks: notes"].join("\n");
   const r = await run();
   assert.equal(r.code, 0, r.err);
-  assert.ok(r.out.includes(`Shared files (1): shared/style.md\nChanged in v2 since v1:\n${changes}\nNext: its task sets`), r.out);
+  assert.ok(r.out.includes(`Shared files (1): shared/style.md\nChanged in v2 since v1:\n${changes}\nNext: its tasks`), r.out);
   noTasks = [];
   assert.match((await run()).out, /Next: orcanaut eval kit --dry-run/);
   const preview = await run("--preview");
@@ -671,7 +671,7 @@ test("push --kind plugin: kind in the precheck and X-Kind, the parts the API fou
   assert.match(r.out, /Skills \(1\): migrations/);
   assert.match(r.out, /Hooks: hooks\/hooks\.json/);
   assert.match(r.out, /MCP servers \(1\): db/);
-  assert.match(r.out, /Next: its task sets \(orcanaut tasks instructions acme-tools --kind plugin, then orcanaut tasks push\)/);
+  assert.match(r.out, /Next: its tasks \(orcanaut tasks generate acme-tools\)/);
 
   // the API refuses a mismatch: exit 3 with its message
   api.on("POST /v2/orgs/acme/skills/acme-tools/versions", () => ({ status: 422, json: { error: { code: "kind_mismatch", message: "Declared a plugin, but there is no plugin manifest" } } }));
@@ -1433,13 +1433,13 @@ const PACK = {
 const GENERATE = "POST /v2/orgs/acme/skills/db-migrations/task-sets";
 const ESTIMATE = { tasks: 5, complexity: "simple", lowUsd: 1.45, highUsd: 10.55, basis: "default", budgetUsd: 10.55, maxBudgetUsd: 30 };
 
-test("tasks generate: not in the help; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
+test("tasks generate: in the help, the commands for tasks written by hand are not; the estimate comes first and its limit goes along; the steps, a skipped one too, and the rules without a task are shown", () => withApi(async (api) => {
   const made = { ...PACK, id: "pk2", number: 2, meta: { ruleLinks: { rules: 2, covered: ["R1"], without: [{ id: "R2", text: "Name the index", why: "No table has one" }] } } };
   api.on(GENERATE, (r) => (r.json as { dryRun?: boolean }).dryRun ? { status: 202, json: { dryRun: true, estimate: ESTIMATE } }
     : { status: 202, json: { ...PACK, id: "pk2", number: 2, status: "queued", current: false, commit: null, sha256: null, taskCount: null } })
     .on("GET /v2/orgs/acme/task-sets/pk2/events", (_r, res) => {
       const steps = (write: object, checks: string) => JSON.stringify({ phase: "taskSet", step: "writing", message: "Write Task", steps: [
-        { id: "exploreRepository", status: "skipped" }, { id: "planTasks", status: "done" }, { id: "writeTask", ...write }, { id: "writeRuleChecks", status: checks }] });
+        { id: "exploreRepository", status: "skipped" }, { id: "planTasks", status: "done" }, { id: "writeTask", ...write }, { id: "confirmTasks", status: checks }] });
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`id: 1\nevent: progress\ndata: ${steps({ status: "running", done: 1, of: 7 }, "waiting")}\n\n`);
       res.write(`id: 2\nevent: progress\ndata: ${steps({ status: "done" }, "done")}\n\n`);
@@ -1447,7 +1447,9 @@ test("tasks generate: not in the help; the estimate comes first and its limit go
     })
     .on("GET /v2/orgs/acme/task-sets/pk2", { json: made });
   const dir = signedIn().with(api.url);
-  assert.doesNotMatch((await runCli(["tasks", "--help"], { api, configDir: dir })).out, /generate/);
+  const help = (await runCli(["tasks", "--help"], { api, configDir: dir })).out;
+  assert.match(help, /generate/);
+  assert.doesNotMatch(help, /^  (instructions|pull|spec|validate|push)\b/m);
 
   const args = ["tasks", "generate", "db-migrations", "--count", "5", "--complexity", "simple"];
   const dry = await runCli([...args, "--dry-run"], { api, configDir: dir });
@@ -1463,7 +1465,7 @@ test("tasks generate: not in the help; the estimate comes first and its limit go
 
   const wait = await runCli([...args, "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
-  assert.match(wait.err, /\[1\/4\] Explore Repository  skipped\n\[2\/4\] Plan Tasks  done\n\[3\/4\] Write Task  1\/7\n\[3\/4\] Write Task  done\n\[4\/4\] Write Rule Checks  done/);
+  assert.match(wait.err, /\[1\/4\] Explore Repository  skipped\n\[2\/4\] Plan Tasks  done\n\[3\/4\] Write Task  1\/7\n\[3\/4\] Write Task  done\n\[4\/4\] Confirm Tasks  done/);
   assert.match(wait.out, /Task set 2 of db-migrations is ready: 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
 }));
 
@@ -1558,17 +1560,12 @@ test("tasks show: a generated pack says its instructions were checked against th
   assert.doesNotMatch((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);
 }));
 
-test("tasks show: a pack written with retired instructions gives the command that writes it again; a current one does not", () => withApi(async (api) => {
-  const gen = (status: string) => ({ instructions: "2", status, message: `made with generation instructions v2${status === "retired" ? ", retired on 2026-12-23" : ""}` });
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("retired") } }, inProgress: null } });
-  api.on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "plugin", project: "shop", latestVersion: null } });
-  const dir = signedIn().with(api.url);
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
+test("tasks show: a pack written with retired instructions says so", () => withApi(async (api) => {
+  const gen = { instructions: "2", status: "retired", message: "made with generation instructions v2, retired on 2026-12-23" };
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen } }, inProgress: null } });
+  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) });
   assert.equal(show.code, 0, show.err);
   assert.match(show.out, /^Generated on the developer's machine, made with generation instructions v2, retired on 2026-12-23 \(retired\)$/m);
-  assert.match(show.out, /^Write it again with the current instructions: give your coding agent the output of orcanaut tasks instructions db-migrations --kind plugin, then orcanaut tasks push \(no credits\)\.$/m);
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen("current") } }, inProgress: null } });
-  assert.doesNotMatch((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Write it again/);
 }));
 
 test("tasks show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
@@ -1915,7 +1912,7 @@ test("tasks resume of tasks Orcanaut writes: the rest is estimated first when as
   const dry = await runCli(["tasks", "resume", "pk2", "--dry-run"], { api, configDir });
   assert.equal(dry.out.trim(), "Estimate of the rest: $1.20 to $6.00, at most $6.00 (10 of 22 tasks finished)", dry.err);
   assert.deepEqual(api.find(path).map((r) => r.json), [{ dryRun: true }]);
-  assert.doesNotMatch((await runCli(["tasks", "resume", "--help"], { api, configDir })).out, /dry-run/);
+  assert.match((await runCli(["tasks", "resume", "--help"], { api, configDir })).out, /dry-run/);
   for (const [more, why] of [[{ pauseReason: "budget" }, /Task set 2 paused: the limit is used up\. Continue: orcanaut tasks resume pk2 \[--budget <usd>\]/],
     [{ pauseReason: "failed", error: "Stopped after 10 of 22: the model did not answer." }, /Task set 2 paused: Stopped after 10 of 22: the model did not answer\. Continue:/]] as const) {
     api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: null, inProgress: { ...PACK, id: "pk2", number: 2, status: "paused", current: false, ...more }, failed: null } });

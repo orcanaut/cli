@@ -1,7 +1,7 @@
 // The command line: commands, options and exit codes. `main` takes its dependencies (environment,
 // output, fetch, clock) so tests run it in-process against a fake API; `program` builds the command
 // tree (the docs test walks it).
-import { Command, CommanderError, Option } from "commander";
+import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
 import { packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
@@ -28,8 +28,8 @@ the web: https://cloud.orcanaut.com/<org>/settings
 
 Exit codes: 0 pass/ok/no gate, 1 fail, 2 inconclusive or paused, 3 fix something on your side, 4 infrastructure
 
-First eval on Developer: use project default. After push, use tasks instructions, tasks validate and
-tasks push before eval --dry-run. See https://docs.orcanaut.com/get-started/quickstart/
+First eval on Developer: use project default. After push, use tasks generate
+before eval --dry-run. See https://docs.orcanaut.com/get-started/quickstart/
 Docs: https://docs.orcanaut.com`;
 
 /**
@@ -54,7 +54,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   };
 
   program
-    .description("Client for Orcanaut Cloud: push a skill or plugin, verify Tasks, then estimate and run cloud evals")
+    .description("Client for Orcanaut Cloud: push a skill or plugin, generate tasks, then estimate and run cloud evals")
     .version(deps.version, "-V, --version")
     .option("--org <org>", "organization to use (default: `orcanaut org use`, ORCANAUT_ORG)")
     .enablePositionalOptions() // `eval --version` is the skill version, `orcanaut --version` the CLI's
@@ -118,26 +118,26 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
     .requiredOption("--skill <skill>", "skill")
     .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
-  run(pack.command("instructions [name]").description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
+  // tasks written by the user's own agent (owner, 29 Dec 2026): these commands work and are not listed
+  run(pack.command("instructions [name]", { hidden: true }).description("print the document your coding agent follows to write eval tasks for an uploaded skill or plugin on this machine (no credits)")
     .option("--kind <kind>", "skill or plugin: what the name was uploaded as (required)")
     .option("--version <vN>", "the uploaded version to write against (default: latest)")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--target <n>", "tasks to aim for (default: 20)")
     .option("--bootstrap <agent>", "print a file that teaches your agent to start here instead: claude-code (SKILL.md) or codex (AGENTS.md section)"), packInstructions, { json: true });
-  run(pack.command("pull <skill>").description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
+  run(pack.command("pull <skill>", { hidden: true }).description("write the current tasks of a skill or plugin to their folder in this checkout, so your agent can add more")
     .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
     .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
-  run(pack.command("spec").description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,
+  run(pack.command("spec", { hidden: true }).description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,
     { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>").description("check task definitions, rule links and starting commits")
+  run(pack.command("validate <dir>", { hidden: true }).description("check task definitions, rule links and starting commits")
     .option("--skill <skill>", "the skill the tasks are for (checked against tasks.yaml)")
     .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
     .option("--task <id...>", "only these tasks")
     .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
     .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
-  // hidden while Orcanaut Cloud has generation switched off: the API then answers with the way to write the tasks yourself
-  run(pack.command("generate <skill>", { hidden: true }).description("write new tasks in the cloud, with credits, and add them to the skill's tasks")
+  run(pack.command("generate <skill>").description("write new tasks in the cloud, with credits, and add them to the skill's tasks")
     .option("--count <n>", "how many tasks, 1 to 50 (default: 20)")
     .option("--complexity <level>", "simple (one place), medium (several files, the default) or complex (a feature across modules)")
     .option("--part <skill>", "a plugin: the skill to write tasks for (default: every skill without tasks)")
@@ -145,11 +145,11 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--dry-run", "estimate only; start nothing")
     .option("--wait", "follow the steps until the tasks are ready")
     .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
-  run(pack.command("cancel <id>").description("permanently stop checking a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
-  run(pack.command("resume <id>").description("go on checking a paused set of tasks that no eval started")
+  run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
+  run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)")
-    .addOption(new Option("--dry-run", "tasks Orcanaut writes: estimate the rest only; nothing goes on").hideHelp()), packResume, { json: true });
-  run(pack.command("push <dir>").description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
+    .option("--dry-run", "estimate the rest only; nothing goes on"), packResume, { json: true });
+  run(pack.command("push <dir>", { hidden: true }).description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
     .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")
     .option("--project <name>", "make sure the skill runs on this project")
     .option("--calibrate", "also measure how often the agent keeps each task's rules without the skill (costs tokens; default off)")

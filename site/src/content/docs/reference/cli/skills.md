@@ -47,8 +47,7 @@ When Extract Rules fails, the push does not: the exit code stays 0, a warning sa
 `extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
 `rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`, `unread`, `incomplete`, `filesNotRead`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
 
-When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks instructions <name> --kind <kind> --version <n>` to check
-which rules still need tasks. A version whose rule files changed has no rules until Extract Rules is done.
+When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks generate <name>` for the rules that still need tasks. A version whose rule files changed has no rules until Extract Rules is done.
 
 Push checks only the [Agent Skills specification](#skill-lint). Likely secrets and other [security findings](/security/#the-security-check) are
 in the eval of the version.

@@ -63,7 +63,7 @@ The part of the skill's rules that is tested and that the agent kept. Its parts 
 | Agent kept the rule | The score |
 | Agent broke the rule | A task tests the rule and the agent did not keep it |
 | Nothing to check | The agent changed no file. Shown only when it happened |
-| No task tests the rule | [Add a task](/guides/write-tasks-with-your-agent/) for it |
+| No task tests the rule | [Generate tasks](/concepts/tasks/#generate-tasks): rules without one come first |
 
 Example: a skill has 10 rules a task can test, and 8 of them have one. The agent kept 90% of the checks. The score is 72%
 (8 of 10 × 90%), the agent broke 8%, and no task tests 20%.

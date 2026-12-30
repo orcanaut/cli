@@ -8,14 +8,15 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 | Place | What AI decides | Does it count? |
 |---|---|---|
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
+| Generating tasks | The work of each task and the rules it brings up | Yes. Every version gets the same tasks |
 | Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score and the gate |
 | AI Review | Which version's change it prefers | No. It only informs |
 
 <div class="eval-flow">
-<p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/">Tasks, from you and your coding agent</a></span></p>
+<p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/#generate-tasks" data-ai><b>AI</b> Generating tasks</a></span></p>
 <p><strong>1. Prepare</strong><span><a href="/concepts/evals/#phases">Repository and sandboxes</a></span></p>
 <p><strong>2. Execute</strong><span><a href="/concepts/evals/#phases">Your agent works on every task with each version</a></span></p>
-<p><strong>3. Verify</strong><span><a href="/guides/task-format/#rule-checks">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
+<p><strong>3. Verify</strong><span><a href="/concepts/tasks/#what-a-task-is">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
 <p><strong>4. Verdict</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a> → <a href="/concepts/gate/">The gate: PASS, FAIL or INCONCLUSIVE</a><a href="#ai-review" data-informs>AI Review, only informs</a></span></p>
 </div>
 
@@ -29,7 +30,7 @@ The list is a proposal. On the page of the version you can reword a rule, take o
 ## Reading the runs
 
 A check in a task decides a rule whenever a check can. Some rules no check can read, for example "Explain why you chose the library".
-For a task that [asks for it](/guides/task-format/#rules-about-how-the-agent-works), AI reads each run and gives one answer for the rule:
+For a task with such a rule, AI reads each run and gives one answer for the rule:
 
 | Answer | Counts? |
 |---|---|

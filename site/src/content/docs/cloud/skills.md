@@ -37,9 +37,9 @@ Open a version, then its rules, to see the rules it had and how often each was k
 
 ### Tasks
 
-Choose **All tasks**. Check difficulty and, after calibration, results without the skill.
+Choose **All tasks** to read them.
 
-With a connected repository, choose **Add tasks**. The dialog shows CLI commands for your agent. [Validate locally and approve verification](/guides/write-tasks-with-your-agent/#how-it-works) before replacing the current tasks. If verification fails, the current tasks stay active.
+With a connected repository, choose **Add tasks**. Choose how many and how complex, and check the estimate. [Orcanaut writes them](/concepts/tasks/#generate-tasks) and adds them to the current ones.
 
 ## Skill Registry
 

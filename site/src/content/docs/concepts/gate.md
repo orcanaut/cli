@@ -52,7 +52,7 @@ are broken you need more:
 | `10` | 38 |
 | `20` | 18 |
 
-Start with `20`: 20 is also the number of tasks your coding agent aims for. For a smaller limit, [add tasks](/guides/write-tasks-with-your-agent/) first.
+Start with `20`: 20 is also the number of tasks a generation writes. For a smaller limit, [add tasks](/concepts/tasks/#generate-tasks) first.
 
 With fewer tasks the gate can hardly be **Pass**. Orcanaut says so under the project's settings, in the estimate and at the
 start of an eval, for example "A 5% limit needs about 75 tasks even when every run keeps every rule. This eval has 6." It is a
@@ -98,7 +98,7 @@ version alone, so a violation can fail it even if the previous version did worse
 - **A rule only AI can read** fails with one **broken** that a second reading confirmed. AI reads every run of a required rule twice, and an answer counts
   only when both readings agree. When fewer than half of the new runs have a clear answer, the check is **INCONCLUSIVE**.
 - A run the rule [does not apply to](/concepts/reports/) counts neither way. When it applied to no new run, the check is **INCONCLUSIVE**.
-- **A file that must stay as it is.** When a rule of the skill says so, a task can check it with [`file: unchanged`](/guides/task-format/#rule-checks).
+- **A file that must stay as it is.** When a rule of the skill says so, a task can check it.
   A run that changes the file breaks the rule.
 
 A verified violation still fails a valid, completed eval when the sample is too small
