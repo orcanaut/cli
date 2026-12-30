@@ -111,7 +111,7 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   if (typeof body.version === "string" && o.against) throw new ExitError(EXIT.config, "--against does not go with a preview: it is compared with the latest version when the eval starts");
   if (o.limit) body.limit = count(o.limit, "--limit", "a positive number of tasks");
   if (o.tasks) {
-    if (o.limit) throw new ExitError(EXIT.config, "--tasks does not go with --limit: --tasks names the tasks, --limit takes the first ones");
+    if (o.limit) throw new ExitError(EXIT.config, "--tasks does not go with --limit: --tasks names the tasks, --limit says only how many");
     body.tasks = taskIds(o.tasks);
   }
   if (o.runs) {
