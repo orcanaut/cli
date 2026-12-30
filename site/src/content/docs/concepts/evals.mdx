@@ -35,7 +35,7 @@ one line per change:
 | **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, AI Skill Review compares how the tasks were done and the report is written |
 
 ```text
-[1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
+[1/4] Prepare  reused tasks · cached (done, 2m 05s)
 [2/4] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
 [3/4] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
 [4/4] Results  (done, 1m 12s)
@@ -110,7 +110,7 @@ previous version's runs**). **Run again** always runs both versions fresh.
 ## Runs without the skill
 
 An eval of two versions also runs the agent **without the skill** on the same tasks, so the report can say which rules
-the agent keeps anyway. This happens once for a set of tasks, model and agent version. Later evals reuse the runs, whatever
+the agent keeps anyway. This happens once for the same tasks, model and agent version. Later evals reuse the runs, whatever
 versions they compare. The estimate names these runs and their estimated usage before you start, and they are paid from the eval's
 budget. When the budget does not cover them, they are left out.
 

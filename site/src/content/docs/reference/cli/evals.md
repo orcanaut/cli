@@ -90,7 +90,7 @@ orcanaut eval resume "${EVAL_ID:?}" --dry-run
 With `--wait` it prints the eval's four phases to stderr as they change, one line each:
 
 ```text
-[1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
+[1/4] Prepare  reused tasks · cached (done, 2m 05s)
 [2/4] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
 [3/4] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
 [4/4] Results  (done, 1m 12s)
@@ -108,7 +108,7 @@ versions the same way.
 | `--version <vN\|label>` | The version under test, or a [preview](/reference/cli/skills/#previews)'s label (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
-| `--tasks <ids>` | Run exactly these current tasks of a skill, separated by commas (`orcanaut tasks show` lists them). A name that does not exist or is archived is refused before anything starts. Not together with `--limit`, not for a plugin |
+| `--tasks <ids>` | Run exactly these current tasks of a skill, separated by commas (`orcanaut tasks list <skill>` shows their IDs). A name that does not exist or is archived is refused before anything starts. Not together with `--limit`, not for a plugin |
 | `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit` or `--tasks`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
@@ -133,7 +133,7 @@ With `--json`, `result` has the same: `score`, `changePoints`, `proven` (`better
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
 progress (the phase that runs now, e.g. `2/4 Execute 31/48`, or what a finished eval ran and spent), Rules score with its change, and gate. With `--eval` it prints
-the eval's phases as `[1/4] Prepare  reused task set 5 · cached (done)` lines (evals from before phases have
+the eval's phases as `[1/4] Prepare  reused tasks · cached (done)` lines (evals from before phases have
 none).
 
 | Option | Meaning |

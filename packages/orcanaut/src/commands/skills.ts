@@ -402,8 +402,8 @@ export async function skillDiff(ctx: Ctx, name: string, a: string, b: string, o:
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /**
- * What a new version means for the task set: its rules may have changed (SKILL.md or a file it names differs from the
- * parent, and an earlier version has a rule list), so the agent tops the pack up; or the rule files are the parent's,
+ * What a new version means for the tasks: its rules may have changed (SKILL.md or a file it names differs from the
+ * parent, and an earlier version has a rule list), so new and changed rules need tasks; or the rule files are the parent's,
  * so the parent's list carries over.
  */
 function rulesLines(name: string, v: SkillVersion): string[] {

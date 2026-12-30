@@ -24,7 +24,7 @@ message says how many tasks fit.
 It works in four steps: **Explore Repository**, **Plan Tasks**, **Write Task** and **Confirm Tasks**. A step with nothing to do is
 shown as **skipped**. The text of a task never tells the agent a rule.
 
-New and changed rules get a task first, then the rest. Rules left without a task are listed under the tasks, each with the reason.
+New and changed rules get a task first, then the rest. Rules left without a task are listed on the page of the generation run, each with the reason.
 
 ## What a task is
 
@@ -46,5 +46,6 @@ An eval of a skill without tasks is refused (`tasks_required`): generate tasks f
 [change](/concepts/reports/#the-change) counts.
 
 ```sh
-orcanaut tasks show --skill db-migrations   # the current tasks, and those being made
+orcanaut tasks list db-migrations   # the tasks new evals run
+orcanaut tasks runs db-migrations   # the generation runs: state, tasks added, cost
 ```

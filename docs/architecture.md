@@ -30,13 +30,12 @@ endpoints.
 | `context.ts` | Shared per command: config, token, API client, organization and project choice |
 | `api.ts` | HTTP client: headers, errors, retries, pagination, server-sent events with resume |
 | `errors.ts` | Exit codes and how a failure reaches the user |
-| `follow.ts` | Waiting for an eval or a task set: its events until it ends, progress on stderr |
+| `follow.ts` | Waiting for an eval or a generation run: its events until it ends, progress on stderr |
 | `args.ts` | Option values: minutes, versions, counts |
 | `config.ts` | Config folder, `config.json`, `credentials.json` (0600), token precedence |
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
 | `skill-lint.ts` | Static skill validation against the files selected for upload |
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
-| `validation.ts` | How the validation stored with a task set is printed |
 | `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`: the settings' JSON Schema, for the units |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
@@ -70,15 +69,15 @@ Push hashes sorted, length-prefixed paths and contents with SHA-256. Without `--
 a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, mtime 0) with
 `X-Content-SHA256`; the server unpacks it, hashes it again and refuses a mismatch.
 
-## Waiting for an eval or a task set
+## Waiting for an eval or a generation run
 
 `eval --wait` and `tasks generate --wait` read `GET …/evals/:id/events` or
 `…/task-sets/:id/events` (server-sent events: `status`, `progress`, `done`). A dropped stream is opened
 again with `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or
-task set once more.
+the run once more.
 
 An eval exits with 0 when it finished, whatever its Rules score and limits say, and with 4 when it could not
-measure, paused, ended in error or was canceled. A task set exits 0 when it is ready, else 4.
+measure, paused, ended in error or was canceled. A generation run exits 0 when it is done, else 4.
 `--timeout` (180 minutes for an eval) stops waiting, not
 the work in the cloud.
 
@@ -101,7 +100,8 @@ the work in the cloud.
 | `push --preview` | `POST …/skills/:skill/previews` |
 | `skill list`, `assign` | `GET /v2/orgs/:org/skills`, `PUT …/skills/:skill/project` |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
-| `tasks list` | `GET …/skills/:skill/task-sets` |
+| `tasks list` | `GET …/skills/:skill/tasks` |
+| `tasks runs` | `GET …/skills/:skill/generation-runs` |
 | `tasks show` | `GET …/skills/:skill/tasks`, `GET …/task-sets/:taskSetId/tasks/:task` |
 | `tasks cancel`, `resume` | `POST …/task-sets/:taskSetId/cancel`, `/resume` |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v2/orgs/:org/evals/:evalId[/events]` |

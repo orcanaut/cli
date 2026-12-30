@@ -4,7 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packShow } from "./commands/packs.js";
+import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packRuns, packShow } from "./commands/packs.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillRules, skillShow, validate } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
@@ -106,12 +106,12 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN>", "version (default: latest)"), skillRules, { json: true });
   run(skill.command("diff <skill> <vA> <vB>").description("unified diff of a skill from version vA to version vB"), skillDiff, { json: true });
 
-  const pack = program.command("tasks").description("eval tasks: the tasks an eval runs, stored per project and skill in the cloud in numbered sets");
-  run(pack.command("list").description("the skill's task sets, newest first; evals run the current one")
-    .requiredOption("--skill <skill>", "skill"), packList, { json: true });
-  run(pack.command("show").description("the skill's current tasks, the commit they were made on, when; and a set being made")
-    .requiredOption("--skill <skill>", "skill")
-    .option("--task <id>", "one task in full: its title, description and acceptance criteria"), packShow, { json: true });
+  const pack = program.command("tasks").description("eval tasks: the tasks of a skill that its evals run, and the generation runs that add to them");
+  run(pack.command("list <skill>").description("the skill's tasks by title, with the ID that show, archive, restore and eval --tasks take")
+    .option("--archived", "the archived tasks instead: new evals do not run them"), packList, { json: true });
+  run(pack.command("runs <skill>").description("the skill's generation runs, newest first: state, tasks added, cost, start, and the ID that cancel and resume take"), packRuns, { json: true });
+  run(pack.command("show <task>").description("one task in full: its title, description and acceptance criteria")
+    .requiredOption("--skill <skill>", "skill or plugin"), packShow, { json: true });
   run(pack.command("archive <task...>").description("take tasks out of use: new evals run without them, earlier evals keep them, and nothing is deleted. No credits")
     .requiredOption("--skill <skill>", "skill or plugin")
     .option("--part <skill>", "a plugin: the skill the tasks belong to, when two of its skills have a task of the same name"),
@@ -128,8 +128,8 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--dry-run", "estimate only; start nothing")
     .option("--wait", "follow the steps until the tasks are ready")
     .option("--timeout <minutes>", "how long --wait waits"), packGenerate, { json: true });
-  run(pack.command("cancel <id>").description("permanently stop making a set of tasks that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
-  run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
+  run(pack.command("cancel <id>").description("permanently stop a generation run that no eval started, also a paused one. Money already spent stays spent"), packCancel, { json: true });
+  run(pack.command("resume <id>").description("go on with a paused generation run that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)")
     .option("--dry-run", "estimate the rest only; nothing goes on"), packResume, { json: true });
   // the name until 0.28: no alias, only an error with the new name, whatever follows it (--help too)
@@ -142,7 +142,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--version <vN|label>", "version under test, or a preview's label (default: latest)")
     .option("--against <vM|previous|none>", "baseline (default: previous; a preview is always compared with the latest version)")
     .option("--limit <tasks>", "run only this many tasks (a cheap trial); a plugin: this many per skill")
-    .option("--tasks <ids>", "run exactly these current tasks of a skill, separated by commas (orcanaut tasks show lists them); not together with --limit")
+    .option("--tasks <ids>", "run exactly these current tasks of a skill, separated by commas (orcanaut tasks list <skill> shows their IDs); not together with --limit")
     .option("--runs <n>", "runs of each task per version (Developer: exactly 3. Other plans: default 3, fewer only for skills with --limit or --tasks)")
     .option("--harness <claude-code|codex>", "the agent for this eval instead of the project's (both versions run it)")
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")

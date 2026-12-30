@@ -107,14 +107,14 @@ function verification(p: EvalPhase): string {
 }
 
 /**
- * The words of today for a message of the cloud: evals from before 26 Dec 2026 stored "taskSet" for a skill's eval tasks,
- * and a reason starts with the machine's label `pack: `. The same as Orcanaut Cloud's web shows (its app/web/src/lib/format.ts).
+ * The words of today for a message of the cloud: stored ones say "pack" or "task set 5" for the tasks of an eval, and a reason
+ * starts with the machine's label `pack: `. The same as Orcanaut Cloud's web shows (its app/web/src/lib/format.ts).
  */
 export const taskWords = (stored: string): string => stored
-  .replace(/^pack: /, "tasks: ").replace(/^((?:tasks: )?)pack (\d+): /, "$1task set $2: ")
-  .replace(/^(reused|made|waiting for) pack (\d+)(?=$| · )/, "$1 task set $2").replace(/^pack (\d+) is ready$/, "task set $1 is ready")
-  .replace(/ of pack \S+ (could not be checked|failed the check)/, " $1").replace(/^Pack (\d+) (was checked|failed its check)/, "Task set $1 $2")
-  .replace(/changed since pack (\d+) was/, "changed since task set $1 was").replace(/changed since pack \S+ was made/, "changed since the tasks were made").replace("The pack was made", "The tasks were made")
+  .replace(/^pack: /, "tasks: ").replace(/^((?:tasks: )?)(?:pack|task set) \d+: /, (_, label: string) => label || "tasks: ")
+  .replace(/^(reused|made|waiting for) (?:pack|task set) \d+(?=$| · )/, "$1 tasks").replace(/^(?:pack|task set) \d+ is ready$/, "the tasks are ready")
+  .replace(/ of pack \S+ (could not be checked|failed the check)/, " $1").replace(/^(?:Pack|Task set) \d+ was checked/, "The tasks were checked").replace(/^(?:Pack|Task set) \d+ failed its check/, "The tasks failed their check")
+  .replace(/changed since (?:pack|task set) \S+ was made/, "changed since the tasks were made").replace("The pack was made", "The tasks were made")
   .replace(/\borcanaut pack (?=[a-z])/g, "orcanaut tasks ").replace(/([Mm])ake the pack again/, "$1ake the tasks again").replace("runs the pack's hidden tests", "runs their rule checks");
 
 /** How long a phase took, once it ended. */
@@ -122,7 +122,7 @@ const took = (p: Pick<EvalPhase, "status" | "startedAt" | "finishedAt" | "paused
   ? seconds(Date.parse(p.finishedAt) - Date.parse(p.startedAt) - (p.pausedMs ?? 0)) : "");
 
 /**
- * One phase as a line: `[1/4] Prepare  reused task set 5 · cached (done)`, `[2/4] Execute  31/48 (previous 15/24, new
+ * One phase as a line: `[1/4] Prepare  reused tasks · cached (done)`, `[2/4] Execute  31/48 (previous 15/24, new
  * 16/24, $1.20)`. In parentheses: the status unless it runs, runs per version, the cost when there is one, the time an
  * ended phase took.
  */
@@ -365,7 +365,7 @@ export function evalResult(e: Eval, report?: unknown): string[] {
       const org = e.webUrl?.split("/evals/")[0];
       if (org) out.push(block.evalId ? `${org}/evals/${block.evalId}` : `${org}/${e.plugin || e.kind === "plugin" ? "plugins" : "skills"}/${e.skill}/tasks#task-set-${block.taskSetId}`);
       const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.taskSetId}`;
-      out.push(`Waiting for tasks whose making is paused (${block.taskSetId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
+      out.push(`Waiting for a generation run that is paused (${block.taskSetId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
       // paused in the AI Skill Review: every run and reading is there, so it has its result
       if (e.result) out.push("The eval paused in the AI Skill Review. The Rules score is complete.", ...listedResult(e));

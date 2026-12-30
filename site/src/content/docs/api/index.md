@@ -11,7 +11,7 @@ start evals from your own tooling, export reports or build dashboards.
 - **Format**: JSON, except skill tarballs (`application/gzip`) and live progress
   (`text/event-stream`, server-sent events).
 - **Addresses**: organizations, projects and skills by name
-  (`/v2/orgs/acme/projects/shop`); evals, task sets, checks and tokens by id.
+  (`/v2/orgs/acme/projects/shop`); evals, generation runs, checks and tokens by id.
 - **Lists**: cursor pagination with `?cursor=&limit=`, answers `{ "items": [...], "nextCursor": "…" }`. Use an integer for `limit` to avoid `400 validation_failed`.
 - **Project updates**: sending `{}` to `PATCH /v2/orgs/{org}/projects/{project}` returns the project unchanged. To clear its budget, send `{"evalBudget": null}`.
 - **Idempotency**: use a fresh `Idempotency-Key` for each logical request when you upload a version or start an eval; a retry with
@@ -38,7 +38,7 @@ percentage points. Treat missing or null values as unavailable.
 
 ## Versions
 
-Use **v2** for new clients. Pass the set’s `id` as `taskSetId` in the path. Pass the individual task’s `id` as `taskId`.
+Use **v2** for new clients. To continue or cancel a generation run, pass its `id` as `taskSetId` in the path. Pass a task’s `id` as `taskId`: `taskSetId` is then the `id` of `current` in the answer with the skill’s tasks.
 Use the same API version for a complete workflow. Existing v1 clients can still access their data.
 
 Ignore unfamiliar optional fields. If the API returns `426 client_too_old`, check `details.minimum` and update with `npm install -g @orcanaut/cli@latest`.
