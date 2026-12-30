@@ -86,7 +86,7 @@ Supports `--org` and `--json`.
 ### `orcanaut tasks cancel <id>`
 
 Permanently stop making a set of tasks that no eval started, also a paused one. Charges remain. Evals waiting for these tasks need a new start.
-For tasks an eval is importing, cancel that eval instead. Find IDs with `orcanaut tasks list --skill <name>`.
+For tasks an eval is making, cancel that eval instead. Find IDs with `orcanaut tasks list --skill <name>`.
 Supports `--org` and `--json`.
 
 ### `orcanaut tasks resume <id>`

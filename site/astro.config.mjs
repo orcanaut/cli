@@ -90,7 +90,7 @@ export default defineConfig({
 				{ label: 'Troubleshooting', items: [
 					'troubleshooting',
 					{ label: 'No tasks', link: '/troubleshooting/#no-tasks' },
-					{ label: 'Rules in tasks.yaml', link: '/troubleshooting/#rules_mismatch-and-rules_missing' },
+					{ label: 'No rules', link: '/troubleshooting/#rules_missing' },
 					{ label: 'Budget', link: '/troubleshooting/#budget-and-budget_exceeded' },
 					{ label: 'Paused vs failed', link: '/troubleshooting/#paused-vs-failed' },
 					{ label: 'Re-verify migration', link: '/troubleshooting/#re-verify-migration' },

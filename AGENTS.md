@@ -32,10 +32,10 @@ pnpm typecheck
 - Tests use `node:test` and `node:assert/strict`, live next to the code as `src/*.test.ts` and run
   from `dist/`. HTTP is tested against `src/test/fake-api.ts`, never the real API. Every behavior
   change comes with a test.
-- Keep dependencies minimal (today `commander`, and `yaml` to read task packs); prefer the Node standard library.
+- Keep dependencies minimal (today `commander`, and `yaml` to read the head of a `SKILL.md`); prefer the Node standard library.
 - English only in code, comments, CLI messages and docs.
 - One wording everywhere, the same as in the web app: the mark of a limit is PASS or FAIL, never Success; an eval has no overall result word; percent has no space (`20%`, `+20%`); the tasks an eval runs are eval tasks, never a task pack
-  (use `orcanaut tasks …`, `tasks.yaml`, `task.yaml`, `.orcanaut/tasks/` and `taskSets.*`). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
+  (use `orcanaut tasks …` and `taskSets.*`). `src/docs.test.ts` and `site/scripts/check-copy.mjs`
   check it. Texts for people only: values in JSON (`pass`) and exit codes never change for wording.
 - Never print, log or store secret values except the user's own token in `credentials.json` (0600).
   The package and its README are public on npm: no internal URLs, project IDs or credentials.

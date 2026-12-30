@@ -13,10 +13,9 @@ For 401 or exit 3, check `orcanaut whoami` and the organization. An environment 
 
 For `409 tasks_required`, [generate tasks](/concepts/tasks/#generate-tasks) first. For `402 estimate_exceeds_credits`, ask for fewer tasks: the message says how many fit. Follow a set being made with `orcanaut tasks show --skill db-migrations`.
 
-## rules_mismatch and rules_missing
+## rules_missing
 
-- `422 rules_mismatch`: `tasks.yaml` names a rule the version does not have, or with other words. Copy the id and text from the list that push prints, or leave `rules` out.
-- `409 rules_missing`: the version has no rules, and the message says why. Usually: start **Extract Rules** on its page, then push the tasks again.
+`409 rules_missing`: the version has no rules, and the message says why. Usually: start **Extract Rules** on its page, then generate the tasks.
 
 ## Budget and budget_exceeded
 

@@ -296,9 +296,9 @@ test("project check --wait: project from the git remote, polls, exit 3 when some
   assert.match(r.out, /Missing: test command/);
 }));
 
-test("project check and tasks push: a bad --timeout is exit 3 before anything is started", () => withApi(async (api) => {
+test("project check: a bad --timeout is exit 3 before anything is started", () => withApi(async (api) => {
   const dir = signedIn().with(api.url);
-  for (const args of [["project", "check", "--project", "shop"], ["tasks", "push", "no-such-folder"]]) {
+  for (const args of [["project", "check", "--project", "shop"]]) {
     const r = await runCli([...args, "--wait", "--timeout", "abc"], { api, configDir: dir });
     assert.equal(r.code, 3, args.join(" "));
     assert.match(r.err, /--timeout: a positive number of minutes, not abc/, args.join(" "));
@@ -1406,6 +1406,15 @@ test("tasks generate: in the help, the commands for tasks written by hand are no
   assert.match(wait.out, /Task set 2 of db-migrations is ready: 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
 }));
 
+test("tasks written elsewhere cannot be added: push, pull, validate and spec are not commands", () => withApi(async (api) => {
+  for (const sub of ["push", "pull", "validate", "spec", "instructions"]) {
+    const r = await runCli(["tasks", sub, "x"], { api, configDir: signedIn().with(api.url) });
+    assert.equal(r.code, 3, sub);
+    assert.match(r.err, new RegExp(`unknown command '${sub}'`));
+  }
+  assert.equal(api.requests.length, 0);
+}));
+
 test("tasks generate: a bad option asks nothing; too few credits or generation switched off starts nothing, with the API's words", () => withApi(async (api) => {
   const dir = signedIn().with(api.url);
   for (const [option, value, why] of [["--count", "0", /1 to 50/], ["--count", "51", /1 to 50/], ["--complexity", "hard", /simple, medium, complex/], ["--budget", "0", /above 0/], ["--timeout", "soon", /timeout/]] as const) {
@@ -1633,7 +1642,7 @@ test("the old names say the new ones and run nothing: orcanaut pack …", () => 
   const opts = { api, configDir: signedIn().with(api.url) };
   for (const [args, use] of [
     [["pack"], "<command>"], [["pack", "--help"], "<command>"], [["pack", "nope"], "<command>"], [["pack", "list", "--skill", "x", "--json"], "list"],
-    [["pack", "push", ".orcanaut/tasks/skill/x", "--wait"], "push"], [["pack", "show", "--help"], "show"], [["--org", "acme", "pack", "resume", "p1", "--budget", "2"], "resume"],
+    [["pack", "generate", "x", "--wait"], "generate"], [["pack", "show", "--help"], "show"], [["--org", "acme", "pack", "resume", "p1", "--budget", "2"], "resume"],
   ] as const) {
     const r = await runCli([...args], opts);
     assert.equal(r.code, 3, args.join(" "));

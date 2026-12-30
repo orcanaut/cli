@@ -10,13 +10,12 @@ endpoints.
 ## Principles
 
 - **No eval engine.** No Docker, Python or model keys; no agent runs on your machine. The
-  dependencies are `commander` and `yaml` (eval tasks). Push lints the upload in memory.
-- **No project code runs locally.** `tasks validate` checks the task definitions, their links to the
-  skill's rules and the starting commits. Whether the agent kept the rules is measured in the cloud, in
-  Verify, after each agent run.
-- **Few local writes.** The CLI reads the current folder's `git remote origin` to find the project and
-  keeps its state in its config folder (`~/.config/orcanaut`). Only `tasks pull`
-  writes into the repository, by default under `.orcanaut/tasks/`.
+  dependencies are `commander` and `yaml` (the head of a `SKILL.md`). Push lints the upload in memory.
+- **No project code runs locally.** Whether the agent kept the rules is measured in the cloud, in Verify, after each
+  agent run.
+- **No writes into the repository.** The CLI reads the current folder's `git remote origin` to find the project and
+  keeps its state in its config folder (`~/.config/orcanaut`).
+- **Tasks come only from the generator** (`tasks generate`). The CLI shows and archives them; it uploads none.
 - **The API is the contract.** Requests and responses follow the Orcanaut OpenAPI contract;
   errors are `{ "error": { "code", "message", "details" } }` and the CLI prints the message as is.
   The report (`orcanaut.report/v1`) is read as JSON: `report --json` passes it through, the text
@@ -37,14 +36,7 @@ endpoints.
 | `skill.ts` | Skill folder: `SKILL.md` frontmatter, content hash, `.tar.gz` |
 | `skill-lint.ts` | Static skill validation against the files selected for upload |
 | `ignore.ts` | What `push` leaves out: `.git/`, `node_modules/`, OS files, `.env` and keys, `.gitignore` and `.orcanautignore` |
-| `pack-format.ts` | The task format (version 1): layout, JSON Schema, `tasks spec` |
-| `change-check.ts` | The checks of a rule in `task.yaml`: their shape and limits |
-| `step-rules.ts` | Rules about how the agent works: their check in `tasks.yaml`, tried on the author's own records |
-| `task-brief.ts` | The form of `instruction.md`: title, description, acceptance criteria |
-| `pack-check.ts` | Reads a folder of tasks and checks its definitions and starting commits, for `tasks validate` and `tasks push` |
-| `pack-pull.ts` | `tasks pull`: the current tasks written to the checkout |
 | `validation.ts` | How the validation stored with a task set is printed |
-| `answer-check.ts`, `test-report.ts` | Left from the older task format; no command uses them |
 | `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`: the settings' JSON Schema, for the units |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
@@ -80,14 +72,14 @@ a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, m
 
 ## Waiting for an eval or a task set
 
-`eval --wait` and `tasks push --wait` read `GET …/evals/:id/events` or
+`eval --wait` and `tasks generate --wait` read `GET …/evals/:id/events` or
 `…/task-sets/:id/events` (server-sent events: `status`, `progress`, `done`). A dropped stream is opened
 again with `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or
 task set once more.
 
 An eval exits with 0 when it finished, whatever its Rules score and limits say, and with 4 when it could not
-measure, paused, ended in error or was canceled. A task set exits 0 when it is ready, else 4; `tasks push` exits 1 when a task failed the check.
-`--timeout` (180 minutes for an eval, 60 for `tasks push`) stops waiting, not
+measure, paused, ended in error or was canceled. A task set exits 0 when it is ready, else 4.
+`--timeout` (180 minutes for an eval) stops waiting, not
 the work in the cloud.
 
 `project check` and `push --wait` poll every 3 seconds instead, for at most 15 (`--timeout`) and 10 minutes.
@@ -112,9 +104,6 @@ the work in the cloud.
 | `tasks list` | `GET …/skills/:skill/task-sets` |
 | `tasks show` | `GET …/skills/:skill/tasks`, `GET …/task-sets/:taskSetId/tasks/:task` |
 | `tasks cancel`, `resume` | `POST …/task-sets/:taskSetId/cancel`, `/resume` |
-| `tasks pull` | `GET …/skills/:skill/tasks/files` |
-| `tasks validate` | Local, except `POST …/skills/:skill/rules-check` |
-| `tasks push` | `POST …/skills/:skill/task-sets/push`, `GET …/task-sets/:taskSetId[/events]` (`tasks spec` is local) |
 | `eval` | `POST …/skills/:skill/evals`, `GET /v2/orgs/:org/evals/:evalId[/events]` |
 | `eval cancel`, `resume` | `POST …/evals/:evalId/cancel`, `/resume` |
 | `status` | `GET /v2/orgs/:org/evals`, `GET …/skills/:skill/evals`, `GET …/evals/:evalId` |
@@ -134,6 +123,6 @@ only the CLI's JavaScript; `pnpm test` builds again with the tests and source ma
 | Code | Meaning |
 |---|---|
 | 0 | The command did what it was asked; an eval finished, whatever it found (`eval --wait`) |
-| 1 | A skill that breaks the specification (`validate`), or a task failed its check (`tasks validate`, `tasks push --wait`) |
+| 1 | A skill that breaks the specification (`validate`) |
 | 3 | Fix something on your side: any 4xx from the API except 429, local checks (no `SKILL.md`, bad name), a repo check that found something missing |
 | 4 | Infrastructure: network, 5xx, 429, a timeout, or an eval that could not measure, paused, ended in error or was canceled |

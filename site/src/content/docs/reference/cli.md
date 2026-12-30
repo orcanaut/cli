@@ -5,7 +5,7 @@ description: Every command, option, exit code and setting of the Orcanaut CLI.
 
 Evals run in Cloud, without running project code on your machine.
 `orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
-`login`, `logout`, `validate` and `tasks spec`, before or after the command name; `--json` prints the API's answer as JSON on
+`login`, `logout` and `validate`, before or after the command name; `--json` prints the API's answer as JSON on
 stdout (messages and progress always go to stderr).
 
 ## Sign-in and organizations
@@ -72,7 +72,7 @@ settings; the CLI has no commands for it:
 | Code | Meaning |
 |---|---|
 | 0 | The command did what it was asked. `eval --wait`: the eval finished, whatever its result |
-| 1 | A check failed: a skill that breaks the specification (`validate`), or tasks that are not valid (`tasks validate`, `tasks push --wait`) |
+| 1 | A check failed: a skill that breaks the specification (`validate`) |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
 | 4 | Infrastructure: the API cannot be reached or failed, an eval that could not measure or did not finish (error, canceled or paused), making tasks ended in error, a timeout while waiting |
 

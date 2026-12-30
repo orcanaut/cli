@@ -4,8 +4,7 @@
 import { Command, CommanderError } from "commander";
 import { login, logout, orgList, orgUse, whoami } from "./commands/account.js";
 import { evalCommand, report, status } from "./commands/evals.js";
-import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packPush, packShow, packSpec, packValidate } from "./commands/packs.js";
-import { packPull } from "./pack-pull.js";
+import { type ArchiveOptions, packArchive, packCancel, packGenerate, packResume, packList, packShow } from "./commands/packs.js";
 import { projectCheck, projectLink, projectList, projectUse, settingsGet } from "./commands/projects.js";
 import { push, skillAssign, skillDiff, skillList, skillRules, skillShow, validate } from "./commands/skills.js";
 import { Ctx, type Deps, type GlobalOptions } from "./context.js";
@@ -24,7 +23,7 @@ Environment:
 Organization administration (members, API tokens, GitHub connection, billing, new projects) is on
 the web: https://cloud.orcanaut.com/<org>/settings
 
-Exit codes: 0 ok, an eval too when it finished, whatever its result, 1 a check of a validate command or of pushed tasks failed,
+Exit codes: 0 ok, an eval too when it finished, whatever its result, 1 a check of a validate command failed,
 3 fix something on your side, 4 infrastructure, or an eval that could not measure or did not finish
 
 First eval on Developer: use project default. After push, use tasks generate
@@ -121,18 +120,6 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .requiredOption("--skill <skill>", "skill or plugin")
     .option("--part <skill>", "a plugin: the skill the tasks belong to, when two of its skills have a task of the same name"),
     (ctx: Ctx, ids: string[], o: ArchiveOptions) => packArchive(ctx, "restore", ids, o), { json: true });
-  // tasks written on the user's machine: these commands work and are not listed
-  run(pack.command("pull <skill>", { hidden: true }).description("write the current tasks of a skill or plugin to their folder in this checkout")
-    .option("--out <dir>", "the folder of the tasks (default: .orcanaut/tasks/<kind>/<name> of the repository)")
-    .option("--replace", "delete a folder of tasks with other content and take the current tasks instead"), packPull, { json: true });
-  run(pack.command("spec", { hidden: true }).description("print the format of eval tasks: the folder layout and the JSON Schema of tasks.yaml and task.yaml"), packSpec,
-    { json: "the JSON Schema only", org: false });
-  run(pack.command("validate <dir>", { hidden: true }).description("check task definitions, rule links and starting commits")
-    .option("--skill <skill>", "the skill the tasks are for (checked against tasks.yaml)")
-    .option("--repo <path>", "your checkout of the project's repository (default: this folder)")
-    .option("--task <id...>", "only these tasks")
-    .option("--no-rules-check", "skip matching the instructions against the skill's text (the API; Orcanaut does it on push)")
-    .option("--no-run", "skip local commit checks. Add --no-rules-check for offline format validation"), packValidate, { json: true });
   run(pack.command("generate <skill>").description("write new tasks in the cloud, with credits, and add them to the skill's tasks")
     .option("--count <n>", "how many tasks, 1 to 50 (default: 20)")
     .option("--complexity <level>", "simple (one place), medium (several files, the default) or complex (a feature across modules)")
@@ -145,11 +132,6 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("resume <id>").description("go on making a paused set of tasks that no eval started")
     .option("--budget <usd>", "budget for remaining work (default: the project's eval budget)")
     .option("--dry-run", "estimate the rest only; nothing goes on"), packResume, { json: true });
-  run(pack.command("push <dir>", { hidden: true }).description("upload tasks written on this machine for a skill or plugin; once every task is verified, they replace the current ones for new evals")
-    .option("--skill <skill>", "the skill or plugin (default: tasks.yaml's skill)")
-    .option("--project <name>", "make sure the skill runs on this project")
-    .option("--wait", "follow the verification until the tasks are verified or failed")
-    .option("--timeout <minutes>", "how long --wait waits", "60"), packPush, { json: true });
   // the name until 0.28: no alias, only an error with the new name, whatever follows it (--help too)
   program.command("pack [args...]", { hidden: true }).description("the old name of orcanaut tasks").helpOption(false).allowUnknownOption()
     .action((args: string[]) => {
