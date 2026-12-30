@@ -46,12 +46,13 @@ endpoints.
 | `pack-instructions.ts` | `tasks instructions`: the document the user's own agent follows to write eval tasks |
 | `validation.ts` | How the validation stored with a task set is printed |
 | `answer-check.ts`, `test-report.ts` | Left from the older task format; no command uses them |
-| `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`, `skill settings get`: the settings' JSON Schema, for the units |
+| `settings-schema.ts`, `settings-schema-bundled.ts` | `project settings get`: the settings' JSON Schema, for the units |
 | `git.ts` | `owner/repo` of the GitHub remote |
 | `pull-request.ts` | The pull request a GitHub Actions job runs for (previews) |
-| `format.ts` | Tables, verdicts and the text form of a report |
+| `format.ts` | Tables and the text form of an eval and a report |
+| `score.ts` | The Rules score, its change and the marks of the limits as text, from what the API counted |
 | `types.ts` | The API objects the CLI reads (only the fields it uses) |
-| `commands/*.ts` | One file per area: account (sign-in, organizations), projects, skills, skill settings, packs (`tasks …`), evals |
+| `commands/*.ts` | One file per area: account (sign-in, organizations), projects, skills, packs (`tasks …`), evals |
 | `test/fake-api.ts` | The fake API the tests run against |
 | `docs.test.ts` | The docs against the command tree: the site's CLI reference and every `orcanaut …` in the docs |
 
@@ -85,8 +86,8 @@ a version. Otherwise it sends a gzipped POSIX tar (pax headers for long paths, m
 again with `Last-Event-ID`, with backoff, up to 8 failures in a row. On `done` the CLI reads the eval or
 task set once more.
 
-An eval exits by its verdict (0, 1, 2), with 2 when it paused, or 4 when it ended in error or was
-canceled. A task set exits 0 when it is ready, else 4; `tasks push` exits 1 when a task failed the check.
+An eval exits with 0 when it finished, whatever its Rules score and limits say, and with 4 when it could not
+measure, paused, ended in error or was canceled. A task set exits 0 when it is ready, else 4; `tasks push` exits 1 when a task failed the check.
 `--timeout` (180 minutes for an eval, 60 for `tasks push`) stops waiting, not
 the work in the cloud.
 
@@ -108,7 +109,6 @@ the work in the cloud.
 | `push` | `POST …/skills/:skill/versions/precheck`, `POST …/skills/:skill/versions`, `GET …/skills/:skill`, `PUT …/skills/:skill/project`; with `--wait` `GET …/versions/:version/analysis` |
 | `push --preview` | `POST …/skills/:skill/previews` |
 | `skill list`, `assign` | `GET /v2/orgs/:org/skills`, `PUT …/skills/:skill/project` |
-| `skill settings get`, `set`, `unset` | `GET`, `PUT …/skills/:skill/settings` (`If-Match`) |
 | `skill show`, `skill diff` | `GET …/versions/:version/files`, `…/versions/:version/file?path=`, `…/skills/:skill/diff?from=&to=` |
 | `tasks list` | `GET …/skills/:skill/task-sets` |
 | `tasks show` | `GET …/skills/:skill/tasks`, `GET …/task-sets/:taskSetId/tasks/:task` |
@@ -135,8 +135,7 @@ only the CLI's JavaScript; `pnpm test` builds again with the tests and source ma
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass, no gate rules (`no_gate`), or the command did what it was asked |
-| 1 | Fail (`eval --wait`), a skill that breaks the specification (`validate`), or a task failed its check (`tasks validate`, `tasks push --wait`) |
-| 2 | Inconclusive or paused (`eval --wait`) |
+| 0 | The command did what it was asked; an eval finished, whatever it found (`eval --wait`) |
+| 1 | A skill that breaks the specification (`validate`), or a task failed its check (`tasks validate`, `tasks push --wait`) |
 | 3 | Fix something on your side: any 4xx from the API except 429, local checks (no `SKILL.md`, bad name), a repo check that found something missing |
-| 4 | Infrastructure: network, 5xx, 429, an eval that ended in error or was canceled, a timeout |
+| 4 | Infrastructure: network, 5xx, 429, a timeout, or an eval that could not measure, paused, ended in error or was canceled |

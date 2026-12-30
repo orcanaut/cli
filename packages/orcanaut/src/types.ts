@@ -31,13 +31,7 @@ export interface Project {
   latestCheck: ProjectCheck | null;
 }
 
-/** GET/PUT …/projects/:project/settings: the settings document (free-form keys) with its version. */
-/** A skill's or plugin's own settings (its required rules), and what applies to its evals with where each value was set. */
-export interface SkillSettings {
-  version: number;
-  settings: { gate?: { requiredRules?: string[] } };
-  effective: { evalBudget: { value: number; from: string }; gate: Record<string, { value: unknown; from: string }> };
-}
+/** GET …/projects/:project/settings: the settings document (free-form keys) with its version. */
 export interface ProjectSettings { version: number; createdAt?: string; createdBy?: string; [k: string]: unknown }
 
 /**
@@ -73,7 +67,6 @@ export type NotRead = "not_text" | "not_document" | "not_named" | "too_large" | 
 export interface RuleGap { kind: string; skill?: string; file?: string; line?: number; quote?: string; id?: string; ids?: string[]; text?: string; reason?: string }
 interface RegistryStatus {
   enabled: boolean;
-  policy: "latest" | "latest_passing";
   publishedVersion: number | null;
   latestVersion: number | null;
   status: "unpublished" | "disabled" | "unavailable" | "waiting" | "unsupported" | "active" | "held_back" | "withheld";
@@ -128,7 +121,8 @@ export interface ExtractRulesAnswer {
 export interface PreviewResult {
   label: string;
   evalId: string;
-  verdict: string | null;
+  /** null: it could not measure */
+  result: EvalResult | null;
   /** the version the preview was compared with (null: none) */
   baseline: number | null;
   settingsVersion: number;
@@ -156,7 +150,7 @@ export interface PreviewPushResult { /** the project the skill is in; absent: an
 
 /** paused: budget or a paused task pack; valid saved runs are kept and `orcanaut eval resume <id>` runs the rest */
 export type EvalStatus = "queued" | "building" | "running" | "done" | "error" | "cancelled" | "paused";
-/** One of the four phases of an eval (prepare, execute, verify, verdict), as the API returns it. */
+/** One of the four phases of an eval (prepare, execute, verify, verdict), as the API returns it; the last one is shown as Results. */
 export interface EvalPhase {
   id: "prepare" | "execute" | "verify" | "verdict";
   status: "waiting" | "running" | "done" | "skipped" | "failed" | "paused";
@@ -177,23 +171,34 @@ export interface EvalPhase {
   total?: number;
   passed?: number;
   arms?: { arm: "candidate" | "baseline" | "without"; done: number; total: number }[];
-  verdict?: string;
 }
 export interface Progress { phase?: string; tasksDone?: number; tasksTotal?: number; spentUsd?: number; message?: string; phases?: EvalPhase[];
   /** tasks being generated: the four steps, one with nothing to do is skipped */ steps?: GenerateStep[] }
 export interface GenerateStep { id: string; status: "waiting" | "running" | "done" | "skipped"; done?: number; of?: number }
-export interface Verdict { verdict: "pass" | "fail" | "inconclusive" | "no_gate" | "error"; reasons: string[]; exitCode?: number;
-  /** verdict error that the project's settings or its task pack cause: what to do (absent otherwise, and from an older API) */
+/** Why an eval paused or could not measure; what else the API says in it is not a result and is not read. */
+export interface Verdict { reasons: string[];
+  /** the project's settings or its tasks cause it: what to do (absent otherwise, and from an older API) */
   next?: { kind: string; text: string } }
+/** A limit of the project and its mark: whether the change passed it. */
+export interface LimitMark { mark: "pass" | "fail"; [k: string]: unknown }
+/** The result of a finished eval, for lists. A limit without a mark: null. */
+export interface EvalResult {
+  /** whole percents; null: no rule was tested. previous null: a first version */
+  score: { previous: number | null; new: number } | null;
+  /** new minus previous on the rules compared; null: none was */
+  changePoints: number | null;
+  proven: "better" | "worse" | null;
+  limits: { rulesScore: LimitMark | null; costPerRun: LimitMark | null; timePerRun: LimitMark | null };
+  /** only the number an old eval stored is known */
+  older?: boolean;
+}
 export interface Estimate { value: number; ciLow?: number; ciHigh?: number }
 export interface EvalSummary {
   compared?: string;
   tasks?: number;
   runs?: number;
-  /** The report's conclusion in a word; only --json shows it: the verdict is the only rating in the text. */
-  conclusion?: { kind: string; word: string | null; tone: string; headline: string } | null;
-  /** A plugin's eval: its skills together, and the result of each (absent from an older API). */
-  skills?: { headline: string; results: { skill: string; kind: string; word: string }[] } | null;
+  /** A plugin's eval: its skills the eval says nothing about, and why (not-used, not-tested). */
+  skills?: { results: { skill: string; kind: string }[] } | null;
   /** New serious findings of the security check, and those of them no admin accepted; absent in evals from before the check. */
   security?: { newSerious: number; open: number };
   [k: string]: unknown;
@@ -217,10 +222,8 @@ export interface Eval {
   status: EvalStatus;
   /** queued until Extract Rules is over (absent from an older API) */
   waitsForExtractRules?: boolean;
-  /** a cancelled eval that was paused: the report of its finished runs still opens, without a verdict (absent from an older API) */
+  /** a cancelled eval that was paused: the report of its finished runs still opens (absent from an older API) */
   partialReport?: boolean;
-  /** Whether the project has gate rules; without them a finished eval's verdict is `no_gate`. */
-  gateRules?: boolean;
   progress?: Progress;
   /** The four phases (null for evals from before phases). */
   phases?: EvalPhase[] | null;
@@ -256,6 +259,8 @@ export interface Eval {
   resume?: { minBudgetUsd?: number };
   /** until when it can be resumed (29 days after it stopped), also when that is over; null: it cannot be */
   resumeUntil?: string | null;
+  /** null: not finished, or it could not measure */
+  result?: EvalResult | null;
   verdict: Verdict | null;
   summary: EvalSummary | null;
   webUrl?: string;
@@ -264,7 +269,7 @@ export interface Eval {
 }
 
 /** What an eval would cost, before it starts (the API's EvalEstimate). */
-/** shared: only a shared file the skill uses changed; whole: the whole plugin, which decides the result. */
+/** shared: only a shared file the skill uses changed; whole: the whole plugin. */
 export interface EstimateStep { id: string; skill?: string; tasks: number; runs: number; usd: number; why: "first" | "new" | "changed" | "shared" | "whole"; sharedFiles?: string[]; changedFiles?: string[] }
 export interface EvalEstimate {
   usd: number;
@@ -327,13 +332,9 @@ export interface Pack {
   commit: string | null;
   sha256: string | null;
   taskCount: number | null;
-  /**
-   * A calibrated pack's measurement: solveRate (0-1) is the share of the agent's runs without the skill that kept
-   * the task's rules, solved those runs counted
-   */
-  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; solveRate?: number; solved?: { passed: number; runs: number }; weakChecks?: WeakCheck[] }[];
+  tasks?: { id: string; title: string; difficulty?: string; baseCommit?: string; weakChecks?: WeakCheck[] }[];
   createPurposeBrief?: string | null;
-  meta?: { dir?: string; calibration?: PackCalibration; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck;
+  meta?: { dir?: string; checkRulesLeakage?: PackRulesLeakageCheck; generatorCheck?: GeneratorCheck;
     /** of a generated set: the rules it has no task for (a set from before 29 Dec 2026 has no text) */ ruleLinks?: { without?: { id: string; text?: string; why: string }[] }; [k: string]: unknown };
   progress?: Progress;
   error?: string | null;
@@ -348,21 +349,11 @@ export interface Pack {
 export interface GenerationEstimate { tasks: number; complexity: string; parts?: string[]; lowUsd: number; highUsd: number; /** the limit of the whole generation */ budgetUsd: number; /** the most the limit can be */ maxBudgetUsd: number }
 /** What the rest of a paused generation would cost (`tasks resume --dry-run`). */
 export interface RestEstimate { tasks: number; finished: number; lowUsd: number; highUsd: number; budgetUsd: number; maxBudgetUsd: number }
-/** How a generated pack was calibrated: the agent without the skill ran every task `runs` times; tasks in the band stayed. */
 /** meta.checkRulesLeakage of a generated pack: no task's instruction gives away a rule of the skill (both arms get the same instruction). */
 export interface PackRulesLeakageCheck { status: "passed"; tasks: number; rewritten: number; rejected: number; judge: boolean }
 /** What Orcanaut read of a generated pack's tasks.yaml generator: the generation instructions' version and their state. */
 export interface GeneratorCheck { instructions: string; status: "current" | "retired" | "refused" | "unknown" | "changed"; message: string }
 
-export interface PackCalibration {
-  runs: number;
-  band: { min: number; max: number };
-  model?: string;
-  rounds?: number;
-  dropped?: { id: string; fit: string; passed: number; runs: number; why?: string }[];
-  costUsd?: number;
-  note?: string;
-}
 export interface PackVerification {
   status: "unverified" | "verified" | "failed" | "cancelled";
   checkedAt?: string | null;

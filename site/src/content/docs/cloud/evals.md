@@ -9,7 +9,7 @@ Find an eval under **Evals**. Use the project switcher, **Status** and **Skill o
 
 1. Choose **Start eval**. If tasks are missing, [add tasks](/cloud/skills/#tasks) first.
 2. Check the skill or plugin, version and baseline. A link from a skill may preselect it.
-3. For a trial, limit the tasks. Open **More options** for budget and gate limits.
+3. For a trial, limit the tasks. Open **More options** for the budget.
 4. Review the estimate. Starting reserves credits and charges for use.
 
 ## An eval's page
@@ -19,7 +19,7 @@ Open the eval from the list or follow the link from `orcanaut eval` or `orcanaut
 - **Running**. Check phases and progress. Use **Reconnect** if the stream drops or **Cancel** to stop.
 - **Paused**. Review completed runs and the remaining budget before **Continue**.
 - **Failed to finish**. Expand the error and follow the suggested fix.
-- **Finished**. Read the gate reason. Open a rule and expand a task under **Runs where the agent followed the rule** if available. For plugins, compare solo and whole-plugin results. [Read a result](/concepts/reports/#in-orcanaut-cloud).
+- **Finished**. Read the Rules score and its change. Open a rule and expand a task under **Runs where the agent followed the rule** if available. For plugins, compare solo and whole-plugin results. [Read a result](/concepts/reports/#in-orcanaut-cloud).
 
 Open **Eval details** for settings, gate limits, phases and timing.
 **Run again** starts another paid eval after confirmation using current project settings.

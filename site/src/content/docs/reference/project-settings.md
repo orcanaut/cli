@@ -21,14 +21,14 @@ An example, as the API takes it:
 ```json
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json",
-  "gate": { "rulesScore": { "maxDrop": 20 } }
+  "gate": { "rulesScore": { "maxDropPoints": 10 } }
 }
 ```
 
-This example uses the default relative Rules score limit of 20%. The API also checks plan limits (Developer memory up to 4 GB).
+This example uses the default limit: the Rules score may drop by at most 10 points. The API also checks plan limits (Developer memory up to 4 GB).
 
-**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
-rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
+**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every other rate in percent:
+`gate.rulesScore.maxDropPoints: 10` lets the Rules score drop by at most 10 points,
 `gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%.
 
 A key with a unit in its name (`environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)
@@ -48,21 +48,17 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `agent.model` | string |  | The agent's model, e.g. claude-sonnet-5-5 or gpt-5.5. Default: the harness's default model. |
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
-| `gate` | object |  | The gate's rules in percent, e.g. {"rulesScore": {"maxDrop": 20}, "costPerRun": {"maxIncrease": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's. |
-| `gate.rulesScore` | object |  | The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it. |
-| `gate.rulesScore.maxDrop` | number (≥ 0, ≤ 100) | percent | Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%). |
-| `gate.rulesFollowed` | object |  | The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply. |
-| `gate.rulesFollowed.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20). |
+| `gate` | object |  | The project's limits, e.g. {"rulesScore": {"maxDropPoints": 10}, "costPerRun": {"maxIncrease": 20}} (the Rules score may drop by at most 10 points, cost per run grow by at most 20%); over thresholds.gate and the organization's. |
+| `gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
+| `gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
 | `gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
-| `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval. |
-| `thresholds.gate.rulesScore` | object |  | The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it. |
-| `thresholds.gate.rulesScore.maxDrop` | number (≥ 0, ≤ 100) | percent | Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%). |
-| `thresholds.gate.rulesFollowed` | object |  | The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply. |
-| `thresholds.gate.rulesFollowed.maxDrop` | number (≥ 0, ≤ 100) | percentage points | Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20). |
+| `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore or a required rule: the other limits can only fail an eval. |
+| `thresholds.gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
+| `thresholds.gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `thresholds.gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
 | `thresholds.gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |

@@ -55,44 +55,26 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "gate": {
       "title": "Gate",
-      "description": "The gate's rules in percent, e.g. {\"rulesScore\": {\"maxDrop\": 20}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 20%, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
+      "description": "The project's limits, e.g. {\"rulesScore\": {\"maxDropPoints\": 10}, \"costPerRun\": {\"maxIncrease\": 20}} (the Rules score may drop by at most 10 points, cost per run grow by at most 20%); over thresholds.gate and the organization's.",
       "type": "object",
       "properties": {
         "rulesScore": {
           "type": "object",
           "properties": {
-            "maxDrop": {
+            "maxDropPoints": {
               "type": "number",
               "minimum": 0,
               "maximum": 100,
-              "title": "Largest drop (%)",
-              "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+              "title": "Max drop (points)",
+              "description": "Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%)."
             }
           },
           "required": [
-            "maxDrop"
+            "maxDropPoints"
           ],
           "additionalProperties": false,
           "title": "Rules score",
-          "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
-        },
-        "rulesFollowed": {
-          "type": "object",
-          "properties": {
-            "maxDrop": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 100,
-              "title": "Largest drop (points)",
-              "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
-            }
-          },
-          "required": [
-            "maxDrop"
-          ],
-          "additionalProperties": false,
-          "title": "Kept, tested rules only",
-          "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+          "description": "How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions."
         },
         "timePerRun": {
           "type": "object",
@@ -142,38 +124,20 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
             "rulesScore": {
               "type": "object",
               "properties": {
-                "maxDrop": {
+                "maxDropPoints": {
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100,
-                  "title": "Largest drop (%)",
-                  "description": "Allowed drop of the Rules score against the previous version's, in percent of it (0 to 100, e.g. 20: from 80% to no less than 64%)."
+                  "title": "Max drop (points)",
+                  "description": "Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%)."
                 }
               },
               "required": [
-                "maxDrop"
+                "maxDropPoints"
               ],
               "additionalProperties": false,
               "title": "Rules score",
-              "description": "The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it."
-            },
-            "rulesFollowed": {
-              "type": "object",
-              "properties": {
-                "maxDrop": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100,
-                  "title": "Largest drop (points)",
-                  "description": "Largest drop in how often the agent kept the tested rules, in points (0 to 100, e.g. 20)."
-                }
-              },
-              "required": [
-                "maxDrop"
-              ],
-              "additionalProperties": false,
-              "title": "Kept, tested rules only",
-              "description": "The older limit, in points: how often the agent kept the rules a task tests. A rule no task tests does not count. Use rulesScore for a new limit; with both set, both apply."
+              "description": "How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions."
             },
             "timePerRun": {
               "type": "object",
@@ -212,7 +176,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           },
           "additionalProperties": false,
           "title": "Gate rules",
-          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
+          "description": "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore or a required rule: the other limits can only fail an eval."
         }
       },
       "additionalProperties": false

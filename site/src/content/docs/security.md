@@ -107,7 +107,7 @@ A finding does not change the result of an eval or its exit code. The check does
 The runs of an eval are recorded too: the programs that a file of the skill starts, the addresses it tries and the files
 it writes outside the project or in the skill itself. The eval's page shows them for both versions, the previous one first.
 
-- These findings are warnings and notes. They never fail the gate and never change a verdict or an exit code.
+- These findings are warnings and notes. They never change the result of an eval or an exit code.
 - A finding names the file of the skill that the process was started from. When that is not known, it says
   **source not known**: it can come from the skill or be the agent's own work.
 - When a run has no complete record, it counts as **not recorded**, not as a run in which nothing happened. Runs from

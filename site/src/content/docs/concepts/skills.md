@@ -36,7 +36,7 @@ A **plugin** bundles several skills, and can also carry subagents, commands, hoo
 Push one with `orcanaut push <folder> --kind plugin`: the folder needs a manifest
 at `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json` or `plugin.json` in the root and at least one skill under `skills/<name>/SKILL.md`. Orcanaut checks
 the folder against the kind you declared before storing it, refuses one that is the other kind, and
-lists what it found. A name keeps its kind. A plugin is evaluated in steps: each changed skill alone, then the whole plugin. The report has the gate and the numbers of each skill (see [Plugins](/concepts/evals/#plugins)).
+lists what it found. A name keeps its kind. A plugin is evaluated in steps: each changed skill alone, then the whole plugin. The report has the Rules score of each skill (see [Plugins](/concepts/evals/#plugins)).
 
 ## Skills and projects
 

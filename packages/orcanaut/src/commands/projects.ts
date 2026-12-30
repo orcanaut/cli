@@ -99,7 +99,7 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 // Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
 // else is the versioned settings document (GET …/settings), addressed by dotted keys
-// such as `gate.rulesScore.maxDrop` or `environment.resources.memory`.
+// such as `gate.rulesScore.maxDropPoints` or `environment.resources.memory`.
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
@@ -109,7 +109,7 @@ const NO_BUDGET = "not set (the plan's default applies)";
 const OLD_BUDGET_KEY = "evalBudgetUsd";
 
 /** A renamed key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the new key. */
-export function refuseRenamed(key: string) {
+function refuseRenamed(key: string) {
   if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD)`);
   const parts = key.split(".");
   const i = parts.findIndex((p) => RENAMED_SETTINGS_KEYS[p]);
@@ -121,55 +121,31 @@ export function refuseRenamed(key: string) {
 }
 
 /** A settings value with its unit (from the schema's title): $5, 8 GB, 20%, 5 points. */
-export const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
+const showAt = (key: string, v: Json) => withUnit(v, unitAt(key.split(".")));
 /** Fields the API adds to the settings document; not settings. */
 const META = ["version", "createdAt", "createdBy"] as const;
 
-export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
-export type Doc = { [k: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+type Doc = { [k: string]: Json };
 
-export function keyPath(key: string): string[] {
+function keyPath(key: string): string[] {
   const parts = key.split(".");
-  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. gate.rulesScore.maxDrop)`);
+  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. gate.rulesScore.maxDropPoints)`);
   return parts;
-}
-
-/** A value as typed: JSON when it parses (numbers, true/false, null, objects, arrays), else the text. */
-export function parseValue(raw: string): Json {
-  try {
-    return JSON.parse(raw) as Json;
-  } catch {
-    return raw;
-  }
 }
 
 const isObj = (v: Json | undefined): v is Doc => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export function getAt(doc: Doc, path: string[]): Json | undefined {
+function getAt(doc: Doc, path: string[]): Json | undefined {
   let cur: Json | undefined = doc;
   for (const k of path) cur = isObj(cur) ? cur[k] : undefined;
   return cur;
 }
 
-export function setAt(doc: Doc, path: string[], value: Json | undefined) {
-  let cur = doc;
-  for (const k of path.slice(0, -1)) {
-    if (!isObj(cur[k])) {
-      if (value === undefined) return;
-      cur[k] = {};
-    }
-    cur = cur[k] as Doc;
-  }
-  const last = path.at(-1)!;
-  if (value === undefined) delete cur[last];
-  else cur[last] = value;
-}
-
 /** Dotted `key = value` lines of a settings document (arrays stay whole). */
-export function flatten(doc: Doc, prefix = ""): [string, Json][] {
+function flatten(doc: Doc, prefix = ""): [string, Json][] {
   return Object.entries(doc).flatMap(([k, v]) => (isObj(v) && Object.keys(v).length ? flatten(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v] as [string, Json]]));
 }
-
 
 async function readSettings(ctx: Ctx, org: string, project: string) {
   const r = await ctx.api().send<ProjectSettings>("GET", `/v2/orgs/${seg(org)}/projects/${seg(project)}/settings`);

@@ -4,41 +4,37 @@ prev:
   label: First skill eval
   link: /get-started/quickstart/
 next:
-  label: Gate a pull request
+  label: CI and GitHub Actions
   link: /guides/ci/
 description: What an eval's report shows, in Orcanaut Cloud, the terminal and as JSON.
 ---
 
-Every finished eval has a report. It answers three questions: what was compared, what the verdict
-is and why, and where the difference comes from.
+Every finished eval has a report. It says how well the agent followed the rules of each version, what changed and which rules changed it.
 
 A warning means the comparison may be unreliable. Open **Evidence** to see affected tasks and limitations.
-The gate stays unchanged. After you correct the tasks, start a new eval. It runs the agent again and spends new credits.
+After you correct the tasks, start a new eval. It runs the agent again and spends new credits.
 
 ## In Orcanaut Cloud
 
 The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under its header and
 [phases](/cloud/evals/):
 
-- **Result**: the [gate](/concepts/gate/) is the badge beside the title (**PASS**, **FAIL**, **INCONCLUSIVE** or **NO GATE**).
-  Under it the [**Rules score**](#the-rules-score) of both versions, the previous first: a bar each and a table of its parts. A row opens the
-  list of its rules.
-  Then a small table with cost, time and steps per run. A skill whose rules could not be checked says so in the place of the number.
-- **What decided**: marked where it stands, for example **gate limit −20% · broken** beside **Rules score**, on the row
-  of cost or time or on a required rule. Click the badge to go there.
+- **[Rules score](#the-rules-score)**: how often the agent kept the rules of each version, the previous first, and the change between them.
+  The [gate](/concepts/gate/) is the badge at its end. Under it stand the rules that changed, the largest change first, with the runs that kept them.
+  **Not tested** opens the list of the rules without a result.
+- **Cost, time and steps per run**, with their change.
 - **Warnings**, only when they happened: runs that changed files outside the task, broke other tests,
   or ended with an infrastructure error.
-- **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
-- **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection. Read the plugin verdict. A solo regression can block PASS unless the full plugin rules out a regression on those tasks.
-- **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval and its phases.
+- **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
+- **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
 - **AI Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
   twice with the order swapped. It answers each criterion on its own, and correctness and safety decide first which version it prefers.
   You see the share of tasks where it preferred the new version, the same by
   criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that no criterion favors a version,
   **cannot tell** that the two answers disagree or AI is not sure, and **not compared** that one of the runs is missing. When AI cannot tell in more than
   a third of the pairs, no version is called better. In evals from before 30 December 2026, no difference also counts the pairs where the answers disagree. The criterion **Follows the skill**
-  holds each version to its own rules; in evals from before 30 December 2026, both to the rules of the new version. It never changes the gate. `orcanaut report` shows the same without the reasons. The first version
+  holds each version to its own rules; in evals from before 30 December 2026, both to the rules of the new version. It never changes the Rules score or the gate. `orcanaut report` shows the same without the reasons. The first version
   of a skill is compared with the same agent **without skill**, and the report names that side so.
   It is paid from the eval budget, like everything else in the eval. When that budget runs out, the
   eval pauses. Its finished runs and AI answers are kept. Resume it with more budget and it goes on
@@ -56,26 +52,26 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 ## The Rules score
 
-The part of the skill's rules that is tested and that the agent kept. Its parts make 100%:
+How often the agent kept the rules a task tested. Every tested rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score
+is the average of the rules. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
 
-| Part | What it means |
-|---|---|
-| Agent kept the rule | The score |
-| Agent broke the rule | A task tests the rule and the agent did not keep it |
-| Nothing to check | The agent changed no file. Shown only when it happened |
-| No task tests the rule | [Generate tasks](/concepts/tasks/#generate-tasks): rules without one come first |
+- **Not tested** rules do not change the score. The list says why each has no result: no task tests it, its tasks did not run, it did not apply in any run,
+  its runs gave no clear result, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to test more rules.
+- **Rules no check can read** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
+- **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
+- **The first version** has only its score. The agent without the skill stands further down, for information.
 
-Example: a skill has 10 rules a task can test, and 8 of them have one. The agent kept 90% of the checks. The score is 72%
-(8 of 10 × 90%), the agent broke 8%, and no task tests 20%.
+### The change
 
-- Each version is measured against its own rules; the agent without the skill against the new version's.
-- Rules no check can read are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
-  In an eval from before 29 December 2026 they do not count, so compare its score with a newer one with care.
-- Rules neither a check nor AI reads are left out.
-- When not every rule of a version is known, as in an older eval, only the tested rules count, and their number stands beside the score.
-- For a plugin it covers the rules of all its skills. A skill's own page has the score of that skill.
+The change is in points: 66% → 72% is +6.0 points. The change counts only rules that at least 3 tasks tested in both versions. With fewer, a single task could decide it.
+So the change can differ from the difference of the two scores: a new rule changes the score of its version, but there is nothing to compare it with.
 
-The gate reads its change against the previous version, in percent: see [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
+The table of rules says why a rule is not compared, for example **New in v4** or **Tested by 1 task, needs 3**.
+
+### Older evals
+
+Orcanaut counts an eval from before 30 December 2026 in the same way when you open it, so you can compare it with a newer one.
+Its limits get no mark. When its rules were not stored, the page shows the number it stored then. Do not compare that number with a newer score.
 
 ## Skill loaded
 
@@ -87,47 +83,29 @@ Rules score.
 
 ## The numbers
 
-The [gate](/concepts/gate/) is the only rating of an eval. The numbers behind it are means over the tasks, with the
-change paired by task.
-
-- **Kept, tested rules only**: of all checks of the new version's rules, the share its runs passed. It stands
-  at the top of the list of rules. Only the [older limit in points](/concepts/gate/#the-older-limit-in-points) reads it. All current rules count; the report says how many are the same as before, changed and new, and whether a gain also
-  holds on the ones that did not change.
 - **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. A rule it always
   keeps is marked **kept without it too**: the eval guards it, but it does not show what the skill adds.
-- **Nothing to check**: rule checks in runs where the agent changed no file. In the score they
-  have a row of their own. The gate counts them as not kept.
+- **Nothing to check**: rule checks in runs where the agent changed no file. They count as not kept.
 - **Not applicable**: the agent did work, and the check found nothing in it to read. These runs count neither as kept nor as
   broken, for either version. A rule that applied to no run is not tested.
-- **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken,
-  and a [required rule](/concepts/gate/#required-rules) without a violation is then **INCONCLUSIVE**.
+- **Timed out**: a run has a time limit. One that reaches it gives no result for its rules, so it counts neither as kept nor as broken.
 - **Not read**: AI does not read a rule with over 2,000 characters. Shorten its text.
   It also cannot read a rule when the task no longer matches it. Update the task.
 
 In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 
-The [verdict](/concepts/verdicts/) decides the exit code of `orcanaut eval --wait`.
-The [gate](/concepts/gate/) can check the tested rules, time, cost and individual required rules.
-
-An eval from before 27 December 2026 that checked no rule shows no Rules score. Its gate stays as it was.
+**No rule tested** in the place of the score means that no task tested a rule: [generate tasks](/concepts/tasks/#generate-tasks). **Rules not read** means that
+the rules of the version are not known: open the page of the version and choose **Extract Rules**.
 
 ### When a change is proven
 
-Next to a change the report shows its 95% confidence interval: how far the real change can be from the measured one. For
-example, +10 points with an interval of −3 to +23 can still mean no change at all. A change is proven when its interval
-leaves out 0. Where chance could mislead more easily, Orcanaut asks for stronger proof, and the report says so. The change and
-its interval are enough to read most rows; these words stand beside them where they are not:
+A few runs can differ by chance. Orcanaut calls a change **proven** when chance is an unlikely reason for it. It compares the versions task by task, never single runs.
 
-| The report says | It means | What to do |
-|---|---|---|
-| **not proven** | The interval leaves out 0, but this number needs stronger proof; the reason stands beside it | See below |
-| *numbers read side by side need stronger proof* | Several numbers are read together, so one of them could look changed by chance | Add tasks |
-| *1 run per task needs stronger proof* | One run per task on a few tasks is too little to trust | Run the eval again with 3 runs per task |
-| **needs 1 more task** | Too few tasks were measured in both versions. A rate or a rule needs at least 2, cost, time and steps at least 5 | Add tasks |
+- **Proven better** is green and **proven worse** is red. A change that is **not proven** is grey: it can be real, but these runs do not show it.
+- The change always stands there when at least one rule was compared, also a grey one.
 
-**Tasks help most.** Aim for 20 tasks, and see [how many a limit needs](/concepts/gate/#how-many-tasks-a-limit-needs). With fewer
-than 10 tasks, more runs per task hardly help; from 10 tasks on they do too. A finished report keeps the numbers it was
-written with.
+**Tasks help most.** Aim for 20 tasks, and test each rule in at least 3 of them. With fewer
+than 10 tasks, more runs per task hardly help; from 10 tasks on they do too.
 
 ## In the terminal
 
@@ -137,17 +115,11 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The text form starts with the [security check](/security/#the-security-check), then the verdict with its reasons and the two numbers, then where the runs' time went (per
+The text form starts with the [security check](/security/#the-security-check), then the Rules score with its change, the gate and cost, time and steps per run, then the rules and where the runs' time went (per
 version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
-Cloud draws; the two numbers are in `conclusion`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
-
-## Statistics
-
-Orcanaut never compares single runs. It compares per task, over several runs, and shows a 95% confidence interval with each
-difference. A small change on a few tasks is therefore often [INCONCLUSIVE](/concepts/verdicts/):
-[add tasks](#when-a-change-is-proven) to find out.
+Cloud draws; the score and its change are in `result`, the marks of the limits in `limits`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 
 ## History
 
-The **Evals** page lists every eval with its gate badge (column **GATE**: PASS, FAIL, INCONCLUSIVE or NO GATE, or the status of an eval without a verdict); **Home** shows evals, verdicts and spend
+The **Evals** page lists every eval with its Rules score, the change and the gate badge, or how the eval stands (Running, Queued, Paused, Canceled, Could not measure); **Home** shows evals and spend
 over time. How long reports are kept depends on the [plan](/plans/).

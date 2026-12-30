@@ -4,7 +4,7 @@ title: CLI · Projects
 
 ## Projects
 
-A project is one test repository with its settings (eval budget, thresholds of the gate, the
+A project is one test repository with its settings (eval budget, limits of the gate, the
 agent). Every organization starts with a project `default` without a repository. Projects are
 created in Orcanaut Cloud, where you pick the repository the Orcanaut GitHub App can see
 (`https://cloud.orcanaut.com/<org>/projects`); the CLI lists them, runs their repo check and links
@@ -46,7 +46,7 @@ it; without any of them, project commands use the project of this folder's `git 
 ### `orcanaut project settings get [key]`
 
 Show the project's settings: its eval budget (`evalBudget`) and every key of its settings document as
-a dotted key with its value, numbers with their unit from the schema (`4 GB`, `20%`, `5 points`), with the settings version and the page to change them on stderr. With a
+a dotted key with its value, numbers with their unit from the schema (`4 GB`, `20%`, `10 points`), with the settings version and the page to change them on stderr. With a
 key, only that value (text as is, anything else as JSON); exit 3 when it is not set. The keys are in the [project settings reference](/reference/project-settings/).
 
 The CLI only shows the settings. An admin changes them [on the web](/cloud/projects/#a-projects-settings).

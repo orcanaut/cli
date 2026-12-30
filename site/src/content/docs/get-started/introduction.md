@@ -10,7 +10,7 @@ Orcanaut runs your coding agent with two versions of a skill on the same tasks f
 
 Evals run in Cloud. After each agent run, Verify checks the changes and steps the agent made against the skill's rules.
 
-The [gate](/concepts/gate/) turns the results into a verdict. In a new project, the [Rules score](/concepts/reports/#the-rules-score) may drop by at most 20% of the previous version's score.
+The result is the [Rules score](/concepts/reports/#the-rules-score) of both versions and its change. You can set [limits](/concepts/gate/) for the score, cost and time.
 
 ## The pieces
 
@@ -21,9 +21,8 @@ The [gate](/concepts/gate/) turns the results into a verdict. In a new project, 
    skill's rules. Orcanaut writes them once and evals reuse them, so you can compare.
 5. **[Eval](/concepts/evals/).** One version against a baseline on every task of the skill, several
    runs each, in sandboxes.
-6. **[Verdict](/concepts/verdicts/).** PASS, FAIL or INCONCLUSIVE, from the gate's limits and required rules; NO GATE when
-   none apply.
-7. **[Report](/concepts/reports/).** What was compared, why the verdict, the Rules score, cost and
+6. **[Result](/concepts/reports/#the-rules-score).** The Rules score of both versions, the change and whether it is proven.
+7. **[Report](/concepts/reports/).** What was compared, the Rules score, the rules behind it, cost and
    time, task by task.
 
 Next: [First skill eval](/get-started/quickstart/).

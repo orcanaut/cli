@@ -78,7 +78,7 @@ Developer runs each task three times per version.
 orcanaut eval db-migrations --limit 3 --wait
 ```
 
-Open the eval link and read the gate reason. Three tasks check the setup. **INCONCLUSIVE** is common, but a verified required rule violation can still fail a valid eval.
+Open the eval link and read the [Rules score](/concepts/reports/#the-rules-score). Three tasks check the setup: a change is rarely proven with so few.
 If paused, check `orcanaut status db-migrations` and the remaining cost first.
 
 ```sh

@@ -17,8 +17,8 @@ test("the bundled schema is v3 and the same file the docs site publishes", () =>
 test("a value is printed with its unit from the schema", () => {
   const shown = (key: string, v: unknown) => withUnit(v, unitAt(key.split(".")));
   assert.equal(shown("environment.resources.memory", 4), "4 GB");
-  assert.equal(shown("gate.rulesScore.maxDrop", 20), "20%");
-  assert.equal(shown("gate.rulesFollowed.maxDrop", 5), "5 points");
+  assert.equal(shown("gate.rulesScore.maxDropPoints", 10), "10 points");
+  assert.equal(shown("gate.costPerRun.maxIncrease", 20), "20%");
   assert.equal(shown("runs", 3), "3");
   assert.equal(shown("tests.install", "npm ci"), "npm ci");
 });

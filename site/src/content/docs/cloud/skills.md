@@ -7,11 +7,11 @@ Open **Instructions → Skills** or **Plugins**. Filter by project in the top ba
 
 ## A skill's page
 
-Open a skill for its latest version, **Changes since** and **Files**. Use **Settings** for its project and [required rules](/concepts/gate/#required-rules).
+Open a skill for its latest version, **Changes since** and **Files**. Use **Settings** for its project.
 
 Three boxes show where the skill stands:
 
-- **Latest eval**: the versions it compared and its result. Open the result to see the [gate](/concepts/gate/) reason. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
+- **Latest eval**: the versions it compared and its [Rules score](/concepts/reports/#the-rules-score) with the change and the [gate](/concepts/gate/) badge. Use **Last completed** when available or **All evals** for history. For a first run, follow [Start an eval](/cloud/evals/#start-an-eval).
 - **Tasks**: how many there are, and **All tasks**, where you add more. When new tasks fail their check, evals stay
   on the current ones.
 - **Versions**: how many there are, and **All versions**.
@@ -22,7 +22,6 @@ turn the order round. Open a rule for its ID, tasks, source and earlier versions
 
 | Result | It means |
 |---|---|
-| **Broken** | A required rule was not kept in every run |
 | **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
 | **No clear change** | The eval did not prove a change |
 | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
@@ -114,7 +113,7 @@ Nobody edits the list by hand. To change, add or remove a rule, change the skill
 ### Archived rules
 
 A rule with eval results is never deleted. When **Extract Rules again** no longer finds it, it is **Archived**: new evals, the Rules
-score and coverage skip it, and its results stay in the rule history. It comes back when a later version says it again.
+the score skips it, and its results stay in the rule history. It comes back when a later version says it again.
 
 New wording keeps the rule's results. The rule shows **Tested as** with the earlier words.
 

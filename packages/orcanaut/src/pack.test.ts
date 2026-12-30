@@ -224,10 +224,9 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
     assert.match(mismatch.err, /than shell-math v2 has\.\nIn tasks\.yaml:\n  rules: R9 is not a rule of this version: take it out\nThe version's rules:\n  R1: NaN for a word/);
     api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: queued });
 
-    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait", "--calibrate"], { api, configDir: cfg });
+    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait"], { api, configDir: cfg });
     assert.equal(w.code, 1, w.err);
     assert.match(w.err, /Verifying pushed pack 7/);
-    assert.equal(api.find("POST /v2/orgs/acme/skills/shell-math/task-sets/push")[2]!.query.get("calibrate"), "true");
     assert.match(w.out, /Task set 7 failed verification: 1 of 2 task\(s\) failed verification/);
     assert.match(w.out, /FAIL {2}already-ok {2}the tests pass without the change/);
 
@@ -783,7 +782,7 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
     const project = "default";
     const ready = { id: "pk", project, number: 1, skill, taskCount: 3, status: "ready", verification: { status: "verified", tasks: [] }, sha256: "a".repeat(64), commit: base };
     const done = { id: "ev", project, skill, candidate: { version: 1 }, baseline: { kind: "none" }, status: "done",
-      verdict: { verdict: "pass", reasons: [], exitCode: 0 }, commit: base, budgetUsd: 9 };
+      result: { score: { previous: null, new: 90 }, changePoints: null, proven: null, limits: { rulesScore: null, costPerRun: null, timePerRun: null }, gate: null }, commit: base, budgetUsd: 9 };
     api.on("POST /v2/auth/device", { json: { deviceCode: "device", userCode: "CODE", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
       .on("POST /v2/auth/device/token", { json: { token: "orc_u_fixture", user: me.user } })
       .on("GET /v2/me", { json: me })

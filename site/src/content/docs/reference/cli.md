@@ -47,9 +47,6 @@ settings; the CLI has no commands for it:
 - <a id="previews" href="/reference/cli/skills/#previews"><code>Previews</code></a>
 - <a id="orcanaut-skill-list" href="/reference/cli/skills/#orcanaut-skill-list"><code>orcanaut skill list</code></a>
 - <a id="orcanaut-skill-assign-skill" href="/reference/cli/skills/#orcanaut-skill-assign-skill"><code>orcanaut skill assign &lt;skill&gt;</code></a>
-- <a id="orcanaut-skill-settings-get-skill-key" href="/reference/cli/skills/#orcanaut-skill-settings-get-skill-key"><code>orcanaut skill settings get &lt;skill&gt; [key]</code></a>
-- <a id="orcanaut-skill-settings-set-skill-key-value" href="/reference/cli/skills/#orcanaut-skill-settings-set-skill-key-value"><code>orcanaut skill settings set &lt;skill&gt; &lt;key&gt; &lt;value&gt;</code></a>
-- <a id="orcanaut-skill-settings-unset-skill-key" href="/reference/cli/skills/#orcanaut-skill-settings-unset-skill-key"><code>orcanaut skill settings unset &lt;skill&gt; &lt;key&gt;</code></a>
 - <a id="orcanaut-skill-rules-skill" href="/reference/cli/skills/#orcanaut-skill-rules-skill"><code>orcanaut skill rules &lt;skill&gt;</code></a>
 - <a id="orcanaut-skill-show-skill" href="/reference/cli/skills/#orcanaut-skill-show-skill"><code>orcanaut skill show &lt;skill&gt;</code></a>
 - <a id="orcanaut-skill-diff-skill-va-vb" href="/reference/cli/skills/#orcanaut-skill-diff-skill-va-vb"><code>orcanaut skill diff &lt;skill&gt; &lt;vA&gt; &lt;vB&gt;</code></a>
@@ -72,11 +69,10 @@ settings; the CLI has no commands for it:
 
 | Code | Meaning |
 |---|---|
-| 0 | Pass, or no gate (no applicable [gate rules](/concepts/gate/) or a completed limited trial with fewer than 3 runs per task), or the command did what it was asked |
-| 1 | Fail (`eval --wait`), including a verified violation of a required rule; a skill that breaks the specification (`validate`) |
-| 2 | Inconclusive (`eval --wait`): not enough data to rule out a regression, or the eval paused before it finished measuring (with or without gate rules); the verdict word decides, whatever the project's gate policy |
+| 0 | The command did what it was asked. `eval --wait`: the eval finished, whatever its result |
+| 1 | A check failed: a skill that breaks the specification (`validate`), or tasks that are not valid (`tasks validate`, `tasks push --wait`) |
 | 3 | Something to fix on your side: not signed in, no organization or project, an unknown skill, a project without a repository or budget, a bad option, a client too old for the API, a repo check that found something missing |
-| 4 | Infrastructure: the API cannot be reached or failed, the eval or the making of tasks ended in error or was canceled, a timeout while waiting |
+| 4 | Infrastructure: the API cannot be reached or failed, an eval that could not measure or did not finish (error, canceled or paused), making tasks ended in error, a timeout while waiting |
 
 ## Configuration
 
@@ -96,4 +92,4 @@ sends `Orcanaut-Client: cli/<version>`; when the API needs a newer client it ans
 
 ## CI
 
-[Gate a pull request](/guides/ci/) with a scoped token, a preview and an explicit PASS check.
+[Run an eval on every pull request](/guides/ci/) with a scoped token and a preview.

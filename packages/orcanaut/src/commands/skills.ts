@@ -6,6 +6,7 @@ import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError, exitCodeOf } from "../errors.js";
 import { table } from "../format.js";
+import { listedScore, scoreText } from "../score.js";
 import { checkFolder, leftOutHeader, MAX_COMPRESSED, readFolder, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
@@ -288,7 +289,8 @@ function previewResultLine(r: PreviewResult, v: SkillVersion): string {
   const on = `${r.label}${r.pullRequest ? ` (pull request #${r.pullRequest})` : ""}`;
   const when = `${r.finishedAt ? r.finishedAt.slice(0, 10) : "unfinished"}, settings v${r.settingsVersion}`;
   const vs = r.baseline === null ? "without skill" : `v${r.baseline}`;
-  if (r.applies) return `Evaluated as preview ${on}: ${r.verdict ?? "no verdict"} against ${vs} (eval ${r.evalId}, ${when}). The same content, so the result holds for v${v.version}.`;
+  const s = listedScore(r.result);
+  if (r.applies) return `Evaluated as preview ${on}: ${s ? `Rules score ${scoreText(s)}` : "no Rules score"} against ${vs} (eval ${r.evalId}, ${when}). The same content, so the result holds for v${v.version}.`;
   const why = r.differs === "project" ? "it ran on another project" : `it was compared with ${vs}, not with v${v.version}'s parent ${v.parent ? `v${v.parent}` : "(none)"}`;
   return `Evaluated as preview ${on} (eval ${r.evalId}, ${when}), but ${why}: the result does not hold for v${v.version}. Run: orcanaut eval ${v.skill}`;
 }

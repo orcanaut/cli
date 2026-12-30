@@ -75,7 +75,6 @@ Every error has the same shape:
 | 422 | `repo_not_in_installation` | The GitHub App is not installed on that repository |
 | 422 | `kind_mismatch` | The files are the other kind than declared (`X-Kind`, `orcanaut push --kind`): a plugin manifest without `SKILL.md` declared as a skill, or a folder without a manifest declared as a plugin. The message says which kind to push |
 | 422 | `hash_mismatch` | The uploaded content does not match its `X-Content-SHA256` |
-| 422 | `limit_not_stricter` | An eval's `gate` asks for a limit looser than what applies, or for one that does not apply; `details` names the limit. See [One place for the limits](/concepts/gate/#one-place-for-the-limits) |
 | 426 | `client_too_old` | The CLI is too old; `details` has the minimum version |
 | 428 | `precondition_required` | Saving settings needs `If-Match` with the version you read |
 | 429 | `rate_limited` | Too many requests; wait `Retry-After` seconds |

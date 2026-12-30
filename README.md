@@ -59,11 +59,11 @@ Uploading a skill, generating its tasks and running an eval can use credits from
    orcanaut report db-migrations
    ```
 
-The report gives a [verdict](https://docs.orcanaut.com/concepts/verdicts/), such as PASS or FAIL. With only three tasks it is often INCONCLUSIVE, which means there is not enough data yet. [Generate more tasks](https://docs.orcanaut.com/concepts/tasks/#generate-tasks) for a clear answer.
+The report gives the [Rules score](https://docs.orcanaut.com/concepts/reports/#the-rules-score): how often the agent kept the skill's rules, and its change from the previous version. With only three tasks the change is rarely proven. [Generate more tasks](https://docs.orcanaut.com/concepts/tasks/#generate-tasks) to know more.
 
 ## Use it in CI
 
-Run an eval on every pull request that changes a skill, and merge only on PASS. Set `ORCANAUT_ORG`, store an API token as the secret `ORCANAUT_TOKEN` and copy the workflow from the [CI guide](https://docs.orcanaut.com/guides/ci/).
+Run an eval on every pull request that changes a skill, and see the Rules score before you merge. The score never fails the job. Set `ORCANAUT_ORG`, store an API token as the secret `ORCANAUT_TOKEN` and copy the workflow from the [CI guide](https://docs.orcanaut.com/guides/ci/).
 
 ## Documentation
 

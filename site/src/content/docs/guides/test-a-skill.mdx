@@ -19,6 +19,6 @@ orcanaut eval db-migrations --limit 3 --wait
 orcanaut report db-migrations v3
 ```
 
-`--limit 3` selects three tasks. Developer runs each three times per version, so gate rules still apply. The result may be inconclusive. For more evidence, add tasks and remove the limit.
+`--limit 3` selects three tasks. Developer runs each three times per version, so the change of the score is counted. With three tasks it is rarely proven. For more evidence, add tasks and remove the limit.
 
-On plans with flexible runs, a skill trial with a limit and one or two runs per task ends with NO GATE on completion. Plugins always require at least three runs.
+On plans with flexible runs, a skill trial with a limit can have one or two runs per task. Plugins always require at least three runs.

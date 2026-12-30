@@ -4,14 +4,14 @@ description: A version of a skill against a baseline, on every task of the skill
 ---
 
 An **eval** runs your agent with two versions of a skill on every task of the skill's
-[eval tasks](/concepts/tasks/), checks in every run whether the agent followed the skill's rules and decides a
-[verdict](/concepts/verdicts/).
+[eval tasks](/concepts/tasks/), checks in every run whether the agent followed the skill's rules and counts the
+[Rules score](/concepts/reports/#the-rules-score) of both versions.
 
 - **The version under test**: the latest one by default.
 - **The baseline**: the previous version by default. You can pick any older version, or **no
   skill** at all. The first version of a skill is compared with no skill.
 - **Runs**: every task runs 3 times per version by default, so one lucky or unlucky run does not
-  decide. Developer requires exactly 3. Plugins require at least 3. On flexible plans, a skill trial with `--limit` and fewer than 3 runs ends with NO GATE when complete.
+  decide. Developer requires exactly 3. Plugins require at least 3. On flexible plans, a skill trial with `--limit` can have fewer.
 - **The commit**: the head of the repository's default branch when the eval starts.
 - **The budget** limits what an eval can spend. A budget set at the start overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. Review **Estimate** in Cloud or use `--dry-run` before starting. Reduce the task limit if the estimate exceeds available credits.
 - **Runs at once**: 6 runs go at the same time, 2 on Developer, the two versions interleaved.
@@ -32,13 +32,13 @@ one line per change:
 | **1. Prepare** | Reuse the current tasks, or make the first ones. Then clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **2. Execute** | The agent works on every task with each version, in separate sandboxes |
 | **3. Verify** | Once all runs are over, the rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built). Then AI reads the runs for the rules no check can read |
-| **4. Verdict** | The gate decides and the report is written |
+| **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, the AI Review runs and the report is written |
 
 ```text
 [1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
 [2/4] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
 [3/4] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
-[4/4] Verdict  PASS (done)
+[4/4] Results  (done, 1m 12s)
 ```
 
 Verify includes infrastructure errors in completed runs. Valid results exclude those errors.
@@ -50,7 +50,7 @@ Resumed phases with no pause measurement show elapsed time including pauses.
 An eval tells the runs to use the skill under test, so the difference between the versions shows (`explicit`, the
 default). Each run of a version that has the skill gets the harness's own call of the skill before the task: in
 Claude Code `/<skill>` and the task, for a plugin's skill `/<plugin>:<skill>`. The call names only the skill, never its rules or what the task tests. A run without the skill
-(`--against none`, calibration) gets the task alone. The stored tasks do not change.
+(`--against none`) gets the task alone. The stored tasks do not change.
 
 Such an eval does not measure whether the agent would find the skill by itself, and the report says so. When the
 skill did not load in some runs, one line gives the count ("The skill did not load in 2 of 18 runs"); when it loaded
@@ -77,24 +77,25 @@ A plugin's eval runs in steps:
 A file is shared when it is outside the skills' folders and a skill mentions its path. Changes nobody mentions,
 such as hooks and MCP servers, are tested by the whole plugin only. The first eval of a plugin runs every skill alone.
 
-The report gives every skill that ran alone the result of its own gate: PASS, FAIL, INCONCLUSIVE or NO GATE. A skill
-the version does not change says **Unchanged**: it has no gate of its own. The numbers are on the skill's page. Two more states can
-stand there:
+The report gives every skill its Rules score alone, when it ran alone, and in the whole plugin. The two are never added together. Two states can
+stand there instead:
 
 | State | Meaning |
 |---|---|
 | Not used | The agent did not use the skill in any run of the whole plugin. The report adds which other skill it used most, or that it used none |
 | Not tested | The skill has no tasks |
 
-The result of the eval comes from the whole plugin. When a skill passes alone and its numbers drop in the plugin, look at
+The score of the eval comes from the whole plugin. When a skill keeps its score alone and drops in the plugin, look at
 what it shares with the others.
 
 A skill's page also shows in how many runs the agent used the skill on its own tasks and on other skills' tasks, for both
 versions. These numbers do not change the result.
 
-A changed skill that runs alone is judged by the project's limits, including the one on the Rules score, and by the
-[required rules](/concepts/gate/#required-rules) that belong to it. A skill that fails alone holds a PASS at INCONCLUSIVE,
-unless the whole plugin proves its tasks still hold within every limit you set. The reasons name the skill and the limit.
+### When the skill was not used
+
+If the new version did not use the skill (or, in a plugin's eval, any skill of the plugin) in any of its runs, the eval says nothing about it, whatever
+the numbers. The report says so and names the other skills the agent used, for example "The agent used commander-options from the repository in 6 of 9 runs."
+Check the skill's description (the agent picks a skill by it) and whether the tasks need the skill. More runs do not help.
 
 ## Reused runs
 
@@ -113,31 +114,23 @@ the agent keeps anyway. This happens once for a set of tasks, model and agent ve
 versions they compare. The estimate names these runs and their estimated usage before you start, and they are paid from the eval's
 budget. When the budget does not cover them, they are left out.
 
-They are information only: they never change the result, the gate or the exit code. A plugin's eval, a trial (fewer than
+They are information only: they never change the Rules score of a version or its change. A plugin's eval, a trial (fewer than
 3 runs per task on a few tasks) and an eval against no skill do not have them.
 
 ## Rules
 
 Orcanaut extracts rules from a skill on push. A rule can appear in the report even when no task checks it.
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
-between versions unknown. With a complete rule list, checks that cannot be matched to a definition
-still count toward the share of kept rules. Coverage counts only matched definitions, so you can see a measured
-rate even when coverage is zero. Verify checks changed lines and recorded steps after the agent runs. A rule is kept only when every required check passes. AI reads the rules no check can read, and its kept and broken count too. In Verdict, AI Review compares outputs once for the whole plugin, including cross-skill tasks. Standalone skills retain their own comparison.
+between versions unknown. Verify checks changed lines and recorded steps after the agent runs. A rule is kept only when every required check passes. AI reads the rules no check can read, and its kept and broken count too. In Results, AI Review compares outputs once for the whole plugin, including cross-skill tasks. Standalone skills retain their own comparison.
 Open a task to see what each run did with each rule, including missing evidence, nothing to
-check, or not measured, and what the check found. The [Rules score](/concepts/reports/#the-rules-score) at the top of the report
-says which part of the rules is tested and kept. The rule table, in the skill part of the web report and after the scores
-in `orcanaut report`, shows each rule:
+check, or not measured, and what the check found. The list of rules, on the eval's page and in `orcanaut report`, shows each rule:
 
-| Column | What it says |
+| What | What it says |
 |---|---|
-| Rule | Its id and text; **new**, **changed** (with the id it replaces) or **removed** against the previous version's list |
-| Tasks | The tasks linked to it |
-| Previous, new | The share of each version's runs of those tasks that followed it |
-| No skill | The same for the runs without the skill, when there are any |
-| Change | In points, paired by task, with its 95% [interval](/concepts/reports/#when-a-change-is-proven) |
-| Note | Only when the numbers do not say it all: **not proven** (the interval leaves out 0, but [stronger proof](/concepts/reports/#when-a-change-is-proven) is needed), **needs 1 more task** (fewer than 2 tasks ran its tests in both versions), **no clear change**, or **not checked by this eval** (no run ran its tests: no task is linked to it, or nothing can check it). Only a proven change is coloured |
-
-A removed rule's tests still run, because its tasks stay, so its row shows what dropping it cost; it is not part of the Rules score or of the verdict. When no rows are available, the report may explain why no rules were checked. Reports from before the rule table have none.
+| Rule | Its id and text; **new** or **changed** (with the id it replaces) against the previous version's list |
+| Previous, new | How many of each version's runs kept it |
+| Change | In points, or why the rule is [not compared](/concepts/reports/#the-change) |
+| Without the skill | How often the agent keeps it without the skill, when there are such runs |
 
 ## Status
 
@@ -148,6 +141,11 @@ organization runs a limited number of evals at a time (Developer 1, Team 10; see
 refused with `409 concurrency_limit`, so wait for one to finish or cancel one. **Cancel eval** (or the API) stops a running eval; what it spent so far still counts.
 
 A running eval is never stopped because the month's budget ran out: it stops at its own budget.
+
+### Could not measure
+
+An eval **could not measure** when more than 10% of the runs of either version ended in an infrastructure error, or when no task has a result in both versions.
+It has no score and says nothing about the skill. The CLI exits with 4.
 
 ## Paused evals
 
@@ -161,9 +159,8 @@ The eval keeps usable results.
 - Every AI answer is kept too. A continue asks only what is missing.
 - The pause message says which version stopped, what its share of the budget was, what it spent
   and has left, what one more run needs, and the budget a continue needs for the rest.
-- The report covers the tasks that have all their runs (3 per version by default). A task with
-  fewer runs gives no verdict, so the eval's verdict is **inconclusive** (exit code 2) while it is
-  paused. Without gate rules the result is partial, and the exit code is 2 as well.
+- An eval that paused while the agent ran or AI read the runs has no score until it is continued. One that paused in the AI Review has its score.
+  `orcanaut eval --wait` exits with 4 in both cases: the eval is not finished.
 - The phases show where it stopped (`paused`), with what each cost so far.
 - A paused eval holds nothing of the month's budget; it counts what it spent.
 
@@ -181,4 +178,4 @@ about the skill. It can be continued for 29 days as well. When the API offers **
 
 If paused tasks block the eval, continue them, or the eval that imports them, first. Refresh the eval page
 or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
-This also stops the tasks the eval was still importing. History and charges remain. A paused eval keeps its partial report, without a verdict.
+This also stops the tasks the eval was still importing. History and charges remain. A paused eval keeps its partial report.
