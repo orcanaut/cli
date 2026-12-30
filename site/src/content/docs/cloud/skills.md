@@ -4,7 +4,6 @@ description: Skills, their versions, rules and eval tasks.
 ---
 
 Open **Instructions → Skills** or **Plugins**. Filter by project in the top bar.
-**In Skill Registry** marks published skills.
 
 ## A skill's page
 

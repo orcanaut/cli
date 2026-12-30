@@ -31,9 +31,7 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Rules**: each rule of the skill with the share of its checks that were kept, previous → new.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection. Read the plugin verdict. A solo regression can block PASS unless the full plugin rules out a regression on those tasks.
-- **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval, its phases
-  and **Where the time goes**: the mean per run of each version's sandbox setup, model time (the agent waiting for the LLM),
-  tool time (the commands the agent ran, such as a build or the tests) and the checks.
+- **Eval details** (under the title): the gate rules this eval ran with and where each was set, the facts of the eval and its phases.
 - **AI Review**: a model compares each run of the new version with the same run of the other version, without knowing which is which,
   twice with the order swapped. You see the share of tasks where it preferred the new version, the same by
   criterion, a summary with the main differences, and the reasons for each pair. **No difference** means that both answers say so,
