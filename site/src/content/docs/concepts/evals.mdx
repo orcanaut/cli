@@ -32,7 +32,7 @@ one line per change:
 | **1. Prepare** | Reuse the current tasks, or make the first ones. Then clone the repository, install dependencies, build the repository once at the eval's commit and prepare the sandboxes from that build (`cached` when nothing changed) |
 | **2. Execute** | The agent works on every task with each version, in separate sandboxes |
 | **3. Verify** | Once all runs are over, the rule checks run on each run's result, with no network: Orcanaut's own build of the commit with only the agent's source changes applied (never files the agent built). Then AI reads every run for all rules that no check decides |
-| **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, AI Skill Review compares how the tasks were done and the report is written |
+| **4. Results** | The Rules score and its change are counted, the [limits](/concepts/gate/) get their marks, AI Skill Review says why the score changed and the report is written |
 
 ```text
 [1/4] Prepare  reused tasks · cached (done, 2m 05s)
@@ -137,7 +137,7 @@ They are information only: they never change the Rules score of a version or its
 
 Orcanaut extracts rules from a skill on push. A rule can appear in the report even when it came up in no run.
 An older report may use a task's text as a fallback. The CLI labels that text and leaves the rule's change
-between versions unknown. Verify checks changed lines and recorded steps after the agent runs. A rule is kept only when every required check passes. AI reads the rules that no check decides, and its kept and broken count too. In Results, AI Skill Review compares outputs once for the whole plugin, including cross-skill tasks. Standalone skills retain their own comparison.
+between versions unknown. Verify checks changed lines and recorded steps after the agent runs. A rule is kept only when every required check passes. AI reads the rules that no check decides, and its kept and broken count too. In Results, a plugin has one AI Skill Review, for the whole plugin.
 Open a task to see what each run did with each rule, including missing evidence, nothing to
 check, or not measured, and what the check found. The list of rules, on the eval's page and in `orcanaut report`, shows each rule:
 
@@ -165,8 +165,8 @@ It has no score and says nothing about the skill. The CLI exits with 4.
 
 ## Paused evals
 
-An eval has one budget. It pays for the runs first, then for AI reading the runs, then for the AI Skill Review.
-When it runs out in any of these steps, the eval does not fail: it **pauses** (`paused`, reason `budget`).
+An eval has one budget. It pays for the runs first, then for AI reading the runs.
+When it runs out in either step, the eval does not fail: it **pauses** (`paused`, reason `budget`).
 The eval keeps usable results.
 
 - Each valid run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
@@ -175,8 +175,8 @@ The eval keeps usable results.
 - Every AI answer is kept too. A continue asks only what is missing.
 - The pause message says which version stopped, what its share of the budget was, what it spent
   and has left, what one more run needs, and the budget a continue needs for the rest.
-- An eval that paused while the agent ran or AI read the runs has no score until it is continued. One that paused in the AI Skill Review has its score.
-  `orcanaut eval --wait` exits with 4 in both cases: the eval is not finished.
+- An eval that paused while the agent ran or AI read the runs has no score until it is continued.
+  `orcanaut eval --wait` exits with 4: the eval is not finished.
 - The phases show where it stopped (`paused`), with what each cost so far.
 - A paused eval holds nothing of the month's budget; it counts what it spent.
 

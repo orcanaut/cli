@@ -10,7 +10,7 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
 | Generating tasks | The work of each task and the rules it brings up | Yes. Every version gets the same tasks |
 | Reading the runs | Whether the agent kept a rule that no check decides | Yes, in the Rules score |
-| AI Skill Review | Which change of the skill touches which rule, and which version did a task better | No. It only informs |
+| AI Skill Review | Which change of the skill touches which rule | No. It only informs |
 
 <div class="eval-flow">
 <p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/#generate-tasks" data-ai><b>AI</b> Generating tasks</a></span></p>
@@ -55,20 +55,15 @@ AI can be wrong. Open the rule in the report to see the lines its answer rests o
 
 ## AI Skill Review
 
-An eval against a previous version uses AI in two steps:
-
-- Before the runs, AI reads how the skill's text changed and says which rules each change touches. It does not know the results.
-- After the runs, AI compares what the two versions did in the same task, without knowing which is which. It says for each criterion which one is better, or that there is no difference. It compares the first 20 tasks. Values that look like secrets are hidden from it.
+In an eval against a previous version, AI reads how the skill's text changed and says which rules each change touches. It does not know the results.
 
 Code puts the heading and **Why the score changed** together from the results of the rules.
-The comparison is the section **Task implementation quality** of the report.
-Neither changes the Rules score or the gate. See [AI Skill Review](/concepts/reports/#ai-skill-review) and [Task implementation quality](/concepts/reports/#task-implementation-quality).
+AI Skill Review never changes the Rules score or the gate. See [AI Skill Review](/concepts/reports/#ai-skill-review).
 
 ## Turn it off
 
 | To turn off | Do this | What happens |
 |---|---|---|
-| Comparing how the tasks were done | Switch off **Task implementation quality** in Project settings | The report has no section Task implementation quality. AI Skill Review stays |
 | Finding the rules | Switch off **Extract Rules after a push** in Project settings | A version with changed rule files has no rules, and an eval has no Rules score until you click **Extract Rules** on the page of the version |
 
-Both are in the [project's settings](/cloud/projects/#a-projects-settings), and an admin changes them. Reading the runs cannot be turned off: without it, rules no check can read would have no result.
+It is in the [project's settings](/cloud/projects/#a-projects-settings), and an admin changes it. Reading the runs cannot be turned off: without it, rules no check can read would have no result.

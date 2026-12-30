@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiReviewText, aiSkillReviewText, taskQualityText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, taskWords, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, aiSkillReviewText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, taskWords, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -438,10 +438,10 @@ test("reportText with the eval's names: v3 and v4 instead of the report's labels
   assert.equal(comparedText(["review budget reached: 1200 of 1500 pairs judged"]), "Compared 1,200 of 1,500 pairs: the review budget ran out.");
 });
 
-test("estimateLines: Verify and the AI Skill Review have their prices, and a price from another model or other skills is a guess", () => {
+test("estimateLines: Verify and the AI Skill Review have their prices, and a price from another model is a guess", () => {
   const of = (x: object) => estimateLines({ estimateUsd: 2, budgetUsd: 5, estimate: { usd: 2, perRunUsd: 0.02, basis: "project", tasks: 10, runs: 3, totalRuns: 60, tasksUsd: 0, budgetUsd: 5, warnings: [], ...x } } as unknown as Eval)[0]!;
-  assert.equal(of({ verifyUsd: 0.09, reviewUsd: 1.6, reviewBasis: "skill" }), "Estimate: $2.00 for 60 runs (10 tasks x 3 runs x 2 versions) at about $0.02 a run (from earlier runs of this skill on this project) plus $0.09 for Verify plus $1.60 for the AI Skill Review; budget $5.00");
-  assert.match(of({ otherModel: "claude-sonnet-5-6", reviewUsd: 1.6, reviewBasis: "organization" }), /on this project, made with claude-sonnet-5-6, so a guess\) plus \$1\.60 for the AI Skill Review \(a guess from other skills' evals\); budget/);
+  assert.equal(of({ verifyUsd: 0.09, reviewUsd: 1.6 }), "Estimate: $2.00 for 60 runs (10 tasks x 3 runs x 2 versions) at about $0.02 a run (from earlier runs of this skill on this project) plus $0.09 for Verify plus $1.60 for the AI Skill Review; budget $5.00");
+  assert.match(of({ otherModel: "claude-sonnet-5-6", reviewUsd: 1.6 }), /on this project, made with claude-sonnet-5-6, so a guess\) plus \$1\.60 for the AI Skill Review; budget/);
   assert.match(of({ basis: "pack" }), /a run \(from checking these tasks\); budget/);
 });
 
@@ -458,7 +458,7 @@ test("a plugin's estimate: each step with its price and why, the AI Skill Review
     "  api alone         4 tasks  $2.16  uses shared/style.md, which changed",
     "  whole plugin     12 tasks  $7.56  the agent chooses the skills; tests hooks/hooks.json, which changed",
     "  Verify                     $0.10  AI reads the rules no check can read",
-    "  AI Skill Review            $0.30  why the score changed and how the tasks were done"]);
+    "  AI Skill Review            $0.30  why the score changed"]);
   assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
   assert.ok(text.includes("At most 4 tasks per skill") && text.includes("Not tested: notes (no tasks)"));
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
@@ -554,7 +554,7 @@ test("reportText: the runs without the skill are named as on the web, and the ha
   assert.doesNotMatch(text, /claude|env123|Environment/);
 });
 
-test("AI Skill Review: the heading, the changes of the skill with their rules, and the pairs by criterion", () => {
+test("AI Skill Review: the heading, and the changes of the skill with their rules", () => {
   const versions = { baseline: { label: "v2" }, candidate: { label: "v3" } };
   const rule = (o: object) => ({ id: "flags", text: "Give every option a long flag only.", relation: "against", status: "same", outcome: "stopped", ...o });
   const quality = { planned: 24, tasks: 8, pairs: Array.from({ length: 24 }, () => ({})), facts: ["1 pair was not compared."], criteria: [
@@ -565,17 +565,14 @@ test("AI Skill Review: the heading, the changes of the skill with their rules, a
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...broke, quality } }), ["", "AI Skill Review", "  The change broke 1 rule", "  Why the score changed",
     '    Added in v3 (skills/a/SKILL.md): "Give each option a short flag as well."', "      Goes against the rule: a/Give every option a long flag only.",
     '    Added in v3: "End with a comment."', "      Adds the rule: End each file with a comment.", "      Kept in 0 of 24 runs of v2, 24 of 24 of v3"]);
-  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, quality } }), ["", "Task implementation quality in 24 pairs of runs", "  Does what the task asks: v2 better in 2 · v3 better in 2 · no difference in 20",
-    "  Safe change: no difference", "  No unrelated changes: v2 better in 0 · v3 better in 0 · no difference in 23 · cannot tell in 1", "  1 pair was not compared."]);
-  // the order of the eval's page: why the score changed, the rules, how the tasks were done
+  // the order of the eval's page: why the score changed, then the rules
   const ruleTests = { version: 4, rows: [{ id: "R1", text: "Keep it short.", change: "same", tasks: ["t"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v3: { runs: 3, followed: 0, rate: 0 } } }] };
-  const whole = reportText({ versions, ruleTests, aiSkillReview: { ...broke, quality } }).join("\n"), at = ["AI Skill Review", "Keep it short.", "Task implementation quality"].map((x) => whole.indexOf(x));
+  const whole = reportText({ versions, ruleTests, aiSkillReview: { ...broke, quality } }).join("\n"), at = ["AI Skill Review", "Keep it short."].map((x) => whole.indexOf(x));
   assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1]!)), whole);
+  // an API from before the comparison was removed still sends it: it is not printed
+  assert.doesNotMatch(whole, /implementation quality|Safe change|pairs of runs/);
   // the older card stays for evals from before, the new one takes over where the report has it
   assert.doesNotMatch(reportText({ versions, aiSkillReview: broke }).join("\n"), /blind comparison|has no AI Skill Review/);
-  // turned off: nothing about quality; paused: why
-  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "off", message: "Turned off." } } }), []);
-  assert.deepEqual(taskQualityText({ versions, aiSkillReview: { ...broke, qualitySkipped: { reason: "paused", message: "The eval budget ran out." } } }), ["", "Task implementation quality", "  The eval budget ran out."]);
   // nothing got better or worse
   const none = { heading: { kind: "none", text: "No rule got better or worse", broke: 0, helped: 0 } };
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { ...none, changes: [] } }).slice(3), ["  What changed in the skill", "    No change of the skill's text touches a rule."]);

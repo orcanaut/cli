@@ -4581,10 +4581,6 @@ components:
           title: Extract Rules
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
-        aiSkillReview:
-          title: Task implementation quality
-          description: AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed.
-          type: boolean
       additionalProperties: false
       description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v3.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
     ProjectSettings:
@@ -6459,13 +6455,7 @@ components:
           description: "Verify's part: the runs AI reads for the rules no check can read"
         reviewUsd:
           type: number
-          description: The AI Skill Review's part, without Verify's
-        reviewBasis:
-          enum:
-            - skill
-            - organization
-            - default
-          description: "Where reviewUsd comes from: earlier evals of this skill; earlier evals of the organization's other skills, which is a guess, because their changes can be larger or smaller; or a typical comparison. Absent without the AI Skill Review"
+          description: "The AI Skill Review's part: the changes of the skill's text are listed once"
         tasks:
           type: integer
         runs:
@@ -8756,7 +8746,7 @@ components:
           additionalProperties: true
         aiSkillReview:
           type: object
-          description: "AI Skill Review of an eval against a previous version: why the Rules score changed and, in `quality`, how the tasks were done. It only informs. Absent without a previous version and in evals from before 30 Dec 2026."
+          description: "AI Skill Review of an eval against a previous version: why the Rules score changed. It only informs. Absent without a previous version and in evals from before 30 Dec 2026."
           required:
             - heading
           properties:
@@ -8790,73 +8780,6 @@ components:
             unexplained:
               type: boolean
               description: A rule got better or worse, and no change of the skill's text touches it
-            quality:
-              type: object
-              description: "Task implementation quality: the pairs of runs with the better version by criterion. No sum and no better version"
-              required:
-                - planned
-                - tasks
-                - criteria
-                - pairs
-              properties:
-                planned:
-                  type: integer
-                  description: The pairs there were to compare
-                tasks:
-                  type: integer
-                  description: The tasks of the pairs compared
-                criteria:
-                  type: array
-                  items:
-                    type: object
-                    required:
-                      - criterion
-                      - previous
-                      - same
-                      - new
-                      - cannotTell
-                    properties:
-                      criterion:
-                        enum:
-                          - correctness
-                          - risk
-                          - scope
-                        description: "correctness: does what the task asks; risk: safe change; scope: no unrelated changes"
-                      previous:
-                        type: integer
-                      same:
-                        type: integer
-                      new:
-                        type: integer
-                      cannotTell:
-                        type: integer
-                pairs:
-                  type: array
-                  items:
-                    type: object
-                    additionalProperties: true
-                facts:
-                  type: array
-                  items:
-                    type: string
-            qualitySkipped:
-              type: object
-              description: Why there is no `quality`
-              required:
-                - reason
-                - message
-              properties:
-                reason:
-                  type: string
-                  enum:
-                    - off
-                    - no-pairs
-                    - no-baseline
-                    - paused
-                    - failed
-                  description: "off: turned off in the project settings (`aiSkillReview: false`); no-pairs: no task has a scored run in both versions; no-baseline: one version only; paused: the eval is paused; failed: it failed"
-                message:
-                  type: string
           additionalProperties: true
         aiReview:
           type: object
@@ -8954,7 +8877,7 @@ components:
                       - compareSolutions
                       - summarizeReview
                       - aiReview
-                    description: summarizeReview and aiReview only in evals from before 30 Dec 2026.
+                    description: compareSolutions, summarizeReview and aiReview only in evals until 30 Dec 2026.
                 additionalProperties: true
           additionalProperties: true
         aiReviewSkipped:
@@ -9160,7 +9083,7 @@ components:
           type: number
         byRole:
           type: object
-          description: Roles include candidate, baseline, checkRulesAdherence, aiSkillReview (List Changes and Compare Solutions together), sandbox and task set; calibration only on evals from before 30 Dec 2026.
+          description: Roles include candidate, baseline, checkRulesAdherence, aiSkillReview (List Changes), sandbox and task set; calibration only on evals from before 30 Dec 2026.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:

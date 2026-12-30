@@ -71,7 +71,7 @@ One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
 If the LLM budget runs out while the agents run, the eval **pauses**: the valid runs are kept,
-and the eval has no Rules score until it is continued. One that pauses in the AI Skill Review has its score. `--wait` exits with 4 in both cases.
+and the eval has no Rules score until it is continued. `--wait` exits with 4.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
 It can be continued for 29 days after it stopped; `orcanaut status --eval <id>` shows until when. Later it is refused (`409 conflict`).
@@ -149,8 +149,7 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
-compared, [AI Skill Review](/concepts/reports/#ai-skill-review), the rules,
-[Task implementation quality](/concepts/reports/#task-implementation-quality), the time of each run, and the link
+compared, [AI Skill Review](/concepts/reports/#ai-skill-review), the rules, the time of each run, and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
@@ -173,14 +172,7 @@ Rules (how many runs kept each, the largest change first)
   Not tested (1 rule, without a result in v4; they do not change the score):
   Did not come up in any run:
   R9 [new] Print the result with `console.log`.
-
-Task implementation quality in 24 pairs of runs
-  Does what the task asks: v1 better in 2 · v4 better in 2 · no difference in 20
-  Safe change: no difference
-  No unrelated changes: v1 better in 0 · v4 better in 0 · no difference in 23 · cannot tell in 1
 ```
-
-The reasons for each pair are on the page of the eval and in `--json` (`aiSkillReview.quality.pairs`).
 
 Before the score it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:
