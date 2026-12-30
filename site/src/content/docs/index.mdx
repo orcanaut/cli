@@ -3,7 +3,7 @@ title: Orcanaut docs
 description: Evals for coding agents on your own repository. Docs for Orcanaut Cloud, the CLI and the API.
 hero:
   title: Measure before you merge.
-  tagline: Push a new version of a skill; Orcanaut Cloud runs your coding agent with it and with the previous version on tasks from your repository, checks whether the agent used the skill and followed its rules, and tells you whether the change is better, worse or not yet clear.
+  tagline: Push a new version of a skill; Orcanaut Cloud runs your coding agent with it and with the previous version on tasks from your repository, checks whether the agent used the skill and followed its rules, and tells you whether the change is better, worse or not proven.
   actions:
     - text: First skill eval
       link: /get-started/quickstart/
@@ -23,9 +23,9 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 	<LinkCard title="First plugin eval" description="Check skills alone and together." href="/get-started/plugin/" />
 	<LinkCard title="Install &amp; sign in" description="Install the CLI and check your organization." href="/get-started/installation/" />
 	<LinkCard title="Troubleshooting" description="Find an error, fix Tasks or inspect a pause." href="/troubleshooting/" />
-	<LinkCard title="Gate a pull request" description="Require PASS in CI." href="/guides/ci/" />
+	<LinkCard title="CI and GitHub Actions" description="Run an eval on every pull request." href="/guides/ci/" />
 	<LinkCard title="Connect an agent" description="Use Skill Registry over MCP." href="/guides/mcp/" />
-	<LinkCard title="How Orcanaut works" description="Organizations, projects, skills, eval tasks, evals, verdicts and reports." href="/get-started/introduction/" />
+	<LinkCard title="How Orcanaut works" description="Organizations, projects, skills, eval tasks, evals and reports." href="/get-started/introduction/" />
 	<LinkCard title="Orcanaut Cloud" description="What each page of cloud.orcanaut.com shows and what you can do there." href="/cloud/" />
 	<LinkCard title="CLI" description="Install, sign in, every command, exit codes and CI." href="/cli/" />
 	<LinkCard title="Plans and limits" description="Developer, Team and Enterprise; budgets and what happens when one runs out." href="/plans/" />
@@ -38,5 +38,5 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 [1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
 [2/4] Execute  48/48 (v2 24/24, v3 24/24)
 [3/4] Verify  48/48 completed, 0 infra errors, 48 valid (done, 2m 35s)
-[4/4] Verdict  PASS (done)
+[4/4] Results  (done, 1m 12s)
 ```

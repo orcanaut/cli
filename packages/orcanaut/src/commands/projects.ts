@@ -99,7 +99,7 @@ export async function projectUse(ctx: Ctx, name: string) {
 
 // Project settings: the eval budget is a field of the project (PATCH …/projects/:project); everything
 // else is the versioned settings document (GET …/settings), addressed by dotted keys
-// such as `gate.rulesScore.maxDrop` or `environment.resources.memory`.
+// such as `gate.rulesScore.maxDropPoints` or `environment.resources.memory`.
 
 /** Keys for the project's eval budget in USD (not part of the settings document). */
 const BUDGET_KEYS = new Set(["evalBudget", "budget"]);
@@ -109,7 +109,7 @@ const NO_BUDGET = "not set (the plan's default applies)";
 const OLD_BUDGET_KEY = "evalBudgetUsd";
 
 /** A renamed key (budgetUsd, memoryMb, maxIncreasePct) anywhere in a dotted key: the error names the new key. */
-export function refuseRenamed(key: string) {
+function refuseRenamed(key: string) {
   if (key === OLD_BUDGET_KEY) throw new ExitError(EXIT.config, `${key} was renamed: use evalBudget (USD)`);
   const parts = key.split(".");
   const i = parts.findIndex((p) => RENAMED_SETTINGS_KEYS[p]);
@@ -130,7 +130,7 @@ export type Doc = { [k: string]: Json };
 
 export function keyPath(key: string): string[] {
   const parts = key.split(".");
-  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. gate.rulesScore.maxDrop)`);
+  if (parts.some((p) => !p) || META.includes(parts[0] as (typeof META)[number])) throw new ExitError(EXIT.config, `"${key}" is not a settings key (e.g. gate.rulesScore.maxDropPoints)`);
   return parts;
 }
 

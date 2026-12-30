@@ -17,7 +17,7 @@ Each task has:
 
 - **An instruction**: what the agent is asked to do, word for word, as the agent gets it.
 - **Rule checks** link the task to exact rules. After the run, Verify measures adherence for the [Rules score](/concepts/reports/#the-rules-score). AI reads the rules no check can read, and its answers count too.
-- **A difficulty** (easy, medium, hard) and, after calibration, how the agent does on it **without the skill**.
+- **A difficulty** (easy, medium, hard).
 
 Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was made on and a hash of its tasks.
 
@@ -30,16 +30,9 @@ Orcanaut numbers each set of tasks (**Set 3**) and records the commit it was mad
   your checkout. Your agent adds more, and you push them all again. Tasks you
   push without a change stay as they are, and nothing is checked again.
 
-An eval of a skill without tasks is refused (`tasks_required`): add tasks first. Aim for 20, about what a
-[gate](/concepts/gate/#how-many-tasks-a-limit-needs) of 20% needs.
+An eval of a skill without tasks is refused (`tasks_required`): add tasks first. Aim for 20, and test each rule in
+at least 3 of them, so its [change](/concepts/reports/#the-change) counts.
 
-## Calibration
-
-A task whose rules the agent already keeps without the skill cannot show whether the skill helps. On Team and Enterprise,
-`orcanaut tasks push --calibrate` runs the agent **without the skill** on every task, up to 2 times. No task is
-removed. This uses credits.
-
-The **Tasks** page then shows each task's rate **without the skill**, for example `67% (2 of 3)`.
 
 ## Pushing your own tasks
 

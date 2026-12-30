@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeValidation } from "./validation.js";
-import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pairedSides, pluginSkillText, readingOf, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -45,22 +45,19 @@ test("report text: the AI Review, the other arm named without skill when there w
   assert.deepEqual(aiReviewText({ versions: {} }), []);
 });
 
-test("a plugin's eval: the estimate lists the steps and the tasks per skill; the result each step's verdict; the report the plugin section", () => {
-  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done",
-    estimateUsd: 3, budgetUsd: 10, createdAt: "", verdict: { verdict: "inconclusive", reasons: ["Skill kit:beta alone did not pass its gate"], exitCode: 2 },
-    summary: { steps: [{ id: "skill-beta", verdict: "fail" }, { id: "whole", verdict: "pass" }] },
+/** `result` of a report or a step (EvalResult of the report): percents, the change in points and whether it is proven. */
+const result = (previous: number | null, now: number, points?: number, proven: "better" | "worse" | null = null, more: object = {}) => ({
+  new: { kept: now / 100, percent: { kept: now, broken: 100 - now }, tested: 3 }, previous: previous === null ? null : { kept: previous / 100, percent: { kept: previous, broken: 100 - previous }, tested: 3 },
+  rules: 4, compared: points === undefined ? 0 : 3, change: points === undefined ? null : { points, proven, p: 0.01 }, results: [], notTested: [], ...more });
+
+test("a plugin's eval: the estimate lists the steps and the tasks per skill; the report says how each step started", () => {
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 3, budgetUsd: 10, createdAt: "", verdict: null, summary: null,
     plugin: { skills: [{ name: "alpha", changed: false }, { name: "beta", changed: true }], tasksPerSkill: 4, steps: [{ id: "skill-beta", tasks: 4 }, { id: "whole", tasks: 9 }] },
     estimate: { usd: 3, perRunUsd: 0.05, basis: "default", tasks: 13, runs: 3, totalRuns: 78, tasksUsd: 0, budgetUsd: 10, warnings: [] } } as unknown as Eval;
   assert.ok(estimateLines(e).includes("Steps: beta alone (4 tasks), then the whole plugin (9 tasks); at most 4 tasks per skill (the first ids alphabetically)"));
-  assert.ok(evalResult(e).includes("Steps: beta alone FAIL, the whole plugin PASS"));
-  const text = reportText({ verdict: { decision: { verdict: "inconclusive", reasons: [] } }, plugin: { name: "kit",
-    steps: [{ id: "skill-beta", verdict: "fail", rulesChange: { value: -0.25, ciLow: -0.6, ciHigh: 0.1, n: 4 } }, { id: "whole", verdict: "pass", rulesChange: null }],
-    skills: [{ name: "kit:beta", changed: true, alone: { verdict: "fail" }, inWhole: { rulesChange: { value: 0, ciLow: -0.2, ciHigh: 0.2, n: 4 } }, used: { ownTasks: 3, ownTotal: 4, otherTasks: 1 } },
-      { name: "kit:alpha", changed: false, inWhole: { rulesChange: null } }] } });
-  assert.ok(text.includes("Plugin kit"));
-  assert.ok(text.some((l) => /^ {2}beta alone: FAIL, kept rules -25\.0 points/.test(l)));
-  assert.ok(text.some((l) => /^ {2}kit:beta \(changed\): alone FAIL; in the whole plugin on its tasks: kept rules \+0\.0 points.*; used on 3 of its 4 tasks and 1 other tasks$/.test(l)), text.join("\n"));
-  assert.ok(text.includes("  kit:alpha: alone not run; in the whole plugin on its tasks: kept rules n/a"));
+  const text = reportText({ plugin: { name: "kit", steps: [{ id: "skill-beta", verdict: "fail" }, { id: "whole", verdict: "pass" }], skills: [] } });
+  assert.deepEqual(text.slice(text.indexOf("Plugin kit"), text.indexOf("Plugin kit") + 3), ["Plugin kit", "  beta alone", "  the whole plugin"]);
+  assert.doesNotMatch(text.join("\n"), /FAIL|PASS/);
 });
 
 test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", () => {
@@ -78,38 +75,28 @@ test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", ()
     "      hook PreToolUse:Bash: blocked 2 tool calls in 1 run", "    Claude Code: kit.v2 2.1.356"]);
 });
 
-const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
-const scores = (tasks: number, rules: [number, number, ReturnType<typeof est>]) => ({
-  tasks, runs: { previous: tasks * 3, new: tasks * 3 }, rules: { previous: rules[0], new: rules[1], change: rules[2] },
-  timePerRun: { previous: 60000, new: 66000, change: est(10, -5, 25, tasks) }, costPerRun: { previous: 0.1, new: 0.09, change: est(-10, -30, 5, tasks) } });
+const effort = { timePerRun: { previous: 60000, new: 66000, change: { value: 10, ciLow: -5, ciHigh: 25, n: 4 } }, costPerRun: { previous: 0.1, new: 0.09, change: null } };
+const ruleRow = (id: string, skill: string, text: string, tasks: string[]) => ({ id, skill, text, change: "same", tasks, byVersion: { v1: { runs: 6, followed: 6, rate: 1 }, v2: { runs: 6, followed: 3, rate: 0.5 } } });
 const pluginReport = {
-  versions: { compared: "v1 (previous) → v2 (new)", baseline: { label: "v1" }, candidate: { label: "v2" } },
-  verdict: { decision: { verdict: "inconclusive", reasons: [] } },
-  plugin: { name: "kit", steps: [{ id: "skill-beta", verdict: "inconclusive", rulesChange: est(-0.25, -0.6, 0.1, 4) }, { id: "whole", verdict: "inconclusive", rulesChange: est(0, -0.2, 0.2, 11) }],
+  versions: { compared: "v1 (previous) → v2 (new)", baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } },
+  result: result(75, 70, -5),
+  plugin: { name: "kit", steps: [{ id: "skill-beta" }, { id: "whole" }],
     skills: [
-      { name: "gamma", skill: "kit:gamma", changed: false, used: { ownTasks: 1, ownTotal: 1, otherTasks: 0 }, inWhole: { rulesChange: est(0.33, 0.33, 0.33, 1) },
-        wholeScores: scores(1, [0.33, 0.67, est(0.33, 0.33, 0.33, 1)]) },
-      { name: "beta", skill: "kit:beta", changed: true, alone: { verdict: "inconclusive" }, used: { ownTasks: 3, ownTotal: 4, otherTasks: 1 }, inWhole: { rulesChange: est(0, -0.2, 0.2, 4) },
-        ownScores: scores(4, [0.75, 0.5, est(-0.25, -0.6, 0.1, 4)]),
-        wholeScores: scores(4, [0.6, 0.6, est(0, -0.2, 0.2, 4)]),
-        ownRules: { rows: [{ id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1", "b2"], byVersion: { v1: { runs: 6, followed: 6, rate: 1 }, v2: { runs: 6, followed: 3, rate: 0.5 } }, result: "inconclusive" }] } },
+      { name: "gamma", skill: "kit:gamma", changed: false, wholeScores: { tasks: 1, ...effort, result: result(33, 67) } },
+      { name: "notes", skill: "kit:notes", changed: false, result: { kind: "not-tested" } },
+      { name: "beta", skill: "kit:beta", changed: true, result: null, ownScores: { tasks: 4, ...effort, result: result(75, 50, -25, "worse") }, wholeScores: { tasks: 4, ...effort, result: result(60, 60, 0) },
+        ownRules: { version: 6, rows: [ruleRow("B1", "kit:beta", "Quote paths", ["b1", "b2"])] } },
     ] },
-  ruleTests: { rows: [
-    { id: "B1", skill: "kit:beta", text: "Quote paths", tasks: ["b1"], byVersion: { v1: { runs: 3, followed: 3, rate: 1 }, v2: { runs: 3, followed: 3, rate: 1 } }, result: "inconclusive" },
-    { id: "A1", skill: "kit:alpha", text: "Name the file", tasks: ["a1", "a2"], byVersion: { v1: { runs: 6, followed: 5, rate: 0.83 }, v2: { runs: 6, followed: 6, rate: 1 } }, result: "inconclusive" },
-  ] },
+  ruleTests: { version: 6, rows: [ruleRow("B1", "kit:beta", "Quote paths", ["b1"]), ruleRow("A1", "kit:alpha", "Name the file", ["a1", "a2"])] },
 };
 
-test("a plugin's skills (168): changed first; own step and the whole plugin as separate lines; below 2 tasks how many are missing; rules grouped by skill", () => {
-  const text = reportText(pluginReport);
-  const at = text.findIndex((l) => l.startsWith("  Skills (previous → new"));
+test("a plugin's skills: the changed one first, its Rules score alone and in the whole plugin, no Gate word; rules grouped by skill", () => {
+  const text = reportText(pluginReport, { evalId: "e1" }), at = text.indexOf("Rules score of each skill:");
   assert.ok(at > 0, text.join("\n"));
-  assert.equal(text[at + 1], "  kit:beta (changed)");
-  assert.match(text[at + 2]!, /^ {4}own step: INCONCLUSIVE · 4 tasks · kept, tested rules only 75(\.0)?% → 50(\.0)?% \(−25 points\) · /);
-  assert.match(text[at + 3]!, /^ {4}in the whole plugin: no clear change · 4 tasks · .* · used on 3 of 4 own tasks, and on 1 other task$/);
-  assert.equal(text[at + 4], "  kit:gamma (unchanged)");
-  assert.match(text[at + 5]!, /^ {4}in the whole plugin: needs 1 more task · 1 task · /, "one task: no reading, whatever the change");
-  assert.ok(!text.slice(at, at + 8).some((l) => /CI/.test(l)), "the skills lines carry no intervals");
+  assert.match(text[at + 2]!, /^ {2}kit:beta +changed +50% \(−25\.0 points, proven worse\) +60% \(0\.0 points\) +4$/);
+  assert.match(text[at + 3]!, /^ {2}kit:gamma +unchanged +- +67% +1$/);
+  assert.match(text[at + 4]!, /^ {2}kit:notes +Not tested +- +- +-$/);
+  assert.equal(text[at + 5], "One skill: orcanaut report --eval e1 --skill kit:beta");
   const rules = text.indexOf("  kit:alpha:");
   assert.ok(rules > 0 && text.indexOf("  kit:beta:") > rules, "rules grouped by skill, by name");
 });
@@ -117,8 +104,8 @@ test("a plugin's skills (168): changed first; own step and the whole plugin as s
 test("in how many runs a plugin's skill was used, on its own and on other skills' tasks: both versions, the previous first", () => {
   const u = (runs: number, runsUsed: number) => ({ runs, runsUsed });
   const usedRuns = { v2: { ownTasks: u(12, 9), otherSkillsTasks: u(60, 3) }, v1: { ownTasks: u(12, 12), otherSkillsTasks: u(0, 0) } };
-  const skills = pluginReport.plugin.skills.map((s) => ({ ...s, skill: s.name, result: { kind: "not-proven", word: "Not proven" }, ...(s.name === "beta" ? { usedRuns } : {}) }));
-  const r = { ...pluginReport, plugin: { ...pluginReport.plugin, conclusion: { headline: "x", detail: "", tone: "none" }, skills } };
+  const skills = pluginReport.plugin.skills.map((s) => ({ ...s, skill: s.name, ...(s.name === "beta" ? { usedRuns } : {}) }));
+  const r = { ...pluginReport, plugin: { ...pluginReport.plugin, skills } };
   const text = reportText(r, { evalId: "e1" }), at = text.indexOf("Runs of the whole plugin that used each skill:");
   assert.deepEqual(text.slice(at + 1, at + 4), [
     "  SKILL  VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS",
@@ -131,21 +118,12 @@ test("in how many runs a plugin's skill was used, on its own and on other skills
   assert.ok(!one.some((l) => l.includes("own tasks, and on")));
 });
 
-test("orcanaut report --skill says why the skill did not pass alone; an eval without a stored reason says nothing", () => {
-  const why = "Rules followed dropped 40 points, more than the limit of 20 points";
-  const skills = pluginReport.plugin.skills.map((s) => (s.name === "beta" ? { ...s, alone: { verdict: "fail", why } } : s));
-  const line = (r: unknown) => pluginSkillText(r, "beta")!.find((l) => l.startsWith("Its own step did not pass"));
-  assert.equal(line({ ...pluginReport, plugin: { ...pluginReport.plugin, skills } }), `Its own step did not pass: ${why}`);
-  assert.equal(line(pluginReport), undefined);
-});
-
-test("orcanaut report --skill: own step first, then the whole plugin, each with its intervals and readings; never combined", () => {
+test("orcanaut report --skill: own step first, then the whole plugin, each with its own score, cost and time; never added together", () => {
   const t = pluginSkillText(pluginReport, "beta")!;
   assert.equal(t[0], "Skill kit:beta of plugin kit (changed)");
   const own = t.findIndex((l) => l.startsWith("Own step")), whole = t.findIndex((l) => l.startsWith("In the whole plugin"));
-  assert.ok(own > 0 && whole > own, t.join("\n"));
-  assert.match(t[own + 1]!, /kept, tested rules only +75(\.0)?% → 50(\.0)?% {2}−25 points \(95% CI −60 points to \+10 points\)$/);
-  assert.ok(t.slice(own, whole).some((l) => /time per run .* needs 1 more task$/.test(l)), "4 tasks: no reading for time");
+  assert.deepEqual(t.slice(own, own + 4), ["Own step (told to use beta): 4 tasks", "  Rules score: 75% → 50%, −25.0 points, proven worse", "  Cost per run: $0.10 → $0.09, −10%", "  Time per run: 1m 00s → 1m 06s, +10%"]);
+  assert.deepEqual(t.slice(whole, whole + 2), ["In the whole plugin (the agent chose): 4 tasks", "  Rules score: 60% → 60%, 0.0 points"]);
   assert.ok(t.includes("Rules of kit:beta · own step") && t.includes("Rules of kit:beta · in the whole plugin"));
   assert.ok(!t.join("\n").includes("Name the file"), "only this skill's rules");
   assert.equal(pluginSkillText(pluginReport, "kit:gamma")![0], "Skill kit:gamma of plugin kit (unchanged: no own step)");
@@ -153,26 +131,13 @@ test("orcanaut report --skill: own step first, then the whole plugin, each with 
   assert.equal(pluginSkillText({}, "beta"), null);
 });
 
-test("readingOf: proven only when the interval leaves out 0; below 5 tasks cost and time say how many are missing; never better or worse", () => {
-  assert.equal(readingOf(est(-0.3, -0.5, -0.1, 6), "pp", true), "proven drop");
-  assert.equal(readingOf(est(0.2, -0.1, 0.5, 6), "pp", true), "gain, not proven");
-  assert.equal(readingOf(est(0.02, -0.1, 0.14, 6), "pp", true), "not proven");
-  assert.equal(readingOf(est(0, -0.1, 0.1, 6), "pp", true), "no clear change");
-  // cost and time: the 97.5% interval (the strict upper bound) must leave out 0 too
-  assert.equal(readingOf({ ...est(20, 1, 43, 6), ciHighStrict: 48 }, "%"), "higher, not proven");
-  assert.equal(readingOf({ ...est(20, 10, 31, 6), ciHighStrict: 33 }, "%"), "proven higher");
-  assert.equal(readingOf(est(-40, -60, -20, 4), "%"), "needs 1 more task");
-  assert.equal(readingOf(est(-40, -60, -20, 5), "%"), "proven lower");
-  assert.equal(readingOf(null, "%"), "-");
-});
-
-test("skill not used in any run: an older report gets the line from skillUsage; a newer one has it in its reasons; unknown runs never count", () => {
+test("skill not used in any run: said once, from skillUsage; unknown runs never count", () => {
   const usage = (runsUsed: number, runs = 15) => [
     { name: "cmdkit:help-text", byVersion: { v2: { runs, runsUsed: 0 }, v3: { runs, runsUsed } } },
     { name: "cmdkit:option-api", byVersion: { v3: { runs, runsUsed: 0 } } },
   ];
   const old = (skillUsage: unknown) => reportText({ versions: { candidate: { label: "v3" } }, verdict: { decision: { verdict: "inconclusive", reasons: ["x. More tasks would help."] } }, skillUsage });
-  assert.ok(old(usage(0)).includes("  - Not used: Plugin cmdkit (its skills help-text, option-api) was not used in any of the new version's 15 runs, so this eval says nothing about it. Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."));
+  assert.ok(old(usage(0)).includes("Not used: Plugin cmdkit (its skills help-text, option-api) was not used in any of the new version's 15 runs, so this eval says nothing about it. Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."));
   assert.ok(!old(usage(4)).some((l) => l.includes("Not used")), "used in some runs: no line");
   assert.ok(!old(usage(0, 0)).some((l) => l.includes("Not used")), "no run with a trajectory: not reported as not used");
   assert.ok(!old([{ name: "s", notMeasured: "codex", byVersion: { v3: { runs: 3, runsUsed: 0 } } }]).some((l) => l.includes("Not used")));
@@ -242,50 +207,37 @@ test("the AI Review says the preference by criterion, the differences and the ca
   assert.deepEqual(review({}, { summary: "", differences: [] }), []);
 });
 
-test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
-  const est = (value: number, ciLow: number, ciHigh: number, n: number) => ({ value, ciLow, ciHigh, n });
-  const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } },
-    ruleTests: { overall: { v2: { checks: 12, followed: 11, rate: 11 / 12 }, v1: { checks: 12, followed: 2, rate: 2 / 12 } }, difference: est(0.75, 0.5, 0.95, 4), rows: [
-      { id: "R1", text: "Page with page and size", change: "same", tasks: ["t1", "t2", "t3"], byVersion: { v2: { runs: 9, followed: 8, rate: 8 / 9 }, v1: { runs: 9, followed: 1, rate: 1 / 9 } }, difference: est(0.78, 0.56, 1, 3), result: "better" },
-      { id: "R2", from: "R0", text: "Reject a negative page", change: "changed", tasks: ["t4"], byVersion: { v2: { runs: 3, followed: 3, rate: 1 }, v1: { runs: 3, followed: 1, rate: 1 / 3 } }, result: "not-enough-tasks" },
-      { id: "R3", text: "Log every request", change: "new", tasks: [], byVersion: {}, result: "not-checked" },
-      { id: "R4", text: "Ask before deleting", change: "same", tasks: [], byVersion: {}, result: "not-checked", notTestable: "testable: trajectory" },
-      { id: "R9", text: "Old rule", change: "removed", tasks: ["t5"], byVersion: { v2: { runs: 3, followed: 0, rate: 0 }, v1: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" },
-    ] } };
+test("ruleTestsText: the largest change first with the runs of each version, then the rules without a result by their reason", () => {
+  const v = (kept: number, runs: number) => ({ kept, runs });
+  const row = (id: string, text: string, more: object = {}) => ({ id, text, change: "same", tasks: ["t1", "t2", "t3"], byVersion: {}, ...more });
+  const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1", role: "previous" } },
+    result: result(70, 80, 10, null, {
+      results: [
+        // the runs shown are those of the tasks compared, so they explain the points beside them
+        { id: "R2", previous: v(9, 12), new: v(12, 12), compared: { tasks: 3, previous: v(6, 9), new: v(9, 9), points: 33.333 } },
+        { id: "R1", previous: v(9, 9), new: v(9, 9), compared: { tasks: 3, previous: v(9, 9), new: v(9, 9), points: 0 } },
+        { id: "R3", previous: v(3, 3), new: v(0, 3), notCompared: "few-tasks", clearTasks: 1 },
+        { id: "R5", previous: null, new: v(3, 3), notCompared: "not-in-previous" }],
+      notTested: [{ id: "R4", why: "no-task" }, { id: "R6", why: "cannot-check" }, { id: "R7", why: "no-clear-result", before: true }] }),
+    ruleTests: { version: 6, rows: [row("R1", "Page with page and size"), row("R2", "Reject a negative page", { from: "R0", change: "changed" }), row("R3", "Name the file", { tasks: ["t1"] }), row("R4", "Log every request", { change: "new", tasks: [] }),
+      row("R5", "Sort by date", { change: "new" }), row("R6", "Ask before deleting", { tasks: [], notTestable: "testable: trajectory" }), row("R7", "Return 404")] } };
   assert.deepEqual(ruleTestsText(r), [
-    "",
-    "Rules (each rule by the checks of the tasks linked to it; a run keeps it when all of them pass)",
-    "  followed: v1 17%, v2 92%; change +75 points [50, 95]",
-    "  R1 Page with page and size",
-    "      3 tasks · v1 11% (9 runs) · v2 89% (9 runs) · +78 points [56, 100]",
-    "  R2 (was R0) [changed] Reject a negative page",
-    "      1 task · v1 33% (3 runs) · v2 100% (3 runs) · needs 1 more task",
-    "  R3 [new] Log every request",
-    "      not checked by this eval",
-    "  R4 Ask before deleting",
-    "      not checked by this eval (nothing can check it: it shows only in the agent's steps, not in the code it leaves)",
-    "  R9 [removed] Old rule",
-    "      1 task · v1 100% (3 runs) · v2 0% (3 runs) · too few tasks",
-    "  Removed rules: their tests still run, so the row shows what dropping the rule cost; not part of followed or the verdict.",
-  ]);
-  const fallback = ruleTestsText({ ruleTests: { noLinks: "No linked tasks", rows: [
-    { id: "R8", text: "Check input", textSource: "task", change: "changed", from: "R3", tasks: [], result: "not-checked" },
-  ] } });
-  assert.deepEqual(fallback.slice(-2), ["  R8 [not known] Check input (from task.yaml)", "      not checked by this eval"]);
+    "", "Rules (how many runs kept each, the largest change first)",
+    "  R2 (was R0) [changed] Reject a negative page", "      v1 6 of 9 runs · v2 9 of 9 runs · +33.3 points",
+    "  R1 Page with page and size", "      v1 9 of 9 runs · v2 9 of 9 runs",
+    "  R3 Name the file", "      v1 3 of 3 runs · v2 0 of 3 runs · tested by 1 task, needs 3",
+    "  R5 [new] Sort by date", "      v1 - · v2 3 of 3 runs · new in v2",
+    "  Not tested (3 rules, without a result in v2; they do not change the score):",
+    "  No task:", "  R4 [new] Log every request",
+    "  No clear result:", "  R7 Return 404", "      tested in v1",
+    "  Cannot be checked:", "  R6 Ask before deleting", "      it shows only in the agent's steps, not in the code it leaves"]);
   assert.ok(reportText(r).includes(ruleTestsText(r)[1]!));
   assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by the tasks." } }),
     ["", "Rules: The tasks of this eval's pack name no rules, so no rule is checked by the tasks."]);
   assert.deepEqual(ruleTestsText({}), []);
-  assert.doesNotMatch(ruleTestsText(r).join("\n"), /\bpp\b/);
-  // a version without its own rule list: not known, the text from the previous list marked as such; 1 run; an older report's "same" without text reads not known too
-  const listless = { versions: r.versions, ruleTests: { overall: {}, rows: [
-    { id: "R1", text: "Error messages start with Error:", textFrom: 3, change: "unknown", tasks: ["t1"], byVersion: { v2: { runs: 1, followed: 0, rate: 0 }, v1: { runs: 1, followed: 1, rate: 1 } }, result: "not-enough-tasks" },
-    { id: "R2", change: "same", tasks: [], byVersion: {}, result: "not-checked" }] } };
-  assert.deepEqual(ruleTestsText(listless).slice(3), [
-    "  R1 [not known] Error messages start with Error: (from v3's rule list)",
-    "      1 task · v1 100% (1 run) · v2 0% (1 run) · needs 1 more task",
-    "  R2 [not known] (no text in the rule list)",
-    "      not checked by this eval"]);
+  // a version without its own rule list: not known, the text from the previous list marked as such
+  const listless = ruleTestsText({ versions: r.versions, ruleTests: { overall: {}, rows: [{ id: "R1", text: "Error messages start with Error:", textFrom: 3, change: "unknown", tasks: ["t1"], byVersion: { v2: { runs: 1, followed: 0 }, v1: { runs: 1, followed: 1 } } }] } });
+  assert.deepEqual(listless.slice(2), ["  R1 [not known] Error messages start with Error: (from v3's rule list)", "      v1 1 of 1 run · v2 0 of 1 run"]);
 });
 
 test("report: an explicit eval says the agent was told to use the skill and counts runs that did not load it; natural and older reports say it chose", () => {
@@ -301,98 +253,49 @@ test("report: an explicit eval says the agent was told to use the skill and coun
   // a plugin's steps: how each started
   const plugin = reportText({ ...base, plugin: { name: "kit", steps: [{ id: "skill-a", verdict: "pass", skillStart: { mode: "explicit", skill: "kit:a", runs: 6, notLoaded: 1 } },
     { id: "whole", verdict: "pass", skillStart: { mode: "natural" } }], skills: [] } });
-  assert.ok(plugin.some((l) => l.startsWith("  a alone (told to use kit:a; did not load in 1 of 6 runs): PASS")), plugin.join("\n"));
-  assert.ok(plugin.some((l) => l.startsWith("  the whole plugin (the agent chose the skills): PASS")));
+  assert.ok(plugin.some((l) => l.startsWith("  a alone (told to use kit:a; did not load in 1 of 6 runs)")), plugin.join("\n"));
+  assert.ok(plugin.some((l) => l.startsWith("  the whole plugin (the agent chose the skills)")));
 });
 
-test("a rate beside its change: the means the change is the difference of, so new − previous is the change; a stored report gets them from its per-task counts", () => {
-  // t1 checks two rules, t2 one: pooled over checks a stored report read 85% → 82% beside +2 points
-  const per = (rows: [string, number, number, Record<string, { n: number; c: number }>][]) => rows.map(([taskId, n, c, rules]) => ({ taskId, n, c, rules }));
-  const v2 = per([["t1", 3, 3, { R1: { n: 3, c: 3 }, R3: { n: 3, c: 3 } }], ["t2", 3, 1, { R1: { n: 3, c: 0 } }], ["t3", 3, 3, {}]]);
-  const v1 = per([["t1", 3, 1, { R1: { n: 3, c: 1 }, R3: { n: 3, c: 3 } }], ["t2", 3, 3, { R1: { n: 3, c: 3 } }]]);
-  const share = (t: { rules?: Record<string, { n: number; c: number }> }) => { const x = Object.values(t.rules ?? {}).reduce((a, v) => ({ n: a.n + v.n, c: a.c + v.c }), { n: 0, c: 0 }); return x.n ? x.c / x.n : null; };
-  const pairs = [[1, 4 / 6], [0, 1]] as const;
-  const value = (pairs[0][0] + pairs[1][0]) / 2 - (pairs[0][1] + pairs[1][1]) / 2;
-  const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1" } }, testSuccess: { byVersion: { v2: { perTask: v2 }, v1: { perTask: v1 } } },
-    ruleTests: { rows: [{ id: "R1", tasks: ["t1", "t2"], byVersion: { v1: { runs: 6, followed: 4, rate: 4 / 6 }, v2: { runs: 6, followed: 3, rate: 0.5 } }, result: "no-difference" },
-      { id: "R3", tasks: ["t1"], byVersion: { v1: { runs: 3, followed: 3, rate: 1 }, v2: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" }],
-    overall: { v1: { checks: 9, followed: 7, rate: 7 / 9 }, v2: { checks: 9, followed: 6, rate: 6 / 9 } }, difference: { value, ciLow: -0.9, ciHigh: 0.9, n: 2 } } };
-  const stored = pairedSides(r, r.ruleTests.difference, share)!;
-  assert.ok(Math.abs(stored.cand - stored.prev - value) < 1e-9);
-  // the newer report carries the means
-  assert.deepEqual(pairedSides(r, { ...r.ruleTests.difference, means: { candidate: 0.5, baseline: 0.4 } }, share), { cand: 0.5, prev: 0.4 });
-  // the text: overall from the paired means (+50% − 83% = −33 points shown as the change)
-  const line = ruleTestsText(r).find((l) => l.startsWith("  followed:"))!;
-  assert.equal(line, "  followed: v1 83%, v2 50%; change -33 points [-90, 90]");
-  // R3 is checked by R1 on t1 only. Ignore unrelated R3 counts on t1 and R1 counts on t2.
-  const mapped = ruleTestsText({ ...r, ruleTests: { ...r.ruleTests, rows: [
-    { ...r.ruleTests.rows[1], testRuleId: "R1", difference: r.ruleTests.difference },
-  ] } });
-  assert.match(mapped[2]!, /followed: v1 33%, v2 100%/);
-  assert.match(mapped[4]!, /1 task · v1 33% .*v2 100%/);
-  assert.equal(pairedSides(r, null, share), null);
+test("report text: the Rules score with its change, the Gate with its limits, then cost, time and steps; nothing of the older count or its interval", () => {
+  const cost = { byVersion: { v2: { usdPerRun: 0.07 }, v3: { usdPerRun: 0.1 } }, effect: { perRunPct: { value: 41.6, ciLow: 37, ciHigh: 47 } } };
+  const time = { byVersion: { v2: { durationMsPerRun: 60000, stepsPerRun: 10 }, v3: { durationMsPerRun: 90000, stepsPerRun: 12 } } };
+  const base = { versions: { baseline: { label: "v2", role: "previous" }, candidate: { label: "v3" } }, cost, time, ruleTests: { version: 6, rows: [] },
+    conclusion: { kind: "cannot-tell", headline: "Cannot tell", why: "8 tasks are too few", rules: { previous: 0.99, new: 0.43 } }, verdict: { decision: { verdict: "inconclusive", reasons: ["A larger drop cannot be ruled out."] }, thresholds: { values: { gate: {} } } } };
+  const text = reportText({ ...base, result: result(99, 60, -39.1667, "worse") });
+  assert.deepEqual(text.slice(0, 6), ["Rules score: 99% → 60%, −39.2 points, proven worse", "Gate: no limits set", "Cost per run: $0.07 → $0.10, +42%", "Time per run: 1m 00s → 1m 30s, +50%", "Steps per run: 10.0 → 12.0, +20%", "Skill start: the agent chose the skills itself."]);
+  assert.doesNotMatch(text.join("\n"), /43%|Cannot tell|too few|ruled out|Verdict|CI/);
+  // the Gate reads the unrounded change, and exactly at the limit is PASS
+  const gate = { rulesScore: { maxDropPoints: 10 }, costPerRun: { maxIncreasePct: 40 }, timePerRun: { maxIncreasePct: 50 } };
+  const marked = reportText({ ...base, verdict: { thresholds: { values: { gate } } }, result: result(90, 80, -10), limits: { rulesScore: { maxDropPoints: 10, points: -10, mark: "pass" }, costPerRun: { limit: 40, change: 41.6, mark: "fail" }, timePerRun: { limit: 50, change: 50, mark: "pass" } } });
+  assert.deepEqual(marked.slice(0, 5), ["Rules score: 90% → 80%, −10.0 points, not proven", "Gate: FAIL", "  Rules score: −10.0 points, limit −10 points, PASS", "  Cost per run: +41.6%, limit +40%, FAIL", "  Time per run: +50%, limit +50%, PASS"]);
+  // limits, but nothing to compare: no Gate line; no rule compared: no change
+  const none = reportText({ ...base, verdict: { thresholds: { values: { gate } } }, result: result(90, 80) });
+  assert.equal(none[0], "Rules score: 90% → 80%");
+  assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
 
-test("report text: the verdict first, never the conclusion's word, then the kept rules, and cost when proven; none in an older report", () => {
-  const change = (value: number, ciLow: number, ciHigh: number) => ({ value, ciLow, ciHigh, n: 24 });
-  const rules = { previous: 0.61, new: 0.93, change: change(0.32, 0.08, 0.52), reading: "better", tasks: 24, checked: 6, total: 9, same: 4, changed: 1, new_: 1 };
-  const base = { versions: { compared: "v3 (new) vs v2 (previous)" }, verdict: { decision: { verdict: "inconclusive", reasons: [] } }};
-  const conclusion = { kind: "better-rules", word: "Better", headline: "v3 is better at following the rules", why: "Rules followed rose by 32 points, proven on 24 tasks.", tone: "good", rules,
-    alsoProven: [{ metric: "Cost per run", previous: 0.07, new: 0.1, change: change(42, 37, 47), reading: "worse" }] };
-  const text = reportText({ ...base, conclusion });
-  assert.deepEqual(text.slice(0, 5), [
-    "Verdict: INCONCLUSIVE",
-    "Measured (previous → new):",
-    "  Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks",
-    "  Cost per run: $0.07 → $0.10, +42% (95% CI +37% to +47%)",
-    "Compared: v3 (new) vs v2 (previous)"]);
-  // no rules: said in the place of the number
-  const lone = reportText({ ...base, conclusion: { ...conclusion, rules: undefined, alsoProven: undefined, noRules: "No task of this eval checks a rule." } });
-  assert.equal(lone[2], "  Rules score: not checked. No task of this eval checks a rule.");
-  assert.deepEqual(reportText(base).slice(0, 2), ["Verdict: INCONCLUSIVE", "Compared: v3 (new) vs v2 (previous)"]);
-  // a version without its own rule list counts not known and never says same
-  assert.match(reportText({ ...base, conclusion: { ...conclusion, rules: { ...rules, same: 0, changed: 0, new_: 0, unknown: 6 } }, ruleTests: { overall: {}, rows: [] } })[2]!, /6 of 9 rules checked: 6 not known · 24 tasks$/);
-  assert.match(reportText({ ...base, conclusion, ruleTests: { overall: {}, rows: [{ id: "R1", change: "same" }] } })[2]!, /6 of 9 rules checked · 24 tasks$/);
-  // the two kinds of runs without a result of a rule: one counts, the other does not
-  const beside = { ...base, conclusion, versions: { baseline: { label: "v1" }, candidate: { label: "v2" } }, ruleTests: { overall: { v1: { checks: 6, followed: 6, nothing: 0 }, v2: { checks: 6, followed: 5, nothing: 1, notApplicable: 3 } }, rows: [{ id: "R1", change: "same" }] } };
-  assert.match(reportText(beside).join("\n"), /Nothing to check: 0 → 1 rule checks .* count as not kept\n +Not applicable: 0 → 3 rule checks .* count neither way/);
-  // Zero matched definitions does not erase the rate of checks on unmapped rules, even at 0%.
-  for (const rate of [0, 0.75]) {
-    const measured = { ...rules, previous: null, new: rate, change: null, reading: "not-enough-tasks", checked: 0, same: 0, changed: 0, new_: 0, unknown: 2 };
-    const lines = reportText({ ...base, conclusion: { ...conclusion, rules: measured }, ruleTests: { version: 3, rows: [] } });
-    assert.equal(lines[2], `  Kept, tested rules only: ${rate * 100}%, too few tasks · 0 of 9 rules checked · 2 measured rules without a matching definition · 24 tasks`);
-  }
-  // eval --wait has the summary only
-  const e = { id: "e1", skill: "s", project: "p", status: "done", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, verdict: { verdict: "inconclusive", reasons: [], exitCode: 2 }, summary: { conclusion: { headline: "v3 is worse" } } } as unknown as Eval;
-  assert.match(evalResult(e)[0]!, /^Verdict: INCONCLUSIVE/);
-  assert.ok(!evalResult(e).some((x) => x.includes("v3 is worse")));
+test("report text: a first version shows only its score, the agent without the skill as information; no rule tested and rules not read are told apart", () => {
+  const first = { versions: { baseline: { label: "without", role: "without" }, candidate: { label: "v1" } }, ruleTests: { version: 6, rows: [] } };
+  const text = reportText({ ...first, result: { ...result(null, 83), without: { kept: 0.4, percent: { kept: 40, broken: 60 }, tested: 3 } } });
+  assert.deepEqual(text.slice(0, 2), ["Rules score: 83%", "  Without the skill: 40%, for information: a first version has nothing to compare with"]);
+  assert.equal(reportText({ ...first, result: null })[0], "Rules score: No rule tested");
+  assert.equal(reportText({ ...first, ruleTests: { rows: [] }, result: null })[0], "Rules score: Rules not read");
+  // an old report whose rules cannot be counted again has only its number
+  const old = reportText({ ...first, versions: { baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } }, conclusion: { rules: { previous: 0.72, new: 0.94, checked: 6 } } });
+  assert.deepEqual(old.slice(0, 2), ["Rules score: 72% → 94%", "  This old eval stored only this number. Do not compare it with a newer score."]);
 });
 
-test("report text: the Rules score leads with its parts, the previous version first; the kept, tested rules are their own line", () => {
-  const part = (kept: number, broken: number, nothing: number, notTested: number) => ({ percent: { kept, broken, nothing, notTested } });
-  const rules = { previous: 0.72, new: 0.94, change: null, reading: "no-change-seen", tasks: 24, checked: 6, total: 7, same: 6 };
-  const line = (rulesScore: unknown) => reportText({ versions: { compared: "v3 vs v2" }, verdict: { decision: { verdict: "pass", reasons: [] } }, conclusion: { kind: "not-worse", lead: "rules", rules }, rulesScore });
-  const all = line({ of: "all-rules", previous: part(72, 28, 0, 0), new: part(81, 5, 0, 14) });
-  assert.equal(all[2], "  Rules score: 72% → 81% · agent broke the rule 28% → 5% · no task tests the rule 0% → 14%");
-  assert.match(all[3]!, /^  Kept, tested rules only: 72% → 94%/);
-  // its relative change, as the gate's limit reads it
-  assert.equal(line({ of: "all-rules", previous: part(80, 20, 0, 0), new: part(64, 36, 0, 0), change: { value: -0.2, ciLow: -0.31, ciHigh: -0.08, n: 24 } })[2],
-    "  Rules score: 80% → 64%, −20% (95% CI −31% to −8%) · agent broke the rule 20% → 36% · no task tests the rule 0% → 0%");
-  // nothing to check only when it happened; one version alone; a rule list that is not known gives no share of untested rules
-  assert.equal(line({ of: "all-rules", new: part(60, 20, 10, 10) })[2], "  Rules score: 60% · agent broke the rule 20% · nothing to check 10% · no task tests the rule 10%");
-  assert.equal(line({ of: "tested-rules", previous: null, new: part(94, 6, 0, 0) })[2], "  Rules score: 94% · agent broke the rule 6% · of the tested rules, not every rule is known");
-  // an older API has none
-  assert.match(line(undefined)[2]!, /^  Kept, tested rules only/);
-});
-
-test("a plugin's skills table shows the Rules score when every measured step has it", () => {
-  const m = (score?: number) => ({ tasks: 4, runs: { previous: 12, new: 12 }, rules: { previous: 0.9, new: 0.8, change: null }, timePerRun: { previous: null, new: null, change: null },
-    ...(score === undefined ? {} : { score: { of: "all-rules", previous: { percent: { kept: 70 } }, new: { percent: { kept: score, broken: 100 - score, nothing: 0, notTested: 0 } } } }) });
-  const report = (a?: number, b?: number) => ({ verdict: { decision: { verdict: "pass", reasons: [] } }, plugin: { name: "kit", conclusion: { kind: "better" }, skills: [{ skill: "fix", changed: true, result: { word: "Works" }, alone: { verdict: "pass" }, ownScores: m(a), wholeScores: m(b), inWhole: { tasks: 4 } }] } });
-  const text = reportText(report(60, 50));
-  assert.ok(text.includes("Rules score of each skill:"));
-  assert.ok(text.some((l) => /fix .*70% → 60% +70% → 50%/.test(l)));
-  assert.ok(reportText(report(60)).includes("Kept, tested rules only, of each skill:"));
+test("report text: paused in the AI Review it has its score; paused earlier it has none; an invalid result gives its reasons only", () => {
+  const base = { versions: { baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } }, ruleTests: { version: 6, rows: [] } };
+  const late = reportText({ ...base, paused: { phase: "verdict" }, result: result(80, 90, 10, "better"), conclusion: { kind: "not-finished", why: "The Rules score is complete. The eval budget ran out in the AI Review; continue the eval to finish it." } });
+  assert.deepEqual(late.slice(0, 2), ["The AI Review is not finished. The Rules score is complete. The eval budget ran out in the AI Review; continue the eval to finish it.", "Rules score: 80% → 90%, +10.0 points, proven better"]);
+  const early = reportText({ ...base, paused: { phase: "execute" }, conclusion: { kind: "not-finished", why: "4 of 12 runs are done." } });
+  assert.equal(early[0], "Partial result. 4 of 12 runs are done.");
+  assert.ok(!early.some((l) => /Rules score|Gate/.test(l)));
+  const invalid = reportText({ ...base, conclusion: { kind: "invalid", why: "Too many runs failed." }, verdict: { decision: { verdict: "error", reasons: ["9 of 12 runs ended in an infrastructure error"] } } });
+  assert.deepEqual(invalid.slice(0, 2), ["No reliable result. Too many runs failed.", "  - 9 of 12 runs ended in an infrastructure error"]);
+  assert.ok(!invalid.some((l) => l.startsWith("Rules score")));
 });
 
 test("ruleTestsText: an older report says what AI read of a rule nothing else can check, marked as not counted; a checked rule does not", () => {
@@ -410,7 +313,7 @@ test("ruleTestsText: a rule AI decided says so, with the lines of each run; a ru
     ruleTests: { version: 3, overall: {}, rows: [
       { id: "R1", from: "R0", text: "Write short answers", change: "changed", tasks: ["t1"], aiTasks: ["t1"], byVersion: { v2: { runs: 1, followed: 0, rate: 0, ai: 1 }, v3: { runs: 1, followed: 1, rate: 1, ai: 1 } }, result: "not-enough-tasks" },
       { id: "R2", text: "Return 404", change: "same", tasks: ["t1"], byVersion: { v3: { runs: 1, followed: 1, rate: 1 } }, result: "not-enough-tasks" }] } });
-  assert.ok(lines.some((x) => /1 task · v2 0% \(1 run\) · v3 100% \(1 run\) · by AI/.test(x)), lines.join("\n"));
+  assert.ok(lines.some((x) => /v2 0 of 1 run · v3 1 of 1 run · by AI/.test(x)), lines.join("\n"));
   assert.deepEqual(lines.filter((x) => /^ +(AI ·|notes|step)/.test(x)), ["      AI · t1 · v2 · run1 · broken", "        notes/a.md:2 - Old note", "      AI · t1 · v3 · run1 · kept", "        notes/a.md:3 - New note", "        step 4 npm test"]);
   assert.ok(!lines.join("\n").includes("not counted"));
 });
@@ -452,41 +355,6 @@ test("ruleTestsText: two readings that differ show what each said", () => {
   assert.deepEqual(lines.filter((x) => /^ +(AI ·|a\.ts|reading)/.test(x)), ["      AI · t1 · v3 · run1 · cannot tell", "        reading 1 · broken", "          a.ts:4 (removed) old", "        reading 2 · n/a", "      AI · t1 · v3 · run2 · broken", "        a.ts:7 new"]);
 });
 
-test("ruleTestsText: with 1 run per task a rule held back by the stricter limit reads not proven with the reason, never better or worse; also a plugin skill's own step", () => {
-  const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 2, followed: 2, rate: 1 }, v1: { runs: 2, followed: 0, rate: 0 } },
-    difference: { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, result: "no-difference", oneRun: true };
-  const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
-  const line = "      2 tasks · v1 0% (2 runs) · v2 100% (2 runs) · +100 points [5, 100] · not proven: 1 run per task needs stronger proof";
-  assert.ok(ruleTestsText({ versions, ruleTests: { rows: [row] } }).includes(line));
-  const e = { value: 1, ciLow: 0.05, ciHigh: 1, n: 2 }, m = { previous: 0, new: 1, change: e };
-  const scores = { tasks: 2, runs: { previous: 2, new: 2 }, rules: m, timePerRun: { previous: 1, new: 1, change: null } };
-  const text = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores, ownRules: { rows: [row] } }] } }, "a")!;
-  assert.ok(text.includes(line), text.join("\n"));
-  // the skill's rates and the whole plugin's result by the same limit (oneRun, the engine's)
-  const held = { ...scores, rules: { ...m, oneRun: true } };
-  const plugin = { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: held, wholeScores: held }] };
-  const page = pluginSkillText({ versions, plugin }, "a")!.join("\n");
-  assert.equal(page.match(/points\) {2}not proven: 1 run per task needs stronger proof/g)?.length, 2);
-  assert.doesNotMatch(page, /proven (gain|higher)/);
-  const all = reportText({ versions, plugin }).join("\n");
-  assert.equal(all.match(/in the whole plugin: gain, not proven: 1 run per task needs stronger proof/g)?.length, 1);
-  assert.doesNotMatch(all, /proven gain/);
-});
-
-test("from 10 tasks a number read side by side with another is held back with its own reason: result, rule table, plugin scores", () => {
-  const e = { value: 0.4, ciLow: 0.02, ciHigh: 0.78, n: 12 }, m = { previous: 0.5, new: 0.9, change: e, sideBySide: true };
-  const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
-  const reason = "not proven: numbers read side by side need stronger proof";
-  const n = { ...m, reading: "not-proven", tasks: 12 };
-  const lines = reportText({ versions, conclusion: { kind: "cannot-tell", headline: "The runs cannot tell", why: "w", lead: "rules", rules: { ...n, checked: 1, total: 1, same: 1, changed: 0, new_: 0, unknown: 0 } } });
-  assert.equal(lines.filter((l) => l.includes(reason)).length, 1, lines.join("\n"));
-  const row = { id: "R1", skill: "a", text: "Log every request", change: "same", tasks: ["t1", "t2"], byVersion: { v2: { runs: 36, followed: 32, rate: 0.9 }, v1: { runs: 36, followed: 18, rate: 0.5 } }, difference: e, result: "no-difference", sideBySide: true };
-  assert.match(ruleTestsText({ versions, ruleTests: { rows: [row] } }).join("\n"), new RegExp(`· ${reason}$`, "m"));
-  const scores = { tasks: 12, runs: { previous: 36, new: 36 }, rules: m, timePerRun: { previous: 1, new: 1, change: null } };
-  const page = pluginSkillText({ versions, plugin: { name: "p", skills: [{ name: "p:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, wholeScores: scores }] } }, "a")!.join("\n");
-  assert.equal(page.match(new RegExp(`points\\) {2}${reason}`, "g"))?.length, 2);
-});
-
 test("estimateLines: a gate the tasks can hardly pass is a warning of its own, without the budget sentence", () => {
   const gateWarning = "A 5 point limit needs about 75 tasks even when every run passes. This eval has 6.";
   const e = { estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1, perRunUsd: 0.05, basis: "default", tasks: 6, runs: 3, totalRuns: 36, tasksUsd: 0, budgetUsd: 10, warnings: [], gateWarning } } as unknown as Eval;
@@ -496,11 +364,10 @@ test("estimateLines: a gate the tasks can hardly pass is a warning of its own, w
 test("pluginSkillText: the versions as the eval names them (v3, preview), not the report's arm labels", () => {
   const row = { id: "R3", skill: "a", text: "Errors start with Error:", change: "same", tasks: ["t1"], byVersion: { kit: { runs: 3, followed: 0, rate: 0 }, previous: { runs: 3, followed: 3, rate: 1 } }, result: "not-enough-tasks" };
   const versions = { candidate: { label: "kit" }, baseline: { label: "previous" } };
-  const m = { previous: 1, new: 0, change: null };
-  const scores = { tasks: 1, runs: { previous: 3, new: 3 }, rules: m, timePerRun: { previous: 1, new: 1, change: null } };
-  const page = pluginSkillText({ versions, plugin: { name: "kit", skills: [{ name: "kit:a", skill: "a", changed: true, alone: { verdict: "no_gate" }, ownScores: scores, ownRules: { rows: [row] } }] } }, "a",
+  const scores = { tasks: 1, result: result(100, 0) };
+  const page = pluginSkillText({ versions, plugin: { name: "kit", skills: [{ name: "kit:a", skill: "a", changed: true, ownScores: scores, ownRules: { rows: [row] } }] } }, "a",
     { cand: "preview", prev: "v3" })!.join("\n");
-  assert.match(page, /1 task · v3 100% \(3 runs\) · preview 0% \(3 runs\)/);
+  assert.match(page, /v3 3 of 3 runs · preview 0 of 3 runs/);
   assert.doesNotMatch(page, /\b(kit|previous) \d/);
 });
 
@@ -552,22 +419,21 @@ test("security: a hostile path or title stays one plain, cut line, also when the
 
 test("eval result: new serious findings of the summary first, with the page; accepted ones; none and older evals say nothing", () => {
   const e = (sec?: object) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "done", webUrl: "https://x/e1",
-    verdict: { verdict: "fail", reasons: ["security: 3 new serious findings"], exitCode: 1 }, summary: { security: sec } } as unknown as Eval);
+    result: { score: { previous: 80, new: 80 }, changePoints: 0, proven: null, limits: {} }, summary: { security: sec } } as unknown as Eval);
   assert.equal(e({ newSerious: 3, open: 3 })[0], "Security: 3 new serious findings: https://x/e1/security");
   assert.equal(e({ newSerious: 1, open: 0 })[0], "Security: 1 new serious finding, accepted by an admin");
-  assert.match(e({ newSerious: 0, open: 0 })[0]!, /^Verdict: FAIL/);
-  assert.match(e()[0]!, /^Verdict: FAIL/);
+  assert.match(e({ newSerious: 0, open: 0 })[0]!, /^Rules score: 80% → 80%/);
+  assert.match(e()[0]!, /^Rules score/);
 });
 
 test("reportText with the eval's names: v3 and v4 instead of the report's labels; the AI Review without a summary in plain words", () => {
   const r = {
     versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } },
-    verdict: { decision: { verdict: "inconclusive", reasons: [] } },
     time: { byVersion: { "migrations-agentgen": { durationMsPerRun: 80000, split: { setupMs: 1000, modelMs: 2000, toolMs: 3000, testsMs: 4000 } } } },
     aiReview: { summary: { estimate: { value: 0.5 }, tasks: 3, newWins: 0, previousWins: 0, ties: 3 }, notes: ["review budget reached (100,000 tokens): 3 of 6 pairs compared (3 of 3 tasks)", "review budget reached: no summary written"] },
   };
   const text = reportText(r, { names: { cand: "v4", prev: "v3" } });
-  assert.deepEqual(text.slice(0, 2), ["Verdict: INCONCLUSIVE", "Compared: v3 → v4"]);
+  assert.deepEqual(text.slice(0, 4), ["Rules score: Rules not read", "Gate: no limits set", "Time per run: n/a → 1m 20s", "Compared: v3 → v4"]);
   assert.ok(text.some((l) => l.startsWith("  v4: 1m 20s = ")));
   assert.ok(text.includes("  preference for v4: 50% over 3 tasks (50% = no preference)"));
   assert.ok(text.includes("  v3 preferred in 0 · v4 in 0 · no difference in 3"));
@@ -601,7 +467,7 @@ test("a plugin's estimate: each step with its price and why, the AI Review and t
   assert.deepEqual(text.slice(0, 5), [
     "  fix alone      4 tasks  $2.88  changed",
     "  api alone      4 tasks  $2.16  uses shared/style.md, which changed",
-    "  whole plugin  12 tasks  $7.56  decides the result; tests hooks/hooks.json, which changed",
+    "  whole plugin  12 tasks  $7.56  the agent chooses the skills; tests hooks/hooks.json, which changed",
     "  Verify                  $0.10  AI reads the rules no check can read",
     "  AI Review               $0.30  compares the work of the two versions"]);
   assert.match(text[5]!, /^Estimate: \$13\.00 for 90 runs/);
@@ -609,56 +475,23 @@ test("a plugin's estimate: each step with its price and why, the AI Review and t
   assert.ok(!text.some((l) => l.startsWith("Steps:")));
 });
 
-test("a plugin's skills: the gate of each that ran alone, what failed first, never a word for better or worse; the numbers of the whole plugin follow", () => {
-  const m = (previous: number, next: number) => ({ tasks: 4, runs: { previous: 12, new: 12 }, rules: { previous, new: next, change: null }, timePerRun: { previous: null, new: null, change: null } });
-  const report = { verdict: { decision: { verdict: "fail", reasons: ["r"] } }, conclusion: { headline: "v2 is worse" }, plugin: { name: "kit", steps: [], conclusion: { headline: "1 of 3 skills got worse.", detail: "api is worse in the whole plugin.", tone: "bad" }, skills: [
-    { skill: "notes", changed: false, result: { kind: "not-tested", word: "Not tested", tone: "none" }, inWhole: { tasks: 0, rulesChange: null } },
-    { skill: "fix", changed: true, result: { word: "Works", tone: "good" }, alone: { verdict: "no_gate" }, ownScores: m(0.5, 0.75), wholeScores: m(0.5, 0.8), inWhole: { tasks: 4 }, used: { ownTasks: 4, ownTotal: 4, otherTasks: 0 } },
-    { skill: "api", changed: false, result: { word: "Worse in the plugin", tone: "bad" }, wholeScores: m(0.83, 0.39), inWhole: { tasks: 4 }, used: { ownTasks: 2, ownTotal: 4, otherTasks: 0 } }] } };
-  const text = reportText(report, { evalId: "e1" });
-  assert.deepEqual(text.slice(0, 8), [
-    "Verdict: FAIL", "  - r", "Kept, tested rules only, of each skill:",
-    "  SKILL  GATE        ALONE      IN THE PLUGIN  USED ON",
-    "  fix    NO GATE     50% → 75%  50% → 80%      4 of 4 tasks",
-    "  notes  Not tested  -          no tasks       -",
-    "  api    Unchanged   -          83% → 39%      2 of 4 tasks",
-    "One skill: orcanaut report --eval e1 --skill fix"]);
-  assert.doesNotMatch(text.join("\n"), /worse/i);
-  assert.ok(!text.some((l) => l.includes("Skills (previous → new")), "the skills are not listed twice");
-
-  // a gate read from another measure names it; a skill without measured rules says so
-  const by = structuredClone(report) as { plugin: { skills: Record<string, any>[] } } & Record<string, unknown>;
-  const [, fix, api] = by.plugin.skills;
-  Object.assign(fix!, { result: { word: "Got worse", tone: "bad", by: "cost per run" }, alone: { verdict: "fail", by: "cost per run" } });
-  delete api!.wholeScores.rules;
-  assert.deepEqual(reportText(by, { evalId: "e1" }).slice(2, 9), [
-    "Kept, tested rules only, of each skill:",
-    "  SKILL  GATE             ALONE      IN THE PLUGIN      USED ON",
-    "  fix    FAIL             50% → 75%  50% → 80%          4 of 4 tasks",
-    "         by cost per run",
-    "  notes  Not tested       -          no tasks           -",
-    "  api    Unchanged        -          no rules measured  2 of 4 tasks",
-    "One skill: orcanaut report --eval e1 --skill fix"]);
-
-  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", estimateUsd: null,
-    verdict: { verdict: "fail", reasons: [] }, summary: { conclusion: { headline: "v2 is worse" }, steps: [{ id: "whole", verdict: "fail" }], skills: { headline: "1 of 3 skills got worse.", results: [{ skill: "notes", kind: "not-tested", word: "Not tested" }, { skill: "api", kind: "worse-in-plugin", word: "Worse in the plugin" }] } } } as unknown as Eval;
-  const withTable = evalResult(e, report);
-  assert.match(withTable[0]!, /^Verdict: FAIL/);
-  assert.ok(withTable.includes("One skill: orcanaut report --eval e1 --skill fix") && !withTable.some((l) => l.startsWith("Steps:")));
-  const without = evalResult(e);
-  assert.ok(without.includes("Skills: notes not tested") && without.includes("Steps: the whole plugin FAIL"), "status, or a report that could not be read");
+test("eval --wait of a plugin: the skills table with the report, else only the skills the eval says nothing about", () => {
+  const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", result: { score: { previous: 75, new: 70 }, changePoints: -5, proven: null, limits: {} }, verdict: null,
+    summary: { skills: { results: [{ skill: "notes", kind: "not-tested" }, { skill: "api", kind: "not-used" }] } } } as unknown as Eval;
+  const withTable = evalResult(e, pluginReport);
+  assert.equal(withTable[0], "Rules score: 75% → 70%, −5.0 points, not proven (kit v1 → v2 on p)");
+  assert.ok(withTable.includes("One skill: orcanaut report --eval e1 --skill kit:beta") && !withTable.some((l) => l.startsWith("Skills:")));
+  assert.ok(evalResult(e).includes("Skills: notes not tested, api not used"), "status, or a report that could not be read");
 });
 
 test("a plugin's skill nobody used: which other skill the agent used under the table, all of them with --skill, nothing when it is not known", () => {
   const why = "The agent used repo-skill from the repository in 6 of 9 runs, and 1 other skill.", whyAll = "The agent used repo-skill from the repository in 6 of 9 runs and c from the same plugin in 2 of 9 runs.";
   const skill = (name: string, o = {}) => ({ name: `kit:${name}`, skill: name, changed: false, inWhole: { tasks: 1, rulesChange: null }, result: { kind: "not-used", word: "Not used", tone: "none", ...o } });
-  const report = { versions: { candidate: { label: "v2" } }, plugin: { name: "kit", conclusion: { headline: "The agent used none of the 3 skills.", detail: "" }, skills: [skill("a", { why, whyAll }), skill("b", { why, whyAll }), skill("d")] } };
+  const report = { versions: { candidate: { label: "v2" } }, plugin: { name: "kit", skills: [skill("a", { why, whyAll }), skill("b", { why, whyAll }), skill("d")] } };
   const text = reportText(report);
   assert.deepEqual(text.filter((l) => l.startsWith("Not used:")), [`Not used: a, b. ${why}`]);
   assert.equal(pluginSkillText(report, "a")![1], `Not used. ${whyAll}`);
   assert.equal(pluginSkillText(report, "d")![1], "Not used.");
-  const works = { ...report, plugin: { ...report.plugin, skills: [{ ...skill("a"), result: { kind: "works", word: "Works", tone: "good" } }] } };
-  assert.ok(!pluginSkillText(works, "a")!.some((l) => l.includes("Works")));
 });
 
 test("the agent without the skill: its price before the start, its runs in the phase line, and its numbers in the report as information", () => {
@@ -672,14 +505,14 @@ test("the agent without the skill: its price before the start, its runs in the p
     { id: "R1", text: "A", change: "same", tasks: ["t1", "t2"], byVersion: { new: { runs: 6, followed: 6, rate: 1 }, old: { runs: 6, followed: 3, rate: 0.5 } }, without: { runs: 6, followed: 2, rate: 1 / 3 }, result: "better" },
     { id: "R5", text: "B", change: "same", checkedBy: "steps", tasks: ["t1"], byVersion: { new: { runs: 3, followed: 3, rate: 1 }, old: { runs: 3, followed: 3, rate: 1 } }, without: { runs: 3, followed: 3, rate: 1 }, result: "no-difference" },
   ] } }).join("\n");
-  assert.match(out, /without skill 33% \(6 runs\)$/m);
-  assert.match(out, /without skill 100% \(3 runs\), kept without it too · checked by the agent's steps/);
+  assert.match(out, /without skill 33%$/m);
+  assert.match(out, /without skill 100% · checked by the agent's steps/);
 });
 
-test("a cancelled eval has its partial report and no verdict", () => {
+test("a cancelled eval has its partial report", () => {
   const text = reportText({ cancelled: true, verdict: { decision: { verdict: "no_gate", reasons: [] } } }).join("\n");
-  assert.match(text, /^Eval cancelled: a partial report without a verdict\./);
-  assert.doesNotMatch(text, /Verdict:|NO GATE/);
+  assert.match(text, /^Eval cancelled: a partial report\./);
+  assert.doesNotMatch(text, /Verdict|Gate/);
   const e = { id: "e1", status: "cancelled", partialReport: true, verdict: null, summary: null } as unknown as Eval;
   assert.ok(evalResult(e).includes("Partial report: orcanaut report --eval e1"));
   assert.ok(!evalResult({ ...e, partialReport: false }).join("\n").includes("Partial report"));

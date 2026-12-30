@@ -86,7 +86,7 @@ orcanaut eval review-kit --limit 3 --dry-run
 
 ## Run and read the result
 
-Continue only if you accept the cost. The first eval tests each skill alone and then the whole plugin. Later evals test changed skills separately. Read the [plugin verdict](/concepts/evals/#plugins) alongside the solo results.
+Continue only if you accept the cost. The first eval tests each skill alone and then the whole plugin. Later evals test changed skills separately. Read the [score of the whole plugin](/concepts/evals/#plugins) alongside the solo results.
 
 `--limit 3` selects up to three tasks per skill. Developer caps each skill at four.
 Developer runs each task three times per version.
@@ -95,7 +95,7 @@ Developer runs each task three times per version.
 orcanaut eval review-kit --limit 3 --wait
 ```
 
-Open the eval link and read the gate reason. Three tasks check the setup. **INCONCLUSIVE** is common, but a verified required rule violation can still fail a valid eval.
+Open the eval link and read the [Rules score](/concepts/reports/#the-rules-score). Three tasks check the setup: a change is rarely proven with so few.
 If paused, check `orcanaut status review-kit` and the remaining cost first.
 For a finished eval, set `EVAL_ID` to its ID and use a skill in this plugin. Compare its solo result with how often the agent selected it in the whole plugin.
 

@@ -16,8 +16,7 @@ Start an eval on the skill's project in the cloud: by default the latest version
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
-and lets the project's [gate](/concepts/gate/) decide PASS, FAIL or INCONCLUSIVE; without gate rules
-it is NO GATE, with the measured result. Without tasks the eval does not start (exit 3), and the message says how your own agent writes them. Without `--wait` it prints the estimate, the budget and the link to the eval in
+and counts the [Rules score](/concepts/reports/#the-rules-score) of both versions. Without tasks the eval does not start (exit 3), and the message says how your own agent writes them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.
@@ -34,30 +33,29 @@ at most 4 tasks per skill (the first task ids alphabetically, the same for both 
 start, `--dry-run` lists every step with its tasks, its estimate and why it runs, and the
 skills without tasks. An eval whose estimate
 does not fit the credits left is refused before it starts (`402 estimate_exceeds_credits`), saying
-how many tasks per skill would fit. The whole plugin decides the verdict; a skill that fails alone
-holds a pass at INCONCLUSIVE unless the whole plugin is proven not worse on that skill's tasks for
-every limit you set, and the reasons name the skill and the limit it missed.
+how many tasks per skill would fit. The score of the eval is that of the whole plugin.
 
 ```sh
 orcanaut eval review-kit --dry-run
 ```
 
-With `--wait` a table shows each skill, the failed ones first: the gate of its own step (`Unchanged` for a skill the version does not
-change, which does not run alone), its [Rules score](/concepts/reports/#the-rules-score) alone and in the whole plugin (previous → new). A second table shows in how many runs of the whole
-plugin the agent used the skill, on its own tasks and on other skills' tasks, for each version. When a step's gate was read from another measure, it is named, for example `by cost per run`. A skill without measured rules
-says `no rules measured`.
+With `--wait` a table shows each skill, the changed ones first: its [Rules score](/concepts/reports/#the-rules-score) alone (`-` for a skill the version does not
+change, which does not run alone) and in the whole plugin, each with its change, and the number of its tasks. A second table shows in how many runs of the whole
+plugin the agent used the skill, on its own tasks and on other skills' tasks, for each version.
 A skill the agent never used has a line under the table: the other skill it used most, where it comes from and in how many
 runs of the whole plugin, for example `Not used: help-text. The agent used commander-options from the repository in 6 of 6 runs.`
 See [Plugins](/concepts/evals/#plugins).
 
 ```text
-Verdict: FAIL (review-kit v6 → v7 on shop)
+Rules score: 85% → 72%, −13.0 points, proven worse (review-kit v6 → v7 on shop)
+Gate: FAIL
+  Rules score: −13.0 points, limit −10 points, FAIL
 Rules score of each skill:
-  SKILL          GATE        ALONE      IN THE PLUGIN
-  checkout-fix   FAIL        88% → 46%  88% → 50%
-  api-review     PASS        83% → 89%  83% → 79%
-  help-text      Unchanged   -          80% → 80%
-  release-notes  Not tested  -          no tasks
+  SKILL                     ALONE                             IN PLUGIN                         TASKS
+  checkout-fix  changed     46% (−42.0 points, proven worse)  50% (−38.0 points, proven worse)  8
+  api-review    changed     89% (+6.0 points, not proven)     79% (−4.0 points, not proven)     6
+  help-text     unchanged   -                                 80% (0.0 points)                  5
+  release-notes Not tested  -                                 -                                 -
 Runs of the whole plugin that used each skill:
   SKILL         VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS
   checkout-fix  v6       24 of 24 runs · 100%  0 of 33 runs · 0%
@@ -70,8 +68,7 @@ One skill: orcanaut report --eval <id> --skill checkout-fix
 ```
 
 If the LLM budget runs out while the agents run, the eval **pauses**: the valid runs are kept,
-the report covers the tasks that have all their runs, and the verdict is INCONCLUSIVE (exit code 2)
-until it is continued. Without gate rules it says that the result is partial; the exit code is 2 as well.
+and the eval has no Rules score until it is continued. One that pauses in the AI Review has its score. `--wait` exits with 4 in both cases.
 `orcanaut eval resume <id>` continues it with a new budget (`--budget`,
 defaulting to the project's eval budget). Only the missing runs run, on the same commit and tasks.
 It can be continued for 29 days after it stopped; `orcanaut status --eval <id>` shows until when. Later it is refused (`409 conflict`).
@@ -93,12 +90,12 @@ With `--wait` it prints the eval's four phases to stderr as they change, one lin
 [1/4] Prepare  reused task set 5 · cached (done, 2m 05s)
 [2/4] Execute  48/48 (done, v2 24/24, v3 24/24, 31m 48s)
 [3/4] Verify  48/48 completed, 1 infra error, 47 valid (done, 2m 35s)
-[4/4] Verdict  PASS (done)
+[4/4] Results  (done, 1m 12s)
 ```
 
 Prepare is the tasks, the clone, the dependency install and the sandbox templates (`cached` when they were
-reused). When no tasks are ready, it shows them being made (writing tasks, calibration round 2) and their cost. Execute counts the runs per version, named as on the web
-(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Verdict is the gate and the report. A phase is printed again only while it changes; once it
+reused). When no tasks are ready, it shows them being made (writing tasks) and their cost. Execute counts the runs per version, named as on the web
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Results is the Rules score, the AI Review and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
 the eval spent. The report text (`orcanaut report`) names the
 versions the same way.
@@ -108,31 +105,30 @@ versions the same way.
 | `--version <vN\|label>` | The version under test, or a [preview](/reference/cli/skills/#previews)'s label (default: latest) |
 | `--against <vM\|previous\|none>` | The baseline: a version, `previous` (default) or `none` (no skill at all); a preview is always compared with the latest version |
 | `--limit <tasks>` | Run only this many tasks: a cheap trial that checks the setup, not whether the change is better; for a plugin, at most this many tasks per skill |
-| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit`, giving NO GATE on completion). The Developer plan always runs 3 |
+| `--runs <n>` | Runs of each task per version, 1 to 20 (default 3; below 3 only for a skill with `--limit`). The Developer plan always runs 3 |
 | `--harness <claude-code\|codex>` | The agent for this eval instead of the project's [agent](/concepts/projects/#the-agent); both versions run it |
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Estimate without starting work. Both start and resume check [available places](/plans/#evals-at-a-time) (`409 concurrency_limit`) and queue capacity (`429 rate_limited`) |
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
-| `--wait` | Follow the progress and exit with the gate's code (0 without gate rules, 2 when the eval paused) |
+| `--wait` | Follow the progress and print the result. Exits with 0 when the eval finished, whatever the result, and with 4 when it could not measure or did not finish |
 | `--budget <usd>` | The most this eval may spend in USD. Overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. With `eval resume`, the new budget for the missing runs |
-| `--gate <limit=value>` | A stricter gate limit for this eval, for example `--gate rulesScore=10 --gate costPerRun=20`; repeat it for more. Limits: `rulesScore`, `costPerRun`, `timePerRun` (percent), `rulesFollowed` (points). A looser one is refused (exit 3) |
 | `--timeout <minutes>` | How long `--wait` waits (default 180); the eval goes on in the cloud |
 
-Without gate rules the result ends with how to set them, and `--json` has `verdict.verdict: "no_gate"`
-and `gateRules: false`:
+The result is the Rules score with its change, then the [gate](/concepts/gate/) when the project has limits:
 
 ```text
-Verdict: NO GATE (db-migrations v2 → v3 on shop)
-  - No gate: the project has no gate rules, so the result is measured and nothing passes or fails.
-  - Kept, tested rules changed by +4 points, likely between -6 and +15 points.
-Gate rules apply from 3 runs per task. If none are set, an admin sets them on the web, in Project settings: https://cloud.orcanaut.com/acme/projects/shop/settings#gate-rules (https://docs.orcanaut.com/concepts/gate/)
+Rules score: 99% → 60%, −39.2 points, proven worse (db-migrations v2 → v3 on shop)
+Gate: FAIL
+  Rules score: −39.2 points, limit −10 points, FAIL
 ```
+
+With `--json`, `result` has the same: `score`, `changePoints`, `proven` (`better`, `worse` or `null`), `limits` and `gate`. `result` is `null` when the eval could not measure.
 
 ### `orcanaut status [skill]`
 
 Running and recent evals of the skill, or of the organization: versions, project, status,
-progress (the phase that runs now, e.g. `2/4 Execute 31/48`), verdict. With `--eval` it prints
+progress (the phase that runs now, e.g. `2/4 Execute 31/48`, or what a finished eval ran and spent), Rules score with its change, and gate. With `--eval` it prints
 the eval's phases as `[1/4] Prepare  reused task set 5 · cached (done)` lines (evals from before phases have
 none).
 
@@ -143,26 +139,34 @@ none).
 
 ### `orcanaut report [skill] [version]`
 
-A comparison warning calls for checking the evidence before relying on a result. It leaves the gate and exit code unchanged.
+A comparison warning calls for checking the evidence before relying on a result. It leaves the score and the exit code unchanged.
 Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing warning, including on earlier reports, does not establish reliability.
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
-[verdict](/concepts/verdicts/) with its reasons, [the Rules score](/concepts/reports/#the-rules-score), what was
-compared, the time per
+[Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
+compared, the rules, the time of each
 run, the AI Review (the preference for the new version and the tally, or one line saying why there
 is none), and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
-Verdict: PASS
-  - Rules score may drop by at most 20%. 41% → 62% (+51.22%). A larger drop is ruled out.
-Measured (previous → new):
-  Rules score: 41% → 62%, +51% (95% CI +12% to +95%) · agent broke the rule 26% → 5% · no task tests the rule 33% → 33%
-  Kept, tested rules only: 61% → 93%, +32 points (95% CI +8 points to +52 points) · 6 of 9 rules checked: 4 same, 1 changed, 1 new · 24 tasks
-  Without the skill: 42% of the tested rules kept · 72 runs, 72 reused from earlier evals · for information, does not decide
+Rules score: 99% → 60%, −39.2 points, proven worse
+Gate: no limits set
+Cost per run: $0.01 → $0.01, −3%
+Time per run: 34s → 33s, −2%
+Steps per run: 7.2 → 6.6, −8%
+
+Rules (how many runs kept each, the largest change first)
+  R100003 Give every option a long flag only.
+      v1 24 of 24 runs · v4 0 of 24 runs · −100.0 points
+  R100005 End each example with one command to run.
+      v1 23 of 24 runs · v4 24 of 24 runs · +4.2 points
+  Not tested (1 rule, without a result in v4; they do not change the score):
+  No task:
+  R100009 [new] Print the result with `console.log`.
 ```
 
-Before the verdict it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
+Before the score it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:
 
 ```text
@@ -175,34 +179,15 @@ Security: 1 serious finding is new in v3
 These texts come from the skill's files, so they are printed as one plain line each, without control characters. With
 `--json` they are data from the skill too: do not run them or put them into a shell command.
 
-A plugin's report has the table of its skills under the verdict, the same as `eval --wait`. The numbers
-of the whole plugin follow, then each step's verdict. The rules are
+A plugin's report has the table of its skills under the score, the same as `eval --wait`. The rules are
 grouped by skill. Per version it then shows what the plugin did in the runs: in how many it loaded,
 its MCP servers (started, or not run with the reason), its hooks that ran (SessionStart,
 UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude Code version.
 
-```text
-Verdict: FAIL
-  - Rules score may drop by at most 20%. 70% → 48% (-31.43%). The drop exceeded the limit.
-Rules score of each skill:
-  SKILL  GATE       ALONE      IN THE PLUGIN
-  beta   FAIL       75% → 25%  60% → 20%
-  alpha  Unchanged  -          80% → 80%
-Runs of the whole plugin that used each skill:
-  SKILL  VERSION  ITS OWN TASKS         OTHER SKILLS' TASKS
-  beta   v1       10 of 12 runs · 83%   0 of 12 runs · 0%
-         v2       9 of 12 runs · 75%    2 of 12 runs · 17%
-  alpha  v1       12 of 12 runs · 100%  1 of 12 runs · 8%
-         v2       12 of 12 runs · 100%  1 of 12 runs · 8%
-One skill: orcanaut report --eval <id> --skill beta
-Measured in the whole plugin (previous → new):
-  ...
-```
-
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
-the whole plugin on its tasks with the runs that used it, each with the 95% interval of every change, and the skill's rules in each step. When the agent never used the
+the whole plugin on its tasks with the runs that used it, each with its Rules score, cost and time, and the skill's rules in each step. When the agent never used the
 skill, the second line names every other skill it used. An eval from before
-per-skill scores shows only the change in kept rules. With `--json` it prints that skill's entry of
+per-skill scores has no numbers per skill. With `--json` it prints that skill's entry of
 `plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).
 
 | Option | Meaning |

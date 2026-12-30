@@ -1,10 +1,10 @@
 // Exit codes and how failures reach the user.
 //
-// 0 pass (or no gate rules), 1 fail (the eval's gate, or what a validate command checked), 2 inconclusive, 3 something to fix on your side (sign-in,
-// organization, project, skill, budget, an old client), 4 infrastructure (the API cannot be reached,
-// a server error, an eval that ended in error, a timeout while waiting).
+// 0 ok, an eval too when it finished, whatever its result; 1 what a validate command or the check of pushed tasks found; 3 something to
+// fix on your side (sign-in, organization, project, skill, budget, an old client), 4 infrastructure (the API cannot be reached, a server
+// error, a timeout while waiting) or an eval that could not measure or did not finish.
 
-export const EXIT = { ok: 0, fail: 1, inconclusive: 2, config: 3, infra: 4 } as const;
+export const EXIT = { ok: 0, fail: 1, config: 3, infra: 4 } as const;
 
 /** A failure with its exit code and the message the user sees. */
 export class ExitError extends Error {
@@ -33,5 +33,5 @@ function exitCodeForApi(status: number, code: string): number {
   return EXIT.config;
 }
 
-/** The exit code of an error no command caught: never 1, which means a regression. */
+/** The exit code of an error no command caught: never 1, which means a failed check. */
 export const exitCodeOf = (e: unknown) => (e instanceof ExitError ? e.code : EXIT.infra);

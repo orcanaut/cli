@@ -30,7 +30,7 @@ For `402 budget_exceeded`, check reservations and [monthly credits](/plans/#when
 
 ## Paused vs failed
 
-For exit 2, inspect `orcanaut status db-migrations`. A paused eval can cost more to continue. A finished INCONCLUSIVE needs [evidence](/concepts/reports/). Exit 1 means FAIL. For exit 4 or HTTP 429, check the exact eval ID before retrying and respect `Retry-After`. A client timeout leaves cloud work running.
+Exit 1 means that a check of your skill or tasks failed. For exit 4, inspect `orcanaut status db-migrations`: the eval could not measure or did not finish. A paused eval can cost more to continue. For exit 4 or HTTP 429, check the exact eval ID before retrying and respect `Retry-After`. A client timeout leaves cloud work running.
 
 ## Re-verify migration
 

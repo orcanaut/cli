@@ -5,32 +5,15 @@ import { count, minutes, parseAgainst, parseCandidate } from "../args.js";
 import type { Ctx } from "../context.js";
 import { EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, usd, verdictWord, versionLabel, versionNames } from "../format.js";
-import { TERMINAL, type Eval, type Verdict } from "../types.js";
+import { candidateName, currentPhase, endedText, estimateLines, evalResult, phaseLines, pluginSkillText, progressText, reportText, table, statusWord, usd, versionLabel, versionNames } from "../format.js";
+import { gateOf, gateWord, listedScore, scoreCell } from "../score.js";
+import { TERMINAL, type Eval } from "../types.js";
 
-/** The exit code of a finished eval: 0 pass or no gate rules, 1 fail, 2 inconclusive (README, --help, OpenAPI), also while it is
- * paused (with or without gate rules: it did not finish measuring); 4 for error or cancel. */
-function evalExitCode(e: Eval): number {
-  if (e.status === "paused") return EXIT.inconclusive;
-  if (e.status !== "done") return EXIT.infra;
-  return verdictExit(e.verdict);
-}
+/** 0 when the eval finished and measured, whatever it found: the Rules score, the Gate and security findings never fail a build.
+ * 4 when it could not measure or did not finish (paused, cancelled, error). */
+const evalExitCode = (e: Eval): number => (e.status === "done" && e.result ? EXIT.ok : EXIT.infra);
 
-const VERDICT_EXIT: Record<string, number> = { pass: EXIT.ok, no_gate: EXIT.ok, fail: EXIT.fail, inconclusive: EXIT.inconclusive, error: EXIT.infra };
-
-/**
- * The verdict word decides: the server's `exitCode` is the engine gate's, which exits 1 for an
- * inconclusive gate (its `onInconclusive: fail` policy), so CI could not tell "not enough data" from a
- * regression. `exitCode` is used only for a verdict word this client does not know.
- */
-export function verdictExit(v: Verdict | null): number {
-  if (!v) return EXIT.infra;
-  const byWord = VERDICT_EXIT[v.verdict];
-  if (byWord !== undefined) return byWord;
-  return typeof v.exitCode === "number" ? v.exitCode : EXIT.infra;
-}
-
-interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; gate?: string[]; json?: boolean }
+interface EvalOptions { skillStart?: string; version?: string; against?: string; limit?: string; runs?: string; harness?: string; model?: string; dryRun?: boolean; fresh?: boolean; wait?: boolean; timeout?: string; budget?: string; json?: boolean }
 
 /** `orcanaut eval <skill>` starts an eval; `orcanaut eval resume <id>` continues one that paused or that an infrastructure error ended. */
 export async function evalCommand(ctx: Ctx, skill: string, id: string | undefined, o: EvalOptions): Promise<number | void> {
@@ -58,27 +41,12 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
-const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start", gate: "--gate" } as const;
+const START_ONLY = { version: "--version", against: "--against", limit: "--limit", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
 
 function budgetOf(raw: string): number {
   const n = Number(raw);
   if (n < 0.0001 || !Number.isFinite(n)) throw new ExitError(EXIT.config, "--budget: at least 0.0001 US dollars");
   return n;
-}
-
-/** The number of each gate limit an eval may make stricter. */
-const LIMIT_FIELDS: Record<string, "maxDrop" | "maxIncrease"> = {
-  rulesScore: "maxDrop", rulesFollowed: "maxDrop", costPerRun: "maxIncrease", timePerRun: "maxIncrease",
-};
-
-/** `--gate rulesScore=10 --gate costPerRun=20`: stricter limits for this eval; the API refuses a looser one. */
-function limitsOf(list: string[]) {
-  return Object.fromEntries(list.map((raw) => {
-    const [, name, value] = /^(\w+)=(\d+(?:\.\d+)?)$/.exec(raw.trim()) ?? [];
-    const field = name && Object.hasOwn(LIMIT_FIELDS, name) ? LIMIT_FIELDS[name] : undefined;
-    if (!name || !field) throw new ExitError(EXIT.config, `--gate ${raw}: a limit and its number, e.g. rulesScore=10; limits: ${Object.keys(LIMIT_FIELDS).join(", ")}`);
-    return [name, { [field]: Number(value) }];
-  }));
 }
 
 /** Continues an eval that paused or that an infrastructure error ended: only its missing runs, on the same commit and pack, within a new budget. */
@@ -137,7 +105,7 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   if (o.limit) body.limit = count(o.limit, "--limit", "a positive number of tasks");
   if (o.runs) {
     const n = count(o.runs, "--runs", "1 to 20 runs of each task", 1, 20);
-    // the gate needs 3 runs per task; fewer is for a trial with --limit (the API says the same)
+    // a score needs 3 runs per task; fewer is for a trial with --limit (the API says the same)
     if (n < 3 && !body.limit) throw new ExitError(EXIT.config, "--runs below 3 is only for a trial run: add --limit <tasks>");
     body.runs = n;
   }
@@ -147,7 +115,6 @@ async function startEval(ctx: Ctx, skill: string, o: EvalOptions): Promise<numbe
   }
   if (o.model) body.model = o.model;
   if (o.budget) body.budget = budgetOf(o.budget);
-  if (o.gate) body.gate = limitsOf(o.gate);
   if (o.dryRun) body.dryRun = true;
   // both versions run every task: none of the previous version's runs is taken from earlier evals
   if (o.fresh) body.reuse = false;
@@ -225,6 +192,13 @@ async function provenance(ctx: Ctx, org: string, e: Eval) {
   ctx.out(`Reverified: orcanaut report --eval ${e.id}`);
 }
 
+/** What an eval that is over ran: "12 of 12 runs, $1.32 spent"; "" when the API does not say. */
+function ranText(e: Eval): string {
+  if (!TERMINAL.includes(e.status)) return "";
+  const p = e.progress, done = p?.tasksDone, total = p?.tasksTotal;
+  return [typeof done === "number" && typeof total === "number" && total > 0 ? `${done} of ${total} runs` : "", typeof p?.spentUsd === "number" ? `${usd(p.spentUsd)} spent` : ""].filter(Boolean).join(", ");
+}
+
 export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: string; limit?: string; json?: boolean }) {
   const org = await ctx.org();
   const api = ctx.api();
@@ -236,10 +210,10 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
     if (!e.reverify && (e.harness || e.model)) ctx.out(`Agent: ${agentLabel(e)}`);
     const box = sandboxOf(e);
     if (box) ctx.out(`Sandbox: ${sandboxLabel(box)}`);
-    // a finished eval's progress is its last message ("Storing the report"): not shown
+    // the message of an eval that is over is its last step ("Storing the report"): what ran is said instead
     const retry = e.resumes && e.status === "queued";
     const live = !retry && !TERMINAL.includes(e.status) && e.progress && Object.keys(e.progress).length;
-    ctx.out(`Status: ${e.status}${waits(e) ? ` (${WAITS})` : live ? ` (${progressText(e.progress)})` : ""}`);
+    ctx.out(`Status: ${statusWord(e)}${waits(e) ? ` (${WAITS})` : live ? ` (${progressText(e.progress)})` : ranText(e) && ` (${ranText(e)})`}`);
     if (!retry) for (const l of phaseLines(e.phases, versionNames(e))) ctx.out(l);
     if (TERMINAL.includes(e.status)) for (const l of evalResult(e)) ctx.out(l);
     else if (e.webUrl) ctx.out(e.webUrl);
@@ -250,11 +224,11 @@ export async function status(ctx: Ctx, skill: string | undefined, o: { eval?: st
   const page = await api.request<{ items: Eval[] }>("GET", path, { query: { limit } });
   if (o.json) return ctx.json(page.items);
   if (!page.items.length) return ctx.out(skill ? `No evals of ${skill} yet. Start one: orcanaut eval ${skill}` : "No evals yet.");
-  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "VERDICT", "CREATED"],
+  ctx.out(table(["EVAL", "SKILL", "VERSIONS", "PROJECT", "STATUS", "PROGRESS", "RULES SCORE", "GATE", "CREATED"],
     page.items.map((e) => {
       const live = !TERMINAL.includes(e.status) && !(e.resumes && e.status === "queued");
-      return [e.reverify ? `${e.id} (reverified)` : e.id, e.skill, versionLabel(e), e.project, e.status, live ? currentPhase(e.phases) || progressText(e.progress) : "",
-        e.summary?.reliability ? `WARNING ${verdictWord(e.verdict)}` : verdictWord(e.verdict), e.createdAt.slice(0, 16).replace("T", " ")];
+      return [e.reverify ? `${e.id} (reverified)` : e.id, e.skill, versionLabel(e), e.project, statusWord(e), live ? currentPhase(e.phases) || progressText(e.progress) : ranText(e),
+        `${e.summary?.reliability && e.result ? "WARNING " : ""}${scoreCell(listedScore(e.result))}`, gateWord(gateOf(e.result?.limits)), e.createdAt.slice(0, 16).replace("T", " ")];
     })));
 }
 

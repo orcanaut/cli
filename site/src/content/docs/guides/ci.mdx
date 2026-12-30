@@ -1,12 +1,12 @@
 ---
 title: CI and GitHub Actions
-description: Run an eval on every pull request that changes a skill, and fail the check when the change makes your agent worse.
+description: Run an eval on every pull request that changes a skill, and read its result in the job.
 ---
 
 Use a trusted repository with [verified Tasks](/get-started/quickstart/), a regular version of the skill and enough credits. This workflow starts paid evals. Check the estimate with `--dry-run` before enabling it. Replace `acme` with your organization.
 
 Run only for trusted changes with access to the secret. Fork PRs normally lack it. Never expose it to untrusted code or switch to `pull_request_target` to bypass that restriction.
-The PR check requires **PASS**. The separate push on main publishes the version and can incur charges for Extract Rules.
+The job ends green when the eval finished, whatever its result: open the job's report to read the score. The separate push on main publishes the version and can incur charges for Extract Rules.
 
 ## 1. Create an API token
 
@@ -72,10 +72,7 @@ jobs:
             echo "id=$id" >> "$GITHUB_OUTPUT"
           fi
           if [ "$code" -ne 0 ]; then exit "$code"; fi
-          jq -se 'length == 1 and
-            (.[0] | .status == "done" and
-              .verdict.verdict == "pass" and
-              (.id | type == "string" and length > 0))' "$result"
+          test -n "$id"
       - if: always() && steps.preview.outputs.id
         env:
           ORCANAUT_TOKEN: ${{ secrets.ORCANAUT_TOKEN }}
@@ -90,27 +87,27 @@ jobs:
 ```
 
 - **Pull request**. `push --preview` uses the PR number and head commit. Pass its exact label to `eval --version` to compare against the latest regular version. A plain push would publish an unmerged change.
-- **Report**. The report step uses the ID of this completed eval, even for FAIL. Paused and interrupted runs skip it.
+- **Report**. The report step uses the ID of this completed eval. Paused and interrupted runs skip it.
 - **Updated PR**. Changed content gets a new preview label. Identical content reuses the label.
-- **Main**. Publish the merged skill. If the matching preview ran against its parent, push shows that verdict. Without this job, run `orcanaut push` after merging.
+- **Main**. Publish the merged skill. If the matching preview ran against its parent, push shows its Rules score. Without this job, run `orcanaut push` after merging.
 
 ## Plugins
 
-Set both path filters to `plugins/review-kit/**` and both upload paths to `./plugins/review-kit`. Push with `--kind plugin` on both events and eval `review-kit`. Keep the preview label, JSON check and report ID. The whole plugin decides the gate. Check coverage for each included skill before relying on it.
+Set both path filters to `plugins/review-kit/**` and both upload paths to `./plugins/review-kit`. Push with `--kind plugin` on both events and eval `review-kit`. Keep the preview label, JSON check and report ID. The score comes from the whole plugin.
 
 ## Exit codes
 
-| Code | Verdict or problem | The job |
+| Code | What happened | The job |
 |---|---|---|
-| 0 | PASS or NO GATE (no applicable rules or a completed trial with fewer than 3 runs per task) | Only completed PASS with a report ID passes. Missing output and NO GATE fail |
-| 1 | FAIL, including a [required rule](/concepts/gate/#required-rules) violation | Fails |
-| 2 | INCONCLUSIVE, missing evidence or a paused eval | Fails. Check status before continuing a pause |
+| 0 | The eval finished, whatever its result | Passes |
 | 3 | Something to fix in the setup: token, organization, project, budget | Fails |
-| 4 | Infrastructure: the API, the eval or a timeout | Fails. Inspect status before retrying |
+| 4 | The eval could not measure or did not finish (error, canceled, paused), the API could not be reached, or a timeout | Fails. Check status before retrying or continuing |
+
+A result never fails the job, also when a [limit](/concepts/gate/) was passed or a security finding is serious. To stop a change yourself, read `result.gate`
+or `result.proven` from the JSON in your own step.
 
 `--timeout <minutes>` (default 180) is how long `--wait` waits; the eval goes on in the cloud
-either way. A new project already has a limit, so the job can fail from the first eval; an older project may need
-[gate rules](/concepts/gate/#set-it) first. See [Exit codes](/reference/cli/#exit-codes) and [Verdicts](/concepts/verdicts/).
+either way. See [Exit codes](/reference/cli/#exit-codes) and [The gate](/concepts/gate/).
 
 ## Other CI systems
 

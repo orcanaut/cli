@@ -33,8 +33,7 @@ as the description. For a plugin the task is found in any part.
 
 For a plugin, `tasks show` displays each part, including verification failures, and `tasks list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
 
-For tasks pushed with `--calibrate`, `tasks show` prints a `Calibrated:` line (runs per task, cost) and a `WITHOUT SKILL`
-column with how often the agent kept each task's rules without the skill, e.g. `67% (2/3)`.
+
 
 Both arms of an eval get the same task instruction, so an instruction describes only the change wanted, never the skill's
 rules: the rule checks do that. Every instruction is checked against the skill's text.
@@ -137,7 +136,6 @@ The tasks check the [rules of the version](/guides/write-tasks-with-your-agent/#
 |---|---|
 | `--skill <skill>` | The skill or plugin (default: `tasks.yaml`'s `skill`; when given, it must match) |
 | `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--calibrate` | Also have the agent without the skill run every task to measure how often it keeps the rules anyway (costs tokens; no task is dropped; not on Developer) |
 | `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
 | `--timeout <minutes>` | How long `--wait` waits (default 60) |
 | `--json` | The set of tasks as JSON |

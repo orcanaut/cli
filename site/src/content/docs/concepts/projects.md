@@ -18,7 +18,7 @@ Admins create projects in Orcanaut Cloud: **Add project** in the [project switch
 Orcanaut GitHub App can read (see [Connections](/cloud/connections/)). The CLI lists projects and can
 point an existing project at another repository (`orcanaut project link`); its eval history stays.
 
-Every new project, the `default` one too, starts with a [gate](/concepts/gate/): the Rules score may drop by at most 20%.
+Every new project, the `default` one too, starts with a [gate](/concepts/gate/): the Rules score may drop by at most 10 points.
 An admin can change or remove the limit. When the organization has its own limit on the rules, the project uses that one.
 
 The `default` project counts towards the plan's projects. On Developer (1 project) it is the only one:
@@ -38,7 +38,7 @@ connect your repository to it instead of adding a project.
 
 When a push changes the rule files of a skill, **Extract Rules** finds the skill's rules with AI. This is paid from your credits.
 An admin can turn it off with the switch **Extract Rules after a push** in Project settings.
-A version with changed rule files then has no rules, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version.
+A version with changed rule files then has no rules, and an eval has no Rules score until you click **Extract Rules** on the page of the version.
 The [lint](/reference/cli/skills/#skill-lint) is free and always runs. The eval of a preview still finds its rules.
 
 ## Settings
@@ -46,20 +46,20 @@ The [lint](/reference/cli/skills/#skill-lint) is free and always runs. The eval 
 Admins change a project's settings; members see them. Every save is a new **version**; each eval
 records the version it used, and the history stays in the cloud. The API checks every save against the
 [project settings schema v3](/reference/project-settings/). No key carries a unit in its name: budgets are in US dollars,
-memory in GB and gate rules in percent; the reference lists each key's unit. Common keys:
+memory in GB, the limit of the Rules score in points, and those of cost and time in percent; the reference lists each key's unit. Common keys:
 
 | Key | Meaning |
 |---|---|
 | `runs` | Runs of each task per version (default 3) |
-| `environment.resources` | The size of every sandbox (the agent runs, their checks, task checks and calibration): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
+| `environment.resources` | The size of every sandbox (the agent runs, their checks and the task checks): `cpus` (1 to 8) and `memory` in GB (0.5 to 8). Without it the plan's default applies: Developer 2 vCPU / 4 GB, Team and Enterprise 8 vCPU / 8 GB. A size above the plan's largest (the same values) is refused with HTTP 422; see [Sandbox size](#sandbox-size) |
 | `agent` | The agent both versions run: `harness` (`claude-code`) and `model`; see [The agent](#the-agent) |
-| `gate` | A new project starts with `rulesScore.maxDrop: 20`. Set the drop of the Rules score and the increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) for examples and inheritance |
+| `gate` | A new project starts with `rulesScore.maxDropPoints: 10`. Set the drop of the Rules score in points and the increases in time and cost per run in percent. See [The gate](/concepts/gate/#set-it) |
 | `sandbox.agentHosts` | Extra package registries the agent may reach; see [Security and data](/security/) |
 
 ### Sandbox size
 
 Every sandbox of an eval or of making tasks has the same size, both versions alike: the agent runs,
-their checks, the task checks and the calibration runs. Paid plans run **8 vCPU and 8 GB**
+their checks and the task checks. Paid plans run **8 vCPU and 8 GB**
 by default, Developer **2 vCPU and 4 GB**; that is also the largest size each plan allows.
 
 Set **vCPUs** and **Memory (GB)** under **Evals**, **Environment** in the project's settings. A save that asks for more than the

@@ -73,7 +73,7 @@ Before any network request, push checks the files left after ignore rules. Orcan
 This runs even with `--preview`, `--name` or unchanged content. For plugins it checks
 each skill, including folders listed in the manifest's `skills`. Lint runs no scripts
 or agents, uses no sandbox and costs no credits. It is separate from the security check,
-MCP checks, the Rules score and the eval gate.
+MCP checks, and the Rules score.
 
 Errors are breaks of the [Agent Skills specification](https://agentskills.io/specification).
 Warnings are our own advice, and one small break: a value in `metadata` that is not text.
@@ -128,7 +128,7 @@ after its last push or eval; the reports of its evals stay. `--json` prints the 
 
 In a `pull_request` job without `--preview`, push warns that it makes a new version from the pull request.
 When a later normal push uploads the same content as an evaluated preview, push shows that eval's
-verdict, its date and settings version, and whether it holds for the new version: only when it ran on
+Rules score, its date and settings version, and whether it holds for the new version: only when it ran on
 the skill's project and was compared with the new version's parent.
 
 ### `orcanaut validate <folder>`
@@ -170,29 +170,6 @@ out. Earlier evals stay with the old project, and the skill still shows them. On
 | Option | Meaning |
 |---|---|
 | `--project <name>` | The project (required) |
-
-### `orcanaut skill settings get <skill> [key]`
-
-What evals of a skill or plugin run with: the eval budget, every gate limit and the required rules, each with where it was
-set (the skill, the project, the organization or the plan's default). With a key, only that value; exit 3 when it is not
-set. `--json` has the skill's own `settings`, what is `inherited` and what is `effective`.
-
-```text
-KEY                          VALUE     SET IN
-gate.rulesScore.maxDrop      20%       project
-gate.costPerRun.maxIncrease  50%       organization
-gate.requiredRules           R1, R4    skill
-```
-
-### `orcanaut skill settings set <skill> <key> <value>`
-
-Set the skill's [required rules](/concepts/gate/#required-rules) (`gate.requiredRules R1,R4`) and save a new version. It is the only setting of a skill or
-plugin: an admin sets the eval budget and the limits in the [project's settings](/cloud/projects/#a-projects-settings) on the web, and setting them here ends with exit 3. API tokens cannot
-change these settings.
-
-### `orcanaut skill settings unset <skill> <key>`
-
-Remove the required rules (`gate.requiredRules`) and save a new version. Nothing is saved when none are set.
 
 ### `orcanaut skill rules <skill>`
 

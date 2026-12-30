@@ -30,7 +30,7 @@ curl -fsS -X GET "$base/orgs/${ORCANAUT_ORG:?}/evals?limit=5" \
 
 ## Reading results
 
-The [Rules score](/concepts/reports/#the-rules-score) includes coverage when measured over all rules. Keeping 90% of checks with 10 of 12 rules tested gives 75%, versus 90% with 10 of 10. The gate also considers uncertainty. Older `rulesFollowed` limits use percentage points for tested rules only.
+The [Rules score](/concepts/reports/#the-rules-score) counts only the rules a task tested, each the same. `result` of an eval has the score, its change in points, whether the change is proven, and the marks of the limits.
 
 `LastResult`, `LatestEval` and `ValidationSummary` can include `rulesFollowed`, how well the agent kept the
 measured rules. Its scores are shares from 0 to 1: a change of 0.05 means five

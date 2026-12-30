@@ -139,7 +139,7 @@ checks:
 
 A strong check:
 
-- names what must be there, not only what must not be there. A check that only forbids never counts as kept until it says when the rule applies: `when` and `then`, `where`, `after` or `before`. `file: unchanged` needs none of these. A required rule whose checks all only forbid is refused.
+- names what must be there, not only what must not be there. A check that only forbids never counts as kept until it says when the rule applies: `when` and `then`, `where`, `after` or `before`. `file: unchanged` needs none of these.
 - reads the value where the file has a structure.
 - fails in a run without the skill.
 
@@ -147,7 +147,7 @@ Use only constraints the rule prescribes. The engine does not grade task correct
 
 ## Rules about how the agent works
 
-For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule no check can read, use `ai: true` in place of `checks`. The rule must have no check in the manifest. AI then [reads the runs](/concepts/where-ai/#reading-the-runs) for it (Check Rules Adherence). Its answers count in the Rules score and the gate.
+For a process rule use a check with `step` in `task.yaml`. It counts in the tasks that link the rule. A step check in the manifest still works. For a linked rule no check can read, use `ai: true` in place of `checks`. The rule must have no check in the manifest. AI then [reads the runs](/concepts/where-ai/#reading-the-runs) for it (Check Rules Adherence). Its answers count in the Rules score.
 
 ## Validate on your machine
 

@@ -3,12 +3,12 @@ title: Where an eval uses AI
 description: The three places where AI takes part in an eval, what it decides in each, and how to turn it off.
 ---
 
-Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everything else, the checks, the counting and the gate, is code.
+Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everything else, the checks, the counting and the [gate](/concepts/gate/), is code.
 
 | Place | What AI decides | Does it count? |
 |---|---|---|
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
-| Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score and the gate |
+| Reading the runs | Whether the agent kept a rule no check can read | Yes, in the Rules score |
 | AI Review | Which version's change it prefers | No. It only informs |
 
 <div class="eval-flow">
@@ -16,7 +16,7 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everythi
 <p><strong>1. Prepare</strong><span><a href="/concepts/evals/#phases">Repository and sandboxes</a></span></p>
 <p><strong>2. Execute</strong><span><a href="/concepts/evals/#phases">Your agent works on every task with each version</a></span></p>
 <p><strong>3. Verify</strong><span><a href="/guides/task-format/#rule-checks">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
-<p><strong>4. Verdict</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a> → <a href="/concepts/gate/">The gate: PASS, FAIL or INCONCLUSIVE</a><a href="#ai-review" data-informs>AI Review, only informs</a></span></p>
+<p><strong>4. Results</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a><a href="#ai-review" data-informs>AI Review, only informs</a></span></p>
 </div>
 
 ## Finding the rules
@@ -42,13 +42,13 @@ It works in two steps:
 
 1. **Evaluate Rules** reads the run for all its rules: the skill, the task, the whole change and every step of the agent.
 2. **Confirm Broken** asks again about every rule that came out broken, without the first answer. When the two differ, the result is **cannot tell**.
-   A [required rule](/concepts/gate/#required-rules) is always asked again.
 
 - Kept and broken must name the lines of the run they rest on. Open the rule in the report to see them.
 - AI is not told which version it reads.
 - AI reads every task with such rules, within the eval budget.
 
-How these answers reach the gate is in [The Rules score and the gate](/concepts/gate/#the-rules-score-and-the-gate).
+Orcanaut does not read a run it cannot reach in the time it has: 5 to 15 minutes, more when there are more runs. Such a run does not count, and the report says how many were read.
+AI can be wrong. Open the rule in the report to see the lines its answer rests on.
 
 ## AI Review
 
@@ -61,6 +61,6 @@ It never changes the Rules score or the gate. See [Read a result](/concepts/repo
 | To turn off | Do this | What happens |
 |---|---|---|
 | AI Review | Switch off **AI Review** in Project settings | The eval has no AI Review. Nothing else changes |
-| Finding the rules | Switch off **Extract Rules after a push** in Project settings | A version with changed rule files has no rules, and the gate is INCONCLUSIVE until you click **Extract Rules** on the page of the version |
+| Finding the rules | Switch off **Extract Rules after a push** in Project settings | A version with changed rule files has no rules, and an eval has no Rules score until you click **Extract Rules** on the page of the version |
 
 Both are in the [project's settings](/cloud/projects/#a-projects-settings), and an admin changes them. Reading the runs cannot be turned off: without it, rules no check can read would have no result.

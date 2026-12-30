@@ -19,7 +19,7 @@ orcanaut whoami
 
 Check the organization. On Developer, push the skill, write Tasks with your own agent, validate locally, then push and verify Tasks before estimating or starting an eval. Follow the [first skill eval](https://docs.orcanaut.com/get-started/quickstart/) for commands and a preview.
 
-For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. Exit 0 includes NO GATE. Require a completed PASS to approve a change.
+For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `ORCANAUT_TOKEN` as a secret. `eval --wait` exits with 0 when the eval finished, whatever its result.
 
 | Page | What is there |
 |---|---|
@@ -29,7 +29,7 @@ For [CI](https://docs.orcanaut.com/guides/ci/), set `ORCANAUT_ORG` and store `OR
 | [Examples](/cli/examples/) | Common tasks, command by command |
 | [Exit codes](/reference/cli/#exit-codes) | 0 to 4, for scripts and CI |
 | [Configuration](/reference/cli/#configuration) | Environment variables and files |
-| [CI and GitHub Actions](/guides/ci/) | Gate pull requests |
+| [CI and GitHub Actions](/guides/ci/) | Run an eval on every pull request |
 
 `orcanaut --help` and `orcanaut <command> --help` print the same options.
 

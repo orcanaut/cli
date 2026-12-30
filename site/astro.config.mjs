@@ -105,7 +105,7 @@ export default defineConfig({
 				] },
 				{ label: 'How it works', collapsed: true, items: [
 					'get-started/introduction', 'concepts/organizations', 'concepts/projects', 'concepts/skills',
-					'concepts/tasks', 'concepts/evals', 'concepts/verdicts',
+					'concepts/tasks', 'concepts/evals',
 					{ label: 'Rules score', link: '/concepts/reports/#the-rules-score' }, 'concepts/gate', 'concepts/where-ai', 'security',
 				] },
 				{ label: 'Cloud & admin', collapsed: true, items: [
