@@ -81,5 +81,3 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `run.concurrency` | integer (≥ 1, ≤ 8) |  | Runs at once of an eval or of calibrating tasks, both versions together (1 to 8, default 6); the plan's cap applies. |
 | `extractRules` | boolean |  | After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version. |
 | `aiReview` | boolean |  | The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read. |
-| `review` | object |  | How AI reads an eval's runs. The AI Review has its own switch, aiReview. |
-| `review.checkRulesAdherence` | boolean |  | AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default. |

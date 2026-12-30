@@ -37,11 +37,11 @@ Open the project gear in the top bar. Admins can save changes. Members can view 
 
 - **Repository**. Connect a repository and check access and settings.
 - **General**. Set the name.
-- **Agent**. Choose the harness, the model and how the skill is selected.
 - **Rules**. Switch **Extract Rules after a push** on or off.
-- **Evals**. Set the eval budget, the runs per task and at once, and switch **Check Rules Adherence** and **AI Review**. A blank field uses the default.
+- **Evals**. Set the eval budget, the runs per task and at once, and switch **AI Review**. A blank field uses the default.
+  - **Agent**. Choose the harness, the model and how the skill is selected.
+  - **Environment**. Set the base image, the sandbox size, the install and build commands and the hosts the agent may reach.
 - **Gate**. New projects allow a 20% relative drop in Rules score. Cost and time limits start off. [Gate rules](/concepts/gate/)
-- **Environment**. Set the base image, the sandbox size, the install and build commands and the hosts the agent may reach.
 - **History**. See who saved each version and when.
 
 Choose **Save** to create a settings version. A value the API refuses is explained at its field.

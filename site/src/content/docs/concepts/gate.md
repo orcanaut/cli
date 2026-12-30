@@ -80,8 +80,7 @@ its answer rests on. An answer without them, **n/a** and **cannot tell** do not 
 AI has 5 to 15 minutes to read the runs, more when there are more of them. A run it did not reach
 does not count, and the report says how many runs it read.
 
-AI can be wrong. Open the rule in the report to see the lines. [Where an eval uses AI](/concepts/where-ai/) shows every place. This is on by default. Turn it off with **Check Rules Adherence** in Project settings;
-these rules then count as having no task.
+AI can be wrong. Open the rule in the report to see the lines. [Where an eval uses AI](/concepts/where-ai/) shows every place. Every eval does this; no setting turns it off.
 
 ## Required rules
 

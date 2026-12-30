@@ -1264,6 +1264,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/state"
         - $ref: "#/components/parameters/gate"
         - name: part
           in: query
@@ -1589,8 +1590,8 @@ paths:
         - skills
       summary: Accept a serious security finding (admins only, never an API token)
       description: |
-        Covers one finding of the skill while its file has the content the eval saw. The gate of the skill's finished
-        evals with this finding is decided again from their stored results; no run is repeated. `404 not_found` when the
+        Covers one finding of the skill while its file has the content the eval saw. No verdict changes; the skill's
+        finished evals with this finding count their open findings again. `404 not_found` when the
         eval's report has no such serious finding; `409 conflict` when it is already accepted.
       requestBody:
         required: true
@@ -1651,7 +1652,7 @@ paths:
                         type: string
                   evals:
                     type: integer
-                    description: Finished evals whose stored decision changed
+                    description: Finished evals with this finding
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -1673,7 +1674,7 @@ paths:
       tags:
         - skills
       summary: Withdraw an acceptance (admins only, never an API token)
-      description: The finding is open again and the gate of the same evals is decided again.
+      description: The finding is open again in the same evals.
       responses:
         "200":
           description: Withdrawn
@@ -3133,6 +3134,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/state"
         - $ref: "#/components/parameters/gate"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -3175,6 +3177,7 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/EvalStatus"
+        - $ref: "#/components/parameters/state"
         - $ref: "#/components/parameters/gate"
         - $ref: "#/components/parameters/cursor"
         - $ref: "#/components/parameters/limit"
@@ -3452,7 +3455,7 @@ paths:
       summary: Statistics of evals over the last days (organization or several projects by project, one project by skill)
       description: |
         Counts the evals created in the last `days` UTC days (today included). For the totals and for
-        each group: evals, how many are active (queued, building, running), done, errors and
+        each group: evals, how many are active (queued, building, running), finished with a result, not measured, done, errors and
         cancelled; the verdicts (pass, fail, inconclusive, and noGate for evals without gate rules); spend (sum of
         `usage.totalUsd`); and the median and 90th percentile of the duration of done evals.
         Grouped by project, or by skill with one `?project=`. `series` has one entry per day (zero on
@@ -3714,6 +3717,20 @@ components:
         minimum: 1
         maximum: 200
         default: 50
+    state:
+      name: state
+      in: query
+      description: |
+        Only evals that stand like this: `active` is queued, building or running; `finished` has a `result`; `not_measured` ended
+        without one, because it broke or its runs cannot be trusted; `paused`; `cancelled`. Anything else is `422`.
+      schema:
+        type: string
+        enum:
+          - active
+          - finished
+          - not_measured
+          - paused
+          - cancelled
     gate:
       name: gate
       in: query
@@ -4745,13 +4762,6 @@ components:
               additionalProperties: false
               title: Cost per run
               description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
-            security:
-              type: string
-              enum:
-                - fail
-                - report
-              title: Security
-              description: "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
           additionalProperties: false
         thresholds:
           title: Thresholds
@@ -4815,13 +4825,6 @@ components:
                   additionalProperties: false
                   title: Cost per run
                   description: Allowed increase in USD per run against the previous version (measured at the LLM proxy).
-                security:
-                  type: string
-                  enum:
-                    - fail
-                    - report
-                  title: Security
-                  description: "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
               additionalProperties: false
               title: Gate rules
               description: "Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval."
@@ -4930,16 +4933,6 @@ components:
           title: AI Review
           description: "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read."
           type: boolean
-        review:
-          type: object
-          properties:
-            checkRulesAdherence:
-              title: Check Rules Adherence
-              description: AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.
-              type: boolean
-          additionalProperties: false
-          title: Reading by AI
-          description: How AI reads an eval's runs. The AI Review has its own switch, aiReview.
       additionalProperties: false
       description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v3.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
     ProjectSettings:
@@ -5149,11 +5142,6 @@ components:
               exclusiveMinimum: 0
               description: The largest increase in USD per run against the previous version, in percent (20 = 20%)
           additionalProperties: false
-        security:
-          enum:
-            - fail
-            - report
-          description: "What a new serious finding of the security check does: `fail` fails the gate (also when the key is not set and the project has any other gate rule), `report` only shows it. `fail` can be the only rule"
       example:
         rulesScore:
           maxDrop: 20
@@ -5164,7 +5152,7 @@ components:
       description: |
         The gate's thresholds: `gate`
         (`rulesScore.maxDrop`, `rulesFollowed.maxDrop`, `timePerRun.maxIncrease`,
-        `costPerRun.maxIncrease`, `security`).
+        `costPerRun.maxIncrease`).
         Every rate in percent (since 18 Dec 2026): `rulesScore.maxDrop: 20` and `maxIncrease: 20` are 20% of the previous version's number, `rulesFollowed.maxDrop: 5` is 5 points.
         Org thresholds are defaults; the project overrides them one threshold at a time.
       properties:
@@ -5453,6 +5441,7 @@ components:
           required:
             - id
             - version
+            - result
             - gate
             - baseline
             - finishedAt
@@ -5462,6 +5451,8 @@ components:
             version:
               type: integer
               description: The version the result is of
+            result:
+              $ref: "#/components/schemas/EvalResultOrNull"
             gate:
               enum:
                 - pass
@@ -5976,7 +5967,7 @@ components:
               type: string
             words:
               type: string
-              description: The words in question
+              description: The words `why` speaks of
             proposed:
               type: string
               description: The sentence Confirm Rules would write instead
@@ -6328,6 +6319,7 @@ components:
           required:
             - id
             - status
+            - result
             - gate
             - baseline
             - preview
@@ -6338,6 +6330,8 @@ components:
               type: string
             status:
               $ref: "#/components/schemas/EvalStatus"
+            result:
+              $ref: "#/components/schemas/EvalResultOrNull"
             gate:
               enum:
                 - running
@@ -7794,7 +7788,7 @@ components:
                     description: "Only in evals from before 27 Dec 2026: the admin who set the skill's own limit looser than the project's"
         gateRules:
           type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, rulesFollowed, timePerRun, costPerRun, requiredRules for this target, security fail, or a gate on the rules check (maxInfraErrorRate and minSkillUsageTasks alone are not a gate). Without them a finished eval's verdict is `no_gate`"
+          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, rulesFollowed, timePerRun, costPerRun, requiredRules for this target, or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -7866,6 +7860,8 @@ components:
             - number
             - "null"
           description: "After a resume: the budget given at the last one (budgetUsd − resumeBudgetUsd is what it had spent before it); null before any"
+        result:
+          $ref: "#/components/schemas/EvalResultOrNull"
         verdict:
           oneOf:
             - type: object
@@ -8406,26 +8402,6 @@ components:
                 of:
                   type: integer
           description: Runs whose commands were checked, of all runs
-        gate:
-          type: object
-          required:
-            - rule
-          properties:
-            rule:
-              enum:
-                - fail
-                - report
-            before:
-              type: object
-              properties:
-                verdict:
-                  type: string
-                reasons:
-                  type: array
-                  items:
-                    type: string
-              description: The decision without this rule
-          description: "`gate.security` of the eval; absent without gate rules"
         notRecorded:
           type: array
           items:
@@ -8572,6 +8548,28 @@ components:
               description: The version whose runs were reused
             runs:
               type: array
+              items:
+                type: object
+                required:
+                  - taskId
+                  - series
+                  - evalId
+                properties:
+                  taskId:
+                    type: string
+                  series:
+                    type: integer
+                    description: The run number
+                  evalId:
+                    type: string
+                    description: The eval that ran it
+                  at:
+                    type: string
+                    format: date-time
+                    description: When that eval started
+            rebuilt:
+              type: array
+              description: Runs of earlier evals that were made again instead of reused, because their sandbox image was deleted and built again since. Absent when none
               items:
                 type: object
                 required:
@@ -9167,18 +9165,23 @@ components:
               description: Picks which version comes first in each pair. Absent in reports from before 29 Dec 2026.
             planned:
               type: integer
-              description: "Pairs to compare: run k of each version, per task. A pair in `pairs` was compared; the others are not ties. Absent in reports from before 29 Dec 2026."
+              description: "Pairs to compare: run k of each version, per task. A pair in `pairs` was compared; the others are not ties, and `facts` says why. Absent in reports from before 29 Dec 2026."
             summary:
               type:
                 - object
                 - "null"
-              description: "The preference for the new version, counted by code: overall (`estimate`, `newWins`, `previousWins`, `ties`) and per criterion. Null when no pair was compared"
+              description: "The preference for the new version, counted by code: overall (`estimate`, `newWins`, `previousWins`, `ties`, `cannotTell`) and per criterion. `ties`: both answers of a pair say there is no difference. `cannotTell`: the two answers disagree; absent in reports from before 30 Dec 2026, where `ties` counts these pairs too. When `cannotTell` is more than a third of the compared pairs, no version is called better. Null when no pair was compared"
               properties:
                 criteria:
                   type: object
                   description: "`followsSkill`, `correctness`, `scope`, `conventions`, `readability`, `risk`. `followsSkill` is there only when the new version has a whole rule list, and in no report from before 29 Dec 2026"
                   additionalProperties: true
               additionalProperties: true
+            facts:
+              type: array
+              items:
+                type: string
+              description: "Sentences written by code: pairs not compared and why, how the runs ended, pairs with equal changes, and that AI could not tell when that was in more than a third of the pairs. Absent when there is nothing to say, and in reports from before 30 Dec 2026"
             summarizeReview:
               type: object
               properties:
@@ -9188,8 +9191,14 @@ components:
                   type: array
                   items:
                     type: string
+                byCode:
+                  type: boolean
+                  enum:
+                    - true
+                  description: No pair had a side in both answers, so code wrote the summary
                 caveat:
                   type: string
+                  description: Only in reports from before 30 Dec 2026
                 instructions:
                   type: array
                   description: Lines the new version added to its own instructions that are worth a look. Information only.
@@ -9779,6 +9788,10 @@ components:
                           description: "repaired: `answer.text` could replace the sentence; unsure: a person should look; not_confirmed: no usable answer"
                         why:
                           type: string
+                          description: "unsure: what happened, and what may be wrong with the sentence"
+                        words:
+                          type: string
+                          description: The words `why` speaks of
                         checks:
                           type: array
                           items:
@@ -10526,11 +10539,123 @@ components:
         webUrl:
           type: string
           format: uri
+    EvalResultOrNull:
+      description: |
+        What the eval measured, for a list: the Rules score and its change. Null while the eval has not finished, and when it could
+        not be measured. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
+      oneOf:
+        - type: object
+          required:
+            - score
+            - change
+            - proven
+            - rules
+            - limits
+            - serious
+          properties:
+            score:
+              description: In whole percents; null when no rule was tested
+              oneOf:
+                - type: object
+                  required:
+                    - previous
+                    - new
+                  properties:
+                    previous:
+                      type:
+                        - integer
+                        - "null"
+                      description: Null without a previous version, or when none of its rules was tested
+                    new:
+                      type: integer
+                - type: "null"
+            change:
+              type:
+                - integer
+                - "null"
+              description: Relative, in whole percents, on the rules both versions have a clear result of on at least three tasks (71% to 89% is 25). Null when there is no such rule, when the previous version kept none of them, and on an older eval
+            proven:
+              enum:
+                - better
+                - worse
+                - null
+              description: "The change is larger than chance gives. Null: it is not proven, which does not mean that nothing changed"
+            rules:
+              description: How many rules stand behind it; null on an older eval
+              oneOf:
+                - type: object
+                  required:
+                    - tested
+                    - total
+                    - compared
+                    - notCompared
+                  properties:
+                    tested:
+                      type: integer
+                      description: Rules of the new version with a result
+                    total:
+                      type:
+                        - integer
+                        - "null"
+                      description: Its rules something can check; null when its rule list is not known
+                    compared:
+                      type: integer
+                    notCompared:
+                      type: integer
+                      description: Rules with a result in either version that were not compared
+                - type: "null"
+            limits:
+              type: object
+              description: "The project's limits the eval was judged by (its Gate settings), each with its mark. They inform: nothing is stopped by them, and there is no result of the whole eval. Null: no limit, no previous version, nothing to compare, or an older eval"
+              required:
+                - rulesScore
+                - costPerRun
+                - timePerRun
+              properties:
+                rulesScore:
+                  $ref: "#/components/schemas/LimitMark"
+                costPerRun:
+                  $ref: "#/components/schemas/LimitMark"
+                timePerRun:
+                  $ref: "#/components/schemas/LimitMark"
+            serious:
+              type: integer
+              description: New serious security findings nobody accepted
+            older:
+              type: boolean
+              enum:
+                - true
+              description: "An eval from before 30 December 2026: its score is as it was counted then, when a rule without a task lowered it. Do not compare it with a newer one"
+        - type: "null"
+    LimitMark:
+      oneOf:
+        - type: object
+          required:
+            - limit
+            - change
+            - mark
+          properties:
+            limit:
+              type: number
+              description: "Percent of the previous version's number: the largest drop of the Rules score, or the largest increase of the cost or the time per run"
+            change:
+              type:
+                - number
+                - "null"
+              description: The measured change in percent, with as many decimals as it takes to agree with the mark. Null when the previous version kept none of the compared rules
+            mark:
+              enum:
+                - pass
+                - fail
+              description: "fail: the change is past the limit. Exactly at the limit is pass"
+        - type: "null"
     StatsMeasures:
       type: object
       required:
         - evals
         - active
+        - finished
+        - notMeasured
         - done
         - errors
         - cancelled
@@ -10544,6 +10669,12 @@ components:
         active:
           type: integer
           description: queued, building or running
+        finished:
+          type: integer
+          description: Finished with a result
+        notMeasured:
+          type: integer
+          description: "Ended without a result: it broke, or its runs cannot be trusted"
         done:
           type: integer
         errors:

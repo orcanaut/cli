@@ -346,19 +346,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
       "title": "AI Review",
       "description": "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read.",
       "type": "boolean"
-    },
-    "review": {
-      "type": "object",
-      "properties": {
-        "checkRulesAdherence": {
-          "title": "Check Rules Adherence",
-          "description": "AI reads the runs for the rules no check can read. Its kept and broken count in the Rules score and the gate. Enabled by default.",
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false,
-      "title": "Reading by AI",
-      "description": "How AI reads an eval's runs. The AI Review has its own switch, aiReview."
     }
   },
   "additionalProperties": false,
