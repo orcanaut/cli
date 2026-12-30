@@ -269,7 +269,10 @@ export interface EstimateStep { id: string; skill?: string; tasks: number; runs:
 export interface EvalEstimate {
   usd: number;
   perRunUsd: number;
-  basis: "project" | "organization" | "default";
+  /** pack: from checking these tasks */
+  basis: "project" | "pack" | "organization" | "default";
+  /** the model those runs were made with, when this eval uses another: their tokens at this model's prices (absent when it is the same, and from an older API) */
+  otherModel?: string;
   tasks: number;
   runs: number;
   totalRuns: number;
@@ -284,6 +287,8 @@ export interface EvalEstimate {
   verifyUsd?: number;
   /** the AI Review's part of usd (absent from an older API) */
   reviewUsd?: number;
+  /** where reviewUsd comes from; anything but skill is a guess (absent from an older API) */
+  reviewBasis?: "skill" | "organization" | "default";
   /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
   steps?: EstimateStep[];
   /** a plugin's skills no task tests; absent when every skill has tasks */
