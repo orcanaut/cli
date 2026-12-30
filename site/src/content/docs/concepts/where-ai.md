@@ -1,23 +1,23 @@
 ---
 title: Where an eval uses AI
-description: The three places where AI takes part in an eval, what it decides in each, and how to turn it off.
+description: The four places where AI takes part in an eval, what it decides in each, and how to turn it off.
 ---
 
-Your agent runs the tasks. Around it, Orcanaut uses AI in three places. Everything else, the checks, the counting and the [gate](/concepts/gate/), is code.
+Your agent runs the tasks. Around it, Orcanaut uses AI in four places. Everything else, the checks, the counting and the [gate](/concepts/gate/), is code.
 
 | Place | What AI decides | Does it count? |
 |---|---|---|
 | Finding the rules | Which rules a skill has | Yes. The Rules score stands on this list |
 | Generating tasks | The work of each task and the rules it brings up | Yes. Every version gets the same tasks |
 | Reading the runs | Whether the agent kept a rule that no check decides | Yes, in the Rules score |
-| AI Skill Review | Which change of the skill touches which rule | No. It only informs |
+| Listing the changes | Which change of the skill touches which rule | No. It only informs |
 
 <div class="eval-flow">
 <p><strong>Before the eval</strong><span><a href="#finding-the-rules" data-ai><b>AI</b> Finding the rules</a><a href="/concepts/tasks/#generate-tasks" data-ai><b>AI</b> Generating tasks</a></span></p>
 <p><strong>1. Prepare</strong><span><a href="/concepts/evals/#phases">Repository and sandboxes</a></span></p>
 <p><strong>2. Execute</strong><span><a href="/concepts/evals/#phases">Your agent works on every task with each version</a></span></p>
 <p><strong>3. Verify</strong><span><a href="/concepts/tasks/#what-a-task-is">Rule checks</a><a href="#reading-the-runs" data-ai><b>AI</b> Reading the runs</a></span></p>
-<p><strong>4. Results</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a><a href="#ai-skill-review" data-informs>AI Skill Review, only informs</a></span></p>
+<p><strong>4. Results</strong><span><a href="/concepts/reports/#the-rules-score">Rules score</a><a href="#listing-the-changes" data-informs>Listing the changes, only informs</a></span></p>
 </div>
 
 ## Finding the rules
@@ -53,12 +53,12 @@ It works in two steps:
 Orcanaut does not read a run it cannot reach in the time it has: at least 5 minutes, more with more runs and rules. Such a run does not count, and the report says how many were read.
 AI can be wrong. Open the rule in the report to see the lines its answer rests on.
 
-## AI Skill Review
+## Listing the changes
 
 In an eval against a previous version, AI reads how the skill's text changed and says which rules each change touches. It does not know the results.
 
-Code puts the heading and **Why the score changed** together from the results of the rules.
-AI Skill Review never changes the Rules score or the gate. See [AI Skill Review](/concepts/reports/#ai-skill-review).
+The report shows each such line with its rule and how often each version kept that rule.
+This never changes the Rules score or the gate. See [What changed in the skill](/concepts/reports/#what-changed-in-the-skill).
 
 ## Turn it off
 

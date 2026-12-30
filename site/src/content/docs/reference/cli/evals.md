@@ -98,7 +98,7 @@ With `--wait` it prints the eval's four phases to stderr as they change, one lin
 
 Prepare is the tasks, the clone, the dependency install and the sandbox templates (`cached` when they were
 reused). When no tasks are ready, it shows them being made (writing tasks) and their cost. Execute counts the runs per version, named as on the web
-(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Results is the Rules score, the AI Skill Review and the report. A phase is printed again only while it changes; once it
+(`v2` and `v3`, `preview`, or `without skill`), and their cost so far. Verify starts when all runs are over. Results is the Rules score, the changes of the skill and the report. A phase is printed again only while it changes; once it
 has finished it is not printed again, also not after a dropped stream. The last line counts the runs and what
 the eval spent. The report text (`orcanaut report`) names the
 versions the same way.
@@ -149,7 +149,7 @@ Open **Evidence** on the eval or inspect `reliability` with `--json`. A missing 
 
 The report of the latest finished eval of the skill (or of that version, or of a preview by its label): the
 [Rules score](/concepts/reports/#the-rules-score) with its change, the [gate](/concepts/gate/), cost, time and steps per run, what was
-compared, [AI Skill Review](/concepts/reports/#ai-skill-review), the rules, the time of each run, and the link
+compared, the rules, [what changed in the skill](/concepts/reports/#what-changed-in-the-skill), the time of each run, and the link
 to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<eval id>`).
 
 ```text
@@ -157,12 +157,6 @@ Rules score: 99% → 60%, −39.2 points, proven worse
 Gate: no limits set
 Time per run: 34s → 33s, −2%
 Steps per run: 7.2 → 6.6, −8%
-
-AI Skill Review
-  The change broke 1 rule
-  Why the score changed
-    Added in v4: "Give each option a short flag as well."
-      Goes against the rule: Give every option a long flag only.
 
 Rules (how many runs kept each, the largest change first)
   R3 Give every option a long flag only.
@@ -172,6 +166,10 @@ Rules (how many runs kept each, the largest change first)
   Not tested (1 rule, without a result in v4; they do not change the score):
   Did not come up in any run:
   R9 [new] Print the result with `console.log`.
+
+What changed in the skill
+  Added in v4: "Give each option a short flag as well."
+    Goes against the rule (100% → 0%): Give every option a long flag only.
 ```
 
 Before the score it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their

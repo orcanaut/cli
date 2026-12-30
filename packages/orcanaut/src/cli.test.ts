@@ -1289,11 +1289,11 @@ test("eval --wait: a paused eval is exit 4 and says how to resume; eval resume s
   assert.deepEqual(api.find("POST /v2/orgs/acme/evals/ev1/resume")[0]!.json, { budget: 3 });
   assert.match(quick.out, /Eval ev1 queued again \(resume 1\)/);
 
-  // paused in the AI Skill Review: the score is complete, the eval is not
+  // paused in the last step: the score is complete, the eval is not
   final = { ...final, result: RESULT() };
   const late = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: dir });
   assert.equal(late.code, 4, late.err);
-  assert.match(late.out, /paused in the AI Skill Review\. The Rules score is complete\.\nRules score: 99% → 60%/);
+  assert.match(late.out, /paused in the last step\. The Rules score is complete\.\nRules score: 99% → 60%/);
 
   final = { status: "done", result: RESULT() };
   const done = await runCli(["eval", "resume", "ev1", "--wait"], { api, configDir: dir });

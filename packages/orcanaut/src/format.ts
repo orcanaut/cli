@@ -49,9 +49,6 @@ const pct = (x: Estimate | number | null | undefined) => {
   return v == null ? "n/a" : `${Math.round(v * 100)}%`;
 };
 
-const interval = (x: Estimate | number | null | undefined, f: (n: number) => string) =>
-  x && typeof x === "object" && typeof x.ciLow === "number" && typeof x.ciHigh === "number" ? ` [${f(x.ciLow)}, ${f(x.ciHigh)}]` : "";
-
 /** The version under test: vN, or a preview's label. */
 export const candidateName = (c: Eval["candidate"]) => (c.preview ? c.preview : `v${c.version}`);
 export const versionLabel = (e: Pick<Eval, "candidate" | "baseline">) =>
@@ -181,7 +178,7 @@ const withoutSkillText = (x: Json): string => {
 /** Where the price of a run comes from. Runs of another model give a guess only. */
 const runBasis = (x: NonNullable<Eval["estimate"]>): string => (BASIS[x.basis] ?? x.basis) + (x.otherModel ? `, made with ${hostile(x.otherModel)}, so a guess` : "");
 /** What AI reads after the runs, for an eval without steps (a plugin's steps have rows of their own). */
-const aiPrice = (x: NonNullable<Eval["estimate"]>): string => (x.steps?.length ? "" : `${x.verifyUsd ? ` plus ${usd(x.verifyUsd)} for Verify` : ""}${x.reviewUsd ? ` plus ${usd(x.reviewUsd)} for the AI Skill Review` : ""}`);
+const aiPrice = (x: NonNullable<Eval["estimate"]>): string => (x.steps?.length ? "" : `${x.verifyUsd ? ` plus ${usd(x.verifyUsd)} for Verify` : ""}${x.listChangesUsd ? ` plus ${usd(x.listChangesUsd)} for List Changes` : ""}`);
 
 /** The estimate before a start: the total, how it is made up, and warnings when it likely does not fit. */
 export function estimateLines(e: Eval): string[] {
@@ -241,12 +238,12 @@ function stepWhy(s: EstimateStep): string {
   return s.why === "first" ? "no previous version" : s.why;
 }
 
-/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with Verify and the AI Skill Review they add up to the estimate. */
+/** What a plugin's eval runs, in order: each step's tasks, its part of the price and why; with Verify and List Changes they add up to the estimate. */
 function stepPriceLines(x: NonNullable<Eval["estimate"]>): string[] {
   if (!x.steps?.length) return [];
   const rows = x.steps.map((s) => [s.id === "whole" ? "whole plugin" : stepName(s.id), plural(s.tasks, "task"), usd(s.usd), stepWhy(s)]);
   if (x.verifyUsd) rows.push(["Verify", "", usd(x.verifyUsd), "AI reads the rules no check can read"]);
-  if (x.reviewUsd) rows.push(["AI Skill Review", "", usd(x.reviewUsd), "why the score changed"]);
+  if (x.listChangesUsd) rows.push(["List Changes", "", usd(x.listChangesUsd), "AI finds which changed line of the skill touches which rule"]);
   if (x.tasksUsd > 0) rows.push(["tasks", "", usd(x.tasksUsd), "made first"]);
   const w = [0, 1, 2].map((i) => Math.max(...rows.map((r) => r[i]!.length)));
   return rows.map((r) => `  ${r[0]!.padEnd(w[0]!)}  ${r[1]!.padStart(w[1]!)}  ${r[2]!.padStart(w[2]!)}  ${r[3]}`);
@@ -378,8 +375,8 @@ export function evalResult(e: Eval, report?: unknown): string[] {
       const next = block.evalId ? `eval resume ${block.evalId}` : `tasks resume ${block.taskSetId}`;
       out.push(`Waiting for a generation run that is paused (${block.taskSetId}). First run orcanaut ${next}, then check orcanaut status --eval ${e.id}.`);
     } else if (e.resume) {
-      // paused in the AI Skill Review: every run and reading is there, so it has its result
-      if (e.result) out.push("The eval paused in the AI Skill Review. The Rules score is complete.", ...listedResult(e));
+      // paused in the last step: every run and reading is there, so it has its result
+      if (e.result) out.push("The eval paused in the last step. The Rules score is complete.", ...listedResult(e));
       else out.push("The eval paused. It has no Rules score until it is resumed.");
       for (const r of e.stopped?.reasons ?? []) out.push(`  - ${taskWords(r)}`);
       out.push(`Continue it${untilDay(e)}: orcanaut eval resume ${e.id} [--budget <usd>]`);
@@ -468,7 +465,7 @@ export function reusedText(r: Json, webUrl?: string): string[] {
 
 /**
  * The text form of an `orcanaut.report/v1` report: the Rules score with its change, the Gate, cost and time,
- * the rules and the AI Skill Review. The whole report is `--json`; the full sections are on the web.
+ * the rules and what changed in the skill. The whole report is `--json`; the full sections are on the web.
  */
 /** The web app's words at a run that reached its time limit, and at one whose environment failed. */
 const TIMED_OUT = "Timed out: a run has a time limit, and one that reaches it gives no result for its rules";
@@ -586,7 +583,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   return out;
 }
 
-/** A report's numbers are not all there: it paused before the AI Skill Review. One that paused in the AI Skill Review has its score. */
+/** A report's numbers are not all there: it paused before the last step. One that paused in the last step has its score. */
 const unmeasured = (r: Json) => !!obj(r.paused) && obj(r.paused)!.phase !== "verdict";
 
 /** "Cost per run: $0.10 → $0.12, +20%"; the change is the one the Gate compared, else the paired one, else that of the two means. Nothing without a number. */
@@ -615,7 +612,7 @@ function measuredText(r: Json): string[] {
     return [`No reliable result.${why}`, ...(Array.isArray(reasons) ? reasons.map((x) => `  - ${taskWords(String(x))}`) : [])];
   }
   const out: string[] = [];
-  if (c?.kind === "not-finished") out.push(`${unmeasured(r) ? "Partial result." : "The AI Skill Review is not finished."}${why}`);
+  if (c?.kind === "not-finished") out.push(`${unmeasured(r) ? "Partial result." : "The last step is not finished."}${why}`);
   const v = obj(r.versions), cand = String(obj(v?.candidate)?.label ?? ""), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
@@ -707,13 +704,12 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl));
   out.push(...reportSkillStartText(r));
-  // in the order of the eval's page: why the score changed, then the rules
-  const reviewed = !obj(r.reverify);
-  if (reviewed) out.push(...(obj(r.aiSkillReview) ? aiSkillReviewText(r, at.names) : aiReviewText(r, at.names)));
+  // in the order of the eval's page
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
+  out.push(...skillChangesText(r, at.names));
   out.push(...timeSplitText(r, shown));
-  if (!reviewed) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
+  if (obj(r.reverify)) out.push("Reverification used archived runs.");
   return out;
 }
 
@@ -819,111 +815,22 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
 const touches = (x: Json): string => x.relation === "against" ? "Goes against the rule" : x.relation === "adds" ? (x.status === "changed" ? "Changes the rule" : "Adds the rule")
   : x.status === "gone" ? "Removes the rule" : "No longer explains the rule";
 
-/**
- * AI Skill Review as the card on the web: what the change did to the rules and the changes of the skill's text that say why.
- */
-export function aiSkillReviewText(report: unknown, names?: VersionNames): string[] {
-  const r = obj(report) ?? {}, x = obj(r.aiSkillReview), heading = obj(x?.heading), versions = obj(r.versions);
-  if (!x || !heading) return [];
-  const list = (v: unknown): Json[] => (Array.isArray(v) ? v.map((y) => obj(y) ?? {}) : []), n = (v: unknown) => (typeof v === "number" ? v : 0);
-  const prev = names?.prev ?? hostile(obj(versions?.baseline)?.label), cand = names?.cand ?? hostile(obj(versions?.candidate)?.label);
-  const out = ["", "AI Skill Review", `  ${hostile(heading.text, 300)}`], changes = list(x.changes), moved = n(heading.broke) + n(heading.helped);
-  const gap = !Array.isArray(x.changes) ? hostile(x.changesMissing, 300)
-    : x.unexplained ? (changes.length ? "No change of the skill's text touches the other rules." : `No change of the skill's text touches ${moved === 1 ? "that rule" : "those rules"}.`)
-    : changes.length ? "" : "No change of the skill's text touches a rule.";
-  if (changes.length || gap) out.push(`  ${moved ? "Why the score changed" : "What changed in the skill"}`);
-  for (const c of changes) {
-    out.push(`    ${c.in === "new" ? "Added" : "Removed"} in ${cand}${typeof c.path === "string" ? ` (${hostile(c.path)})` : ""}: "${hostile(c.line, 300).trim()}"`);
-    for (const y of list(c.rules)) {
-      const was = obj(y.previous), now = obj(y.new);
-      out.push(`      ${touches(y)}: ${typeof y.skill === "string" ? `${hostile(y.skill)}/` : ""}${hostile(y.text, 300)}`);
-      if (y.status === "new" && was && now) out.push(`      Kept in ${n(was.kept)} of ${n(was.runs)} runs of ${prev}, ${n(now.kept)} of ${n(now.runs)} of ${cand}`);
-    }
-  }
-  if (gap) out.push(`    ${gap}`);
-  return out;
-}
-
-/** The criteria of the AI Skill Review in evals from before 30 Dec 2026, in the order and words of the web; a report from before a criterion has none of it. */
-const REVIEW_CRITERIA: Record<string, string> = {
-  followsSkill: "Follows the skill", correctness: "Correctness", scope: "No unrelated changes",
-  conventions: "Follows the project's conventions", readability: "Simplicity", risk: "Safety of the change",
+/** Whole percents as in the table of rules on the web: 100% only when every run kept the rule, 0% only when none did. */
+const keptShare = (v: unknown): string => {
+  const x = obj(v), kept = Number(x?.kept), runs = Number(x?.runs);
+  if (!(runs > 0) || !(kept >= 0)) return "–";
+  return `${kept >= runs ? 100 : kept === 0 ? 0 : Math.min(99, Math.max(1, Math.round((100 * kept) / runs)))}%`;
 };
 
-/**
- * The AI Skill Review of an eval from before 30 Dec 2026 in a few lines: the preference for the new version, the tally, the same by criterion and the
- * model's summary with its differences, and what code says about the runs; the other
- * arm is "previous", or "without skill" when the eval had no previous version (the agent without the skill). Without a
- * review, one line why (the report's aiReviewSkipped), or a neutral line for an older report of two arms.
- */
-export function aiReviewText(report: unknown, names?: VersionNames): string[] {
-  const r = obj(report) ?? {};
-  const versions = obj(r.versions);
-  const base = obj(versions?.baseline);
-  const without = base?.role === "without" || (base?.role === undefined && /\(without\)/.test(String(versions?.compared ?? "")));
-  const prev = names?.prev ?? (without ? "without skill" : "previous");
-  const cand = names?.cand ?? "new";
-  const p = obj(r.aiReview);
-  const head = ["", "AI Skill Review (blind comparison, advisory)"];
-  if (!p) {
-    const why = obj(r.aiReviewSkipped)?.message;
-    // a report stored before 28 Dec 2026 has the old spelling
-    if (typeof why === "string") return [...head, `  ${why.replace(/\bAI [Rr]eview\b/g, "AI Skill Review")}`];
-    // a first version has nothing to compare with
-    return base && base.role !== "without" ? [...head, "  This eval has no AI Skill Review."] : [];
-  }
-  const s = obj(p.summary);
-  const n = (x: unknown) => (typeof x === "number" ? x : 0);
-  if (!s) {
-    const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
-    if (Array.isArray(p.facts)) notes.unshift(...p.facts.map((x) => hostile(x, 300)));
-    return [...head, `  ${notes.length ? notes.join(" ") : "The review compared no pairs."}`];
-  }
-  // the pairs without a side: both answers say there is no difference, or they disagree (a report from before 30 Dec 2026 counts both as ties)
-  const undecided = (c: Record<string, unknown>) => `no difference in ${n(c.ties)}${typeof c.cannotTell === "number" ? ` · cannot tell in ${c.cannotTell}` : ""}`;
-  const left = n(p.planned) - n(s.previousWins) - n(s.newWins) - n(s.ties) - n(s.cannotTell);
-  const facts = Array.isArray(p.facts) ? p.facts.map((x) => hostile(x, 300)).filter(Boolean) : [];
-  const est = s.estimate as Estimate | undefined;
-  const out = [...head, `  preference for ${cand}: ${pct(est)}${interval(est, (x) => pct(x))} over ${n(s.tasks)} task${n(s.tasks) === 1 ? "" : "s"} (50% = no preference)`,
-    `  ${prev} preferred in ${n(s.previousWins)} · ${cand} in ${n(s.newWins)} · ${undecided(s)}${left > 0 ? ` · not compared ${num(left)}` : ""}`];
-  for (const [id, label] of Object.entries(REVIEW_CRITERIA)) {
-    const c = obj(obj(s.criteria)?.[id]);
-    if (c && [c.previousWins, c.newWins, c.ties].every((x) => typeof x === "number")) out.push(`    ${label}: ${prev} in ${n(c.previousWins)} · ${cand} in ${n(c.newWins)} · ${undecided(c)}`);
-  }
-  const brief = obj(p.summarizeReview);
-  const notes = Array.isArray(p.notes) ? p.notes.map(String) : [];
-  if (typeof brief?.summary === "string") {
-    // empty when code took the sentence out: then the differences stand alone, or nothing does
-    const sentence = hostile(brief.summary, 600);
-    if (sentence.trim()) out.push(`  ${sentence}`);
-    for (const d of Array.isArray(brief.differences) ? brief.differences.map((x) => hostile(x, 300)).filter(Boolean) : []) out.push(`    - ${d}`);
-    const caveat = hostile(brief.caveat, 300);
-    if (caveat) out.push(`  ${caveat}`);
-  } else out.push(`  ${noSummaryText(n(s.newWins) + n(s.previousWins) + n(s.cannotTell), n(s.ties), notes)}`);
-  for (const i of Array.isArray(brief?.instructions) ? brief.instructions.map((y) => obj(y) ?? {}) : []) out.push(`  new in the skill${typeof i.path === "string" ? ` (${hostile(i.path)})` : ""}: "${hostile(i.line, 300)}": ${hostile(i.note, 300)}`);
-  for (const f of facts) out.push(`  ${f}`);
-  const compared = comparedText(notes);
-  if (compared) out.push(`  ${compared}`);
-  return out;
-}
-
-const plainWhy = (why: string) => (/^review budget reached\b/.test(why) || why === "the review budget ran out" ? "the review budget ran out" : why);
-const num = (x: number) => x.toLocaleString("en-US");
-
-/** The line where the summary would be when none was written, as on the web: "No difference in any of 3 pairs. No summary: the review budget ran out." */
-export function noSummaryText(others: number, ties: number, notes: string[]): string {
-  const why = notes.find((x) => /no summary written/.test(x));
-  const lead = !others && ties > 0 ? (ties === 1 ? "No difference in the pair. " : `No difference in any of ${num(ties)} pairs. `) : "";
-  return `${lead}No summary${why ? `: ${plainWhy(why.replace(/: no summary written$/, ""))}` : " was written"}.`;
-}
-
-/** How many pairs the review compared when it stopped early ("Compared 2 of 6 pairs: the review budget ran out."), as on the web. */
-export function comparedText(notes: string[]): string | null {
-  for (const note of notes) {
-    const m = /^(.*): (\d+) of (\d+) pairs (?:compared|judged)/.exec(note);
-    if (m) return `Compared ${num(Number(m[2]))} of ${num(Number(m[3]))} pairs: ${plainWhy(m[1]!)}.`;
-  }
-  return null;
+/** What changed in the skill, as on the web: each changed line that touches a rule, and how often the previous and the new version kept that rule. */
+export function skillChangesText(report: unknown, names?: VersionNames): string[] {
+  const r = obj(report) ?? {}, x = obj(r.skillChanges), list = (v: unknown): Json[] => (Array.isArray(v) ? v.map((y) => obj(y) ?? {}) : []);
+  const lines = list(x?.lines), missing = hostile(x?.missing, 300);
+  if (!lines.length && !missing) return [];
+  const cand = names?.cand ?? hostile(obj(obj(r.versions)?.candidate)?.label);
+  return ["", "What changed in the skill", ...(missing ? [`  ${missing}`] : []), ...lines.flatMap((c) => [
+    `  ${c.in === "new" ? "Added" : "Removed"} in ${cand}${typeof c.path === "string" ? ` (${hostile(c.path)})` : ""}: "${hostile(c.line, 300).trim()}"`,
+    ...list(c.rules).map((y) => `    ${touches(y)}${y.previous || y.new ? ` (${keptShare(y.previous)} → ${keptShare(y.new)})` : ""}: ${typeof y.skill === "string" ? `${hostile(y.skill)}/` : ""}${hostile(y.text, 300)}`)])];
 }
 
 /** Minutes and seconds of a duration in ms ("n/a" when it was not measured). */
