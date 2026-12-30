@@ -8,8 +8,7 @@ verdict and the reasons that led to it. `orcanaut report` shows those reasons ag
 The web app, the CLI and the API use the same words: **PASS**, **FAIL** and **INCONCLUSIVE**.
 When no rule applies, the eval reports **NO GATE** and the command exits with `0`.
 
-**A new project starts with one limit**: the Rules score may drop by at most 20% of the previous version's. With it, a new serious
-[security finding](#a-new-serious-security-finding) fails the eval too. An admin can [change or remove it](#set-it).
+**A new project starts with one limit**: the Rules score may drop by at most 20% of the previous version's. An admin can [change or remove it](#set-it).
 Projects created before 27 December 2026 keep the settings they had.
 
 ## Limits on changes
@@ -106,23 +105,10 @@ version alone, so a violation can fail it even if the previous version did worse
 A verified violation still fails a valid, completed eval when the sample is too small
 for statistical comparisons. An inconclusive check does not cancel a failure.
 
-## A new serious security finding
+## Security findings
 
-Every eval also runs the [security check](/security/#the-security-check) on the files of the new version and of
-the previous one. `gate.security` says what a **new serious** finding does:
-
-| Value | Meaning |
-|---|---|
-| `"fail"` | The gate is **Fail** (exit code `1`), with `security: 3 new serious findings` first in the reasons. This is the default once the project has any other gate rule, so a new project has it from the start. It can also be the only rule |
-| `"report"` | The finding is only shown |
-
-- A serious finding the previous version also had, a warning or a note never fails the gate.
-- Without a previous version every finding is new.
-- An admin can [accept a finding](/cloud/evals/#accept-a-serious-finding) with a reason. The gate is then decided again,
-  and no run is repeated. A CI job that already ended keeps its exit code.
-- When the check did not finish or read only a part of the files, the reasons say so and the other rules decide. If it
-  is the only rule, the result is **Inconclusive**.
-- In a project without gate rules nothing fails, and the eval page still shows the finding first.
+A finding of the [security check](/security/#the-security-check) decides nothing in an eval: neither the result nor the exit code
+changes. The eval's page and `orcanaut report` show it.
 
 ## Broken evals
 
@@ -132,7 +118,7 @@ runs of either version, the new one or the one it is compared with, ended in an 
 ## Set it
 
 An admin opens the project's settings (the gear at the project in the top bar) and finds **Gate**. Switch on a limit for the
-Rules score, cost per run or time per run and set its percent, and choose how to handle security findings. A limit of the
+Rules score, cost per run or time per run and set its percent. A limit of the
 organization is on already; the project can set its own number over it.
 
 Settings apply one rule at a time. The project's `gate` overrides its older `thresholds.gate`,

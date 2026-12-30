@@ -27,12 +27,11 @@ Open **Eval details** for settings, gate limits, phases and timing.
 ## Accept a serious finding
 
 A serious finding can be meant to be there, for example in a test file. On the eval's **Security** page an admin
-chooses **Accept** and gives a reason. The finding stays on the page with who accepted it, when and why, and it no longer
-fails the [gate](/concepts/gate/#a-new-serious-security-finding). Agents can then get the version from the [Skill Registry](/cloud/skills/#skill-registry).
+chooses **Accept** and gives a reason. The finding stays on the page with who accepted it, when and why.
+Agents can then get the version from the [Skill Registry](/cloud/skills/#skill-registry).
 
 - It covers that one finding while its file stays the same. When the file changes, the finding is open again.
-- The gate of the skill's finished evals with this finding is decided again from their stored results. No run is
-  repeated and nothing is charged.
+- The result of an eval does not change, no run is repeated and nothing is charged.
 - **Withdraw** opens it again. Both are in the organization's history.
 
 Members cannot accept a finding, and an [API token](/cloud/api-tokens/) never can, so a CI job cannot approve itself.

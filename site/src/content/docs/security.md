@@ -94,8 +94,7 @@ the result card.
 | **Warning** | Good skills do it too, but a person should look | A script that is downloaded and run; a program that cannot be read as text; a path where credentials are kept; a script every use must run, without a word about what it reads or what its answer is for |
 | **Note** | For information | An outside address in code |
 
-A new serious finding fails the [gate](/concepts/gate/#a-new-serious-security-finding) of a project that has one. The
-check does not say whether a version is better or worse.
+A finding does not change the result of an eval or its exit code. The check does not say whether a version is better or worse.
 
 ### What a serious finding does
 

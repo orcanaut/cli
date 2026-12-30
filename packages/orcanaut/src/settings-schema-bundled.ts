@@ -127,15 +127,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           "additionalProperties": false,
           "title": "Cost per run",
           "description": "Allowed increase in USD per run against the previous version (measured at the LLM proxy)."
-        },
-        "security": {
-          "type": "string",
-          "enum": [
-            "fail",
-            "report"
-          ],
-          "title": "Security",
-          "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
         }
       },
       "additionalProperties": false
@@ -217,15 +208,6 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               "additionalProperties": false,
               "title": "Cost per run",
               "description": "Allowed increase in USD per run against the previous version (measured at the LLM proxy)."
-            },
-            "security": {
-              "type": "string",
-              "enum": [
-                "fail",
-                "report"
-              ],
-              "title": "Security",
-              "description": "What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails."
             }
           },
           "additionalProperties": false,

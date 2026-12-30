@@ -11,7 +11,7 @@ limits (the **gate**), first of all on how well the agent follows the skill's ru
 | Verdict | Means | Exit code of `orcanaut eval --wait` |
 |---|---|---|
 | **PASS** | Every rule you set was measured and proven: the data rules out a change larger than it allows | 0 |
-| **FAIL** | The new version clearly exceeds a limit, breaks a [required rule](/concepts/gate/#required-rules) or fails the [security check](/concepts/gate/#a-new-serious-security-finding) | 1 |
+| **FAIL** | The new version clearly exceeds a limit or breaks a [required rule](/concepts/gate/#required-rules) | 1 |
 | **INCONCLUSIVE** | Neither: at least one rule is not proven, or could not be measured. The reasons say which and why | 2 |
 | **NO GATE** | No rules apply, including on a limited trial with fewer than 3 runs per task | 0 |
 
@@ -26,7 +26,7 @@ partial and the exit code is 2, with or without gate rules.
 
 - **PASS**: ship the change.
 - **FAIL**: click the badge on the eval's page to see what decided, then fix the
-  skill and push again. For a security finding, read the file and line it names first.
+  skill and push again.
 - **INCONCLUSIVE**: read the reason first. When a rule could not be measured (for example no tests for a required rule,
   or fewer than 5 tasks for cost or tokens), more runs do not help: add tasks, or remove the rule.
   Otherwise the change is small compared with the noise. Add tasks (see
@@ -62,6 +62,6 @@ For a full evaluation with gate rules, the following checks decide the verdict.
 
 1. Too many infrastructure errors on either side make it **invalid**.
 2. A verified violation of a required rule makes it **FAIL**, even if the sample is too small
-   to compare rates. A failed statistical limit or security check also makes it **FAIL**.
+   to compare rates. A failed statistical limit also makes it **FAIL**.
 3. When every applicable check passes, it is **PASS**.
 4. Otherwise it is **INCONCLUSIVE**, with reasons for the checks that could not be proven.
