@@ -35,7 +35,7 @@ waits because of credits. [What is sent](/security/#extract-rules-after-a-push) 
 Push prints a link to the page where Extract Rules runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
 
 ```text
-Extract Rules: 17 rules, 1 new, 1 changed, 2 without a task
+Extract Rules: 17 rules, 1 new, 1 changed
 NOT READ: scripts/check.sh. Only .md and .txt files are read.
 ```
 
@@ -45,9 +45,9 @@ When **Extract Rules after a push** is off in the [project settings](/concepts/p
 
 When Extract Rules fails, the push does not: the exit code stays 0, a warning says why, and the version has no rules. In `--json`,
 `extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
-`rules` (`source`, `total`, `new`, `changed`, `removed`, `withoutTask`, `unread`, `incomplete`, `filesNotRead`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
+`rules` (`source`, `total`, `new`, `changed`, `removed`, `unread`, `incomplete`, `filesNotRead`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
 
-When the rule files are unchanged, the version can inherit its parent's list. Run `orcanaut tasks generate <name>` for the rules that still need tasks. A version whose rule files changed has no rules until Extract Rules is done.
+When the rule files are unchanged, the version can inherit its parent's list. A version whose rule files changed has no rules until Extract Rules is done.
 
 Push checks only the [Agent Skills specification](#skill-lint). Likely secrets and other [security findings](/security/#the-security-check) are
 in the eval of the version.

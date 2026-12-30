@@ -2597,7 +2597,6 @@ paths:
                       - tasks
                       - removed
                       - rewritten
-                      - withoutTask
                     properties:
                       skillVersion:
                         type:
@@ -2641,12 +2640,6 @@ paths:
                         description: Tasks taken out because their text gave away a rule
                       rewritten:
                         type: integer
-                      withoutTask:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: true
-                        description: The rules it wrote no task for, each with why
         "404":
           $ref: "#/components/responses/Error"
   /orgs/{org}/task-sets/{taskSetId}:
@@ -2682,9 +2675,7 @@ paths:
       summary: One task in full, read from the task set's tarball
       description: |
         The summary from the task set's `tasks`, what the agent is given (`instruction`, Markdown, and its parts `title`, `description` and `acceptanceCriteria`),
-        task.yaml's details, `ruleChecks` (each rule the task checks, with the code of its checks) and the
-        paths the reference solution changes (the patch itself is not returned). Members see the rule checks; only
-        the agent never does. `404` for a task the task set does not list, or a task set without tasks yet.
+        task.yaml's details and the paths the reference solution changes (the patch itself is not returned). `404` for a task the task set does not list, or a task set without tasks yet.
       responses:
         "200":
           description: The task
@@ -5593,7 +5584,6 @@ components:
             - unlisted
             - archived
             - retired
-            - tasksLinked
           properties:
             skill:
               type: string
@@ -5616,11 +5606,6 @@ components:
                 - imported
                 - generated
               description: "Only on a list stored before 29 Dec 2026: the tasks it came from (a pushed task set, a repository's task set, tasks Orcanaut made)"
-            tasksLinked:
-              type:
-                - boolean
-                - "null"
-              description: Null without a list. False for older tasks without rule links.
             rules:
               type:
                 - array
@@ -9151,7 +9136,6 @@ components:
             - new
             - changed
             - removed
-            - withoutTask
             - unread
             - incomplete
             - filesNotRead
@@ -9169,11 +9153,6 @@ components:
               type: integer
             removed:
               type: integer
-            withoutTask:
-              type:
-                - integer
-                - "null"
-              description: Rules no task of the current tasks checks; null without tasks
             unread:
               type: array
               items:
@@ -9705,11 +9684,6 @@ components:
                       - unchecked
                   reason:
                     type: string
-                  rules:
-                    type: array
-                    items:
-                      type: string
-                    description: The rule IDs linked to the task
             - type: "null"
         ruleBroken:
           description: Historical validation statistics.
@@ -9873,48 +9847,7 @@ components:
           type: string
         source:
           type: string
-        rules:
-          type: array
-          items:
-            type: string
-          description: The rule ids it checks (task.yaml `rules`); absent when it names none
-        aiRules:
-          type: array
-          items:
-            type: string
-          description: "Of `rules`, those the task leaves to AI (`ai: true`): the Evaluator reads them in every run. Absent on a set stored before 30 Dec 2026"
-        weakChecks:
-          type: array
-          items:
-            $ref: "#/components/schemas/WeakCheck"
-          description: "The rules whose checks in this task prove little. A warning: the task still counts"
       additionalProperties: true
-    WeakCheck:
-      type: object
-      required:
-        - rule
-        - why
-      properties:
-        rule:
-          type: string
-          description: The rule's id
-        skill:
-          type: string
-          description: "In a plugin: the skill the rule is from"
-        why:
-          type: array
-          minItems: 1
-          items:
-            enum:
-              - nothing-done
-              - only-forbids
-              - never-read
-              - kept-without
-          description: |
-            - `nothing-done`: the checks pass when the agent changes nothing
-            - `only-forbids`: the checks only say what must not be there and never when the rule applies, so no run keeps it: add the occasion with `when` and `then`, `where`, `after` or `before`
-            - `never-read`: a check found nothing to read in any run (3 runs or more)
-            - `kept-without`: the rule was kept in every run without the skill (3 runs or more)
     TaskSet:
       type: object
       description: One set of eval tasks of project × skill. Orcanaut Cloud fills commit, hash, tasks and usage.
@@ -10338,7 +10271,6 @@ components:
                 - signals
                 - sourceCommit
                 - why
-                - ruleChecks
                 - solution
               properties:
                 instruction:
@@ -10369,39 +10301,6 @@ components:
                   type:
                     - string
                     - "null"
-                ruleChecks:
-                  type: array
-                  description: The rules the task checks, after the agent has finished
-                  items:
-                    type: object
-                    required:
-                      - rule
-                      - text
-                      - checks
-                    properties:
-                      rule:
-                        type: string
-                        description: The rule's id
-                      text:
-                        type:
-                          - string
-                          - "null"
-                      ai:
-                        const: true
-                        description: The task leaves the rule to AI, which reads it in each run; `checks` is then empty
-                      checks:
-                        type: array
-                        description: "Its checks: the path each reads (empty for a check of the agent's steps, of the scope or a group) and its code"
-                        items:
-                          type: object
-                          required:
-                            - path
-                            - code
-                          properties:
-                            path:
-                              type: string
-                            code:
-                              type: string
                 solution:
                   type: object
                   required:
