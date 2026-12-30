@@ -1255,6 +1255,15 @@ paths:
                   type: integer
                   minimum: 1
                   description: Smoke eval on the first N tasks
+                tasks:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                  description: Only these tasks of the current task set, by name, instead of the first ones; not together with `limit`, and only for a skill. A name that is unknown or archived is `422 validation_failed` (`details.unknown`, `details.archived`), also with `dryRun`
                 runs:
                   type: integer
                   minimum: 1
@@ -2883,6 +2892,88 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "413":
+          $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/tasks/archive:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+    post:
+      tags:
+        - taskSets
+      summary: Archive tasks (orcanaut tasks archive)
+      description: |
+        The tasks leave the tasks in use, so new evals do not run them. Nothing is deleted: a new task set without them becomes the
+        current one, and the set they were in stays for the evals and links that have it. An eval that was started runs the
+        tasks it was started with. All named tasks or none. Costs nothing. Generate Tasks is not told about archived tasks, so
+        it may write one on the same subject again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NamedTasks"
+      responses:
+        "200":
+          description: The task sets in use now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangedTasks"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          description: "`not_found`: the skill, or a name that is no task in use (`details.tasks`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`conflict`: a task is archived already (`details.tasks`), these are all the tasks, or the tasks changed meanwhile; `tasks_in_progress` or `tasks_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/tasks/restore:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+    post:
+      tags:
+        - taskSets
+      summary: Restore archived tasks (orcanaut tasks restore)
+      description: |
+        The tasks come back as they were when they were archived, in a new task set with the tasks in use. All named tasks or none.
+        Costs nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NamedTasks"
+      responses:
+        "200":
+          description: The task sets in use now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangedTasks"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          description: "`not_found`: the skill, or a name that is no archived task (`details.tasks`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`conflict`: a task is not archived (`details.tasks`), or the tasks changed meanwhile; `tasks_required`: no tasks are in use; `tasks_in_progress` or `tasks_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
           $ref: "#/components/responses/Error"
   /orgs/{org}/task-sets/{taskSetId}:
     parameters:
@@ -7441,6 +7532,13 @@ components:
             - integer
             - "null"
           description: "The task limit it was started with (null for every task of the task set); a plugin's eval: the most tasks per skill asked for"
+        tasks:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
+          description: The tasks it was started with by name (`limit` is their number); null when they were not chosen
         kind:
           enum:
             - skill
@@ -10222,6 +10320,7 @@ components:
         - newTaskSetMaxUsd
         - current
         - inProgress
+        - archived
         - parts
       properties:
         project:
@@ -10244,6 +10343,11 @@ components:
             - $ref: "#/components/schemas/TaskSet"
             - type: "null"
           description: "A task set newer than the current one whose check failed (a pushed Tasks phase: fix it and push it again), with every task's outcome in `verification.tasks`"
+        archived:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArchivedTask"
+          description: The archived tasks, the newest first; new evals do not run them. Of a plugin those of all its skills
         parts:
           type:
             - array
@@ -10275,6 +10379,93 @@ components:
                   - $ref: "#/components/schemas/TaskSet"
                   - type: "null"
                 description: A newer task set whose check failed
+    NamedTasks:
+      type: object
+      additionalProperties: false
+      required:
+        - tasks
+      properties:
+        tasks:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: The names (ids) of the tasks
+        part:
+          type: string
+          minLength: 1
+          description: "A plugin: the skill the tasks belong to; needed only when two of its skills have a task of that name"
+    ChangedTasks:
+      type: object
+      required:
+        - tasks
+        - taskSets
+        - archived
+      properties:
+        tasks:
+          type: array
+          description: The tasks that were archived or restored
+          items:
+            type: object
+            required:
+              - id
+              - part
+            properties:
+              id:
+                type: string
+              part:
+                type:
+                  - string
+                  - "null"
+                description: The skill of the plugin; null for a skill's task
+        taskSets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskSetDetail"
+          description: "The new current task sets: one, or one per changed skill of a plugin"
+        archived:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArchivedTask"
+          description: Every archived task of the skill now
+    ArchivedTask:
+      type: object
+      required:
+        - id
+        - title
+        - part
+        - archivedAt
+        - archivedBy
+        - taskSet
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        part:
+          type:
+            - string
+            - "null"
+          description: The skill of the plugin; null for a skill's task
+        archivedAt:
+          type: string
+          format: date-time
+        archivedBy:
+          type: string
+        taskSet:
+          type: object
+          description: The task set it was archived from; the task still opens there (`GET /orgs/{org}/task-sets/{taskSetId}/tasks/{taskId}`)
+          required:
+            - id
+            - number
+          properties:
+            id:
+              type: string
+            number:
+              type: integer
     EvalTask:
       type: object
       required:
