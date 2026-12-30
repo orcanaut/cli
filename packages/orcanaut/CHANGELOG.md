@@ -1,5 +1,12 @@
 # @orcanaut/cli
 
+## 0.65.1
+
+### Patch Changes
+
+- dbd6cfe: The estimate names what Verify and the AI Review cost, and says when a price is a guess because it comes from another model or from other skills. A phase whose cost was not final when it ended is printed once more at the end of the eval. `orcanaut tasks show` leaves out a review nobody made.
+- e9a4607: When the eval budget does not cover the runs without the skill, the estimate names a budget that does.
+
 ## 0.65.0
 
 ### Minor Changes
