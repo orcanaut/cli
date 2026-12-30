@@ -166,7 +166,7 @@ const BASIS = { project: "from earlier runs of this skill on this project", pack
 /** The runs without the skill beside the two versions: made once for these tasks, then reused. */
 const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): string => {
   if (!w) return "";
-  if (w.skipped) return " (the budget does not cover the runs without the skill, so they are left out)";
+  if (w.skipped) return ` (the budget does not cover the runs without the skill, so they are left out${w.minBudgetUsd ? `; ${usd(w.minBudgetUsd)} would cover them` : ""})`;
   const more = w.runs - w.reusedRuns;
   return more > 0 ? ` plus ${more} runs without the skill, about ${usd(w.usd)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
 };
