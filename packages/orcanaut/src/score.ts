@@ -18,7 +18,7 @@ export const pointsChange = (x: number) => signed(x, 1, " points");
 export const percentChange = (x: number) => signed(x, 0, "%");
 
 /** A Rules score as it is shown: whole percents, and the change in points with one decimal. */
-export interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; /** an older eval stored only this number */ older?: boolean }
+interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; /** an older eval stored only this number */ older?: boolean }
 
 /** The score of a report or of one skill's step (`result`); undefined without one. */
 export function shownScore(x: unknown): Shown | undefined {
@@ -33,7 +33,7 @@ export const listedScore = (r: EvalResult | null | undefined): Shown | undefined
   ? { previous: r.score.previous, now: r.score.new, ...(num(r.changePoints) ? { points: r.changePoints, proven: provenOf(r.proven) } : {}), ...(r.older ? { older: true } : {}) } : undefined);
 
 /** "−39.2 points, proven worse", "+8.0 points, not proven", "0.0 points"; "" without a change. */
-export const changeText = (s: Pick<Shown, "points" | "proven">) => (s.points === undefined ? ""
+const changeText = (s: Pick<Shown, "points" | "proven">) => (s.points === undefined ? ""
   : `${pointsChange(s.points)}${s.proven ? `, proven ${s.proven}` : s.points ? ", not proven" : ""}`);
 /** "99% → 60%, −39.2 points, proven worse" */
 export const scoreText = (s: Shown) => [`${s.previous === null ? "" : `${s.previous}% → `}${s.now}%`, changeText(s)].filter(Boolean).join(", ");

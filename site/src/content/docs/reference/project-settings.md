@@ -21,14 +21,14 @@ An example, as the API takes it:
 ```json
 {
   "$schema": "https://docs.orcanaut.com/schemas/project-settings-v3.json",
-  "gate": { "rulesScore": { "maxDrop": 20 } }
+  "gate": { "rulesScore": { "maxDropPoints": 10 } }
 }
 ```
 
-This example uses the default relative Rules score limit of 20%. The API also checks plan limits (Developer memory up to 4 GB).
+This example uses the default limit: the Rules score may drop by at most 10 points. The API also checks plan limits (Developer memory up to 4 GB).
 
-**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every gate and analysis
-rate in percent: `gate.rulesFollowed.maxDrop: 20` lets the kept, tested rules drop by at most 20 points,
+**Units are never part of a key's name**; the Unit column below says what a number means. Budgets are in US dollars, sandbox memory in GB (`environment.resources.memory: 4`), and every other rate in percent:
+`gate.rulesScore.maxDropPoints: 10` lets the Rules score drop by at most 10 points,
 `gate.costPerRun.maxIncrease: 20` lets cost per run grow by at most 20%.
 
 A key with a unit in its name (`environment.resources.memoryMb`, `gate.costPerRun.maxIncreasePct`)

@@ -9,7 +9,7 @@ import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
 import { hostile, resumeOver, stepLine, table, taskWords, untilDay, usd } from "../format.js";
-import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate, type Skill } from "../types.js";
+import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -44,8 +44,8 @@ function showRulesWithoutTask(ctx: Ctx, p: Pack) {
 /** Every task's outcome of a check, one line each. */
 const outcomes = (p: Pack) => (p.verification?.tasks ?? []).map((t) => `  ${t.status === "passed" ? "PASS" : t.status === "failed" ? "FAIL" : "----"}  ${t.id}${t.reason ? `  ${t.reason}` : ""}`);
 
-/** A skill without tasks: who writes them. */
-const HOW_TO_ADD = (skill: string) => `Your own coding agent writes the tasks, without credits: orcanaut tasks instructions ${skill} --kind <skill|plugin>. Then: orcanaut tasks push <dir>`;
+/** A skill without tasks: how it gets them. */
+const HOW_TO_ADD = (skill: string) => `Generate them, with credits: orcanaut tasks generate ${skill}`;
 
 export async function packCancel(ctx: Ctx, id: string, o: { json?: boolean }) {
   if (!id.trim()) throw new ExitError(EXIT.config, "The task set's ID must not be empty (orcanaut tasks list shows it)");
@@ -98,11 +98,11 @@ export async function packShow(ctx: Ctx, o: { skill: string; task?: string; json
   if (r.parts?.length) {
     for (const part of r.parts) {
       ctx.out(`Part ${part.part} of ${o.skill}`);
-      await showPack(ctx, org, o, { ...part, project: r.project });
+      showPack(ctx, o, { ...part, project: r.project });
     }
     return;
   }
-  await showPack(ctx, org, o, r);
+  showPack(ctx, o, r);
 }
 
 /** One task of the current pack (of a plugin: of any part's): what the agent is asked, in its parts. */
@@ -122,7 +122,7 @@ async function showTask(ctx: Ctx, org: string, { skill, id, json }: { skill: str
   if (d.webUrl) ctx.out(`\n${d.webUrl}`);
 }
 
-async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPack) {
+function showPack(ctx: Ctx, o: { skill: string }, r: SkillPack) {
   const cur = r.current;
   if (!cur && (r.inProgress?.source === "pushed" || r.failed?.source === "pushed")) ctx.out(`${o.skill} has no verified tasks on project ${r.project} yet.`);
   else if (!cur && r.inProgress?.status === "paused") return ctx.out(pausedPack(r.inProgress));
@@ -135,11 +135,6 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
     if (rules) ctx.out(rulesCheckLine(rules));
     const gen = cur.meta?.generatorCheck;
     if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
-    if (gen && gen.status !== "current") {
-      // a reminder only: nothing is written again or spent until the developer runs the command
-      const kind = (await ctx.api().request<Skill>("GET", `/v2/orgs/${seg(org)}/skills/${seg(o.skill)}`).catch(() => null))?.kind ?? "skill";
-      ctx.out(`Write it again with the current instructions: give your coding agent the output of orcanaut tasks instructions ${o.skill} --kind ${kind}, then orcanaut tasks push (no credits).`);
-    }
     showRulesWithoutTask(ctx, cur);
     if (cur.tasks?.length) {
       ctx.out(table(["TASK", "TITLE", "DIFFICULTY"],
@@ -164,7 +159,7 @@ async function showPack(ctx: Ctx, org: string, o: { skill: string }, r: SkillPac
   }
 }
 
-// ---- tasks generate: Orcanaut writes the tasks in the cloud. Hidden while the API has generation switched off.
+// ---- tasks generate: Orcanaut writes the tasks in the cloud.
 
 const COMPLEXITIES = ["simple", "medium", "complex"];
 interface GenerateOptions { count?: string; complexity?: string; part?: string; budget?: string; dryRun?: boolean; wait?: boolean; timeout?: string; json?: boolean }

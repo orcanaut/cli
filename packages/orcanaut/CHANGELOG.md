@@ -1,5 +1,18 @@
 # @orcanaut/cli
 
+## 0.66.0
+
+### Minor Changes
+
+- 6b142ce: `orcanaut tasks generate <skill>` makes eval tasks from your skill and its connected repository. Choose how many with `--count` and how hard with `--complexity`. The estimate is shown before the start, at the limit the set pauses, and `orcanaut tasks resume <id>` goes on. The commands for tasks your own agent writes work as before, but the help no longer lists them.
+
+## 0.65.1
+
+### Patch Changes
+
+- dbd6cfe: The estimate names what Verify and the AI Review cost, and says when a price is a guess because it comes from another model or from other skills. A phase whose cost was not final when it ended is printed once more at the end of the eval. `orcanaut tasks show` leaves out a review nobody made.
+- e9a4607: When the eval budget does not cover the runs without the skill, the estimate names a budget that does.
+
 ## 0.65.0
 
 ### Minor Changes

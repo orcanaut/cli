@@ -4,16 +4,31 @@ title: CLI · Eval tasks
 
 ## Eval tasks
 
-Eval tasks are what an eval gives the agent to do, stored in Orcanaut Cloud per project and skill. Your own agent
-writes them. The newest ready set is used for future evals.
+Eval tasks are what an eval gives the agent to do, stored in Orcanaut Cloud per project and skill. Orcanaut
+generates them. The newest ready set is used for future evals.
 
-On disk, a set of eval tasks is a folder with `tasks.yaml` at the top, which holds
-what the tasks have in common.
+### `orcanaut tasks generate <skill>`
+
+Write new tasks in Cloud and add them to the skill's tasks. This uses credits. The CLI prints the estimate, then starts. When the
+estimate is above the credits left, nothing starts (exit 3). See [Generate tasks](/concepts/tasks/#generate-tasks).
+
+`--wait` prints the four steps, then the rules left without a task. It exits 0 when the tasks are ready and 4 otherwise.
+
+| Option | Meaning |
+|---|---|
+| `--count <n>` | How many tasks, 1 to 50 (default 20) |
+| `--complexity <level>` | `simple`, `medium` (default) or `complex` |
+| `--part <skill>` | For a plugin, the skill to write tasks for (default: every skill without tasks) |
+| `--budget <usd>` | The most it may cost (default: the upper end of the estimate). For a plugin, for all its skills together |
+| `--dry-run` | Only the estimate; starts nothing |
+| `--wait` | Follow the steps until the tasks are ready |
+| `--timeout <minutes>` | How long `--wait` waits (default 240) |
+| `--json` | The set of tasks as JSON; with `--dry-run` the estimate |
 
 ### `orcanaut tasks list`
 
 The skill's sets of tasks on its project, newest first: number (the current one marked), origin
-(`pushed (CLI)` for tasks you wrote and pushed, `repo` for an import, `generated` for older tasks made by Orcanaut), status, whether
+(`generated` by Orcanaut, `pushed (CLI)` or `repo` for an import), status, whether
 it is verified, tasks, commit, hash and when it was made. Both the table and `--json` follow all pages. If the history exceeds 100 pages, the command exits with code 4 without printing a partial list.
 
 | Option | Meaning |
@@ -22,18 +37,13 @@ it is verified, tasks, commit, hash and when it was made. Both the table and `--
 
 ### `orcanaut tasks show`
 
-The skill's current tasks: where they come from (pushed from the CLI or
-imported), the commit they were made on, when, and that they are verified; a set being made
-or verified, with its progress; and a newer set whose verification failed, with every task's
-outcome.
+The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; and a set being made, with its steps.
 
 `--task <id>` prints one of these tasks instead: its title, its description and its
-[acceptance criteria](/guides/task-format/#instructionmd) as a list. A task written before that form has its whole text
+acceptance criteria as a list. A task written before that form has its whole text
 as the description. For a plugin the task is found in any part.
 
 For a plugin, `tasks show` displays each part, including verification failures, and `tasks list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
-
-
 
 Both arms of an eval get the same task instruction, so an instruction describes only the change wanted, never the skill's
 rules: the rule checks do that. Every instruction is checked against the skill's text.
@@ -45,97 +55,17 @@ rules: the rule checks do that. Every instruction is checked against the skill's
 
 ### `orcanaut tasks cancel <id>`
 
-Permanently stop checking a set of tasks that no eval started, also a paused one. Charges remain. Evals waiting for these tasks need a new start.
+Permanently stop making a set of tasks that no eval started, also a paused one. Charges remain. Evals waiting for these tasks need a new start.
 For tasks an eval is importing, cancel that eval instead. Find IDs with `orcanaut tasks list --skill <name>`.
 Supports `--org` and `--json`.
 
 ### `orcanaut tasks resume <id>`
 
-Go on checking a paused set of tasks that no eval started, for 29 days after it paused. This spends credits. Use `--budget <usd>` to set the budget
-for remaining work (defaults to the project's eval budget). Supports `--org` and `--json`.
-
-### `orcanaut tasks instructions [name]`
-
-Print the document your own coding agent (Claude Code, Codex or another) follows to write eval
-tasks **on this machine** for a skill or plugin you uploaded with
-[`push`](/reference/cli/skills/#orcanaut-push-folder) (`--kind`). It costs no credits: the agent runs on your machine and
-your own subscription. The CLI starts no agent; give the text to yours, or let your agent run the
-command itself (see `--bootstrap` and [Write eval tasks with your agent](/guides/write-tasks-with-your-agent/)).
-
-Run it in your checkout of the project's repository. The CLI checks that `name` was uploaded as
-`--kind`, downloads the uploaded version's files to a temporary folder (only read by the agent),
-reads the default target and fetches generation
-instructions (free on every plan; you need to be signed in and online), and creates `tasks.yaml` if missing in
-the tasks' folder, `.orcanaut/tasks/<kind>/<name>` by default. Existing files stay untouched. Review
-the proposed manifest metadata, especially `skillVersion` and `commit`, before uploading. An unreadable
-or invalid manifest stops the command with exit code 3.
-
-The document lists existing tasks and the version's rules. Copy the exact id and text of each checked rule into `task.yaml`,
-and leave `rules` out of `tasks.yaml`. A version without rules stops the command with exit code 3: wait for them with
-`orcanaut push <folder> --kind <kind> --wait`, or start **Extract Rules** on the version's page.
-A plugin's tasks have one part per skill of the plugin (`skills/<skill>/`).
-
-Use a pushed commit. Review the generated files before upload.
+Go on making a paused set of tasks that no eval started, for 29 days after it paused. Finished tasks stay and are not paid again. The rest spends credits.
 
 | Option | Meaning |
 |---|---|
-| `--kind <kind>` | `skill` or `plugin`: what `name` was uploaded as (required, unless `--bootstrap`) |
-| `--version <vN>` | The uploaded version to write against (default: latest) |
-| `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` of the repository) |
-| `--repo <path>` | Your checkout of the project's repository (default: this folder) |
-| `--target <n>` | Total across all parts, 1 to 100 (default: 20) |
-| `--bootstrap <agent>` | Print instead a short file that teaches your agent to start with this command: `claude-code` (a `SKILL.md`) or `codex` (a section for `AGENTS.md`); works offline |
-| `--json` | `{ skill, kind, version, tasksDir, skillDir, commit, target, instructions: { version, sha256 }, warnings, document }` |
+| `--budget <usd>` | The most the rest may cost |
+| `--dry-run` | Only the estimate of the rest; nothing goes on |
 
-### `orcanaut tasks pull <skill>`
-
-Download the current tasks before adding more. This requires read access to the project’s tasks and uses no credits. A later push replaces the active set once verified.
-
-By default, conflicting files cause exit 3 without writes. Symbolic links are refused. Use `--out` for a separate copy. [Upgrade an existing folder](/troubleshooting/#existing-task-folders) before editing.
-
-| Option | Meaning |
-|---|---|
-| `--out <dir>` | The folder of the tasks (default: `.orcanaut/tasks/<kind>/<name>` at the top of the repository) |
-| `--replace` | Delete the content of the folder and take the current tasks instead. It deletes only a folder whose `tasks.yaml` names this skill |
-| `--json` | The folder, the numbers of the sets and how many files and tasks it has, as JSON |
-
-### `orcanaut tasks spec`
-
-Print the format of eval tasks (version 1): the folder layout and the JSON Schema of `tasks.yaml` and
-`task.yaml`. Works offline. See [Eval task format](/guides/task-format/).
-
-| Option | Meaning |
-|---|---|
-| `--json` | The JSON Schema only (also at `https://docs.orcanaut.com/schemas/tasks-v1.json`) |
-
-### `orcanaut tasks validate <dir>`
-
-Validate task definitions, rule links and local commits without running project code. The API also checks for leaked rules. Exit 3 means the format or repository needs attention. Exit 1 indicates a failed check.
-
-| Option | Meaning |
-|---|---|
-| `--skill <skill>` | Check that `tasks.yaml` names this skill |
-| `--repo <path>` | Your checkout of the project's repository (default: the current folder) |
-| `--task <id...>` | Only these tasks (the id; for a plugin also its path, `skills/<skill>/<id>`); one that is not in the folder is exit 3 |
-| `--no-rules-check` | Skip matching the instructions against the skill's text |
-| `--no-run` | Skip local commit checks |
-| `--json` | Structured errors, task status and rule links |
-
-### `orcanaut tasks push <dir>`
-
-Upload eval tasks you wrote for a skill or plugin (`tasks.yaml`'s `skill`). The CLI checks the format
-first; the API checks it again, that `tasks.yaml`'s `kind` is what the name was uploaded as, that
-its `repo` is the skill's project, and matches every instruction against the skill's text as
-`tasks validate` does. A plugin's tasks are stored as one set per skill;
-a skill whose files did not change keeps its current set, and the answer lists it as unchanged. A skill's tasks become
-the next set after Cloud checks the rule source and starting commits. The previous set stays available if validation fails.
-
-The tasks check the [rules of the version](/guides/write-tasks-with-your-agent/#a-new-version). When `tasks.yaml` names a rule the version does not have, or with other words, push stops, lists each difference and prints the version's rules.
-
-| Option | Meaning |
-|---|---|
-| `--skill <skill>` | The skill or plugin (default: `tasks.yaml`'s `skill`; when given, it must match) |
-| `--project <name>` | Make sure the skill runs on this project (else exit 3) |
-| `--wait` | Follow the verification; exit 0 when verified, 1 when a task failed it, 4 otherwise |
-| `--timeout <minutes>` | How long `--wait` waits (default 60) |
-| `--json` | The set of tasks as JSON |
+Supports `--org` and `--json`.

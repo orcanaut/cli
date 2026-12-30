@@ -39,7 +39,7 @@ Every error has the same shape:
 | 403 | `plan_limit` | The organization's plan does not allow this new action; `details` has `limit`, `plan`, `allowed`, `used`, `docsUrl` and, on Developer, `billingUrl`. See [What each plan allows](/plans/#what-each-plan-allows) |
 | 403 | `plan_not_available` | Another plan was asked for (`PATCH /v2/orgs/{org}` with `plan`); a plan is bought in Orcanaut Cloud, Organization settings → Billing. `details` has `plan`, `requested` and `docsUrl` |
 | 404 | `not_found` | It does not exist, or you are not a member of its organization |
-| 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Add tasks](/guides/write-tasks-with-your-agent/) first. |
+| 409 | `tasks_required` | The skill has no tasks, or a changed skill of the plugin has none. [Generate tasks](/concepts/tasks/#generate-tasks) first. |
 | 409 | `tasks_unverified` | Wait for verification or fix the failed tasks and push again. |
 | 409 | `tasks_invalid` | An eval cannot run a task, as when the tasks are in an older format. `details.errors` has each reason. Nothing was started or charged. |
 | 409 | `skill_cannot_start` | The two versions cannot be started the same way, or nothing can start the version. The message names the settings to change in `SKILL.md`. Nothing was started or charged. |
@@ -64,7 +64,7 @@ Every error has the same shape:
 | 410 | `gone` | This operation was removed. Nothing was started or charged; the message says what to use instead |
 | 412 | `precondition_failed` | Someone saved the settings meanwhile (`If-Match`); read them again |
 | 413 | `payload_too_large` | The skill is larger than 10 MB compressed or 50 MB unpacked |
-| 422 | `tasks_invalid` | Check the manifest and files with `orcanaut tasks validate`. Inspect `details.errors` when present. |
+| 422 | `tasks_invalid` | Inspect `details.errors` when present. |
 | 422 | `generator_refused` | Refresh agent instructions before writing tasks again. |
 | 422 | `rules_mismatch` | `tasks.yaml` names other rules than the version has. `details.errors` lists each difference, `details.rules` the version's rules. |
 | 422 | `mcp_unsupported` | Check `details.problems` for files the agent cannot load. |

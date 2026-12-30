@@ -16,7 +16,7 @@ Start an eval on the skill's project in the cloud: by default the latest version
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
 instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
 with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
-and counts the [Rules score](/concepts/reports/#the-rules-score) of both versions. Without tasks the eval does not start (exit 3), and the message says how your own agent writes them. Without `--wait` it prints the estimate, the budget and the link to the eval in
+and counts the [Rules score](/concepts/reports/#the-rules-score) of both versions. Without tasks the eval does not start (exit 3), and the message says how to generate them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.
 
 Check your estimate before starting. A dry run reserves no credits. If the estimate exceeds your budget or remaining monthly credits, try fewer tasks with `--limit` and check again.
@@ -152,7 +152,6 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse
 Gate: no limits set
-Cost per run: $0.01 → $0.01, −3%
 Time per run: 34s → 33s, −2%
 Steps per run: 7.2 → 6.6, −8%
 

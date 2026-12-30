@@ -9,7 +9,7 @@ nothing: an eval that passed a limit still finishes, and `orcanaut eval --wait` 
 | Limit | Setting | What it says |
 |---|---|---|
 | Rules score | `gate.rulesScore.maxDropPoints` | How many points the score may drop. With `10`, 80% may drop to 70% |
-| Cost per run | `gate.costPerRun.maxIncrease` | How much more a run may cost, in percent. With `20`, $0.50 may rise to $0.60 |
+| Cost per run | `gate.costPerRun.maxIncrease` | How much more a run may cost, in percent. With `20`, a run may cost a fifth more |
 | Time per run | `gate.timePerRun.maxIncrease` | How much longer a run may take, in percent |
 
 A new project starts with one limit: the Rules score may drop by at most 10 points.

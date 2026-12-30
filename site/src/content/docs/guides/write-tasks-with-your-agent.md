@@ -1,6 +1,12 @@
 ---
 title: Write eval tasks with your agent
 description: Let your own coding agent write a skill's or plugin's eval tasks on your machine, check them and push them for verification.
+pagefind: false
+prev: false
+next: false
+head:
+  - tag: meta
+    attrs: { name: robots, content: noindex }
 ---
 
 Use your coding agent and its subscription to write [eval tasks](/concepts/tasks/) locally.
@@ -61,5 +67,5 @@ orcanaut tasks instructions --bootstrap codex >> ~/.codex/AGENTS.md             
 
 Keep these in your user folder, as above, not in a repository you evaluate on: an agent under test would read them.
 
-See the [CLI reference](/reference/cli/tasks/#orcanaut-tasks-instructions-name) for every option, and
+See the CLI reference (`orcanaut tasks instructions --help`) for every option, and
 [Eval task format](/guides/task-format/) for the files.

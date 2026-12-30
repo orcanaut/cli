@@ -56,7 +56,7 @@ How often the agent kept the rules a task tested. Every tested rule counts the s
 is the average of the rules. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
 
 - **Not tested** rules do not change the score. The list says why each has no result: no task tests it, its tasks did not run, it did not apply in any run,
-  its runs gave no clear result, or it cannot be checked. [Add tasks](/guides/write-tasks-with-your-agent/) to test more rules.
+  its runs gave no clear result, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to test more rules.
 - **Rules no check can read** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
 - **The first version** has only its score. The agent without the skill stands further down, for information.
@@ -94,7 +94,7 @@ Rules score.
 
 In an eval from before 29 December 2026 the runs a rule did not apply to are in **Nothing to check** and count as not kept.
 
-**No rule tested** in the place of the score means that no task tested a rule: [add tasks](/guides/write-tasks-with-your-agent/). **Rules not read** means that
+**No rule tested** in the place of the score means that no task tested a rule: [generate tasks](/concepts/tasks/#generate-tasks). **Rules not read** means that
 the rules of the version are not known: open the page of the version and choose **Extract Rules**.
 
 ### When a change is proven
@@ -121,5 +121,5 @@ Cloud draws; the score and its change are in `result`, the marks of the limits i
 
 ## History
 
-The **Evals** page lists every eval with its Rules score, the change and the gate badge, or how the eval stands (Running, Queued, Paused, Cancelled, Could not measure); **Home** shows evals and spend
+The **Evals** page lists every eval with its Rules score, the change and the gate badge, or how the eval stands (Running, Queued, Paused, Canceled, Could not measure); **Home** shows evals and spend
 over time. How long reports are kept depends on the [plan](/plans/).

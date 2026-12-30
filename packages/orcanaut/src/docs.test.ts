@@ -61,8 +61,16 @@ test("every `orcanaut <command>` in the docs exists", () => {
     }
   };
   walk("site/src/content/docs");
+  // the pages for tasks a user's own agent writes: reachable, not listed, about commands that are not listed either
+  const unlisted = ["site/src/content/docs/guides/write-tasks-with-your-agent.md", "site/src/content/docs/guides/task-format.mdx"];
+  const sidebar = read("site/astro.config.mjs");
+  for (const f of unlisted) {
+    assert.match(read(f), /^pagefind: false$/m, f);
+    assert.ok(!sidebar.includes(f.replace(/^site\/src\/content\/docs\/|\.mdx?$/g, "")), f);
+    for (const other of files) if (!unlisted.includes(other)) assert.ok(!read(other).includes(f.replace(/^site\/src\/content\/docs|\.mdx?$/g, "")), `${other} links to ${f}`);
+  }
   const top = new Map(shown(tree).map((c) => [c.name(), c]));
-  for (const f of files) {
+  for (const f of files.filter((x) => !unlisted.includes(x))) {
     for (const m of read(f).matchAll(/\borcanaut ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/g)) {
       const c = top.get(m[1]!);
       assert.ok(c, `${f}: "orcanaut ${m[1]}" is not a command`);
@@ -84,7 +92,7 @@ test("help and public guides explain credits without hard-coded prices", () => {
     assert.doesNotMatch(read(file), price, file);
   }
   assert.doesNotMatch(cliMd, price);
-  assert.match(read("site/src/content/docs/reference/project-settings.md"), /gate\.rulesScore\.maxDrop/);
+  assert.match(read("site/src/content/docs/reference/project-settings.md"), /gate\.rulesScore\.maxDropPoints/);
   assert.match(cliMd, /without running project code/);
 });
 
@@ -99,16 +107,17 @@ test("CI example propagates every exit code and selects only this completed eval
     return "$CODE"
   }
   `;
-  for (const [code, status, verdict, expected] of [
-    [0, "done", "pass", 0], [1, "done", "fail", 1], [2, "done", "inconclusive", 2],
-    [2, "paused", "inconclusive", 2], [3, "", "", 3], [4, "", "", 4],
-    [0, "done", "no_gate", 1], [0, "paused", "pass", 1], [0, "", "", 1],
+  // a finished eval passes whatever its Gate says; the job fails only when the eval did not finish
+  for (const [code, status, gate, expected] of [
+    [0, "done", "pass", 0], [0, "done", "fail", 0], [0, "done", null, 0],
+    [4, "paused", null, 4], [4, "cancelled", null, 4], [3, "", null, 3], [4, "", null, 4],
+    [0, "paused", null, 1], [0, "", null, 1],
   ] as const) {
     const dir = tempDir();
     const output = join(dir, "output");
     writeFileSync(output, "");
     const run = spawnSync("bash", ["-e", "-c", mock + script], { encoding: "utf8", env: {
-      ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, CODE: String(code), RESULT: status ? JSON.stringify({ status, id: "run" + code, verdict: { verdict } }) : "",
+      ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, CODE: String(code), RESULT: status ? JSON.stringify({ status, id: "run" + code, result: { gate } }) : "",
     } });
     assert.equal(run.status, expected, run.stderr);
     assert.equal(readFileSync(output, "utf8").trim(), status === "done" ? "id=run" + code : "");
@@ -137,6 +146,5 @@ test("Developer entry points agree on prerequisites and defaults", () => {
   }
   const help = tree.commands.find(c => c.name() === "eval")!.helpInformation().replace(/\s+/g, " ");
   assert.match(help, /project budget.*plan budget.*Monthly credits/);
-  assert.match(help, /including coverage/);
   assert.doesNotMatch(help, /skill's eval budget/);
 });

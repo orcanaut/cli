@@ -224,10 +224,9 @@ test("tasks push uploads the folder as a gzipped tar; --wait follows the verific
     assert.match(mismatch.err, /than shell-math v2 has\.\nIn tasks\.yaml:\n  rules: R9 is not a rule of this version: take it out\nThe version's rules:\n  R1: NaN for a word/);
     api.on("POST /v2/orgs/acme/skills/shell-math/task-sets/push", { status: 202, json: queued });
 
-    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait", "--calibrate"], { api, configDir: cfg });
+    const w = await runCli(["tasks", "push", pack, "--skill", "shell-math", "--wait"], { api, configDir: cfg });
     assert.equal(w.code, 1, w.err);
     assert.match(w.err, /Verifying pushed pack 7/);
-    assert.equal(api.find("POST /v2/orgs/acme/skills/shell-math/task-sets/push")[2]!.query.get("calibrate"), "true");
     assert.match(w.out, /Task set 7 failed verification: 1 of 2 task\(s\) failed verification/);
     assert.match(w.out, /FAIL {2}already-ok {2}the tests pass without the change/);
 
@@ -783,7 +782,7 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
     const project = "default";
     const ready = { id: "pk", project, number: 1, skill, taskCount: 3, status: "ready", verification: { status: "verified", tasks: [] }, sha256: "a".repeat(64), commit: base };
     const done = { id: "ev", project, skill, candidate: { version: 1 }, baseline: { kind: "none" }, status: "done",
-      verdict: { verdict: "pass", reasons: [], exitCode: 0 }, commit: base, budgetUsd: 9 };
+      result: { score: { previous: null, new: 90 }, changePoints: null, proven: null, limits: { rulesScore: null, costPerRun: null, timePerRun: null }, gate: null }, commit: base, budgetUsd: 9 };
     api.on("POST /v2/auth/device", { json: { deviceCode: "device", userCode: "CODE", verificationUri: "https://github.com/login/device", interval: 1, expiresIn: 900 } })
       .on("POST /v2/auth/device/token", { json: { token: "orc_u_fixture", user: me.user } })
       .on("GET /v2/me", { json: me })
@@ -793,9 +792,11 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
         assert.ok(r.body.length);
         return { json: { status: "created", version: { skill, version: 1, sha256: ready.sha256 } } };
       })
-      .on("POST " + path + "/rules-check", { json: { tasks: {} } })
-      .on("POST " + path + "/task-sets/push", r => {
-        assert.equal(r.query.has("confirmValidation"), false);
+      .on("POST " + path + "/task-sets", r => {
+        const body = r.json as { count: number; dryRun?: boolean; budget?: number };
+        assert.equal(body.count, 3);
+        if (body.dryRun) return { json: { dryRun: true, estimate: { tasks: 3, complexity: "medium", lowUsd: 1, highUsd: 3, budgetUsd: 9, maxBudgetUsd: 30, ...(plugin ? { parts: ["db-migrations"] } : {}) } } };
+        assert.equal(body.budget, 9);
         const queued = { ...ready, status: "queued" };
         return { json: plugin ? { kind, taskSets: [{ ...queued, part: "db-migrations" }], unchanged: [] } : queued };
       })
@@ -805,7 +806,7 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
       })
       .on("GET " + root + "/task-sets/pk", { json: ready })
       .on("POST " + path + "/evals", r => {
-        assert.equal(api.find("POST " + path + "/task-sets/push").length, 1);
+        assert.equal(api.find("POST " + path + "/task-sets").filter((x) => !(x.json as { dryRun?: boolean }).dryRun).length, 1);
         const body = r.json as { limit: number; runs?: number; dryRun?: boolean };
         assert.equal(body.limit, 3);
         assert.equal(body.runs ?? 3, 3);
@@ -818,29 +819,8 @@ for (const kind of ["skill", "plugin"] as const) test(`first ${kind} eval: run t
     skillApi(api, { kind, name: skill, project, fresh: true });
     const commands = [...docs.matchAll(/```sh\n([\s\S]*?)\n```/g)].flatMap(m => m[1]!.replace(/\\\n +/g, " ").split("\n"));
     assert.equal(commands.shift(), "npm install -g @orcanaut/cli");
-    let folder = "";
     for (const command of commands) {
-      if (command.startsWith("tasks=")) {
-        folder = command.slice(6);
-        assert.equal(folder, `.orcanaut/tasks/${kind}/${skill}`);
-        const target = plugin ? join(repo, folder, "skills/db-migrations") : join(repo, folder);
-        const manifest = join(repo,folder,"tasks.yaml");
-        writeFileSync(manifest,readFileSync(manifest,"utf8")+`rules:\n  - { id: R1, ${plugin ? "skill: db-migrations, " : ""}text: Start each note with a dash. }\n`);
-        for (const id of ["one", "two", "three"]) {
-          mkdirSync(join(target,id),{recursive:true});
-          writeFileSync(join(target,id,"instruction.md"),"# Add a migration note\n\nRecord migration "+id+" in notes/"+id+".md.\n");
-          writeFileSync(join(target,id,"task.yaml"),`id: ${id}
-baseCommit: ${base}
-rules:
-  - id: R1
-    text: Start each note with a dash.
-    checks:
-      - {path: 'notes/*.md', op: startsWith, value: '- '}
-`);
-        }
-        continue;
-      }
-      const [bin, ...args] = command.replace('"$tasks"', folder).replace('"$EVAL_ID"', "ev").split(/ +/);
+      const [bin, ...args] = command.replace('"$EVAL_ID"', "ev").split(/ +/);
       assert.equal(bin, "orcanaut");
       const result = await runCli(args, { api, configDir, deps: {
         cwd: repo, gitRepo: () => "acme/math", interactive: true, ask: async () => "yes",

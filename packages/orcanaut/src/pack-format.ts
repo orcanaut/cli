@@ -30,7 +30,7 @@ const NO_BOUNDARY = `${OLD_BOUNDARY}/: boundary tasks are no longer part of a ta
 
 /**
  * JSON Schema (draft 2020-12) of the task set's two YAML files: `tasks.yaml` ($defs.manifest) and every `<task>/task.yaml`
- * ($defs.task). Unknown fields are allowed (a generated task set carries more: its generator, targets, calibration).
+ * ($defs.task). Unknown fields are allowed (a generated task set carries more: its generator, targets).
  */
 export const PACK_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",

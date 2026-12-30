@@ -3,7 +3,7 @@ title: CLI by command
 description: Every command, option, exit code and setting of the Orcanaut CLI.
 ---
 
-Evals run in Cloud. Local task validation reads definitions and Git metadata without running project code.
+Evals run in Cloud, without running project code on your machine.
 `orcanaut <command> --help` prints the same options. `--org <org>` works with every command except
 `login`, `logout`, `validate` and `tasks spec`, before or after the command name; `--json` prints the API's answer as JSON on
 stdout (messages and progress always go to stderr).
@@ -53,15 +53,11 @@ settings; the CLI has no commands for it:
 
 ## Eval tasks
 
+- <a id="orcanaut-tasks-generate-skill" href="/reference/cli/tasks/#orcanaut-tasks-generate-skill"><code>orcanaut tasks generate &lt;skill&gt;</code></a>
 - <a id="orcanaut-tasks-list" href="/reference/cli/tasks/#orcanaut-tasks-list"><code>orcanaut tasks list</code></a>
 - <a id="orcanaut-tasks-show" href="/reference/cli/tasks/#orcanaut-tasks-show"><code>orcanaut tasks show</code></a>
 - <a id="orcanaut-tasks-cancel-id" href="/reference/cli/tasks/#orcanaut-tasks-cancel-id"><code>orcanaut tasks cancel &lt;id&gt;</code></a>
 - <a id="orcanaut-tasks-resume-id" href="/reference/cli/tasks/#orcanaut-tasks-resume-id"><code>orcanaut tasks resume &lt;id&gt;</code></a>
-- <a id="orcanaut-tasks-instructions-name" href="/reference/cli/tasks/#orcanaut-tasks-instructions-name"><code>orcanaut tasks instructions [name]</code></a>
-- <a id="orcanaut-tasks-pull-skill" href="/reference/cli/tasks/#orcanaut-tasks-pull-skill"><code>orcanaut tasks pull &lt;skill&gt;</code></a>
-- <a id="orcanaut-tasks-spec" href="/reference/cli/tasks/#orcanaut-tasks-spec"><code>orcanaut tasks spec</code></a>
-- <a id="orcanaut-tasks-validate-dir" href="/reference/cli/tasks/#orcanaut-tasks-validate-dir"><code>orcanaut tasks validate &lt;dir&gt;</code></a>
-- <a id="orcanaut-tasks-push-dir" href="/reference/cli/tasks/#orcanaut-tasks-push-dir"><code>orcanaut tasks push &lt;dir&gt;</code></a>
 
 ## Evals and reports
 

@@ -96,7 +96,7 @@ for (const [source, url] of links) {
   assert.ok(ids.has(path) && (!anchor || ids.get(path).has(anchor)), source + ' → ' + url.href);
 }
 
-for (const name of ['orcanaut-tasks-validate-dir', 'orcanaut-eval-skill-id', 'orcanaut-push-folder', 'previews']) {
+for (const name of ['orcanaut-tasks-generate-skill', 'orcanaut-eval-skill-id', 'orcanaut-push-folder', 'previews']) {
   assert.ok(ids.get('/reference/cli/').has(name), name);
 }
 assert.ok(ids.get('/concepts/reports/').has('the-result'));
