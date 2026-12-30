@@ -293,7 +293,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
     },
     "aiSkillReview": {
       "title": "Task implementation quality",
-      "description": "Part of AI Skill Review: AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed.",
+      "description": "AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed.",
       "type": "boolean"
     }
   },

@@ -694,11 +694,14 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl));
   out.push(...reportSkillStartText(r));
+  // in the order of the eval's page: why the score changed, the rules, then how the tasks were done
+  const reviewed = !obj(r.reverify);
+  if (reviewed) out.push(...(obj(r.aiSkillReview) ? aiSkillReviewText(r, at.names) : aiReviewText(r, at.names)));
   out.push(...ruleTestsText(r, undefined, shown));
+  if (reviewed) out.push(...taskQualityText(r, at.names));
   out.push(...pluginReportText(r, shown));
   out.push(...timeSplitText(r, shown));
-  if (obj(r.reverify)) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
-  else out.push(...(obj(r.aiSkillReview) ? aiSkillReviewText(r, at.names) : aiReviewText(r, at.names)));
+  if (!reviewed) out.push("Reverification used archived runs. No new AI Skill Review was performed.");
   const env = obj(r.environment);
   if (typeof env?.hash === "string") out.push("", `Environment: ${env.hash}`);
   return out;
@@ -810,8 +813,7 @@ const touches = (x: Json): string => x.relation === "against" ? "Goes against th
   : x.status === "gone" ? "Removes the rule" : "No longer explains the rule";
 
 /**
- * AI Skill Review as the card on the web: what the change did to the rules, the changes of the skill's text that say why, and per criterion
- * in how many pairs of runs each version was better. No version is preferred as a whole. The notes to each pair are on the web and in `--json`.
+ * AI Skill Review as the card on the web: what the change did to the rules and the changes of the skill's text that say why.
  */
 export function aiSkillReviewText(report: unknown, names?: VersionNames): string[] {
   const r = obj(report) ?? {}, x = obj(r.aiSkillReview), heading = obj(x?.heading), versions = obj(r.versions);
@@ -832,15 +834,27 @@ export function aiSkillReviewText(report: unknown, names?: VersionNames): string
     }
   }
   if (gap) out.push(`    ${gap}`);
-  const q = obj(x.quality), skipped = obj(x.qualitySkipped);
+  return out;
+}
+
+/**
+ * Task implementation quality as the section on the web: per criterion in how many pairs of runs each version was better. No version is
+ * preferred as a whole. Nothing when the project has it off. The notes to each pair are on the web and in `--json`.
+ */
+export function taskQualityText(report: unknown, names?: VersionNames): string[] {
+  const r = obj(report) ?? {}, x = obj(r.aiSkillReview), versions = obj(r.versions), out: string[] = [];
+  const list = (v: unknown): Json[] => (Array.isArray(v) ? v.map((y) => obj(y) ?? {}) : []), n = (v: unknown) => (typeof v === "number" ? v : 0);
+  const prev = names?.prev ?? hostile(obj(versions?.baseline)?.label), cand = names?.cand ?? hostile(obj(versions?.candidate)?.label);
+  const q = obj(x?.quality), skipped = obj(x?.qualitySkipped);
   if (q) {
-    out.push(`  Task implementation quality: better in, of ${plural(Array.isArray(q.pairs) ? q.pairs.length : 0, "pair")}`);
+    out.push("", `Task implementation quality: better in, of ${plural(Array.isArray(q.pairs) ? q.pairs.length : 0, "pair")}`);
     for (const c of list(q.criteria)) {
       const label = QUALITY[String(c.criterion)];
-      if (label) out.push(`    ${label}: ${prev} ${n(c.previous)} · ${cand} ${n(c.new)} · no difference in ${n(c.same)}${n(c.cannotTell) ? ` · cannot tell in ${n(c.cannotTell)}` : ""}`);
+      const differs = n(c.previous) + n(c.new) + n(c.cannotTell) > 0;
+      if (label) out.push(`  ${label}: ${differs ? `${prev} ${n(c.previous)} · ${cand} ${n(c.new)} · no difference in ${n(c.same)}${n(c.cannotTell) ? ` · cannot tell in ${n(c.cannotTell)}` : ""}` : "no difference"}`);
     }
-    for (const f of Array.isArray(q.facts) ? q.facts.map((y) => hostile(y, 300)).filter(Boolean) : []) out.push(`    ${f}`);
-  } else if (skipped && skipped.reason !== "off") out.push("  Task implementation quality", `    ${hostile(skipped.message, 300)}`);
+    for (const f of Array.isArray(q.facts) ? q.facts.map((y) => hostile(y, 300)).filter(Boolean) : []) out.push(`  ${f}`);
+  } else if (skipped && skipped.reason !== "off") out.push("", "Task implementation quality", `  ${hostile(skipped.message, 300)}`);
   return out;
 }
 

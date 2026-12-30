@@ -28,7 +28,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
 - **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
-- **[AI Skill Review](#ai-skill-review)**: what the change of the skill did to its rules, and how the tasks were done. It never changes the Rules score or the gate.
+- **[AI Skill Review](#ai-skill-review)**: what the change of the skill did to its rules. It never changes the Rules score or the gate.
+- **[Task implementation quality](#task-implementation-quality)**: how well each version did the tasks. It never changes them either.
 - **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.
 - **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
   the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
@@ -68,17 +69,25 @@ Beside the Rules score, an eval against a previous version says what the change 
 - **The heading** says how many rules the change broke or helped. A rule counts when its difference is larger than chance gives.
 - **Why the score changed** lists the changes of the skill's text that touch those rules, each with its rule. Open a rule to see its runs.
   For a rule that is new, you see how often each version kept it. When no rule got better or worse, the list is **What changed in the skill**.
-- **Task implementation quality** compares each run of the new version with a run of the previous version on the same task, on three criteria:
-  **Does what the task asks**, **Safe change** and **No unrelated changes**. The number at each end of a bar says in how many pairs that version was better.
-  Grey is no difference. **Cannot tell** appears only when AI could not decide a pair. **Notes by task** has the reasons.
 
-AI Skill Review never changes the Rules score or the gate, and it does not say which version is better as a whole.
-AI can be wrong, so read the notes before you act on a number. See [where an eval uses AI](/concepts/where-ai/#ai-skill-review).
-
-It is paid from the eval budget. When that budget runs out, the eval pauses and keeps what is finished. Resume it with more budget and it goes on from there.
-To leave out the comparison, switch off **Task implementation quality** in Project settings (`aiSkillReview: false`). Why the score changed stays.
+AI Skill Review never changes the Rules score or the gate. See [where an eval uses AI](/concepts/where-ai/#ai-skill-review).
 
 Evals from before 30 December 2026 keep their earlier review: which version AI preferred, by criterion, with a summary.
+
+## Task implementation quality
+
+Under the rules, an eval against a previous version says how well both versions did the tasks. AI compares each run of the new version with a run of the previous version
+on the same task, on three criteria: **Does what the task asks**, **Safe change** and **No unrelated changes**.
+
+- The number at each end of a bar says in how many pairs that version was better. Grey is no difference.
+- **No difference** in place of the bar means that no pair differs.
+- **Cannot tell** appears only when AI could not decide a pair.
+- **Notes by task** has the reasons.
+
+It never changes the Rules score or the gate, and it does not say which version is better as a whole. AI can be wrong, so read the notes before you act on a number.
+
+It is paid from the eval budget. When that budget runs out, the eval pauses and keeps what is finished. Resume it with more budget and it goes on from there.
+To leave it out, switch off **Task implementation quality** in Project settings (`aiSkillReview: false`). AI Skill Review stays.
 
 ## Skill loaded
 
