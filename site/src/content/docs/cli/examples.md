@@ -53,7 +53,7 @@ Estimate ten more tasks, then see the ones in use.
 
 ```sh
 orcanaut tasks generate db-migrations --count 10 --dry-run
-orcanaut tasks show --skill db-migrations
+orcanaut tasks list db-migrations
 ```
 
 ## Evals and reports

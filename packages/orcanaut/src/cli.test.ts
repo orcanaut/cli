@@ -1121,7 +1121,7 @@ test("eval --wait: prints each phase as it changes ([1/4] Prepare, [2/4] Execute
     .on("GET /v2/orgs/acme/evals/ev1", { json: { ...EVAL, status: "done", result: RESULT() } });
   const r = await runCli(["eval", "db-migrations", "--wait"], { api, configDir: signedIn().with(api.url) });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /^\[1\/4\] Prepare  reused task set 5 · cached \(done, 2m 05s\)$/m);
+  assert.match(r.err, /^\[1\/4\] Prepare  reused tasks · cached \(done, 2m 05s\)$/m);
   assert.match(r.err, /^\[2\/4\] Execute  31\/48 \(v2 15\/24, v3 16\/24, \$1\.20\)$/m);
   assert.equal(r.err.match(/Prepare/g)!.length, 1);
   assert.match(r.err, /^\[3\/4\] Verify  31\/48 completed, 20 passed$/m);
@@ -1219,7 +1219,7 @@ test("eval --dry-run: the estimate's runs, price per run and its basis; a warnin
 
 test("a pack older than the project: the start warns, and the eval's end says what failed and what to do next", () => withApi(async (api) => {
   const warning = "Dependencies changed since pack 3 was made on commit 9597d3a (package.json).";
-  const shown = warning.replace("pack 3", "task set 3"); // stored before 26 Dec 2026, printed in the words of today
+  const shown = warning.replace("pack 3 was", "the tasks were"); // stored before 26 Dec 2026, printed in the words of today
   const next = "Make the pack again on the current commit.";
   const estimate = { usd: 1, perRunUsd: 0.15, basis: "project", tasks: 1, runs: 3, totalRuns: 6, tasksUsd: 0, budgetUsd: 5, monthLeftUsd: 40, fitsTasks: null, warnings: [] };
   const final = { status: "error", taskWarnings: [warning], stopped: { reasons: ["pack: The project's dependencies changed since pack ef was made on commit 9597d3a: package.json."], next: { kind: "taskSet", text: next } } };
@@ -1397,13 +1397,13 @@ test("tasks generate: in the help, the commands for tasks written by hand are no
   const start = await runCli(args, { api, configDir: dir });
   assert.equal(start.code, 0, start.err);
   assert.match(start.err, /Estimate: \$1\.45 to \$10\.55/);
-  assert.match(start.out, /Task set 2 of db-migrations on project shop is queued\./);
+  assert.match(start.out, /Generation run pk2 for db-migrations on project shop is queued\. Evals use its tasks once it is done\.[^]*Follow it: orcanaut tasks runs db-migrations/);
   assert.deepEqual(api.find(GENERATE).at(-1)!.json, { count: 5, complexity: "simple", budget: 10.55 });
 
   const wait = await runCli([...args, "--wait"], { api, configDir: dir });
   assert.equal(wait.code, 0, wait.err);
   assert.match(wait.err, /\[1\/4\] Explore Repository  skipped\n\[2\/4\] Plan Tasks  done\n\[3\/4\] Write Task  1\/7\n\[3\/4\] Write Task  done\n\[4\/4\] Confirm Tasks  done/);
-  assert.match(wait.out, /Task set 2 of db-migrations is ready: 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
+  assert.match(wait.out, /Generation run pk2 is done: db-migrations has 2 tasks, \$1\.20 spent\n1 rule without a task:\n  R2  Name the index\n      No table has one/);
 }));
 
 test("tasks written elsewhere cannot be added: push, pull, validate and spec are not commands", () => withApi(async (api) => {
@@ -1434,7 +1434,7 @@ test("tasks generate: a bad option asks nothing; too few credits or generation s
   }
 }));
 
-test("tasks generate of a plugin: a set per skill, or one part; --json is the API's answer", () => withApi(async (api) => {
+test("tasks generate of a plugin: a run per skill, or one part; --json is the API's answer", () => withApi(async (api) => {
   const part = { ...PACK, id: "pa", number: 2, part: "beta", skill: "kit", status: "queued", taskCount: null };
   api.on("POST /v2/orgs/acme/skills/kit/task-sets", (r) => (r.json as { dryRun?: boolean }).dryRun
     ? { status: 202, json: { dryRun: true, estimate: { ...ESTIMATE, parts: ["alpha", "beta"] } } }
@@ -1443,7 +1443,7 @@ test("tasks generate of a plugin: a set per skill, or one part; --json is the AP
   const r = await runCli(["tasks", "generate", "kit", "--part", "beta"], { api, configDir: dir });
   assert.equal(r.code, 0, r.err);
   assert.match(r.err, /at most \$10\.55 \(5 tasks per skill, simple, for alpha, beta\)/);
-  assert.match(r.out, /Task set 2 of part beta of kit on project shop is queued\./);
+  assert.match(r.out, /Generation run pa for skill beta of kit on project shop is queued\./);
   assert.deepEqual(api.find("POST /v2/orgs/acme/skills/kit/task-sets").at(-1)!.json, { part: "beta", budget: 10.55 });
   assert.equal(JSON.parse((await runCli(["tasks", "generate", "kit", "--json"], { api, configDir: dir })).out).taskSets[0].id, "pa");
 }));
@@ -1463,7 +1463,7 @@ test("eval --tasks: exactly these tasks, once each, also fewer runs; not with --
   assert.deepEqual(api.find(at)[0]!.json, { tasks: ["t1", "t2"], runs: 1, dryRun: true });
 }));
 
-test("tasks archive and restore: several at once, the set new evals run; an empty name asks nothing; tasks show lists them", () => withApi(async (api) => {
+test("tasks archive and restore: several at once, how many tasks new evals run; an empty name asks nothing; tasks list --archived lists them", () => withApi(async (api) => {
   const old = { id: "old-one", title: "Rename a column", part: null, archivedAt: "2026-12-30T10:00:00Z", archivedBy: "me", taskSet: { id: "pk1", number: 1 } };
   const at = "/v2/orgs/acme/skills/db-migrations/tasks";
   api.on(`POST ${at}/archive`, (r) => ({ json: { tasks: (r.json as { tasks: string[] }).tasks.map((id) => ({ id, part: null })), taskSets: [{ ...PACK, id: "pk2", number: 2, taskCount: 1 }], archived: [old] } }))
@@ -1473,11 +1473,13 @@ test("tasks archive and restore: several at once, the set new evals run; an empt
   const r = await runCli(["tasks", "archive", "old-one", "t9", "old-one", "--skill", "db-migrations"], opts);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(api.find(`POST ${at}/archive`)[0]!.json, { tasks: ["old-one", "t9"] });
-  assert.match(r.out, /Archived 2 tasks: old-one, t9\nNew evals run task set 2 with 1 task\. Earlier evals keep their tasks\./);
+  assert.match(r.out, /Archived 2 tasks: old-one, t9\nNew evals run 1 task\. Earlier evals keep their tasks\./);
   const back = await runCli(["tasks", "restore", "old-one", "--skill", "db-migrations", "--part", "alpha"], opts);
   assert.deepEqual(api.find(`POST ${at}/restore`)[0]!.json, { tasks: ["old-one"], part: "alpha" });
-  assert.match(back.out, /Restored 1 task: old-one\nNew evals run task set 3 of alpha with 2 tasks/);
-  assert.match((await runCli(["tasks", "show", "--skill", "db-migrations"], opts)).out, /1 archived task, not in new evals:[^]*Rename a column\s+old-one\s+2026-12-30 10:00/);
+  assert.match(back.out, /Restored 1 task: old-one\nNew evals run 2 tasks of alpha\./);
+  assert.match((await runCli(["tasks", "list", "db-migrations", "--archived"], opts)).out, /1 archived task of db-migrations, not in new evals:[^]*Rename a column\s+2026-12-30 10:00\s+old-one/);
+  assert.deepEqual(JSON.parse((await runCli(["tasks", "list", "db-migrations", "--archived", "--json"], opts)).out), [{ id: "old-one", title: "Rename a column", part: null, archivedAt: "2026-12-30T10:00:00Z" }]);
+  assert.doesNotMatch((await runCli(["tasks", "list", "db-migrations"], opts)).out, /archived|Rename a column/i);
   const n = api.requests.length;
   for (const args of [["", "--skill", "x"], ["a", "--skill", ""], ["a", "--skill", "x", "--part", " "], ["a"]]) assert.equal((await runCli(["tasks", "archive", ...args], opts)).code, 3, JSON.stringify(args));
   assert.equal(api.requests.length, n);
@@ -1496,64 +1498,60 @@ test("eval --runs: sent to the API; fewer than 3 only with --limit, else exit 3 
   assert.equal((await runCli(["eval", "db-migrations", "--runs", "5"], { api, configDir: dir })).code, 0);
 }));
 
-test("tasks show and list: the current pack's tasks and commit, the one being made; a skill without a pack", () => withApi(async (api) => {
-  let cur: unknown = PACK;
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", () => ({ json: { project: "shop", current: cur, inProgress: { ...PACK, id: "pk2", number: 2, status: "generating", current: false, progress: { phase: "taskSet", message: "writing tasks" } } } }))
-    .on("GET /v2/orgs/acme/skills/db-migrations/task-sets", { json: { items: [{ ...PACK, id: "pk2", number: 2, status: "generating", current: false, taskCount: null, commit: null, sha256: null }, PACK], nextCursor: null } });
-  const dir = signedIn().with(api.url);
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /Task set 1 of db-migrations on project shop: 2 tasks, generated by Orcanaut on commit abcdef1, .*, verified/);
-  assert.match(show.out, /^TITLE\s+TASK$/m);
-  assert.match(show.out, /^Add a column\s+t1$/m);
-  assert.match(show.out, /Task set 2 is generating: writing tasks/);
-  const list = await runCli(["tasks", "list", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.match(list.out, /1 \(current\)\s+shop\s+generated\s+ready\s+verified\s+2\s+abcdef1/);
-  assert.match(list.out, /2\s+shop\s+generated\s+generating/);
-  cur = null;
-  const none = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.match(none.out, /has no tasks on project shop yet/);
-  assert.equal((await runCli(["tasks", "show"], { api, configDir: dir })).code, 3);
-}));
-
-test("tasks show: a generated pack says its instructions were checked against the skill's rules, and what the check sent back", () => withApi(async (api) => {
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { checkRulesLeakage: { status: "passed", tasks: 2, rewritten: 3, rejected: 1, judge: true } } }, inProgress: null } });
-  const dir = signedIn().with(api.url);
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /^Rules hidden from the tasks: every instruction checked against the skill's rules \(names, formats, rule phrases, LLM judge\); only the rule checks look at them\. 3 drafts rewritten and 1 task removed for revealing a rule\.$/m);
-  // a pack made before the check says nothing about it
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: PACK, inProgress: null } });
-  assert.doesNotMatch((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir })).out, /Rules hidden/);
-}));
-
-test("tasks show: a pack written with retired instructions says so", () => withApi(async (api) => {
-  const gen = { instructions: "2", status: "retired", message: "made with generation instructions v2, retired on 2026-12-23" };
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: { ...PACK, meta: { generatorCheck: gen } }, inProgress: null } });
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) });
-  assert.equal(show.code, 0, show.err);
-  assert.match(show.out, /^Generated on the developer's machine, made with generation instructions v2, retired on 2026-12-23 \(retired\)$/m);
-}));
-
-test("tasks show: only a task that did not pass its check has a line of its own", () => withApi(async (api) => {
-  const checked = { ...PACK, meta: { validation: { tasks: [{ id: "t1", status: "passed" }, { id: "t2", status: "failed", reason: "R2 passes without the change" }] } } };
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: checked, inProgress: null } });
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) });
-  assert.match(show.out, /t2 · failed · R2 passes without the change/);
-  assert.doesNotMatch(show.out, /· passed|No validation recorded/);
-}));
-
-test("tasks show: one task is singular; a long title is cut in the table and whole in --json", () => withApi(async (api) => {
+test("tasks list: the tasks by title with their ID, nothing of a set; a run not done yet; a skill without tasks", () => withApi(async (api) => {
   const title = "Make resetOptionValues() clear every option value with source 'default' and keep the ones set on the command line";
-  const one = { ...PACK, taskCount: 1, tasks: [{ id: "t1", title, difficulty: "easy", baseCommit: "abcdef1" }] };
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: one, inProgress: null } });
-  const dir = signedIn().with(api.url);
-  const show = await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: dir });
-  assert.match(show.out, /: 1 task, generated/);
-  assert.ok(show.out.split("\n").find((l) => l.startsWith("Make reset"))!.length <= 90, show.out);
-  assert.match(show.out, /^Make resetOptionValues\(\) clear every option value with sour…\s+t1$/m);
-  const j = await runCli(["tasks", "show", "--skill", "db-migrations", "--json"], { api, configDir: dir });
-  assert.equal(JSON.parse(j.out).current.tasks[0].title, title);
+  let cur: unknown = { ...PACK, tasks: [...PACK.tasks, { id: "t3", title }] }, inProgress: unknown = null;
+  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", () => ({ json: { project: "shop", current: cur, inProgress, archived: [] } }));
+  const opts = { api, configDir: signedIn().with(api.url) }, args = ["tasks", "list", "db-migrations"];
+  const list = await runCli(args, opts);
+  assert.equal(list.code, 0, list.err);
+  assert.match(list.out, /^3 tasks of db-migrations on project shop:\nTITLE\s+ID\nAdd a column\s+t1\nRename a table\s+t2\nMake resetOptionValues\(\) clear every option value with sour…\s+t3\n*$/);
+  assert.deepEqual(JSON.parse((await runCli([...args, "--json"], opts)).out), [{ id: "t1", title: "Add a column", part: null }, { id: "t2", title: "Rename a table", part: null }, { id: "t3", title, part: null }]);
+  assert.match((await runCli([...args, "--archived"], opts)).out, /db-migrations has no archived tasks\./);
+  cur = null; inProgress = { ...PACK, id: "pk2", status: "generating" };
+  const none = await runCli(args, opts);
+  assert.match(none.out, /db-migrations has no tasks yet\. Generate them, with credits: orcanaut tasks generate db-migrations\nA generation run is not done yet: orcanaut tasks runs db-migrations/);
+  const n = api.requests.length;
+  // the skill is written as in tasks generate, with no second way; `show` is for one task
+  for (const bad of [["tasks", "list"], ["tasks", "list", "--skill", "db-migrations"], ["tasks", "show", "--skill", "db-migrations"]]) assert.equal((await runCli(bad, opts)).code, 3, bad.join(" "));
+  assert.equal(api.requests.length, n);
+}));
+
+test("tasks list of a plugin: the skill beside each task, skills without tasks, pushed tasks whose check failed", () => withApi(async (api) => {
+  const part = (name: string, id: string) => ({ part: name, inProgress: null, current: { ...PACK, part: name, tasks: [{ id, title: `Title ${id}` }] } });
+  api.on("GET /v2/orgs/acme/skills/kit/tasks", { json: { project: "shop", current: null, inProgress: null, parts: [part("alpha", "a1"), part("beta", "b1"), { part: "gamma", current: null, inProgress: null, failed: { ...PACK, source: "pushed", status: "error" } }] } });
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const r = await runCli(["tasks", "list", "kit"], opts);
+  assert.match(r.out, /2 tasks of kit on project shop:\nTITLE\s+SKILL\s+ID\nTitle a1\s+alpha\s+a1\nTitle b1\s+beta\s+b1\nSkills without tasks: gamma\nNewer tasks of gamma pushed from the CLI failed their check; evals do not use them\./);
+  assert.deepEqual(JSON.parse((await runCli(["tasks", "list", "kit", "--json"], opts)).out).map((t: { part: string }) => t.part), ["alpha", "beta"]);
+}));
+
+const RUN = { id: "pk2", part: null, state: "done", asked: 20, added: 20, steps: [], pauseReason: null, resumeUntil: null, resumable: false, error: null, costUsd: 1.2, limitUsd: 5, evalId: null, createdBy: "me", createdAt: "2026-12-30T09:00:00Z", startedAt: null, finishedAt: null };
+const RUNS = "GET /v2/orgs/acme/skills/db-migrations/generation-runs";
+test("tasks runs: state, tasks added, cost, start and ID on every page; the steps of one that works; --json is the API's runs", () => withApi(async (api) => {
+  const works = { ...RUN, id: "pk3", state: "running", asked: 5, added: 0, costUsd: null, steps: [{ id: "exploreRepository", status: "skipped" }, { id: "planTasks", status: "done" }, { id: "writeTask", status: "running", done: 1, of: 5 }, { id: "confirmTasks", status: "waiting" }] };
+  const old = { ...RUN, id: "pk1", state: "failed", added: 0, error: "An old failure" };
+  api.on(RUNS, (r) => ({ json: r.query.get("cursor") === "older" ? { items: [{ ...RUN, added: 18 }, old], nextCursor: null } : { items: [works], nextCursor: "older" } }));
+  const opts = { api, configDir: signedIn().with(api.url) };
+  const r = await runCli(["tasks", "runs", "db-migrations"], opts);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^STATE\s+TASKS ADDED\s+COST\s+STARTED\s+ID\nrunning\s+0 of 5\s+-\s+2026-12-30 09:00\s+pk3\ndone\s+18 of 20\s+\$1\.20\s+2026-12-30 09:00\s+pk2\nfailed\s+0 of 20\s+\$1\.20\s+2026-12-30 09:00\s+pk1\n/);
+  assert.match(r.out, /\[3\/4\] Write Task  1\/5/);
+  assert.doesNotMatch(r.out, /old failure/);
+  assert.deepEqual(JSON.parse((await runCli(["tasks", "runs", "db-migrations", "--json"], opts)).out).map((x: { id: string }) => x.id), ["pk3", "pk2", "pk1"]);
+  api.on(RUNS, { json: { items: [old], nextCursor: null } });
+  assert.match((await runCli(["tasks", "runs", "db-migrations"], opts)).out, /Generation run pk1 failed: An old failure/);
+  api.on(RUNS, { json: { items: [{ ...RUN, part: "alpha" }], nextCursor: null } });
+  assert.match((await runCli(["tasks", "runs", "db-migrations"], opts)).out, /SKILL\s+COST[^]*done\s+20\s+alpha/);
+  api.on(RUNS, { json: { items: [], nextCursor: null } });
+  assert.match((await runCli(["tasks", "runs", "db-migrations"], opts)).out, /has no generation runs yet/);
+}));
+
+test("no command says task set: the help of the CLI, of tasks and of its commands", () => withApi(async (api) => {
+  const opts = { api, configDir: signedIn().with(api.url) };
+  for (const args of [["--help"], ["tasks", "--help"], ["eval", "--help"], ...["list", "runs", "show", "archive", "restore", "generate", "cancel", "resume"].map((c) => ["tasks", c, "--help"])]) {
+    assert.doesNotMatch((await runCli(args, opts)).out, /task sets?\b|\bset of tasks|numbered set/i, args.join(" "));
+  }
 }));
 
 test("status: a finished eval shows no stale progress message", () => withApi(async (api) => {
@@ -1591,7 +1589,7 @@ test("status: an eval's phases as [i/4] lines with --eval; the running phase in 
   const dir = signedIn().with(api.url);
   const one = await runCli(["status", "--eval", "ev1"], { api, configDir: dir });
   assert.equal(one.code, 0, one.err);
-  assert.match(one.out, /^\[1\/4\] Prepare  reused task set 5 · cached \(done, 2m 05s\)$/m);
+  assert.match(one.out, /^\[1\/4\] Prepare  reused tasks · cached \(done, 2m 05s\)$/m);
   assert.match(one.out, /^\[2\/4\] Execute  31\/48 \(v2 15\/24, v3 16\/24\)$/m);
   assert.match(one.out, /^\[4\/4\] Results  \(waiting\)$/m);
   const list = await runCli(["status", "db-migrations"], { api, configDir: dir });
@@ -1757,22 +1755,6 @@ test("eval rejects empty CI arguments before org discovery or a POST", () => wit
   }
 }));
 
-test("plugin show and list identify each part, including a failure and pending verification", () => withApi(async (api) => {
-  const items = ["alpha", "beta"].map((part, i) => ({ ...PACK, part, number: i + 2 }));
-  const parts = [
-    { part: "alpha", current: items[0], inProgress: { ...PACK, source: "pushed", status: "queued", number: 4 } },
-    { part: "beta", current: items[1] },
-    { part: "gamma", current: null, failed: { ...PACK, source: "pushed", status: "failed", error: "bad gamma" } },
-  ];
-  const json = { project: "shop", current: items[1], parts };
-  api.on("GET /v2/orgs/acme/skills/kit/tasks", { json }).on("GET /v2/orgs/acme/skills/kit/task-sets", { json: { items } });
-  const opts = { api, configDir: signedIn().with(api.url) };
-  const show = ["tasks", "show", "--skill", "kit"];
-  assert.match((await runCli(show, opts)).out, /Part alpha.*Task set 2.*unverified.*Part beta.*Task set 3.*Part gamma.*verification failed.*bad gamma/s);
-  assert.deepEqual(JSON.parse((await runCli([...show, "--json"], opts)).out), json);
-  assert.match((await runCli(["tasks", "list", "--skill", "kit"], opts)).out, /PART.*current.*alpha.*current.*beta/s);
-}));
-
 test("project check caps its last sleep and does not poll after timeout", () => withApi(async (api) => {
   let time = 0;
   api.on("POST /v2/orgs/acme/projects/shop/checks", { json: { id: "c", status: "queued" } });
@@ -1799,18 +1781,6 @@ test("eval resume minimum is inclusive, omission uses the project, conflicts sta
   const conflict = await runCli(args, opts);
   assert.equal(conflict.code, 3);
   assert.match(conflict.err, /preview deleted/);
-}));
-
-test("tasks list follows the cursor to a current pack on the next page", () => withApi(async (api) => {
-  const path = "GET /v2/orgs/acme/skills/kit/task-sets";
-  api.on(path, r => ({ json: r.query.get("cursor") === "older"
-    ? { items: [PACK], nextCursor: null }
-    : { items: [{ ...PACK, number: 2, current: false }], nextCursor: "older" } }));
-  const opts = { api, configDir: signedIn().with(api.url) };
-  const args = ["tasks", "list", "--skill", "kit"];
-  assert.match((await runCli(args, opts)).out, /1 \(current\)/);
-  assert.deepEqual(JSON.parse((await runCli([...args, "--json"], opts)).out).map((p: {number: number}) => p.number), [2, 1]);
-  assert.equal(api.find(path).length, 4);
 }));
 
 test("status separates completed, valid and passed runs and excludes pauses from Prepare", () => withApi(async (api) => {
@@ -1861,25 +1831,25 @@ test("cancel a paused eval or separate pack and resume a pack with an explicit b
   assert.deepEqual(api.requests.at(-1)?.json, { budget: 3 });
 }));
 
-test("tasks resume of tasks Orcanaut writes: the rest is estimated first when asked; a paused set says why", () => withApi(async (api) => {
+test("tasks resume of tasks Orcanaut writes: the rest is estimated first when asked; a paused run says why", () => withApi(async (api) => {
   const configDir = signedIn().with(api.url), path = "POST /v2/orgs/acme/task-sets/pk2/resume";
   api.on(path, (r) => (r.json as { dryRun?: boolean }).dryRun ? { json: { dryRun: true, estimate: { tasks: 12, finished: 10, lowUsd: 1.2, highUsd: 6, basis: "default", budgetUsd: 6, maxBudgetUsd: 30 } } } : { status: 202, json: { ...PACK, id: "pk2", status: "queued" } });
   const dry = await runCli(["tasks", "resume", "pk2", "--dry-run"], { api, configDir });
   assert.equal(dry.out.trim(), "Estimate of the rest: $1.20 to $6.00, at most $6.00 (10 of 22 tasks finished)", dry.err);
   assert.deepEqual(api.find(path).map((r) => r.json), [{ dryRun: true }]);
   assert.match((await runCli(["tasks", "resume", "--help"], { api, configDir })).out, /dry-run/);
-  for (const [more, why] of [[{ pauseReason: "budget" }, /Task set 2 paused: the limit is used up\. Continue: orcanaut tasks resume pk2 \[--budget <usd>\]/],
-    [{ pauseReason: "failed", error: "Stopped after 10 of 22: the model did not answer." }, /Task set 2 paused: Stopped after 10 of 22: the model did not answer\. Continue:/]] as const) {
-    api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: null, inProgress: { ...PACK, id: "pk2", number: 2, status: "paused", current: false, ...more }, failed: null } });
-    assert.match((await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir })).out, why);
+  for (const [more, why] of [[{ pauseReason: "budget" }, /Generation run pk2 paused: its limit is used up\. Continue: orcanaut tasks resume pk2 \[--budget <usd>\]/],
+    [{ pauseReason: "failed", error: "Stopped after 10 of 22: the model did not answer." }, /Generation run pk2 paused: Stopped after 10 of 22: the model did not answer\. Continue:/]] as const) {
+    api.on(RUNS, { json: { items: [{ ...RUN, state: "paused", ...more }], nextCursor: null } });
+    assert.match((await runCli(["tasks", "runs", "db-migrations"], { api, configDir })).out, why);
   }
 }));
 
 test("until when a paused eval or paused tasks can be resumed is said; when it is over no command is offered, and the API's refusal is printed", () => withApi(async (api) => {
   const configDir = signedIn().with(api.url), day = (n: number) => new Date(Date.now() + n * 24 * 3600_000).toISOString();
   const show = async (resumeUntil: string) => {
-    api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", { json: { project: "shop", current: null, inProgress: { ...PACK, id: "pk2", number: 2, status: "paused", current: false, resumeUntil }, failed: null } });
-    return (await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir })).out;
+    api.on(RUNS, { json: { items: [{ ...RUN, state: "paused", pauseReason: "budget", resumeUntil }], nextCursor: null } });
+    return (await runCli(["tasks", "runs", "db-migrations"], { api, configDir })).out;
   };
   const ahead = day(3), over = day(-3);
   assert.ok((await show(ahead)).includes(`Continue (until ${ahead.slice(0, 10)}): orcanaut tasks resume pk2`));
@@ -1917,10 +1887,10 @@ test("a queued retry does not repeat paused progress or its old conclusion", () 
   }
 }));
 
-test("tasks show directs a paused pack to its owner or its standalone actions", () => withApi(async (api) => {
-  const p = { id: "p1", number: 2, status: "paused", evalId: null as string | null };
-  api.on("GET /v2/orgs/acme/skills/db-migrations/tasks", () => ({ json: { project: "shop", inProgress: p } }));
-  const read = async () => (await runCli(["tasks", "show", "--skill", "db-migrations"], { api, configDir: signedIn().with(api.url) })).out;
+test("tasks runs directs a paused run to its eval or its standalone actions", () => withApi(async (api) => {
+  const p = { ...RUN, id: "p1", state: "paused", evalId: null as string | null };
+  api.on(RUNS, () => ({ json: { items: [p], nextCursor: null } }));
+  const read = async () => (await runCli(["tasks", "runs", "db-migrations"], { api, configDir: signedIn().with(api.url) })).out;
   const standalone = await read();
   assert.match(standalone, /tasks resume p1/);
   assert.match(standalone, /tasks cancel p1/);

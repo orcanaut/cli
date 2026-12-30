@@ -54,8 +54,9 @@ settings; the CLI has no commands for it:
 ## Eval tasks
 
 - <a id="orcanaut-tasks-generate-skill" href="/reference/cli/tasks/#orcanaut-tasks-generate-skill"><code>orcanaut tasks generate &lt;skill&gt;</code></a>
-- <a id="orcanaut-tasks-list" href="/reference/cli/tasks/#orcanaut-tasks-list"><code>orcanaut tasks list</code></a>
-- <a id="orcanaut-tasks-show" href="/reference/cli/tasks/#orcanaut-tasks-show"><code>orcanaut tasks show</code></a>
+- <a id="orcanaut-tasks-list" href="/reference/cli/tasks/#orcanaut-tasks-list-skill"><code>orcanaut tasks list &lt;skill&gt;</code></a>
+- <a id="orcanaut-tasks-runs-skill" href="/reference/cli/tasks/#orcanaut-tasks-runs-skill"><code>orcanaut tasks runs &lt;skill&gt;</code></a>
+- <a id="orcanaut-tasks-show" href="/reference/cli/tasks/#orcanaut-tasks-show-task"><code>orcanaut tasks show &lt;task&gt;</code></a>
 - <a id="orcanaut-tasks-archive-task" href="/reference/cli/tasks/#orcanaut-tasks-archive-task"><code>orcanaut tasks archive &lt;task...&gt;</code></a>
 - <a id="orcanaut-tasks-restore-task" href="/reference/cli/tasks/#orcanaut-tasks-restore-task"><code>orcanaut tasks restore &lt;task...&gt;</code></a>
 - <a id="orcanaut-tasks-cancel-id" href="/reference/cli/tasks/#orcanaut-tasks-cancel-id"><code>orcanaut tasks cancel &lt;id&gt;</code></a>

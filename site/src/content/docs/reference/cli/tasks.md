@@ -5,7 +5,7 @@ title: CLI · Eval tasks
 ## Eval tasks
 
 Eval tasks are what an eval gives the agent to do, stored in Orcanaut Cloud per project and skill. Orcanaut
-generates them. The newest ready set is used for future evals.
+generates them. A skill has one list of tasks, and each generation run adds to it. New evals run the tasks in the list.
 
 ### `orcanaut tasks generate <skill>`
 
@@ -13,6 +13,7 @@ Write new tasks in Cloud and add them to the skill's tasks. This uses credits. T
 estimate is above the credits left, nothing starts (exit 3). See [Generate tasks](/concepts/tasks/#generate-tasks).
 
 `--wait` prints the four steps, then the rules left without a task. It exits 0 when the tasks are ready and 4 otherwise.
+For a plugin one `--timeout` covers all its skills. Without `--wait`, follow the run with `orcanaut tasks runs <skill>`.
 
 | Option | Meaning |
 |---|---|
@@ -23,47 +24,57 @@ estimate is above the credits left, nothing starts (exit 3). See [Generate tasks
 | `--dry-run` | Only the estimate; starts nothing |
 | `--wait` | Follow the steps until the tasks are ready |
 | `--timeout <minutes>` | How long `--wait` waits (default 240) |
-| `--json` | The set of tasks as JSON; with `--dry-run` the estimate |
+| `--json` | The generation run as JSON; with `--dry-run` the estimate |
 
-### `orcanaut tasks list`
+### `orcanaut tasks list <skill>`
 
-The skill's sets of tasks on its project, newest first: number (the current one marked), origin
-(`generated` by Orcanaut, `pushed (CLI)` or `repo` for an import), status, whether
-it is verified, tasks, commit, hash and when it was made. Both the table and `--json` follow all pages. If the history exceeds 100 pages, the command exits with code 4 without printing a partial list.
+The skill's tasks by title. Each has the ID that `tasks show`, `tasks archive` and `eval --tasks` take. A plugin's tasks also have their
+skill, and skills without tasks are named under the table.
 
-| Option | Meaning |
-|---|---|
-| `--skill <skill>` | The skill (required) |
-
-### `orcanaut tasks show`
-
-The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; a set being made, with its steps; and the archived tasks. The tasks are listed by title,
-each with the ID that `--task` takes. A task that did not pass its check has a line with the reason.
-
-`--task <id>` prints one of these tasks instead: its title, its difficulty, its description and its
-acceptance criteria as a list. A task written before that form has its whole text
-as the description. For a plugin the task is found in any part.
-
-For a plugin, `tasks show` displays each part, including verification failures, and `tasks list` shows the part name. A single `--wait` timeout covers all parts, reconnections and the final read. If that read times out, the CLI uses the terminal event.
-
-Both arms of an eval get the same task instruction, so an instruction describes only the change wanted, never the skill's
-rules: the rule checks do that. Every instruction is checked against the skill's text.
+```text
+3 tasks of db-migrations on project shop:
+TITLE                 ID
+Add a column          add-column
+Rename a table        rename-table
+Backfill old orders   backfill-orders
+```
 
 | Option | Meaning |
 |---|---|
-| `--skill <skill>` | The skill (required) |
-| `--task <id>` | One task in full: its title, description and acceptance criteria |
+| `--archived` | The archived tasks instead, with the ID that `tasks restore` takes and when each was archived |
+| `--json` | A list with `id`, `title` and `part` (a plugin's skill, else `null`) of each task. With `--archived` also `archivedAt` |
+
+### `orcanaut tasks runs <skill>`
+
+The skill's generation runs, newest first: state, how many tasks each added, cost, start, and the ID that `tasks cancel` and `tasks resume` take.
+The state is `running`, `paused`, `failed`, `cancelled` or `done`. `18 of 20` means the run added fewer tasks than you asked for.
+
+Under the table you see the steps of a run that works, and why a paused run stopped with the command that continues it. If there
+are more than 100 pages, the command exits with code 4 without printing a partial list. Supports `--org` and `--json`.
+
+### `orcanaut tasks show <task>`
+
+One task in full: its title, its difficulty, its description and its acceptance criteria. A task written before that form
+has its whole text as the description. A plugin's task is found in any of its skills.
+
+The task never tells the agent a rule of the skill: both versions get the same text.
+
+| Option | Meaning |
+|---|---|
+| `--skill <skill>` | The skill or plugin (required) |
+
+Supports `--org` and `--json`.
 
 ### `orcanaut tasks archive <task...>`
 
-Take one or more tasks out of use. Your next evals run without them. Earlier evals and sets keep them, and nothing is deleted.
-The change makes a new set of tasks at once, without credits. At least one task has to stay.
+Take one or more tasks out of use. Your next evals run without them. Earlier evals keep them, and nothing is deleted.
+The change works at once, without credits. At least one task has to stay.
 
 ```sh
 orcanaut tasks archive add-index rename-column --skill db-migrations
 ```
 
-A set that is still being made or is paused would bring the tasks back, so the command refuses until it is ready or canceled (exit 3).
+A generation run that is running or paused would bring the tasks back, so the command refuses until it is done or canceled (exit 3).
 
 | Option | Meaning |
 |---|---|
@@ -74,7 +85,7 @@ Supports `--org` and `--json`.
 
 ### `orcanaut tasks restore <task...>`
 
-Put archived tasks back into use, also as a new set and without credits.
+Put archived tasks back into use, without credits. `orcanaut tasks list <skill> --archived` shows their IDs.
 
 | Option | Meaning |
 |---|---|
@@ -85,13 +96,13 @@ Supports `--org` and `--json`.
 
 ### `orcanaut tasks cancel <id>`
 
-Permanently stop making a set of tasks that no eval started, also a paused one. Charges remain. Evals waiting for these tasks need a new start.
-For tasks an eval is making, cancel that eval instead. Find IDs with `orcanaut tasks list --skill <name>`.
+Permanently stop a generation run that no eval started, also a paused one. Charges remain. Evals waiting for its tasks need a new start.
+When an eval started the run, cancel that eval instead. Find IDs with `orcanaut tasks runs <skill>`.
 Supports `--org` and `--json`.
 
 ### `orcanaut tasks resume <id>`
 
-Go on making a paused set of tasks that no eval started, for 29 days after it paused. Finished tasks stay and are not paid again. The rest spends credits.
+Go on with a paused generation run that no eval started, for 29 days after it paused. Finished tasks stay and are not paid again. The rest spends credits.
 
 | Option | Meaning |
 |---|---|

@@ -47,7 +47,7 @@ tags:
   - name: skills
     description: "Skills and their versions: upload, list, read files, compare versions."
   - name: taskSets
-    description: The eval tasks of a project and skill. Each numbered set of tasks can be pushed from the CLI or imported from a folder of the repository.
+    description: The eval tasks of a project and skill, and the generation runs that add tasks to them. The API stores each change of the tasks as a new numbered set.
   - name: evals
     description: "Evals of a skill version against a baseline: start, follow, cancel, read the report."
   - name: usage
@@ -2525,6 +2525,129 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
+          $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/generation-runs:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+    get:
+      tags:
+        - taskSets
+      summary: The skill's generation runs, newest first
+      description: A generation run is one time Orcanaut wrote tasks for the skill. It adds its tasks to the ones in use.
+      parameters:
+        - name: part
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Of one skill of a plugin
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GenerationRun"
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+        "404":
+          $ref: "#/components/responses/Error"
+  /orgs/{org}/skills/{skill}/generation-runs/{runId}:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/skill"
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The run's whole ID, or its first 8 or more characters
+    get:
+      tags:
+        - taskSets
+      summary: One generation run with the tasks it added
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/GenerationRun"
+                  - type: object
+                    required:
+                      - skillVersion
+                      - complexity
+                      - repo
+                      - commit
+                      - model
+                      - tasks
+                      - removed
+                      - rewritten
+                      - withoutTask
+                    properties:
+                      skillVersion:
+                        type:
+                          - integer
+                          - "null"
+                      complexity:
+                        type:
+                          - string
+                          - "null"
+                      repo:
+                        type:
+                          - string
+                          - "null"
+                      commit:
+                        type:
+                          - string
+                          - "null"
+                      model:
+                        type:
+                          - string
+                          - "null"
+                      tasks:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - id
+                            - title
+                            - taskSetId
+                          properties:
+                            id:
+                              type: string
+                            title:
+                              type: string
+                            taskSetId:
+                              type:
+                                - string
+                                - "null"
+                      removed:
+                        type: integer
+                        description: Tasks taken out because their text gave away a rule
+                      rewritten:
+                        type: integer
+                      withoutTask:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                        description: The rules it wrote no task for, each with why
+        "404":
           $ref: "#/components/responses/Error"
   /orgs/{org}/task-sets/{taskSetId}:
     parameters:
@@ -5172,12 +5295,13 @@ components:
                       type: boolean
                     notTested:
                       enum:
+                        - not-come-up
                         - no-task
                         - not-run
                         - not-applicable
                         - no-clear-result
                         - cannot-check
-                      description: Why the version's eval has no result of the rule; absent with a result and without an eval
+                      description: "Why the version's eval has no result of the rule; absent with a result and without an eval. `not-come-up`: every run was read for the rule and its situation came up in none. `no-task` and `not-applicable` are of evals that read a run only for the rules of its task"
                     archived:
                       type:
                         - object
@@ -6362,7 +6486,7 @@ components:
           description: tasks × runs × 2 arms
         reusedRuns:
           type: integer
-          description: "Of totalRuns, the previous version's runs reused from earlier evals on the same task set: not paid again. Absent when none"
+          description: "Of totalRuns, the previous version's runs reused from earlier evals on tasks that did not change: not paid again. A run that may have to be made again is not counted. Absent when none"
         rebuiltRuns:
           type: integer
           description: Of totalRuns, the previous version's runs from earlier evals that are made and paid again, because their sandbox image was built again, deleted or changed since. Absent when none
@@ -6653,7 +6777,7 @@ components:
           description: "USD the phase spent: prepare (the eval's tasks, 0 when reused, and the sandboxes around the runs), execute (the arms' LLM calls so far), verify (AI that reads the runs; absent when it read none)"
         detail:
           type: string
-          description: 'A short line: "reused task set 5", "cached", "made task set 6"'
+          description: 'A short line: "reused tasks", "cached", "made tasks"'
         taskSetNumber:
           type: integer
           description: "prepare: the stored task set's number"
@@ -8101,6 +8225,11 @@ components:
                 - integer
                 - "null"
               description: The version its rule list is compared with
+            everyRule:
+              type: boolean
+              enum:
+                - true
+              description: "Each run was read for every rule of its version that AI can read. Absent: only for the rules of its task"
             overall:
               type: object
               description: "Per version label: every rule check of the runs (a run × a rule of its task) and how many followed"
@@ -9632,6 +9761,100 @@ components:
         - cancelled
         - paused
       description: "`paused`: its budget ran out; the tasks checked so far are kept"
+    GenerationRun:
+      type: object
+      description: One time Orcanaut wrote tasks for a skill
+      required:
+        - id
+        - part
+        - state
+        - asked
+        - added
+        - steps
+        - pauseReason
+        - resumeUntil
+        - resumable
+        - error
+        - costUsd
+        - limitUsd
+        - evalId
+        - createdBy
+        - createdAt
+        - startedAt
+        - finishedAt
+      properties:
+        id:
+          type: string
+          description: Also the `taskSetId` that continues or cancels it
+        part:
+          type:
+            - string
+            - "null"
+          description: "A plugin's run: the skill it wrote tasks for"
+        state:
+          enum:
+            - running
+            - paused
+            - failed
+            - cancelled
+            - done
+        asked:
+          type:
+            - integer
+            - "null"
+          description: How many tasks were asked for; null in runs from before the number could be chosen
+        added:
+          type: integer
+          description: How many tasks it added
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: Its steps, each with `id`, `status` and, where it counts, `done` and `of`
+        pauseReason:
+          type:
+            - string
+            - "null"
+          description: "Paused: `budget` (its limit is used up) or `failed` (a step failed, see `error`)"
+        resumeUntil:
+          type:
+            - string
+            - "null"
+          description: Until when a paused run can continue
+        resumable:
+          type: boolean
+          description: Whether it can continue now on its own. The run of an eval continues with the eval
+        error:
+          type:
+            - string
+            - "null"
+        costUsd:
+          type:
+            - number
+            - "null"
+          description: What it cost so far, in USD; null before it spent anything
+        limitUsd:
+          type: number
+          description: The most it may cost, in USD
+        evalId:
+          type:
+            - string
+            - "null"
+          description: The eval that made the tasks first; null when it was started on its own
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type:
+            - string
+            - "null"
+        finishedAt:
+          type:
+            - string
+            - "null"
     EvalTaskSummary:
       type: object
       description: One task as the task set lists it.

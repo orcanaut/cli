@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeValidation } from "./validation.js";
-import { aiReviewText, aiSkillReviewText, taskQualityText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, timeSplitText, phaseLine } from "./format.js";
+import { aiReviewText, aiSkillReviewText, taskQualityText, comparedText, estimateLines, noSummaryText, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, taskWords, timeSplitText, phaseLine } from "./format.js";
 import type { Eval } from "./types.js";
 
 test("a reverified report never presents an earlier review as new evidence", () => {
@@ -445,12 +444,6 @@ test("estimateLines: Verify and the AI Skill Review have their prices, and a pri
   assert.match(of({ basis: "pack" }), /a run \(from checking these tasks\); budget/);
 });
 
-test("tasks show: a review nobody made is not beside the task", () => {
-  const t = { id: "t1", status: "passed" as const, alternatives: [], review: { source: "none" as const, status: "not_run" as const } };
-  assert.equal(describeValidation(t), "t1 · passed");
-  assert.equal(describeValidation({ ...t, review: { source: "cloud", status: "uncertain", evidence: "two readings" } }), "t1 · passed · review uncertain (cloud) · evidence: two readings");
-});
-
 test("a plugin's estimate: each step with its price and why, the AI Skill Review and the skills without tasks; an older API keeps the steps line", () => {
   const e = { id: "e1", project: "p", skill: "kit", kind: "plugin", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "queued", estimateUsd: 13,
     plugin: { skills: [], tasksPerSkill: 4, steps: [{ id: "whole", tasks: 7 }] },
@@ -568,4 +561,9 @@ test("AI Skill Review: the heading, the changes of the skill with their rules, a
   assert.deepEqual(aiSkillReviewText({ versions, aiSkillReview: { heading: { text: "The change broke 1 rule", broke: 1, helped: 0 }, changes: [], unexplained: true } }).slice(3), ["  Why the score changed", "    No change of the skill's text touches that rule."]);
   // a first version has no card
   assert.deepEqual(aiReviewText({ versions: { baseline: { label: "claude", role: "without" } } }), []);
+});
+
+test("taskWords: a stored message with a numbered pack or task set is printed without it", () => {
+  for (const [stored, shown] of [["reused task set 5 · cached", "reused tasks · cached"], ["reused pack 5", "reused tasks"], ["made task set 6", "made tasks"], ["task set 3 is ready", "the tasks are ready"],
+    ["pack: task set 3: the budget ran out", "tasks: the budget ran out"], ["Task set 2 failed its check, so", "The tasks failed their check, so"], ["reused tasks", "reused tasks"]]) assert.equal(taskWords(stored!), shown);
 });

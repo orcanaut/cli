@@ -189,7 +189,7 @@ async function provenance(ctx: Ctx, org: string, e: Eval) {
   if (Array.isArray(e.reverifiedBy)) for (const id of e.reverifiedBy) ctx.out(`Reverified by: orcanaut status --eval ${id}`);
   const r = e.reverify;
   if (!r) return;
-  ctx.out(`Reverification of ${r.sourceEvalId}, task set ${r.previousTaskSetNumber} → ${r.taskSetNumber}. ${r.runs} archived runs, no new agents.`);
+  ctx.out(`Reverification of ${r.sourceEvalId} with changed tasks. ${r.runs} archived runs, no new agents.`);
   const path = "/v2/orgs/" + seg(org) + "/evals/";
   const [source, usage] = await Promise.all([
     ctx.api().request<Eval>("GET", path + seg(r.sourceEvalId)).catch(() => null),

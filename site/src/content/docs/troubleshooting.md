@@ -11,7 +11,7 @@ For 401 or exit 3, check `orcanaut whoami` and the organization. An environment 
 
 ## No tasks
 
-For `409 tasks_required`, [generate tasks](/concepts/tasks/#generate-tasks) first. For `402 estimate_exceeds_credits`, ask for fewer tasks: the message says how many fit. Follow a set being made with `orcanaut tasks show --skill db-migrations`.
+For `409 tasks_required`, [generate tasks](/concepts/tasks/#generate-tasks) first. For `402 estimate_exceeds_credits`, ask for fewer tasks: the message says how many fit. Follow a generation run with `orcanaut tasks runs db-migrations`.
 
 ## rules_missing
 
@@ -31,4 +31,4 @@ The re-verify command was removed. Old API calls can return `410 gone`. Read his
 
 ## Missing evidence
 
-Check the path and line selector against the changed lines. If an older set uses scripts, preserve it and [generate new tasks](/concepts/tasks/#generate-tasks).
+Check the path and line selector against the changed lines. If an older task uses scripts, archive it and [generate new tasks](/concepts/tasks/#generate-tasks).
