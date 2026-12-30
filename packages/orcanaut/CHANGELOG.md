@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.64.1
+
+### Patch Changes
+
+- b29ee95: `orcanaut report` prints the differences of an AI Review without an empty line when the review has no summary sentence.
+
 ## 0.64.0
 
 ### Minor Changes
