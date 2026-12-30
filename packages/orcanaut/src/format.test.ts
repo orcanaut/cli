@@ -210,6 +210,9 @@ test("eval result: the model provider refused the agent's calls on Orcanaut's si
   assert.ok(!refused.some((l) => l.includes("eval resume")));
   assert.ok(!e("the run ended with exit code 4").some((l) => l.includes("eval resume")));
   assert.ok(e("the run ended with exit code 4", {}).some((l) => l.includes("orcanaut eval resume e1")));
+  const paused = (more: object) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 3 }, baseline: { kind: "version", version: 2 }, status: "paused", verdict: null, summary: null, ...more } as never).join("\n");
+  assert.match(paused({ resume: {}, resumeUntil: "2999-01-28T10:00:00Z" }), /^Continue it \(until 2999-01-28\): orcanaut eval resume e1 /m);
+  assert.match(paused({ resumeUntil: "2026-01-28T10:00:00Z" }), /^The eval paused\. It could be resumed until 2026-01-28\. Start a new eval\.$/m);
 });
 
 test("a rule that leads to a serious finding says where, and the AI Review names the lines new in the skill", () => {

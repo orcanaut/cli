@@ -52,7 +52,7 @@ Supports `--org` and `--json`.
 
 ### `orcanaut tasks resume <id>`
 
-Go on checking a paused set of tasks that no eval started. This spends credits. Use `--budget <usd>` to set the budget
+Go on checking a paused set of tasks that no eval started, for 29 days after it paused. This spends credits. Use `--budget <usd>` to set the budget
 for remaining work (defaults to the project's eval budget). Supports `--org` and `--json`.
 
 ### `orcanaut tasks instructions [name]`

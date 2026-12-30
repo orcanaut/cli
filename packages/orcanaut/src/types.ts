@@ -254,6 +254,8 @@ export interface Eval {
   blockedByTaskSet?: { taskSetId: string; evalId?: string };
   /** GET or a resume's dry run: the smallest budget that likely finishes the eval */
   resume?: { minBudgetUsd?: number };
+  /** until when it can be resumed (29 days after it stopped), also when that is over; null: it cannot be */
+  resumeUntil?: string | null;
   verdict: Verdict | null;
   summary: EvalSummary | null;
   webUrl?: string;
@@ -314,6 +316,8 @@ export interface Pack {
   status: PackStatus;
   /** status paused: why (budget: its limit is used up; failed: a step or the worker failed, see error) */
   pauseReason?: "budget" | "failed" | null;
+  /** until when a paused set no eval started can be resumed, also when that is over; null: it cannot be */
+  resumeUntil?: string | null;
   current?: boolean;
   commit: string | null;
   sha256: string | null;

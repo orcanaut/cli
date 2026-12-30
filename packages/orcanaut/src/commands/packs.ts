@@ -8,7 +8,7 @@ import { minutes } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError } from "../errors.js";
 import { follow } from "../follow.js";
-import { hostile, stepLine, table, taskWords, usd } from "../format.js";
+import { hostile, resumeOver, stepLine, table, taskWords, untilDay, usd } from "../format.js";
 import { PACK_TERMINAL, type Pack, type PackTaskDetail, type PackCalibration, type PackRulesLeakageCheck, type SkillPack, type LeakHit, type WeakCheck, type GenerationEstimate, type RestEstimate, type Skill } from "../types.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -75,7 +75,7 @@ export async function packResume(ctx: Ctx, id: string, o: { json?: boolean; budg
 const whyPaused = (p: Pack) => (p.source !== "generated" ? "" : p.pauseReason === "budget" ? ": the limit is used up" : p.pauseReason === "failed" && p.error ? `: ${taskWords(p.error).replace(/\.$/, "")}` : "");
 function pausedPack(p: Pack): string {
   return p.evalId ? `Task set ${p.number} paused. Check its owner: orcanaut status --eval ${p.evalId}`
-    : `Task set ${p.number} paused${whyPaused(p)}. Continue: orcanaut tasks resume ${p.id} [--budget <usd>]. Stop permanently: orcanaut tasks cancel ${p.id}. Money already spent stays spent.`;
+    : `Task set ${p.number} paused${whyPaused(p)}. ${resumeOver(p) ? `It could be resumed until ${p.resumeUntil!.slice(0, 10)}.` : `Continue${untilDay(p)}: orcanaut tasks resume ${p.id} [--budget <usd>].`} Stop permanently: orcanaut tasks cancel ${p.id}. Money already spent stays spent.`;
 }
 
 export async function packList(ctx: Ctx, o: { skill: string; json?: boolean }) {
