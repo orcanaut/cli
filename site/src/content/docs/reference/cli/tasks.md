@@ -37,9 +37,10 @@ it is verified, tasks, commit, hash and when it was made. Both the table and `--
 
 ### `orcanaut tasks show`
 
-The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; and a set being made, with its steps.
+The skill's current tasks: where they come from, the commit they were made on, when, and the rules without a task; and a set being made, with its steps. The tasks are listed by title,
+each with the ID that `--task` takes. A task that did not pass its check has a line with the reason.
 
-`--task <id>` prints one of these tasks instead: its title, its description and its
+`--task <id>` prints one of these tasks instead: its title, its difficulty, its description and its
 acceptance criteria as a list. A task written before that form has its whole text
 as the description. For a plugin the task is found in any part.
 

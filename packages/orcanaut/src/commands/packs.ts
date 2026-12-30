@@ -33,6 +33,12 @@ function showValidation(ctx: Ctx, p: Pack) {
   for (const task of tasks) if (task?.id) ctx.out("  " + describeValidation(task));
 }
 
+/** The tasks that did not pass their check; the ones that did need no line. */
+function showNotPassed(ctx: Ctx, p: Pack) {
+  const tasks = (p.meta?.validation as { tasks?: Validation[] } | undefined)?.tasks;
+  if (Array.isArray(tasks)) for (const t of tasks) if (t?.id && t.status !== "passed") ctx.out("  " + describeValidation(t));
+}
+
 /** The rules a generated set has no task for, each with why. */
 function showRulesWithoutTask(ctx: Ctx, p: Pack) {
   const rules = p.source === "generated" ? (p.meta?.ruleLinks?.without ?? []).filter((r) => r.text) : [];
@@ -130,15 +136,15 @@ function showPack(ctx: Ctx, o: { skill: string }, r: SkillPack) {
   else {
     ctx.out(`Task set ${cur.number} of ${o.skill} on project ${r.project}: ${plural(cur.taskCount ?? 0, "task")}, ${origin(cur)} on commit ${short(cur.commit)}, ${when(cur.finishedAt ?? cur.createdAt)}, ${verified(cur)}`);
     if (cur.sha256) ctx.out(`SHA-256 ${cur.sha256}`);
-    showValidation(ctx, cur);
+    showNotPassed(ctx, cur);
     const rules = cur.meta?.checkRulesLeakage;
     if (rules) ctx.out(rulesCheckLine(rules));
     const gen = cur.meta?.generatorCheck;
     if (gen) ctx.out(`Generated on the developer's machine, ${gen.message}${gen.status === "current" ? "" : ` (${gen.status})`}`);
     showRulesWithoutTask(ctx, cur);
     if (cur.tasks?.length) {
-      ctx.out(table(["TASK", "TITLE", "DIFFICULTY"],
-        cur.tasks.map((t) => [t.id, cell(t.title), t.difficulty ?? "-"])));
+      // the ID is what --task takes; the rest of a task is behind it
+      ctx.out(table(["TITLE", "TASK"], cur.tasks.map((t) => [cell(t.title), t.id])));
     }
   }
   const next = r.inProgress;
@@ -152,7 +158,7 @@ function showPack(ctx: Ctx, o: { skill: string }, r: SkillPack) {
   const failed = r.failed;
   if (failed) {
     ctx.out(`Task set ${failed.number}, ${origin(failed)} on commit ${short(failed.commit)}, ${when(failed.createdAt)}: verification failed${failed.source === "pushed" ? "; evals refuse it until the fixed tasks are pushed" : ""}`);
-    showValidation(ctx, failed);
+    showNotPassed(ctx, failed);
     const lines = outcomes(failed);
     if (lines.length) ctx.out(lines.join("\n"));
     else if (failed.error) ctx.out(taskWords(failed.error));
