@@ -28,9 +28,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
 - **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
-- **[AI Skill Review](#ai-skill-review)**: what the change of the skill did to its rules. It never changes the Rules score or the gate.
 - **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.
-- **What changed in the skill** lists changed files, starting with `SKILL.md`. Each row shows whether
+- **[What changed in the skill](#what-changed-in-the-skill)** shows the changed lines that touch a rule. Under them it lists changed files, starting with `SKILL.md`. Each row shows whether
   the file was added, changed or removed and how many lines were added and removed. The `SKILL.md` row
   also shows how many sections changed. Use **Show all** for longer lists and **Show the whole diff**
   to compare saved versions. When the report compares the same two rule lists, select the counts above
@@ -62,18 +61,6 @@ The table of rules says why a rule is not compared, for example **New in v4** or
 Orcanaut counts an eval from before 30 December 2026 in the same way when you open it, so you can compare it with a newer one.
 Its limits get no mark. When its rules were not stored, the page shows the number it stored then. Do not compare that number with a newer score.
 
-## AI Skill Review
-
-Beside the Rules score, an eval against a previous version says what the change of the skill did. The first version of a skill has no AI Skill Review.
-
-- **The heading** says how many rules the change broke or helped. A rule counts when its difference is larger than chance gives.
-- **Why the score changed** lists the changes of the skill's text that touch those rules, each with its rule. Open a rule to see its runs.
-  For a rule that is new, you see how often each version kept it. When no rule got better or worse, the list is **What changed in the skill**.
-
-AI Skill Review never changes the Rules score or the gate. See [where an eval uses AI](/concepts/where-ai/#ai-skill-review).
-
-Evals from before 30 December 2026 keep their earlier review: which version AI preferred, by criterion, with a summary.
-
 ## Skill loaded
 
 When the agent chose the skill by itself, the report says in how many runs it loaded the skill. Both versions stand side by
@@ -81,6 +68,20 @@ side, the previous first. Example: `20 of 24 → 22 of 24 runs`.
 
 For a plugin, each skill's page shows its use on its own tasks and on other skills' tasks. These numbers do not change the
 Rules score.
+
+## What changed in the skill
+
+In an eval against a previous version, a changed line of the skill that touches a rule stands first, with the rule under it:
+
+- **What the line is to the rule**: it goes against the rule, adds, changes or removes it, or it no longer explains the rule.
+- **The rule**. Open it to see its runs.
+- **How often each version kept the rule**, the previous first, for example `77% → 60%`. These are the numbers of the rules table. For a new rule
+  you also see how often the previous version kept it. **–** means that the version has no result for it.
+
+AI finds which line touches which rule. It does not say that the line changed the result: a line can go against a rule that got better.
+It never changes the Rules score or the gate. See [where an eval uses AI](/concepts/where-ai/#listing-the-changes).
+
+An eval from before 30 December 2026 does not have these rules under its lines. One from 30 December 2026 may have only some of them.
 
 ## The numbers
 
@@ -118,9 +119,9 @@ orcanaut report db-migrations v3       # of that version
 orcanaut report --eval <id> --json     # the whole report as JSON
 ```
 
-The text form starts with the [security check](/security/#the-security-check), then the Rules score with its change, the gate and cost, time and steps per run, then the rules and where the runs' time went (per
+The text form starts with the [security check](/security/#the-security-check), then the Rules score with its change, the gate and cost, time and steps per run, then the rules, what changed in the skill and where the runs' time went (per
 version and per run). The JSON has the schema `orcanaut.report/v1`, the same document Orcanaut
-Cloud draws; the score and its change are in `result`, the marks of the limits in `limits`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
+Cloud draws; the score and its change are in `result`, the marks of the limits in `limits`, the changed lines with their rules in `skillChanges`, the time split is in `time.byVersion.<version>.split` and in each run's `time`.
 
 ## History
 

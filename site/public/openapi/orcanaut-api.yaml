@@ -6407,7 +6407,7 @@ components:
         - perRunTokensUsd
         - perRunSandboxUsd
         - basis
-        - reviewUsd
+        - listChangesUsd
         - tasks
         - runs
         - totalRuns
@@ -6420,7 +6420,7 @@ components:
       properties:
         usd:
           type: number
-          description: "The whole eval: its runs, Verify, the AI Skill Review, and the task set when it makes it first; the middle of the range"
+          description: "The whole eval: its runs, Verify, List Changes, and the task set when it makes it first; the middle of the range"
         lowUsd:
           type: number
           description: The low end of what the eval likely costs
@@ -6453,9 +6453,9 @@ components:
         verifyUsd:
           type: number
           description: "Verify's part: the runs AI reads for the rules no check can read"
-        reviewUsd:
+        listChangesUsd:
           type: number
-          description: "The AI Skill Review's part: the changes of the skill's text are listed once"
+          description: "The part of List Changes: AI finds once which changed line of the skill touches which rule"
         tasks:
           type: integer
         runs:
@@ -6729,7 +6729,7 @@ components:
       description: |
         One of the four phases of an eval, in this order: `prepare` (the tasks, clone, dependency install,
         sandbox templates, task checks), `execute` (the agents run the tasks), `verify` (whether each run kept the skill's rules),
-        `verdict` (the results: the Rules score, the AI Skill Review and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
+        `verdict` (the results: the Rules score and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
       required:
         - id
         - status
@@ -8174,6 +8174,19 @@ components:
                     - number
                     - "null"
               description: The new version's rules, the share the agent kept
+            stopped:
+              type: object
+              required:
+                - made
+                - ofTasks
+              properties:
+                made:
+                  type: integer
+                  description: Runs made, of `planned`
+                ofTasks:
+                  type: integer
+                  description: Tasks of the eval; `tasks` has those with all of their runs
+              description: Their part of the budget ran out before every run was made. The runs made are kept, and a later eval on the same tasks reuses them. Absent when all were made
         skillStart:
           type: object
           description: 'How the runs reached the skill under test. Absent in reports from before it was written: natural. In an explicit report "not used in any run" means the start failed or the agent ignored it'
@@ -8744,105 +8757,87 @@ components:
                               quote:
                                 type: string
           additionalProperties: true
-        aiSkillReview:
+        skillChanges:
           type: object
-          description: "AI Skill Review of an eval against a previous version: why the Rules score changed. It only informs. Absent without a previous version and in evals from before 30 Dec 2026."
-          required:
-            - heading
+          description: "What changed in the skill's text: the changed lines that touch a rule. It does not say that a line changed how often a rule is kept. Absent without a previous version and in evals from before 30 Dec 2026."
           properties:
-            heading:
-              type: object
-              required:
-                - kind
-                - text
-                - broke
-                - helped
-              properties:
-                kind:
-                  type: string
-                text:
-                  type: string
-                broke:
-                  type: integer
-                  description: Rules the new version keeps in fewer runs, beyond chance
-                helped:
-                  type: integer
-                  description: Rules it keeps in more runs, beyond chance
-            changes:
+            missing:
+              type: string
+              description: Why the lines could not be listed; `lines` is then absent
+            lines:
               type: array
-              description: The changes of the skill's text that touch a rule, each with its rules and what became of them
+              description: The changed lines that touch a rule, each once. Empty when none does. An eval from 30 Dec 2026 may have only some of them
               items:
                 type: object
-                additionalProperties: true
-            changesMissing:
-              type: string
-              description: Why `changes` is missing
-            unexplained:
-              type: boolean
-              description: A rule got better or worse, and no change of the skill's text touches it
-          additionalProperties: true
-        aiReview:
-          type: object
-          description: "Only in evals from before 30 Dec 2026: their review, which preferred one version. `aiSkillReview` replaced it."
-          properties:
-            seed:
-              type: string
-              description: Picks which version comes first in each pair. Absent in reports from before 29 Dec 2026.
-            planned:
-              type: integer
-              description: "Pairs to compare: run k of each version, per task. A pair in `pairs` was compared; the others are not ties, and `facts` says why. Absent in reports from before 29 Dec 2026."
-            summary:
-              type:
-                - object
-                - "null"
-              description: "The preference for the new version, counted by code: overall (`estimate`, `newWins`, `previousWins`, `ties`, `cannotTell`) and per criterion. `ties`: both answers of a pair say there is no difference. `cannotTell`: the two answers disagree; absent in reports from before 30 Dec 2026, where `ties` counts these pairs too. When `cannotTell` is more than a third of the compared pairs, no version is called better. Null when no pair was compared"
-              properties:
-                criteria:
-                  type: object
-                  description: "`followsSkill`, `correctness`, `scope`, `conventions`, `readability`, `risk`. `followsSkill` is there only when the new version has a whole rule list, and in no report from before 29 Dec 2026"
-                  additionalProperties: true
-              additionalProperties: true
-            facts:
-              type: array
-              items:
-                type: string
-              description: "Sentences written by code: pairs not compared and why, how the runs ended, pairs with equal changes, and that AI could not tell when that was in more than a third of the pairs. Absent when there is nothing to say, and in reports from before 30 Dec 2026"
-            summarizeReview:
-              type: object
-              properties:
-                summary:
-                  type: string
-                  description: One sentence. Empty when it was left out because it said more than the comparison shows; the differences then stand alone
-                differences:
-                  type: array
-                  items:
+                required:
+                  - line
+                  - in
+                  - rules
+                properties:
+                  line:
                     type: string
-                  description: Up to 3; one that said more than the comparison shows is left out
-                byCode:
-                  type: boolean
-                  enum:
-                    - true
-                  description: The step named no difference, so code wrote the summary. When its differences were all left out, the summary is empty instead
-                caveat:
-                  type: string
-                  description: Only in reports from before 30 Dec 2026
-                instructions:
-                  type: array
-                  description: Lines the new version added to its own instructions that are worth a look. Information only.
-                  items:
-                    type: object
-                    required:
-                      - line
-                      - note
-                    properties:
-                      line:
-                        type: string
-                      note:
-                        type: string
-                      path:
-                        type: string
-                        description: In a plugin, the SKILL.md the line is in.
-          additionalProperties: true
+                    description: The line as it stands in the skill
+                  in:
+                    enum:
+                      - new
+                      - previous
+                    description: "The version that has the line: new, it was added; previous, it was removed"
+                  path:
+                    type: string
+                    description: In a plugin, the SKILL.md the line is in
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - text
+                        - relation
+                        - status
+                      properties:
+                        id:
+                          type: string
+                          description: The rule's id in the new version; of a rule that is gone, in the previous one
+                        skill:
+                          type: string
+                          description: In a plugin, the skill the rule belongs to
+                        text:
+                          type: string
+                        relation:
+                          enum:
+                            - adds
+                            - against
+                            - removes
+                          description: "What the line is to the rule: it says it, it goes against it, or it said it and is gone"
+                        status:
+                          enum:
+                            - shared
+                            - new
+                            - gone
+                            - changed
+                          description: "The rule in the new version: in both, only in the new one, gone, or in other words"
+                        previous:
+                          type: object
+                          required:
+                            - kept
+                            - runs
+                          properties:
+                            kept:
+                              type: integer
+                            runs:
+                              type: integer
+                          description: "The previous version's runs, those the table of rules counts (`result.results`). Of a rule only the new version has: how the previous version's runs did without it, which stands nowhere else. Absent when it is not known"
+                        new:
+                          type: object
+                          required:
+                            - kept
+                            - runs
+                          properties:
+                            kept:
+                              type: integer
+                            runs:
+                              type: integer
+                          description: The new version's runs, counted the same way. Absent for a rule that is gone or was not tested
         taskSet:
           type: object
           properties:
@@ -8876,28 +8871,9 @@ components:
                       - listChanges
                       - compareSolutions
                       - summarizeReview
-                      - aiReview
-                    description: compareSolutions, summarizeReview and aiReview only in evals until 30 Dec 2026.
+                    description: compareSolutions and summarizeReview only in evals until 30 Dec 2026.
                 additionalProperties: true
           additionalProperties: true
-        aiReviewSkipped:
-          type: object
-          description: "Only in evals from before 30 Dec 2026 without `aiReview`: why there is none, in one plain sentence (`message`)."
-          required:
-            - reason
-            - message
-          properties:
-            reason:
-              type: string
-              enum:
-                - off
-                - no-pairs
-                - no-baseline
-                - paused
-                - failed
-              description: "off: turned off in the project settings; no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
-            message:
-              type: string
       additionalProperties: true
     EvalEvaluator:
       type: object
@@ -9083,7 +9059,7 @@ components:
           type: number
         byRole:
           type: object
-          description: Roles include candidate, baseline, checkRulesAdherence, aiSkillReview (List Changes), sandbox and task set; calibration only on evals from before 30 Dec 2026.
+          description: Roles include candidate, baseline, checkRulesAdherence, listChanges (in evals until 30 Dec 2026 with the comparison of the solutions), sandbox and task set; calibration only on evals from before 30 Dec 2026.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:
@@ -10311,7 +10287,7 @@ components:
     EvalResultOrNull:
       description: |
         What the eval measured, for a list: the Rules score and its change. Null while runs or readings are missing, and when the eval could
-        not be measured; an eval that paused in the AI Skill Review has it. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
+        not be measured; an eval that paused in Verdict, which only evals until 30 Dec 2026 could, has it. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
       oneOf:
         - type: object
           required:

@@ -291,8 +291,8 @@ export interface EvalEstimate {
   tasksUsd: number;
   /** Verify's part of usd: the runs AI reads for the rules no check can read (absent from an older API) */
   verifyUsd?: number;
-  /** the AI Skill Review's part of usd (absent from an older API) */
-  reviewUsd?: number;
+  /** the part of List Changes in usd: AI finds which changed line of the skill touches which rule (absent from an older API) */
+  listChangesUsd?: number;
   /** a plugin's eval: its steps in order, each with its part of usd and why it runs (absent from an older API) */
   steps?: EstimateStep[];
   /** a plugin's skills no task tests; absent when every skill has tasks */
