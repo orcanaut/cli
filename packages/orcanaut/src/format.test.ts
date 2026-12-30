@@ -217,19 +217,20 @@ test("ruleTestsText: the largest change first with the runs of each version, the
         { id: "R1", previous: v(9, 9), new: v(9, 9), compared: { tasks: 3, previous: v(9, 9), new: v(9, 9), points: 0 } },
         { id: "R3", previous: v(3, 3), new: v(0, 3), notCompared: "few-tasks", clearTasks: 1 },
         { id: "R5", previous: null, new: v(3, 3), notCompared: "not-in-previous" }],
-      notTested: [{ id: "R4", why: "no-task" }, { id: "R6", why: "cannot-check" }, { id: "R7", why: "no-clear-result", before: true }, { id: "R8", why: "not-come-up" }] }),
+      notTested: [{ id: "R4", why: "no-task" }, { id: "R6", why: "cannot-check" }, { id: "R7", why: "no-clear-result", before: true }, { id: "R8", why: "not-come-up" }, { id: "R9", why: "told" }] }),
     ruleTests: { version: 6, rows: [row("R1", "Page with page and size"), row("R2", "Reject a negative page", { from: "R0", change: "changed" }), row("R3", "Name the file", { tasks: ["t1"] }), row("R4", "Log every request", { change: "new", tasks: [] }),
-      row("R5", "Sort by date", { change: "new" }), row("R6", "Ask before deleting", { tasks: [], notTestable: "testable: trajectory" }), row("R7", "Return 404"), row("R8", "Sign the release")] } };
+      row("R5", "Sort by date", { change: "new" }), row("R6", "Ask before deleting", { tasks: [], notTestable: "testable: trajectory" }), row("R7", "Return 404"), row("R8", "Sign the release"), row("R9", "Start with a title", { tasks: [], toldIn: ["t1"] })] } };
   assert.deepEqual(ruleTestsText(r), [
     "", "Rules (how many runs kept each, the largest change first)",
     "  R2 (was R0) [changed] Reject a negative page", "      v1 6 of 9 runs · v2 9 of 9 runs · +33.3 points",
     "  R1 Page with page and size", "      v1 9 of 9 runs · v2 9 of 9 runs",
     "  R3 Name the file", "      v1 3 of 3 runs · v2 0 of 3 runs · tested by 1 task, needs 3",
     "  R5 [new] Sort by date", "      v1 - · v2 3 of 3 runs · new in v2",
-    "  Not tested (4 rules, without a result in v2; they do not change the score):",
+    "  Not tested (5 rules, without a result in v2; they do not change the score):",
     "  No task:", "  R4 [new] Log every request",
     "  No clear result:", "  R7 Return 404", "      tested in v1",
     "  Did not come up in any run:", "  R8 Sign the release",
+    "  Told in every task:", "  R9 Start with a title",
     "  Cannot be checked:", "  R6 Ask before deleting", "      it shows only in the agent's steps, not in the code it leaves"]);
   assert.ok(reportText(r).includes(ruleTestsText(r)[1]!));
   assert.deepEqual(ruleTestsText({ ruleTests: { rows: [], overall: {}, noLinks: "The tasks of this eval's pack name no rules, so no rule is checked by the tasks." } }),

@@ -30,6 +30,7 @@ Before the first eval there is one list. Open a rule for its ID, tasks, source a
 | **No clear change** | The eval did not prove a change |
 | **Needs 1 more task**, **Needs 2 tasks** | A rule needs at least 2 tasks to get a result |
 | **Did not come up in any run** | No run of the eval had to do with the rule |
+| **Told in every task** | The text of each task says the rule itself, so keeping it shows nothing of the skill |
 | **No task** | No task tests the rule |
 | **Cannot be checked** | No task can check it |
 

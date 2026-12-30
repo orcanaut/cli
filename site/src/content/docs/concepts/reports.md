@@ -45,7 +45,7 @@ How often the agent kept the rules that came up in the runs. Every tested rule c
 is the average of the rules. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
 
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
-  its runs gave no clear result, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
+  its runs gave no clear result, every task tells the rule itself, or it cannot be checked. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
 - **Rules no check can read** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
 - **The first version** has only its score. The agent without the skill stands further down, for information.
