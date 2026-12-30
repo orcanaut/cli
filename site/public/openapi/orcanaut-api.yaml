@@ -1494,7 +1494,7 @@ paths:
         - skills
       summary: Accept a serious security finding (admins only, never an API token)
       description: |
-        Covers one finding of the skill while its file has the content the eval saw. No verdict changes; the skill's
+        Covers one finding of the skill while its file has the content the eval saw. The skill's
         finished evals with this finding count their open findings again. `404 not_found` when the
         eval's report has no such serious finding; `409 conflict` when it is already accepted.
       requestBody:
@@ -3134,7 +3134,7 @@ paths:
     get:
       tags:
         - evals
-      summary: Eval with state, progress, phases and (when done) verdict and exit code
+      summary: Eval with state, progress, phases and (when done) result
       responses:
         "200":
           description: Eval
@@ -3243,7 +3243,7 @@ paths:
       summary: Continue a paused eval or retry an infrastructure failure
       description: |
         An eval whose LLM budget ran out mid-run is `paused` (`pauseReason: budget`): its finished runs are kept and
-        its report covers the tasks with all their runs (verdict `inconclusive` while paused). This queues it again
+        its report covers the tasks with all their runs. This queues it again
         with a new budget (`budget`, USD, default the project's budget, then the plan's) on the same commit and tasks; only the
         missing runs run, nothing already paid for runs again. It can be resumed for 29 days after it stopped (`resumeUntil`), then `409 conflict`; resumed and stopped again, the days start again. `budgetUsd` of the eval becomes what it spent plus the
         new budget and `resumes` counts up. Checks the plan (`403 plan_limit`), its evals at a time (`409 concurrency_limit`) and the monthly budget
@@ -3316,7 +3316,7 @@ paths:
       tags:
         - evals
       summary: Cancel an active or paused eval
-      description: Sets `cancelRequested` and `cancelled`, stops the execution and cancels only its own unfinished task set. Spend is retained. A paused eval keeps the report of its finished runs (`partialReport`), without a verdict, and cannot be resumed. Done, error and cancelled evals return 409.
+      description: Sets `cancelRequested` and `cancelled`, stops the execution and cancels only its own unfinished task set. Spend is retained. A paused eval keeps the report of its finished runs (`partialReport`), without a conclusion, and cannot be resumed. Done, error and cancelled evals return 409.
       responses:
         "202":
           description: Cancel requested
@@ -4818,9 +4818,9 @@ components:
           title: Extract Rules
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
-        aiReview:
-          title: AI Skill Review
-          description: "The last step of an eval: an independent assessment by the AI Reviewer, which compares the solutions of both versions without knowing which is which. It only informs and does not change the Rules score or the gate. On by default; false turns it off, and AI still reads the rules no check can read."
+        aiSkillReview:
+          title: Task implementation quality
+          description: AI compares the solutions of both versions without knowing which is which. It does not change the Rules score or the gate. On by default; with false AI Skill Review still says why the Rules score changed.
           type: boolean
       additionalProperties: false
       description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v3.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
@@ -5153,18 +5153,9 @@ components:
             - type: object
               required:
                 - id
-                - verdict
               properties:
                 id:
                   type: string
-                verdict:
-                  enum:
-                    - pass
-                    - fail
-                    - inconclusive
-                    - no_gate
-                    - null
-                  description: null for a security finding
             - type: "null"
         createdAt:
           type: string
@@ -5351,7 +5342,7 @@ components:
                 type: string
     SkillVersion:
       type: object
-      description: Immutable and without state; the verdict belongs to an eval.
+      description: Immutable and without state; a result belongs to an eval.
       required:
         - skill
         - version
@@ -6251,7 +6242,6 @@ components:
           required:
             - label
             - evalId
-            - verdict
             - result
             - baseline
             - settingsVersion
@@ -6265,10 +6255,6 @@ components:
               $ref: "#/components/schemas/PreviewLabel"
             evalId:
               type: string
-            verdict:
-              type:
-                - string
-                - "null"
             result:
               $ref: "#/components/schemas/EvalResultOrNull"
             baseline:
@@ -6770,9 +6756,6 @@ components:
           type: number
         budgetUsd:
           type: number
-        gateWarning:
-          type: string
-          description: The gate cannot end in PASS (it has no limit on the rules). A warning; the eval starts anyway
         monthLeftUsd:
           type:
             - number
@@ -6997,7 +6980,7 @@ components:
       description: |
         One of the four phases of an eval, in this order: `prepare` (the tasks, clone, dependency install,
         sandbox templates, task checks), `execute` (the agents run the tasks), `verify` (whether each run kept the skill's rules),
-        `verdict` (the gate and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
+        `verdict` (the results: the Rules score, the AI Skill Review and the report). An eval that ends with an error has its running phase `failed`; later ones stay `waiting`.
       required:
         - id
         - status
@@ -7082,14 +7065,6 @@ components:
                 type: integer
               total:
                 type: integer
-        verdict:
-          enum:
-            - pass
-            - fail
-            - inconclusive
-            - no_gate
-            - error
-          description: "verdict: the word once decided"
     Reverify:
       type: object
       description: "Read only, in results from before 27 Dec 2026: archived runs of another eval were checked again with corrected tests. No new ones are made"
@@ -7141,7 +7116,7 @@ components:
           description: The most it may cost in USD, held from the credits until it ends
     SkillInEval:
       type: object
-      description: One skill of a plugin in one eval of the plugin, as its report says (`plugin.skills[]`). The gate decides the whole plugin; this is no verdict
+      description: One skill of a plugin in one eval of the plugin, as its report says (`plugin.skills[]`). The limits of the project judge the whole plugin, not one skill
       required:
         - changed
         - inWhole
@@ -7179,18 +7154,8 @@ components:
               description: Every other skill the agent used, when there were several
         alone:
           type: object
-          required:
-            - verdict
           additionalProperties: true
-          description: Its own step's gate; absent when it did not run alone
-          properties:
-            verdict:
-              type: string
-            by:
-              type: string
-            why:
-              type: string
-              description: The deciding reason when its gate failed
+          description: Its own step ran, on the skill's tasks; absent when it did not run alone
         inWhole:
           type: object
           required:
@@ -7637,9 +7602,6 @@ components:
                   loosenedBy:
                     type: string
                     description: "Only in evals from before 27 Dec 2026: the admin who set the skill's own limit looser than the project's"
-        gateRules:
-          type: boolean
-          description: "Whether it ran with gate rules, the organization's and the project's together: rulesScore, timePerRun, costPerRun, or in older evals rulesFollowed or a gate on the rules check. Without them a finished eval's verdict is `no_gate`"
         status:
           $ref: "#/components/schemas/EvalStatus"
         pauseReason:
@@ -7654,7 +7616,7 @@ components:
           type: boolean
         partialReport:
           type: boolean
-          description: "A `cancelled` eval that was paused: the report of its finished runs still opens, without a verdict"
+          description: "A `cancelled` eval that was paused: the report of its finished runs still opens, without a conclusion"
         progress:
           $ref: "#/components/schemas/EvalProgress"
           description: The latest progress (without `phases`, which is its own field)
@@ -7684,7 +7646,7 @@ components:
           type:
             - string
             - "null"
-          description: Why the tested version or the one it is compared with has no whole rule list, such as a failed Extract Rules; the gate is inconclusive then. Null when both have one
+          description: Why the tested version or the one it is compared with has no whole rule list, such as a failed Extract Rules. Null when both have one
         blockedByTaskSet:
           type: object
           description: Eval detail only, instead of resume while another paused task set blocks this eval. Continue its owning eval if present, otherwise the task set.
@@ -7719,32 +7681,21 @@ components:
           description: "After a resume: the budget given at the last one (budgetUsd − resumeBudgetUsd is what it had spent before it); null before any"
         result:
           $ref: "#/components/schemas/EvalResultOrNull"
-        verdict:
+        stopped:
+          description: "Why the eval has no result: it paused, ended with an error or could not measure. Null for one that runs, finished with a result or was cancelled"
           oneOf:
             - type: object
               required:
-                - verdict
                 - reasons
-                - exitCode
               properties:
-                verdict:
-                  enum:
-                    - pass
-                    - fail
-                    - inconclusive
-                    - no_gate
-                    - error
-                  description: "`no_gate`: the project has no gate rules, so the result is measured and nothing passes or fails (exitCode 0); older evals that ran without rules read the same. A paused eval is `inconclusive` either way: its result is partial"
                 reasons:
                   type: array
                   items:
                     type: string
-                exitCode:
-                  type: integer
-                  description: Same numbers as `orcanaut eval --wait` (0, 1, 2, 3, 4)
+                  description: "The first one is the cause. `infra: ` starts one that is Orcanaut's infrastructure, not the project"
                 next:
                   type: object
-                  description: "Only with `error`, when the project or the eval tasks have to change before an eval can run: how to repair the task definitions. Older records can retain an obsolete settings hint."
+                  description: "When the project or the eval tasks have to change before an eval can run: how. Older records can keep a hint that no longer holds"
                   required:
                     - kind
                     - text
@@ -7753,6 +7704,9 @@ components:
                       type: string
                     text:
                       type: string
+                config:
+                  const: true
+                  description: The input was wrong, such as the settings or a skill that is not in the repository. Running again fails the same way
             - type: "null"
         summary:
           description: "`summary()` of the report, for lists and history charts; null until done."
@@ -7921,12 +7875,6 @@ components:
           type:
             - string
             - "null"
-        verdict:
-          type: string
-        reasons:
-          type: array
-          items:
-            type: string
         environmentHash:
           type: string
         skills:
@@ -8281,7 +8229,7 @@ components:
         - id
         - createdAt
         - versions
-        - verdict
+        - skillUse
         - testSuccess
         - tokens
         - environment
@@ -8292,6 +8240,46 @@ components:
           $ref: "#/components/schemas/ReportReliability"
         schema:
           const: orcanaut.report/v2
+        thresholds:
+          type: object
+          description: "What the eval ran with: the project's limits are `values.gate` (rulesScore, costPerRun, timePerRun). Absent when it had none. The marks are in `limits`"
+          required:
+            - source
+            - values
+          properties:
+            source:
+              enum:
+                - project
+                - config
+            org:
+              type: string
+            project:
+              type: string
+            values:
+              type: object
+              additionalProperties: true
+        skillUse:
+          type: object
+          description: Whether the runs of the new version used the skill or plugin under test. Empty when they did, or when it is not known
+          additionalProperties: true
+          properties:
+            notUsed:
+              type: object
+              required:
+                - skills
+                - runs
+              additionalProperties: true
+              description: No run used it, so the eval says nothing about it
+        stopped:
+          type: object
+          required:
+            - reasons
+          properties:
+            reasons:
+              type: array
+              items:
+                type: string
+          description: "Only when the eval paused or could not measure: why"
         security:
           $ref: "#/components/schemas/SecuritySection"
         rulesScore:
@@ -8301,9 +8289,6 @@ components:
           description: A plugin eval's steps and skills. Only what each skill's result needs is described here
           additionalProperties: true
           properties:
-            gateBy:
-              type: string
-              description: What the eval's gate verdict stands on, e.g. rules followed or cost per run, or the skill alone that holds a pass back. Absent when no measure decided
             skills:
               type: array
               items:
@@ -8315,10 +8300,7 @@ components:
                   alone:
                     type: object
                     additionalProperties: true
-                    properties:
-                      by:
-                        type: string
-                        description: What the verdict of the skill's own step stands on
+                    description: Its own step ran
                   result:
                     type: object
                     description: "Only for a skill without numbers. not-used: no run of the whole plugin used it. not-tested: the eval had no task of it"
@@ -8718,10 +8700,10 @@ components:
                     description: A rule nothing can check (testable no) and no task leaves to AI. In an eval from before 29 December 2026 also a rule seen only in the agent's steps
         cancelled:
           const: true
-          description: "The report of a paused eval that was cancelled: partial, without a verdict"
+          description: "The report of a paused eval that was cancelled: partial, without a conclusion"
         paused:
           type: object
-          description: "Only in the report of a paused eval, also one cancelled later: how far it got. Only `complete` tasks are scored; the verdict is inconclusive"
+          description: "Only in the report of a paused eval, also one cancelled later: how far it got. Only `complete` tasks are scored"
           required:
             - reason
             - required
@@ -8979,8 +8961,113 @@ components:
                               quote:
                                 type: string
           additionalProperties: true
+        aiSkillReview:
+          type: object
+          description: "AI Skill Review of an eval against a previous version: why the Rules score changed and, in `quality`, how the tasks were done. It only informs. Absent without a previous version and in evals from before 30 Dec 2026."
+          required:
+            - heading
+          properties:
+            heading:
+              type: object
+              required:
+                - kind
+                - text
+                - broke
+                - helped
+              properties:
+                kind:
+                  type: string
+                text:
+                  type: string
+                broke:
+                  type: integer
+                  description: Rules the new version keeps in fewer runs, beyond chance
+                helped:
+                  type: integer
+                  description: Rules it keeps in more runs, beyond chance
+            changes:
+              type: array
+              description: The changes of the skill's text that touch a rule, each with its rules and what became of them
+              items:
+                type: object
+                additionalProperties: true
+            changesMissing:
+              type: string
+              description: Why `changes` is missing
+            unexplained:
+              type: boolean
+              description: A rule got better or worse, and no change of the skill's text touches it
+            quality:
+              type: object
+              description: "Task implementation quality: the pairs of runs with the better version by criterion. No sum and no better version"
+              required:
+                - planned
+                - tasks
+                - criteria
+                - pairs
+              properties:
+                planned:
+                  type: integer
+                  description: The pairs there were to compare
+                tasks:
+                  type: integer
+                  description: The tasks of the pairs compared
+                criteria:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - criterion
+                      - previous
+                      - same
+                      - new
+                      - cannotTell
+                    properties:
+                      criterion:
+                        enum:
+                          - correctness
+                          - risk
+                          - scope
+                        description: "correctness: does what the task asks; risk: safe change; scope: no unrelated changes"
+                      previous:
+                        type: integer
+                      same:
+                        type: integer
+                      new:
+                        type: integer
+                      cannotTell:
+                        type: integer
+                pairs:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                facts:
+                  type: array
+                  items:
+                    type: string
+            qualitySkipped:
+              type: object
+              description: Why there is no `quality`
+              required:
+                - reason
+                - message
+              properties:
+                reason:
+                  type: string
+                  enum:
+                    - off
+                    - no-pairs
+                    - no-baseline
+                    - paused
+                    - failed
+                  description: "off: turned off in the project settings (`aiSkillReview: false`); no-pairs: no task has a scored run in both versions; no-baseline: one version only; paused: the eval is paused; failed: it failed"
+                message:
+                  type: string
+          additionalProperties: true
         aiReview:
           type: object
+          description: "Only in evals from before 30 Dec 2026: their review, which preferred one version. `aiSkillReview` replaced it."
           properties:
             seed:
               type: string
@@ -9070,15 +9157,16 @@ components:
                       - extraction
                       - conformance
                       - checkRulesAdherence
+                      - listChanges
                       - compareSolutions
                       - summarizeReview
                       - aiReview
-                    description: AI Skill Review combines both Verdict operations in historical usage.
+                    description: summarizeReview and aiReview only in evals from before 30 Dec 2026.
                 additionalProperties: true
           additionalProperties: true
         aiReviewSkipped:
           type: object
-          description: "Only when the report has no `aiReview`: why there is none, in one plain sentence (`message`). Older reports have neither field."
+          description: "Only in evals from before 30 Dec 2026 without `aiReview`: why there is none, in one plain sentence (`message`)."
           required:
             - reason
             - message
@@ -9091,7 +9179,7 @@ components:
                 - no-baseline
                 - paused
                 - failed
-              description: "off: turned off in the project settings (`aiReview: false`); no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
+              description: "off: turned off in the project settings; no-pairs: no task has a scored run in both arms; no-baseline: one arm only; paused: the eval is paused; failed: the review failed"
             message:
               type: string
       additionalProperties: true
@@ -9147,7 +9235,7 @@ components:
                       type: boolean
                       enum:
                         - true
-                      description: "Extract Rules could not read a skill of the plugin: the gate is inconclusive"
+                      description: Extract Rules could not read a skill of the plugin, so its rules are not known
                     found:
                       type: array
                       description: Who found the rules, one entry per skill; absent for a list from tasks.yaml or from before 29 Dec 2026
@@ -9279,7 +9367,7 @@ components:
           type: number
         byRole:
           type: object
-          description: Roles include candidate, baseline, checkRulesAdherence, aiReview (combined proxy spend), sandbox and task set; calibration only on evals from before 30 Dec 2026.
+          description: Roles include candidate, baseline, checkRulesAdherence, aiSkillReview (List Changes and Compare Solutions together), sandbox and task set; calibration only on evals from before 30 Dec 2026.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:
