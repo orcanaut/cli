@@ -57,7 +57,6 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
 | `gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
-| `gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. |
 | `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
 | `thresholds.gate` | object |  | Rules that decide pass or fail; a rule left out is not checked. PASS needs rulesScore, rulesFollowed or a required rule: the other limits can only fail an eval. |
 | `thresholds.gate.rulesScore` | object |  | The share of the skill's rules that tasks test and the agent kept. A rule no task tests lowers it. |
@@ -68,7 +67,6 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `thresholds.gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
 | `thresholds.gate.costPerRun` | object |  | Allowed increase in USD per run against the previous version (measured at the LLM proxy). |
 | `thresholds.gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
-| `thresholds.gate.security` | `"fail"`, `"report"` |  | What a new serious finding of the security check does: fail (default once the project has any gate rule) or report (it is only shown). A finding the previous version also had never fails. |
 | `tests` | object |  | How the agent workspace is prepared. |
 | `tests.install` | string |  | Installs the dependencies, for the agent. |
 | `tests.build` | string |  | Run once at HEAD when the sandbox template is made, so every sandbox starts built. |
