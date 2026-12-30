@@ -233,6 +233,9 @@ test("the AI Review says the preference by criterion, the differences and the ca
     "  One run of the previous version timed out.",
   ]);
   assert.deepEqual(review({ correctness: side(0, 0, 4) }, { summary: "Alike.", differences: [] }), ["    Correctness: previous in 0 · new in 0 · no difference in 4", "  Alike."]);
+  // code took the sentence out: the differences alone, and nothing when none is left, never an empty line or "No summary"
+  assert.deepEqual(review({}, { summary: "", differences: ["The new version adds a test."] }), ["    - The new version adds a test."]);
+  assert.deepEqual(review({}, { summary: "", differences: [] }), []);
 });
 
 test("ruleTestsText: each rule with its tasks, both versions, the change in points and the result after the scores; one line when the tasks name no rules; nothing in an old report", () => {
