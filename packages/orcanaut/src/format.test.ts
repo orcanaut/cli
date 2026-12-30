@@ -483,6 +483,18 @@ test("a plugin's skill nobody used: which other skill the agent used under the t
   assert.equal(pluginSkillText(report, "d")![1], "Not used.");
 });
 
+test("runs without the skill that stopped at their budget are said at the end of an eval and in its report", () => {
+  const ended = (status: string, done: number) => evalResult({ id: "e", skill: "s", project: "p", status, baseline: { kind: "version", version: 1 }, candidate: { version: 2 }, result: { score: { previous: 77, new: 75 }, changePoints: 7.7, proven: null, limits: {} },
+    phases: [{ id: "execute", status: "done", arms: [{ arm: "candidate", done: 30, total: 30 }, { arm: "without", done, total: 30 }] }] } as never).join("\n");
+  assert.match(ended("done", 19), /^Without the skill: 19 of 30 runs, its budget ran out$/m);
+  assert.doesNotMatch(ended("done", 30), /Without the skill/);
+  const report = (withoutSkill: object) => reportText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, withoutSkill }).join("\n");
+  const none = { label: "without skill", planned: 30, runs: 0, tasks: 0 }, stopped = { made: 19, ofTasks: 10 };
+  assert.match(report({ ...none, stopped }), /^Without the skill: 0 of 10 tasks, its budget ran out after 19 of 30 runs$/m);
+  assert.match(report({ ...none, runs: 18, tasks: 6, rules: { rate: 0.5 }, stopped }), /^Without the skill: 50% of the tested rules kept · 18 runs · 6 of 10 tasks, its budget ran out after 19 of 30 runs · for information$/m);
+  assert.doesNotMatch(report(none), /Without the skill/);
+});
+
 test("the agent without the skill: its price before the start, its runs in the phase line, and its numbers in the report as information", () => {
   const e = (withoutSkill: object) => ({ estimateUsd: 1, budgetUsd: 10, estimate: { usd: 1.3, perRunUsd: 0.005, basis: "project", tasks: 20, runs: 3, totalRuns: 120, tasksUsd: 0, budgetUsd: 10, warnings: [], withoutSkill } }) as unknown as Eval;
   assert.match(estimateLines(e({ runs: 60, reusedRuns: 0, usd: 0.33 }))[0]!, / plus 60 runs without the skill, about \$0\.33, once for these tasks and then reused; budget/);

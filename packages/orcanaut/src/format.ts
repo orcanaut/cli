@@ -338,7 +338,12 @@ export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUnti
 /** The Rules score, its change and the Gate of an eval, from `eval.result`. */
 function listedResult(e: Eval): string[] {
   const s = listedScore(e.result), of = `(${e.skill} ${versionLabel(e)} on ${e.project})`;
-  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits)];
+  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
+}
+/** The runs without the skill whose part of the budget ran out; a paused eval still makes them. */
+function withoutSkillStopped(e: Eval): string[] {
+  const arm = e.status === "done" ? e.phases?.find((p) => p.id === "execute")?.arms?.find((a) => a.arm === "without") : undefined;
+  return arm && arm.done < arm.total ? [`Without the skill: ${arm.done} of ${plural(arm.total, "run")}, its budget ran out`] : [];
 }
 const NO_RULE_TESTED = "No rule tested";
 
@@ -625,8 +630,10 @@ function measuredText(r: Json): string[] {
     ...effortLine("Time per run", minutes, metric(time?.byVersion, "durationMsPerRun", obj(time?.effect)?.durationPct), marks?.timePerRun),
     ...effortLine("Steps per run", (x) => x.toFixed(1), metric(time?.byVersion, "stepsPerRun", obj(time?.effect)?.stepsPct)));
   // how the agent did without the skill: beside the versions, compared with nothing
-  const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused);
-  if (plain && plain.runs) out.push(`Without the skill: ${typeof alone === "number" ? `${pct(alone)} of the tested rules kept` : "no rule checked"} · ${plural(Number(plain.runs), "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""} · for information`);
+  const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused), stopped = obj(plain?.stopped);
+  const cut = stopped && `${String(plain!.tasks)} of ${plural(Number(stopped.ofTasks), "task")}, its budget ran out after ${String(stopped.made)} of ${plural(Number(plain!.planned), "run")}`;
+  if (plain && plain.runs) out.push(`Without the skill: ${typeof alone === "number" ? `${pct(alone)} of the tested rules kept` : "no rule checked"} · ${plural(Number(plain.runs), "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""}${cut ? ` · ${cut}` : ""} · for information`);
+  else if (cut) out.push(`Without the skill: ${cut}`);
   return out;
 }
 
