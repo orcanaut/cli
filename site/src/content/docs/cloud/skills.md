@@ -30,7 +30,92 @@ Before the first eval there is one list. Open a rule for its ID, source and earl
 | **No clear change** | The eval did not prove a change |
 | **Did not come up in any run** | No run of the eval had to do with the rule |
 | **Told in every task** | The text of each task says the rule itself, so keeping it shows nothing of the skill |
-| **No task** | No task tests the rule |
-| **Cannot be checked** | No task can check it |
 | **No task** | Only in evals from before 31 December 2026: no task was written for the rule |
 | **Cannot be checked** | Nothing in a run can show whether the rule was kept |
+
+### Versions
+
+Choose **All versions** to see what each version changed, its last result, which opens its eval, and who pushed it. **CURRENT** marks the newest.
+**Compare versions** opens the diff of two versions. **Previews** are below them.
+
+Open a version, then its rules, to see the rules it had and how often each was kept. Rules you removed later are there too.
+
+### Tasks
+
+Choose **All tasks** to read them.
+
+With a connected repository, choose **Add tasks**. Choose how many and how complex, and check the estimate. [Orcanaut writes them](/concepts/tasks/#generate-tasks) and adds them to the current ones.
+
+## Skill Registry
+
+On Team and Enterprise an organization admin can turn on **Enable Skill Registry** in
+**Organization settings → Skill Registry**. New organizations start with it off. Orcanaut Cloud has
+no control for publishing a skill or taking one out for now; skills published before stay published.
+
+Agents get the newest version as soon as anyone pushes it, including CI. No eval is needed, and no result of an eval
+holds a version back. Previews are never offered.
+
+**A version with a serious [security finding](/security/#the-security-check) is held back.** Agents get the newest
+version without one, or no version. To release it, push a fixed version, or have an admin
+[accept the finding](/cloud/evals/#accept-a-serious-finding). **Held back** in **Organization settings → Skill Registry** lists these versions and what agents
+get instead.
+
+Copy the server address or choose **Connect an agent** in **Organization settings → Skill Registry → Distribution**. **Connections** lists
+your agents (everyone's for admins) and lets you disconnect them. Turning off the registry stops new
+connections, listing and loading while keeping the selections for when you turn it back on.
+It does not remove copies agents already loaded.
+
+Every member sees on the **Skills** list which skills are published. A plugin cannot be published.
+
+A push to a published skill that [likely holds a secret](/security/#what-push-uploads), or that agents could not load, is
+refused and nothing is stored.
+
+## A plugin's page
+
+**Plugins** has the uploads of kind plugin. A plugin's page is like a skill's, with **Skills** in place of the rules: what the
+newest version changes in each skill, its tasks, how many of its rules were tested and its result on its own.
+**All versions** lists previous uploads. **Add tasks**, under **All tasks**, shows CLI commands for the entire plugin.
+**Contents**, beside **Skills**, has the shared files, hooks, MCP servers, commands and agents, and which skills use them.
+
+Click a skill to open its own page: its latest result, its tasks and its rules. **All results** has its results in the plugin's evals. A skill in a plugin
+has no versions or evals of its own; they are the plugin's.
+
+Tasks are kept per skill. A changed skill needs tasks of its own before an eval of the plugin starts.
+
+## A version
+
+The version as it was pushed: `SKILL.md` with its name and description, every file in a viewer,
+the SHA-256, who pushed it and when, and its parent. **Changes since v1** opens the diff,
+and a changed rule shows its wording before. After an eval, each rule shows how often it was kept.
+
+**Extract Rules** shows how the rules were found after the push: its steps, time and cost, and how many rules are new or changed.
+The page follows it while it runs. Until it is done, the version has no rules. When it could not run, the page says why, and
+**Extract Rules again** starts it again. [What is sent to a model](/security/#extract-rules-after-a-push) and
+[what it costs](/plans/#what-a-push-costs).
+
+A version pushed before 27 December 2026 can have no rules. Click **Extract Rules** or push again.
+
+Each rule links to the words of this version that say it, such as `SKILL.md:11–12`; the link opens the file with those lines
+marked. **NO SOURCE** means the skill has no words that match the rule. The rule still counts, and results do not change.
+
+After the rules are found, each new or changed one is compared with its words in the skill, and its sentence is corrected when it says
+something else. **UNSURE** means the rule may still ask for something else than the skill. Click it to see why. The rule counts like any other.
+The mark goes away when you change those words in the skill and push, or when **Extract Rules again** finds nothing wrong.
+
+Each file shows how many rules it holds, or **NOT READ** with the reason. Extract Rules reads `SKILL.md` and the `.md` and `.txt` files it leads to.
+To have another such file read, name it in `SKILL.md` and push again. An open file shows its rules beside the lines.
+`orcanaut skill rules <skill>` prints the same list in the terminal.
+
+Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it. When only the sentence of a rule is wrong,
+**Extract Rules again** compares every rule with the skill and can correct it.
+
+### Archived rules
+
+A rule with eval results is never deleted. When **Extract Rules again** no longer finds it, it is **Archived**: new evals, the Rules
+the score skips it, and its results stay in the rule history. It comes back when a later version says it again.
+
+New wording keeps the rule's results. The rule shows **Tested as** with the earlier words.
+
+## A task
+
+Open a task to read the instruction and linked rules. Verify records evidence after the agent finishes.
