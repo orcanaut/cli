@@ -3,6 +3,6 @@ import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro
 
 const path = Astro.url.pathname;
 const weight = path.startsWith('/api/reference/') || path === '/changelog/' ? 0.1
-  : ['/guides/mcp/', '/troubleshooting/', '/guides/task-format/'].includes(path) ? 8 : 1;
+  : ['/guides/mcp/', '/troubleshooting/'].includes(path) ? 8 : 1;
 ---
 <div data-pagefind-weight={weight}><MarkdownContent><slot /></MarkdownContent></div>

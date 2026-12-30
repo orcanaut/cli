@@ -2304,7 +2304,7 @@ paths:
     post:
       tags:
         - taskSets
-      summary: Generate eval tasks, or import them from the repository
+      summary: Generate eval tasks
       description: |
         Runs on the skill's project with the same checks as
         starting an eval (`plugin_not_supported`, `repo_required`, `repo_unavailable`,
@@ -2313,15 +2313,13 @@ paths:
          `details` as starting an eval: the task set holds its budget while it is queued or being checked);
         - `409 tasks_in_progress` while a task set of project × skill is queued or being checked;
         - `409 tasks_paused` while a task set of project × skill is paused (continue it: `POST …/task-sets/{taskSetId}/resume`);
-        - `409 tasks_exists` when an import finds a current task set, unless `regenerate: true`
-         (the old task set stays for the evals that used it);
-        both with the task set in `details.taskSet`.
-        Without `source` it generates tasks from the skill and the project's repository: `count` tasks of one
+        - `409 tasks_exists` when every skill of a plugin has tasks and no `part` is named;
+        each with the task set in the details.
+        It generates tasks from the skill and the project's repository: `count` tasks of one
         `complexity`, added to the tasks in use. The new set is in use as soon as it is ready. `dryRun: true` gives only the
         estimate. `402 estimate_exceeds_credits` when the estimate is above the credits left; nothing is stored then.
-        `source: repo` (or just `dir`) imports the folder `dir` instead, default
-        `.orcanaut/tasks/<skill>`; a plugin's tasks cannot be imported. The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
-        organization's monthly budget (a task set an eval imports is inside the eval's budget instead). An empty
+        The task set is queued and starts when there is room, at most a few per organization at once. Its spend counts toward the
+        organization's monthly budget. An empty
         body is `{}`.
       requestBody:
         required: false
@@ -2331,12 +2329,6 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                regenerate:
-                  type: boolean
-                  description: "`source: repo` only: import even when the project × skill has tasks; the imported ones replace them"
-                source:
-                  const: repo
-                  description: Import a folder of the repository; may be left out when `dir` is given
                 count:
                   type: integer
                   minimum: 1
@@ -2355,15 +2347,10 @@ paths:
                 dryRun:
                   type: boolean
                   description: "Generate Tasks: only the estimate; nothing is stored, held or started"
-                dir:
-                  type: string
-                  minLength: 1
-                  maxLength: 300
-                  description: "`source: repo` only: a folder inside the repo (no leading `/`, no `..`)"
                 budget:
                   type: number
                   exclusiveMinimum: 0
-                  description: "The most it may spend, in USD (was budgetUsd): at most the fixed limit of a task set and the credits left, for an import also the project's eval budget"
+                  description: "The most it may spend, in USD (was budgetUsd): at most the fixed limit of a task set and the credits left"
       responses:
         "202":
           description: "Queued (a plugin: one task set per skill that has none for its files)"
@@ -2417,225 +2404,6 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/task-sets/push:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    post:
-      tags:
-        - taskSets
-      summary: Upload local eval tasks (orcanaut tasks push)
-      description: |
-        The body is the task folder as a gzipped tar (paths relative to the folder, `tasks.yaml` at the top), at most
-        10 MB compressed and 50 MB unpacked (`413 payload_too_large`), regular files only, in the public task format
-        (`GET /task-format`, formatVersion 1). The server checks every file against the format, that `tasks.yaml`'s
-        `skill` is the skill of the path and its `repo` the project's repository: otherwise `422 tasks_invalid` with
-        every problem by file in `details.errors`. Then the same checks as making a task set (`repo_unavailable`, `connection_lost`, `tasks_in_progress`; `402 budget_exceeded`). Of two
-        pushes at the same time one is stored and the other is `409 tasks_in_progress`. The task set is stored as a new task set of project × skill (`source: pushed`, the
-        next `number`, `commit` from `tasks.yaml`, the tasks from the task.yaml files) and is `unverified`: Orcanaut
-        validates each definition against the uploaded version and checks its starting commit. Then it
-        is `ready` (verified) and replaces the skill's current task set for new evals, on every plan (the task set before stays
-        stored for the evals that used it), or `error` with every task's outcome in `verification.tasks`, and the
-        task set before stays in use. A push that is refused changes nothing. The
-        check reserves credits per changed part and uses sandbox time only.
-        `tasks.yaml`'s `kind` (default `skill`) must be what was uploaded under the name (`409 kind_conflict`), and its
-        `skillVersion` (the version the task set was last written against; the task set belongs to the skill) an uploaded
-        version (`404`; default the newest). Before any sandbox, every instruction is matched
-        against that version's text for its rules (no tokens): a task that gives a rule away fails the task set.
-        A plugin's task set (`kind: plugin`) has one task set per skill of the plugin (`skills/<skill>/`),
-        listed in `parts`; it is stored as one task set per part (`part`), and the answer is
-        `{ kind: plugin, task sets, unchanged }`: a part whose files did not change since its current task set is not pushed
-        again. A skill's task set without a change is not pushed again either: `200` with its current task set.
-      requestBody:
-        required: true
-        content:
-          application/gzip:
-            schema:
-              type: string
-              contentMediaType: application/gzip
-      responses:
-        "200":
-          description: "A skill's task set without a change: its current task set stays, nothing is checked again"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TaskSetDetail"
-        "202":
-          description: "Queued for verification (a plugin's task set: one task set per part)"
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: "#/components/schemas/TaskSetDetail"
-                  - type: object
-                    required:
-                      - kind
-                      - taskSets
-                      - unchanged
-                    properties:
-                      kind:
-                        const: plugin
-                      taskSets:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/TaskSetDetail"
-                        description: The parts pushed now, queued for verification
-                      unchanged:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/TaskSet"
-                        description: "The parts whose files did not change: their current task set stays"
-        "402":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "413":
-          $ref: "#/components/responses/Error"
-        "422":
-          description: "`tasks_invalid` (the format, or a check that can never pass), `generator_refused`, or `rules_mismatch`: tasks.yaml names a rule the version does not have, or with other words (`details.errors`, and the version's rules in `details.rules`). The push never changes the version's rule list. `409 rules_missing`: the tasks check rules and the version has none yet"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /orgs/{org}/skills/{skill}/rules-check:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    post:
-      tags:
-        - taskSets
-      summary: Check task instructions against the rules (orcanaut tasks validate)
-      description: |
-        Matches every instruction against the text of the uploaded skill or plugin (`version`, default the newest) for
-        what gives a rule away: its name, distinctive tokens, formats and rule phrases (`tasks`, each a refusal); names
-        of its example code come apart as `warnings`. No model, no tokens, every plan;
-        the same hourly limit per caller as the generation instructions (`429 rate_limited`). Every text in a format is
-        reported, so the caller can drop the ones its repository already has at the task's commit. `kind` must be what
-        was uploaded (`409 kind_conflict`).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - kind
-                - instructions
-              properties:
-                kind:
-                  enum:
-                    - skill
-                    - plugin
-                version:
-                  type: integer
-                  minimum: 1
-                instructions:
-                  type: object
-                  additionalProperties:
-                    type: string
-                  description: Task id → the text of its instruction.md (at most 200)
-                rules:
-                  type: object
-                  additionalProperties:
-                    type: array
-                    maxItems: 32
-                    items:
-                      type: object
-                  description: "Task id → the `rules` of its task.yaml: the answer then has `checks`"
-      responses:
-        "200":
-          description: The hits per task (empty when none)
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - skill
-                  - kind
-                  - version
-                  - tasks
-                properties:
-                  skill:
-                    type: string
-                  kind:
-                    enum:
-                      - skill
-                      - plugin
-                  version:
-                    type: integer
-                  tasks:
-                    type: object
-                    additionalProperties:
-                      type: array
-                      items:
-                        type: object
-                        required:
-                          - kind
-                          - text
-                          - from
-                        properties:
-                          kind:
-                            enum:
-                              - name
-                              - token
-                              - format
-                              - phrase
-                          text:
-                            type: string
-                          from:
-                            type: string
-                  warnings:
-                    type: object
-                    description: "Per task (only tasks with any), the names of the skill's example code the instruction uses: a plain name (letters and digits, no underscore) the skill writes only in code, a longer code span or an example's caption, never in its own prose. Only a warning, never a refusal: the task may well ask to build it."
-                    additionalProperties:
-                      type: array
-                      items:
-                        type: object
-                        required:
-                          - kind
-                          - text
-                          - from
-                        properties:
-                          kind:
-                            enum:
-                              - example
-                          text:
-                            type: string
-                          from:
-                            type: string
-                  checks:
-                    type: object
-                    description: The checks of the sent `rules`, only tasks with something to say
-                    required:
-                      - errors
-                      - weak
-                    properties:
-                      errors:
-                        type: object
-                        additionalProperties:
-                          type: array
-                          items:
-                            type: string
-                        description: "Per task, the checks that cannot be used or can never pass: a push refuses them"
-                      weak:
-                        type: object
-                        additionalProperties:
-                          type: array
-                          items:
-                            $ref: "#/components/schemas/WeakCheck"
-                        description: "Per task, the rules whose checks prove little: a warning"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "422":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/Error"
   /schemas/project-settings:
     get:
       tags:
@@ -2655,123 +2423,6 @@ paths:
               schema:
                 type: object
                 description: A JSON Schema (draft 2020-12)
-  /task-format:
-    get:
-      tags:
-        - taskSets
-      summary: The public format of eval tasks (tasks.yaml and a folder per task, formatVersion 1)
-      description: |
-        The JSON Schema (draft 2020-12) of `tasks.yaml` (`$defs.manifest`) and of every `<task>/task.yaml`
-        (`$defs.task`), and the folder layout as text. `orcanaut tasks spec` prints the same. Any signed-in caller.
-      responses:
-        "200":
-          description: The format
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - formatVersion
-                  - schema
-                  - layout
-                properties:
-                  formatVersion:
-                    const: 1
-                  schema:
-                    type: object
-                    additionalProperties: true
-                    description: JSON Schema with `$defs.manifest` and `$defs.task`
-                  layout:
-                    type: string
-        "401":
-          $ref: "#/components/responses/Error"
-  /generation-instructions:
-    get:
-      tags:
-        - taskSets
-      summary: The instructions the developer's agent follows to write a task set, current version
-      description: |
-        What the developer's own agent follows to write a task set on their machine; `orcanaut tasks instructions` fetches and fills them. `version`
-        names the current version and `retired` lists the earlier ones; which prompts a version has is in `prompts`. Each prompt has its SHA-256 and
-        the placeholders the CLI fills, and the answer carries the public task format. Any signed-in caller, on every plan, no credits; at
-        most 30 fetches per user or API token per hour (`429 rate_limited` with `Retry-After`). A version is fixed;
-        the task set records it in `tasks.yaml` (`generator.instructions`, `generator.sha256`), and on push or import the
-        task set's `meta.generatorCheck` says whether it is current, retired, unknown or changed; a refused version is
-        answered `422 generator_refused` on push.
-      responses:
-        "200":
-          description: The instructions
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - version
-                  - sha256
-                  - status
-                  - formatVersion
-                  - prompts
-                  - schema
-                  - layout
-                  - retired
-                properties:
-                  version:
-                    type: string
-                    description: The current version
-                  sha256:
-                    type: string
-                    description: SHA-256 of the version (of each prompt's name and SHA-256)
-                  status:
-                    const: current
-                  formatVersion:
-                    const: 1
-                  prompts:
-                    type: object
-                    description: The prompts of this version by name
-                    additionalProperties:
-                      type: object
-                      required:
-                        - text
-                        - sha256
-                        - vars
-                      properties:
-                        text:
-                          type: string
-                        sha256:
-                          type: string
-                        vars:
-                          type: array
-                          items:
-                            type: string
-                          description: The {{placeholders}} the CLI fills
-                  schema:
-                    type: object
-                    additionalProperties: true
-                    description: JSON Schema with `$defs.manifest` and `$defs.task`
-                  layout:
-                    type: string
-                  retired:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - version
-                        - status
-                      properties:
-                        version:
-                          type: string
-                        status:
-                          enum:
-                            - retired
-                            - refused
-                        since:
-                          type: string
-                        reason:
-                          type: string
-        "401":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/tasks:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -2793,106 +2444,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /orgs/{org}/skills/{skill}/tasks/files:
-    parameters:
-      - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/skill"
-    get:
-      tags:
-        - taskSets
-      summary: Download the current eval tasks (orcanaut tasks pull)
-      description: |
-        Every file of the task set new evals run, with its content, to write to a folder, extend and push again: the tasks
-        byte for byte as they are stored (instructions, rule checks, reference solutions) and `tasks.yaml` in the public
-        format, without what the generator noted for itself. A plugin's parts come together as one folder. The same
-        permission as a task of the task set; a project's token reads only its project. Pushed again without a change, no new
-        task set is made. `404` without verified tasks, `413 payload_too_large` over 20 MB.
-      responses:
-        "200":
-          description: The folder
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - skill
-                  - kind
-                  - project
-                  - taskSets
-                  - sha256
-                  - files
-                properties:
-                  skill:
-                    type: string
-                  kind:
-                    enum:
-                      - skill
-                      - plugin
-                  project:
-                    type: string
-                  taskSets:
-                    type: array
-                    description: "The task sets the folder is made of, the newest first: one, or a plugin's current parts"
-                    items:
-                      type: object
-                      required:
-                        - id
-                        - number
-                        - part
-                        - source
-                        - taskCount
-                        - sha256
-                      properties:
-                        id:
-                          type: string
-                        number:
-                          type: integer
-                        part:
-                          type:
-                            - string
-                            - "null"
-                          description: The skill of the plugin; null for a skill's task set
-                        source:
-                          enum:
-                            - generated
-                            - repo
-                            - pushed
-                        taskCount:
-                          type:
-                            - integer
-                            - "null"
-                        sha256:
-                          type:
-                            - string
-                            - "null"
-                  sha256:
-                    type: string
-                    description: The hash of the folder's files
-                  files:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - path
-                        - encoding
-                        - content
-                      properties:
-                        path:
-                          type: string
-                          description: Relative to the folder, with /
-                        encoding:
-                          enum:
-                            - utf8
-                            - base64
-                          description: "base64: a binary file"
-                        content:
-                          type: string
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "413":
-          $ref: "#/components/responses/Error"
   /orgs/{org}/skills/{skill}/tasks/archive:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -3966,6 +3517,7 @@ components:
                 - precondition_required
                 - precondition_failed
                 - invalid_state
+                - gone
                 - client_too_old
                 - rate_limited
                 - authorization_pending
@@ -4312,7 +3864,7 @@ components:
           type:
             - integer
             - "null"
-          description: "Sets of eval tasks in use per skill; null: no limit (Developer 1: pushed tasks replace the current ones, nothing is refused)"
+          description: "Sets of eval tasks in use per skill; null: no limit"
         taskGeneration:
           type: boolean
           description: Whether Orcanaut generates tasks on this plan
@@ -9918,7 +9470,7 @@ components:
         - generated
         - repo
         - pushed
-      description: "`pushed` from the CLI (written on the user's machine), imported from a folder of the repo, or `generated` by Orcanaut"
+      description: "`generated` by Orcanaut. Sets from before 30 Dec 2026 also: `pushed` from the CLI, or imported from a folder of the repo"
     TaskValidation:
       type: object
       description: Definition validation. Historical reports may include additional evidence.
@@ -10342,7 +9894,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaskSet"
             - type: "null"
-          description: "A task set newer than the current one whose check failed (a pushed Tasks phase: fix it and push it again), with every task's outcome in `verification.tasks`"
+          description: A task set newer than the current one whose check failed (only of a set pushed before 30 Dec 2026), with every task's outcome in `verification.tasks`
         archived:
           type: array
           items:
@@ -10473,6 +10025,29 @@ components:
         - task
         - webUrl
       properties:
+        inUse:
+          type: boolean
+          description: "New evals run it: a task of this name is among the current tasks"
+        origin:
+          description: Where the task comes from; null when it is not known
+          oneOf:
+            - type: object
+              required:
+                - source
+                - at
+                - run
+              properties:
+                source:
+                  $ref: "#/components/schemas/TaskSetSource"
+                at:
+                  type: string
+                  format: date-time
+                run:
+                  type:
+                    - string
+                    - "null"
+                  description: The id of the task set whose generation wrote it; null for a pushed or imported task
+            - type: "null"
         taskSet:
           type: object
           required:
@@ -10501,6 +10076,11 @@ components:
               $ref: "#/components/schemas/TaskSetSource"
             status:
               $ref: "#/components/schemas/TaskSetStatus"
+            part:
+              type:
+                - string
+                - "null"
+              description: The plugin's skill the task is for; null for a skill's
             current:
               type: boolean
             commit:
