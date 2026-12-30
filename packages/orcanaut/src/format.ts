@@ -166,8 +166,16 @@ const BASIS = { project: "from earlier runs of this skill on this project", pack
 const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): string => {
   if (!w) return "";
   if (w.skipped) return ` (the budget does not cover the runs without the skill, so they are left out${w.minBudgetUsd ? `; ${usd(w.minBudgetUsd)} would cover them` : ""})`;
-  const more = w.runs - w.reusedRuns;
-  return more > 0 ? ` plus ${more} runs without the skill, about ${usd(w.usd)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
+  const more = w.runs - w.reusedRuns, price = w.usd + (w.readUsd ?? 0);
+  if (w.off) return `, the runs without the skill left out${more > 0 ? ` (about ${usd(price)} less)` : ""}`;
+  return more > 0 ? ` plus ${more} runs without the skill, about ${usd(price)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
+};
+
+const SKILL_MARK: Record<string, string> = { helps: "SKILL HELPS", anyway: "KEPT ANYWAY", "mostly-broken": "MOSTLY BROKEN" };
+/** "without skill 17%, SKILL HELPS": how often the agent kept a rule without the skill, and the mark the API made of it. */
+const withoutSkillText = (x: Json): string => {
+  const e = obj(x.skillEffect), w = obj(e?.without), rate = obj(x.without)?.rate ?? (Number(w?.runs) > 0 ? Number(w!.kept) / Number(w!.runs) : undefined), mark = SKILL_MARK[String(e?.mark)];
+  return typeof rate === "number" ? `without skill ${pct(rate)}${mark ? `, ${mark}` : ""}` : "";
 };
 
 /** Where the price of a run comes from. Runs of another model give a guess only. */
@@ -558,7 +566,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     };
     const points = obj(y?.compared)?.points;
     print(x, compact([...labels.map(side), typeof points === "number" ? (points ? pointsChange(Number(points.toFixed(1))) : "") : y && prevLabel !== undefined && notComparedText(y, now, prev, tasks),
-      ...(typeof obj(x.without)?.rate === "number" ? [`without skill ${pct(obj(x.without)!.rate as number)}`] : []),
+      withoutSkillText(x),
       ...all.flatMap((l) => { const n = Number(obj(by?.[l])?.timedOut); return n > 0 ? [`${all.length > 1 ? `${shown(l)}: ` : ""}${plural(n, "run")} timed out`] : []; }),
       x.checkedBy === "steps" && "checked by the agent's steps", Array.isArray(x.aiTasks) && x.aiTasks.length > 0 && "by AI"]));
   }

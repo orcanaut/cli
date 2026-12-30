@@ -282,8 +282,8 @@ export interface EvalEstimate {
   tasks: number;
   runs: number;
   totalRuns: number;
-  /** beside totalRuns: the agent without the skill, for information; its cost is in usd (skipped: the budget does not cover it; minBudgetUsd: one that does, absent from an older API) */
-  withoutSkill?: { runs: number; reusedRuns: number; usd: number; skipped?: true; minBudgetUsd?: number };
+  /** beside totalRuns: the agent without the skill, for information; its cost is in usd (skipped: the budget does not cover it; minBudgetUsd: one that does, absent from an older API). readUsd: what AI reading them costs, in the total too. off: left out at the start (--skip-without-skill), so its prices are not in the total */
+  withoutSkill?: { runs: number; reusedRuns: number; usd: number; readUsd?: number; skipped?: true; off?: true; minBudgetUsd?: number };
   /** of totalRuns, on a resume: the runs kept before the eval paused (not run nor paid again); absent when none */
   keptRuns?: number;
   /** of totalRuns, the previous version's runs reused from earlier evals (not paid again); absent when none */
