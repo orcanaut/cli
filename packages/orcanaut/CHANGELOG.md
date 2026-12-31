@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.90.1
+
+### Patch Changes
+
+- f28805c: New generated tasks are a title and a description, without acceptance criteria. `tasks show` goes on printing the criteria of a task that has them.
+
 ## 0.90.0
 
 ### Minor Changes
