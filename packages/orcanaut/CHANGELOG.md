@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.87.0
+
+### Minor Changes
+
+- e89b90b: `report`, `status` and `eval --wait` say how the rules only the new version has are kept: `New rules in v2: 36%`. The line with every other tested rule is gone, because its two numbers could not be compared. With `--json`, `result.newRules` (`kept`, `tested`) takes the place of `result.other`.
+
 ## 0.86.0
 
 ### Minor Changes
