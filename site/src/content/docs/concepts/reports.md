@@ -20,9 +20,10 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 [phases](/cloud/evals/):
 
 - **[Rules score](#the-rules-score)**: how often the agent kept the rules of each version, the previous first, and the change between them.
-  The [gate](/concepts/gate/) is the badge at its end. Under it stand the rules that changed, the largest change first, with the runs that kept them.
+  Under it stand the new rules, and how many rules changed or were removed.
   **Not tested** opens the list of the rules without a result.
-- **Cost, time and steps per run**, with their change.
+- **The [gate](/concepts/gate/)** is the badge after the title of the eval.
+- **Metrics**: cost, time and steps per run, with their change, in a card beside the score.
 - **Warnings**, only when they happened: runs that changed files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
@@ -45,6 +46,7 @@ How often the agent kept the rules. Every rule counts the same: a rule kept in 2
 The score counts the rules that at least 3 tasks tested in both versions. The large number is the new version, with its change beside it. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**, and a mark on it shows where the previous version was.
 
 - **New rules in v2** are the rules the previous version does not have. They stand under the score with how often each was kept, the worst first and three at most; **Show all** opens the rest. "5 new rules in v2, 3 tested" means that two have no result. They do not change the score.
+- **Changed and removed rules** have a line at the bottom of the card, "2 changed rules" and "2 removed rules". It counts all of them, tested or not. Select one to see only those rules; a removed rule keeps its result in the previous version.
 - **Other rules that cannot be compared**, such as a removed rule or one with fewer tasks, stand only in the table of rules.
 - **When no rule can be compared**, the score counts every tested rule.
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
@@ -52,6 +54,7 @@ The score counts the rules that at least 3 tasks tested in both versions. The la
 - **Cannot be checked** means that nothing in a run can show whether the rule was kept. AI does not read the runs for such a rule. Evals finished before 31 December 2026 keep their results.
 - **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
+- **Metrics** is a card of its own beside the score: cost, time and steps per run, then Security and any warning about the runs.
 - **The first version** has only its score, from every tested rule. The agent without the skill stands further down, for information.
 
 ### The change
@@ -109,7 +112,7 @@ the rules of the version are not known: open the page of the version and choose 
 
 A few runs can differ by chance. Orcanaut calls a change **proven** when chance is an unlikely reason for it. It compares the versions task by task, never single runs.
 
-- **Proven better** is green and **proven worse** is red. A change that is **not proven** is grey: it can be real, but these runs do not show it.
+- **Proven better** is green and **proven worse** is red. A change that is **not proven** is grey on the page, and the "?" beside the Rules score says why; the CLI writes "not proven". It can be real, but these runs do not show it.
 - The change always stands there when at least one rule was compared, also a grey one.
 
 **Tasks help most.** Aim for 20 tasks, and test each rule in at least 3 of them. With fewer

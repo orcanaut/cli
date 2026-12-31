@@ -266,6 +266,17 @@ test("under the score stand the new rules, three at most and the worst first, in
   for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("New rules")));
 });
 
+test("under the new rules one line counts the changed and the removed rules, tested or not, only the kinds that exist; a first version has none", () => {
+  const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 1 }), names = { cand: "v2", prev: "v1" };
+  const text = (changes: string[], more: object[] = [], previous: object | undefined = side(75)) => reportText({ versions: { baseline: { label: "old", role: previous ? "previous" : "without" }, candidate: { label: "new" } },
+    ruleTests: { version: 2, rows: [...changes.map((change, i) => ({ id: `R${i}`, text: `Words ${i}`, change, tasks: [], byVersion: {}, result: "no-difference" })), ...more] },
+    result: { new: side(82), previous, compared: 1, results: [{ id: "R0", new: { kept: 1, runs: 2 }, notCompared: "not-in-previous" }], notTested: [] } }, { names });
+  assert.deepEqual(text(["new", "changed", "changed", "removed", "removed", "same"]).slice(1, 4), ["  New rules in v2: 1", "     50% (1 of 2)  Words 0", "  Changed rules: 2, removed rules: 2"]);
+  assert.ok(text(["same", "changed"]).includes("  Changed rules: 1"));
+  assert.ok(text(["same", "removed"]).includes("  Removed rules: 1"));
+  for (const none of [text(["same", "same"]), text(["new", "new"], [], undefined), text(["same"], [{ id: "T1", change: "changed", textSource: "task", tasks: [], byVersion: {} }])]) assert.doesNotMatch(none.join("\n"), /(Changed|removed) rules:/i);
+});
+
 test("report text: a first version shows only its score, the agent without the skill as information; no rule tested and rules not read are told apart", () => {
   const first = { versions: { baseline: { label: "without", role: "without" }, candidate: { label: "v1" } }, ruleTests: { version: 6, rows: [] } };
   const text = reportText({ ...first, result: { ...result(null, 83), without: { kept: 0.4, percent: { kept: 40, broken: 60 }, tested: 3 } } });

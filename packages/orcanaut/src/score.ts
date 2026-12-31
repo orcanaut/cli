@@ -36,6 +36,15 @@ function newRulesOf(s: Json | undefined, table: unknown): NewRules | undefined {
   return all ? { all, tested: rules.length, rules } : undefined;
 }
 
+/** How many rules the new version changed and removed, tested or not, counted from the rule table as the web counts them: "Changed rules: 2, removed rules: 2", only the kinds that exist. */
+export function ruleChangesLine(table: unknown): string | undefined {
+  const rows = list(obj(table)?.rows);
+  // a row whose words are the task's or an earlier version's is no changed rule of this one
+  const changed = rows.filter((x) => x.change === "changed" && x.textSource !== "task" && x.textFrom === undefined).length, removed = rows.filter((x) => x.change === "removed").length;
+  const text = [changed && `changed rules: ${changed}`, removed && `removed rules: ${removed}`].filter(Boolean).join(", ");
+  return text ? text[0]!.toUpperCase() + text.slice(1) : undefined;
+}
+
 /** The score of a report or of one skill's step (`result`, with its rule table); undefined without one. */
 export function shownScore(x: unknown, table?: unknown): Shown | undefined {
   const s = obj(x), now = obj(obj(s?.new)?.percent)?.kept, before = obj(obj(s?.previous)?.percent)?.kept, c = obj(s?.change);

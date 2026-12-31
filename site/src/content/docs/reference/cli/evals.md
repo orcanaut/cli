@@ -182,7 +182,10 @@ New rules with a result stand under the score, the three kept least often, then 
      25% (1 of 4)   Read an option once, in the parameter list.
      50% (2 of 4)   Test a route without starting a server.
     2 more under Rules
+  Changed rules: 2, removed rules: 2
 ```
+
+The last line counts every rule the new version changed or removed, tested or not. A kind that does not exist is left out.
 
 A task the agent mostly left without a change has a line of its own, for information only:
 
