@@ -19,7 +19,7 @@ A new project starts with one limit: the Rules score may drop by at most 10 poin
 Each limit compares the change the eval shows with your number. Exactly at the limit is **PASS**. **FAIL** means that a limit was passed;
 one is enough for the whole gate.
 
-- On the eval's page the badge stands beside the Rules score. Click it to see each limit. The lists of skills, plugins and evals show the same badge.
+- On the eval's page the badge stands after the title, because it judges the whole eval. Beside **FAIL** stand the limits that were broken, for example "Cost per run". Click the badge to see each limit. The lists of skills, plugins and evals show the same badge.
 - `orcanaut report` prints it in one line, with the limits under it:
 
 ```text

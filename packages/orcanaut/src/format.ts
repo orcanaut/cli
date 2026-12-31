@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json, type NewRules } from "./score.js";
+import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewRules } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -623,10 +623,10 @@ function effortLine(name: string, f: (x: number) => string, m: Metric | undefine
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
 function scoreLines(result: unknown, older: unknown, table: unknown, cand: string): string[] {
-  const s = shownScore(result, table), n = obj(older);
-  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLines(s.newRules, cand)];
-  if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`];
-  return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`];
+  const s = shownScore(result, table), n = obj(older), line = ruleChangesLine(table), changes = line ? [`  ${line}`] : [];
+  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLines(s.newRules, cand), ...changes];
+  if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`, ...changes];
+  return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`, ...changes];
 }
 
 /** The numbers of the eval, as the card on the web: the Rules score with its change, the Gate, then cost, time and steps per run. */
