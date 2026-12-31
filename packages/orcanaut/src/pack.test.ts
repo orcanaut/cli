@@ -12,7 +12,7 @@ function signedIn(url: string) {
   return dir;
 }
 
-test("tasks show <task>: one task's title, description and acceptance criteria, found in a plugin's parts too; an older API's text whole", async () => {
+test("tasks show <task>: one task's title and description, with acceptance criteria when it has them, found in a plugin's parts too; an older API's text whole", async () => {
   const api = await new FakeApi().start();
   try {
     const p = (id: string, task: string, part?: string) => ({ id, number: 1, project: "math", skill: "shell-math", source: "pushed", status: "ready", commit: null, sha256: null, taskCount: 1, createdAt: "2026-12-18T10:00:00Z", ...(part ? { part } : {}), tasks: [{ id: task, title: task }] });
@@ -28,6 +28,11 @@ test("tasks show <task>: one task's title, description and acceptance criteria, 
     const older = await show("add-fix");
     assert.match(older.out, /Description\n\nMake add add\.$/m);
     assert.doesNotMatch(older.out, /Acceptance criteria/);
+    // a generated task as it is now: no criteria
+    api.on("GET /v2/orgs/acme/task-sets/p1/tasks/add-fix", { json: { task: { id: "add-fix", title: "Fix add", instruction: "# Fix add\n\nIt is wrong.\n\nIt adds.", description: "It is wrong.\n\nIt adds.", acceptanceCriteria: [] } } });
+    const now = await show("add-fix");
+    assert.match(now.out, /^Fix add\n[\s\S]*Description\n\nIt is wrong\.\n\nIt adds\.$/m);
+    assert.doesNotMatch(now.out, /Acceptance criteria/);
     assert.equal((JSON.parse((await show("mul", "--json")).out) as { task: { title: string } }).task.title, "Multiply");
     const none = await show("nope");
     assert.equal(none.code, 3);

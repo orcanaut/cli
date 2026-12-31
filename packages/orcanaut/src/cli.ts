@@ -110,7 +110,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
   run(pack.command("list <skill>").description("the skill's tasks by title, with the ID that show, archive, restore and eval --tasks take")
     .option("--archived", "the archived tasks instead: new evals do not run them"), packList, { json: true });
   run(pack.command("runs <skill>").description("the skill's generation runs, newest first: state, tasks added, cost, start, and the ID that cancel and resume take"), packRuns, { json: true });
-  run(pack.command("show <task>").description("one task in full: its title, description and acceptance criteria")
+  run(pack.command("show <task>").description("one task in full: its title and description")
     .requiredOption("--skill <skill>", "skill or plugin"), packShow, { json: true });
   run(pack.command("archive <task...>").description("take tasks out of use: new evals run without them, earlier evals keep them, and nothing is deleted. No credits")
     .requiredOption("--skill <skill>", "skill or plugin")
