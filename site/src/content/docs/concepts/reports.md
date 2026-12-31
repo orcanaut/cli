@@ -43,37 +43,46 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 ## The Rules score
 
 How often the agent kept the rules. Every rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score is the average of the rules.
-The score counts the rules that at least 3 tasks tested in both versions. The large number is the new version, with its change beside it. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**, and a mark on it shows where the previous version was.
+The score counts every rule with a clear result in that version, new rules too. So a version has the same score in every eval with the same runs.
 
-- **New rules** count from the next version. A rule that is new in v2 has nothing to be compared with yet; it counts when v3 is compared with v2.
-- **Removed rules** do not change the score. The new version does not have them.
-- **Rules with fewer tasks** do not change it either. All of them stand in the [list of rules](#the-list-of-rules).
-- **When no rule can be compared**, the score counts every tested rule.
+With a previous version, three numbers stand beside each other:
+
+- **The score of the new version**, the large number. The bar under it shows two parts, **Agent kept the rule** and **Agent broke the rule**.
+- **[Change](#the-change)** from the previous version, in points, with both scores under it.
+- **New and changed rules**: the average of only the rules that are new or changed in the new version, and how many they are. It is not there when no rule is new or changed. **Not tested** means that none of them has a result.
+
+What counts:
+
+- **Removed rules** count only in the score of the previous version. The new version does not have them.
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
   its runs gave no clear result, every task tells the rule itself, or it is marked **Cannot be checked**. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
 - **Cannot be checked** means that nothing in a run can show whether the rule was kept. AI does not read the runs for such a rule. Evals finished before 31 December 2026 keep their results.
 - **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Open a rule to see whether AI checked it, and the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
 - **Metrics** stand under the score: cost, time and steps per run and Security, then any warning about the runs.
-- **The first version** has only its score, from every tested rule. The agent without the skill stands further down, for information.
+- **The first version** has only its score, from every tested rule, and no change. The agent without the skill stands further down, for information.
 
 ### The change
 
-The change is in points: 66% → 72% is +6.0 points. It counts the same rules as the score: those that at least 3 tasks tested in both versions. With fewer, a single task could decide it.
+The change is the score of the new version minus the score of the previous one, in points: 66% → 72% is +6.0 points.
+Each score counts all rules tested in its version. So the change can also come from the rules themselves: a new rule that the agent often breaks lowers the score,
+and so does removing a rule that it always kept. The averages of the groups in the [list of rules](#the-list-of-rules) show where the change comes from.
 
-The list of rules says why a rule is not compared, for example **Tested by 1 task, needs 3**.
+There is no change when the previous version has no tested rule.
 
 ### The list of rules
 
 With a previous version, the rules stand in groups:
 
-| Group | Rules | In the score |
-|---|---|---|
-| **New** | Only the new version has them | From the next version, when at least 3 tasks tested them in both |
-| **Removed** | Only the previous version has them | No |
-| **Changed** | The new version changed their wording | Yes, when at least 3 tasks tested them in both versions |
-| **Same** | Both versions have them with the same wording | Yes, when at least 3 tasks tested them in both versions |
+| Group | Rules |
+|---|---|
+| **New** | Only the new version has them |
+| **Removed** | Only the previous version has them |
+| **Changed** | The new version changed their wording |
+| **Same** | Both versions have them with the same wording |
 
+- The heading of a group has the average of its rules in each version. **Changed** and **Same** also have the change.
+- The numbers of a rule come from all its clear results in the version. A rule with a result in both versions has a change, also when only one task tested it.
 - The rules that got worse stand first in each group. In **New** and **Removed** the least kept rule stands first.
 - A group shows five rules. **Show all** opens the rest.
 - "–" means that the version does not have the rule. **Not tested** means that it has the rule but no result.
@@ -128,7 +137,9 @@ the rules of the version are not known: open the page of the version and choose 
 A few runs can differ by chance. Orcanaut calls a change **proven** when chance is an unlikely reason for it. It compares the versions task by task, never single runs.
 
 - **Proven better** is green and **proven worse** is red. A change that is **not proven** is grey on the page, and the "?" beside the Rules score says why; the CLI writes "not proven". It can be real, but these runs do not show it.
-- The change always stands there when at least one rule was compared, also a grey one.
+- To decide this, Orcanaut looks only at the rules both versions have, on the tasks that tested them in both. A rule needs at least 3 such tasks. The change of the score is proven
+  when these rules changed by more than chance gives, and in the same direction as the score.
+- A change that is not proven still stands there, in grey.
 
 **Tasks help most.** Aim for 20 tasks, and test each rule in at least 3 of them. With fewer
 than 10 tasks, more runs per task hardly help; from 10 tasks on they do too.

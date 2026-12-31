@@ -42,8 +42,8 @@ Each task has:
   `orcanaut tasks restore` puts it back. Generating tasks later can write a similar one again.
 - At its limit a generation pauses. You can use the finished tasks at once. Continue it on the **Tasks** page or with `orcanaut tasks resume <id>`.
 
-An eval of a skill without tasks is refused (`tasks_required`): generate tasks first. A rule needs at least 3 tasks before its
-[change](/concepts/reports/#the-change) counts.
+An eval of a skill without tasks is refused (`tasks_required`): generate tasks first. A change can be
+[proven](/concepts/reports/#when-a-change-is-proven) only with rules that at least 3 tasks test.
 
 ```sh
 orcanaut tasks list db-migrations   # the tasks new evals run

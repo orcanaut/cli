@@ -74,7 +74,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
           ],
           "additionalProperties": false,
           "title": "Rules score",
-          "description": "How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions."
+          "description": "How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included."
         },
         "timePerRun": {
           "type": "object",
@@ -137,7 +137,7 @@ export const PROJECT_SETTINGS_SCHEMA: JsonSchema = {
               ],
               "additionalProperties": false,
               "title": "Rules score",
-              "description": "How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions."
+              "description": "How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included."
             },
             "timePerRun": {
               "type": "object",

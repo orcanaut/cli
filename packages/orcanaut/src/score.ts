@@ -17,23 +17,23 @@ export const pointsChange = (x: number) => signed(x, 1, " points");
 /** "+25%", "−10.04%", "0%" */
 export const percentChange = (x: number) => signed(x, 0, "%");
 
-/** The rules only the new version has: how many, how many of them have a result, and from a report those, the worst first, with their hostile text. */
-export interface NewRules { all: number; tested: number; rules?: { text: string; kept: number; runs: number }[] }
+/** The rules that are new or changed in the new version: the average of those with a result (null: none has one), how many they are, and from a report those, the worst first, with their hostile text. */
+export interface NewAndChanged { kept: number | null; tested: number; rules?: { text: string; kept: number; runs: number }[] }
 
 /** A Rules score as it is shown: whole percents, and the change in points with one decimal. */
-interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; newRules?: NewRules; /** an older eval stored only this number */ older?: boolean }
+interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; newAndChanged?: NewAndChanged; /** an older eval stored only this number */ older?: boolean }
 
 const list = (x: unknown): Json[] => (Array.isArray(x) ? x.map((y) => obj(y) ?? {}) : []);
-/** The new rules of a report as the web counts them: with a result, and without one by the rule table. Undefined without any and for a first version. */
-function newRulesOf(s: Json | undefined, table: unknown): NewRules | undefined {
-  if (s?.previous === undefined) return undefined;
-  const rows = list(obj(table)?.rows).filter((x) => x.change === "new"), rowOf = (x: Json) => rows.find((y) => y.id === x.id && y.skill === x.skill);
+/** The new and changed rules of a report, their average as Orcanaut Cloud counted it. Undefined without any and for a first version. */
+function newAndChangedOf(s: Json | undefined, table: unknown): NewAndChanged | undefined {
+  if (s?.newAndChanged === undefined) return undefined;
+  const all = obj(s.newAndChanged), kept = obj(all?.percent)?.kept, rows = list(obj(table)?.rows);
+  if (!num(kept)) return { kept: null, tested: 0 };
   const rules = list(s.results).flatMap((x) => {
-    const n = obj(x.new), text = rowOf(x)?.text;
-    return x.notCompared === "not-in-previous" && num(n?.kept) && num(n.runs) && n.runs > 0 ? [{ text: typeof text === "string" ? text : "", kept: n.kept, runs: n.runs }] : [];
+    const n = obj(x.new), text = rows.find((y) => y.id === x.id && y.skill === x.skill && y.change !== "removed")?.text;
+    return (x.change === "new" || x.change === "changed") && num(n?.kept) && num(n.runs) && n.runs > 0 ? [{ text: typeof text === "string" ? text : "", kept: n.kept, runs: n.runs }] : [];
   }).sort((a, b) => a.kept / a.runs - b.kept / b.runs);
-  const all = rules.length + list(s.notTested).filter(rowOf).length;
-  return all ? { all, tested: rules.length, rules } : undefined;
+  return { kept, tested: num(all?.tested) ? all.tested : rules.length, rules };
 }
 
 /** How many rules the new version changed and removed, tested or not, counted from the rule table as the web counts them: "Changed rules: 2, removed rules: 2", only the kinds that exist. */
@@ -49,14 +49,14 @@ export function ruleChangesLine(table: unknown): string | undefined {
 export function shownScore(x: unknown, table?: unknown): Shown | undefined {
   const s = obj(x), now = obj(obj(s?.new)?.percent)?.kept, before = obj(obj(s?.previous)?.percent)?.kept, c = obj(s?.change);
   if (!num(now)) return undefined;
-  const added = newRulesOf(s, table);
-  return { previous: num(before) ? before : null, now, ...(added ? { newRules: added } : {}), ...(num(c?.points) ? { points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) } : {}) };
+  const touched = newAndChangedOf(s, table);
+  return { previous: num(before) ? before : null, now, ...(touched ? { newAndChanged: touched } : {}), ...(num(c?.points) ? { points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) } : {}) };
 }
 const provenOf = (x: unknown) => (x === "better" || x === "worse" ? x : null);
 
 /** The score of an eval in a list (`eval.result`); undefined when no rule was tested. */
 export const listedScore = (r: EvalResult | null | undefined): Shown | undefined => (r?.score
-  ? { previous: r.score.previous, now: r.score.new, ...(num(r.changePoints) ? { points: r.changePoints, proven: provenOf(r.proven) } : {}), ...(r.newRules?.tested ? { newRules: { all: r.newRules.tested, tested: r.newRules.tested } } : {}), ...(r.older ? { older: true } : {}) } : undefined);
+  ? { previous: r.score.previous, now: r.score.new, ...(num(r.changePoints) ? { points: r.changePoints, proven: provenOf(r.proven) } : {}), ...(r.newAndChanged ? { newAndChanged: { kept: r.newAndChanged.kept, tested: r.newAndChanged.tested } } : {}), ...(r.older ? { older: true } : {}) } : undefined);
 
 /** "−39.2 points, proven worse", "+8.0 points, not proven", "0.0 points"; "" without a change. */
 const changeText = (s: Pick<Shown, "points" | "proven">) => (s.points === undefined ? ""

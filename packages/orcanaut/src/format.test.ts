@@ -168,20 +168,22 @@ test("ruleTestsText: the largest change first with the runs of each version, the
   const r = { versions: { candidate: { label: "v2" }, baseline: { label: "v1", role: "previous" } },
     result: result(70, 80, 10, null, {
       results: [
-        // the runs shown are those of the tasks compared, so they explain the points beside them
-        { id: "R2", previous: v(9, 12), new: v(12, 12), compared: { tasks: 3, previous: v(6, 9), new: v(9, 9), points: 33.333 } },
-        { id: "R1", previous: v(9, 9), new: v(9, 9), compared: { tasks: 3, previous: v(9, 9), new: v(9, 9), points: 0 } },
-        { id: "R3", previous: v(3, 3), new: v(0, 3), notCompared: "few-tasks", clearTasks: 1 },
-        { id: "R5", previous: null, new: v(3, 3), notCompared: "not-in-previous" }],
+        // every rule with a result in both versions has its change, one with a single task too
+        { id: "R3", previous: v(3, 3), new: v(0, 3), change: "same", points: -100 },
+        { id: "R2", previous: v(8, 12), new: v(12, 12), change: "changed", points: 33.333 },
+        { id: "R1", previous: v(9, 9), new: v(9, 9), change: "same", points: 0 },
+        { id: "R5", new: v(3, 3), change: "new" }, { id: "R10", previous: v(2, 3), change: "removed" }, { id: "R7", previous: v(1, 2), change: "same" }],
       notTested: [{ id: "R4", why: "no-task" }, { id: "R6", why: "cannot-check" }, { id: "R7", why: "no-clear-result", before: true }, { id: "R8", why: "not-come-up" }, { id: "R9", why: "told" }] }),
     ruleTests: { version: 6, rows: [row("R1", "Page with page and size"), row("R2", "Reject a negative page", { from: "R0", change: "changed" }), row("R3", "Name the file", { tasks: ["t1"] }), row("R4", "Log every request", { change: "new", tasks: [] }),
-      row("R5", "Sort by date", { change: "new" }), row("R6", "Ask before deleting", { tasks: [], notTestable: "testable: trajectory" }), row("R7", "Return 404"), row("R8", "Sign the release"), row("R9", "Start with a title", { tasks: [], toldIn: ["t1"] })] } };
+      row("R5", "Sort by date", { change: "new" }), row("R6", "Ask before deleting", { tasks: [], notTestable: "testable: trajectory" }), row("R7", "Return 404"), row("R8", "Sign the release"), row("R10", "Write by hand", { change: "removed" }), row("R9", "Start with a title", { tasks: [], toldIn: ["t1"] })] } };
   assert.deepEqual(ruleTestsText(r), [
     "", "Rules (how many runs kept each, the largest change first)",
-    "  R2 (was R0) [changed] Reject a negative page", "      v1 6 of 9 runs · v2 9 of 9 runs · +33.3 points",
+    "  R3 Name the file", "      v1 3 of 3 runs · v2 0 of 3 runs · −100.0 points",
+    "  R2 (was R0) [changed] Reject a negative page", "      v1 8 of 12 runs · v2 12 of 12 runs · +33.3 points",
     "  R1 Page with page and size", "      v1 9 of 9 runs · v2 9 of 9 runs",
-    "  R3 Name the file", "      v1 3 of 3 runs · v2 0 of 3 runs · tested by 1 task, needs 3",
     "  R5 [new] Sort by date", "      v1 - · v2 3 of 3 runs · new in v2",
+    "  R10 [removed] Write by hand", "      v1 2 of 3 runs · v2 - · not in v2",
+    "  R7 Return 404", "      v1 1 of 2 runs · v2 - · no clear result in v2",
     "  Not tested (5 rules, without a result in v2; they do not change the score):",
     "  No task:", "  R4 [new] Log every request",
     "  No clear result:", "  R7 Return 404", "      tested in v1",
@@ -232,46 +234,42 @@ test("report text: the Rules score with its change, the Gate with its limits, th
   assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
 
-test("under the score stand the new rules, three at most and the worst first, in a report and one skill of a plugin; a list has only their number", () => {
-  const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 3 });
-  const given = [["R20", 2, 24], ["R19", 1, 4], ["R18", 3, 4]] as const;
-  // R5 is no new rule, R30 and R31 are new ones without a result
-  const score = (tested: number, without: string[] = [], more: object = {}) => ({ new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, newRules: side(36),
-    results: [{ id: "R5", new: { kept: 1, runs: 2 }, notCompared: "few-tasks" }, ...given.slice(0, tested).map(([id, kept, runs]) => ({ id, new: { kept, runs }, notCompared: "not-in-previous" }))], notTested: ["R17", ...without].map((id) => ({ id, why: "not-come-up" })), ...more });
+test("under the score stand the new and changed rules with their average, three at most and the worst first, in a report and one skill of a plugin; a list has only the average", () => {
+  const side = (kept: number, tested = 3) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested });
+  const given = [["R20", 2, 24, "new"], ["R19", 1, 4, "changed"], ["R18", 3, 4, "new"]] as const;
+  const score = (tested: number, newAndChanged: object | null | undefined, more: object = {}) => ({ new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, ...(newAndChanged === undefined ? {} : { newAndChanged }),
+    results: [{ id: "R5", new: { kept: 1, runs: 2 }, change: "same" }, { id: "R6", previous: { kept: 1, runs: 2 }, change: "removed" }, ...given.slice(0, tested).map(([id, kept, runs, change]) => ({ id, new: { kept, runs }, change }))], notTested: [], ...more });
   const row = (id: string, change: string) => ({ id, text: `Words of ${id}`, change, tasks: [], byVersion: {}, result: "no-difference" });
-  const table = { version: 2, rows: [row("R5", "changed"), row("R17", "same"), ...["R18", "R19", "R20", "R30", "R31"].map((id) => row(id, "new"))] };
+  const table = { version: 2, rows: [row("R5", "same"), row("R6", "removed"), row("R18", "new"), row("R19", "changed"), row("R20", "new"), row("R30", "new")] };
   const report = (result: object, more: object = {}) => ({ versions: { baseline: { label: "old", role: "previous" }, candidate: { label: "new" } }, ruleTests: table, result, ...more });
-  const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven", second = (r: object) => reportText(report(r), { names })[1];
-  const text = reportText(report(score(3)), { names });
-  assert.deepEqual(text.slice(0, 5), [first, "  New rules in v2: 3", "      8% (2 of 24)  Words of R20", "     25% (1 of 4)   Words of R19", "     75% (3 of 4)   Words of R18"]);
-  assert.doesNotMatch(text.join("\n"), /36%/);
-  assert.equal(second(score(3, ["R30", "R31"])), "  New rules in v2: 5, 3 tested");
-  assert.equal(second(score(0, ["R30", "R31"])), "  New rules in v2: 2, none tested");
-  assert.ok(!reportText(report(score(0, ["R30", "R31"])), { names })[2]!.startsWith("    "));
+  const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven";
+  assert.deepEqual(reportText(report(score(3, side(36))), { names }).slice(0, 6), [first, "  New and changed rules: 36%, 3 rules", "      8% (2 of 24)  Words of R20", "     25% (1 of 4)   Words of R19", "     75% (3 of 4)   Words of R18", "  Changed rules: 1, removed rules: 1"]);
+  // there are some, but none has a result
+  assert.deepEqual(reportText(report(score(0, null)), { names }).slice(1, 3), ["  New and changed rules: Not tested", "  Changed rules: 1, removed rules: 1"]);
   // more than three, and a long hostile text stays on one line
   const id = (i: number) => `N${i}`, many = Array.from({ length: 12 }, (_, i) => i);
-  const long = reportText(report({ ...score(0), results: many.map((i) => ({ id: id(i), new: { kept: 11 - i, runs: 12 }, notCompared: "not-in-previous" })) }, { ruleTests: { version: 2, rows: many.map((i) => ({ ...row(id(i), "new"), text: `Rule ${i}\n\u001b[31m${"long ".repeat(40)}` })) } }), { names });
-  assert.equal(long[1], "  New rules in v2: 12");
+  const long = reportText(report({ ...score(0, side(46, 12)), results: many.map((i) => ({ id: id(i), new: { kept: 11 - i, runs: 12 }, change: "new" })) }, { ruleTests: { version: 2, rows: many.map((i) => ({ ...row(id(i), "new"), text: `Rule ${i}\n\u001b[31m${"long ".repeat(40)}` })) } }), { names });
+  assert.equal(long[1], "  New and changed rules: 46%, 12 rules");
   assert.match(long[2]!, /^ {6}0% \(0 of 12\) {2}Rule 11 long .{1,75}…$/);
   assert.equal(long[5], "    9 more under Rules");
   assert.ok(long.slice(2, 5).every((l) => l.length <= 100 && !l.includes("\u001b")));
-  // no new rule, and a first version
-  assert.doesNotMatch(reportText(report(score(0)), { names }).join("\n"), /New rules/);
-  assert.doesNotMatch(reportText(report(score(3, [], { previous: undefined })), { names }).join("\n"), /New rules in/);
-  const skill = pluginSkillText(report(score(0), { plugin: { name: "kit", skills: [{ skill: "a", name: "kit:a", ownRules: table, ownScores: { tasks: 3, result: score(3) } }] } }), "a", names)!;
-  assert.ok(skill.join("\n").includes("    New rules in v2: 3\n        8% (2 of 24)  Words of R20"), skill.join("\n"));
-  const listed = (newRules?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
-    result: { score: { previous: 75, new: 82 }, newRules, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
-  assert.ok(listed({ kept: 36, tested: 3 }).includes("  New rules in v2: 3"));
-  for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("New rules")));
+  // no such rule, and a first version
+  assert.doesNotMatch(reportText(report(score(0, undefined)), { names }).join("\n"), /New and changed/);
+  const skill = pluginSkillText(report(score(0, undefined), { plugin: { name: "kit", skills: [{ skill: "a", name: "kit:a", ownRules: table, ownScores: { tasks: 3, result: score(3, side(36)) } }] } }), "a", names)!;
+  assert.ok(skill.join("\n").includes("    New and changed rules: 36%, 3 rules\n        8% (2 of 24)  Words of R20"), skill.join("\n"));
+  const listed = (newAndChanged?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
+    result: { score: { previous: 75, new: 82 }, newAndChanged, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
+  assert.ok(listed({ kept: 36, tested: 1 }).includes("  New and changed rules: 36%, 1 rule"));
+  assert.ok(listed({ kept: null, tested: 0 }).includes("  New and changed rules: Not tested"));
+  for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("New and changed")));
 });
 
-test("under the new rules one line counts the changed and the removed rules, tested or not, only the kinds that exist; a first version has none", () => {
+test("one line counts the changed and the removed rules, tested or not, only the kinds that exist; a first version has none", () => {
   const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 1 }), names = { cand: "v2", prev: "v1" };
   const text = (changes: string[], more: object[] = [], previous: object | undefined = side(75)) => reportText({ versions: { baseline: { label: "old", role: previous ? "previous" : "without" }, candidate: { label: "new" } },
     ruleTests: { version: 2, rows: [...changes.map((change, i) => ({ id: `R${i}`, text: `Words ${i}`, change, tasks: [], byVersion: {}, result: "no-difference" })), ...more] },
-    result: { new: side(82), previous, compared: 1, results: [{ id: "R0", new: { kept: 1, runs: 2 }, notCompared: "not-in-previous" }], notTested: [] } }, { names });
-  assert.deepEqual(text(["new", "changed", "changed", "removed", "removed", "same"]).slice(1, 4), ["  New rules in v2: 1", "     50% (1 of 2)  Words 0", "  Changed rules: 2, removed rules: 2"]);
+    result: { new: side(82), previous, results: [{ id: "R0", new: { kept: 1, runs: 2 }, change: changes[0] }], notTested: [] } }, { names });
+  assert.ok(text(["new", "changed", "changed", "removed", "removed", "same"]).includes("  Changed rules: 2, removed rules: 2"));
   assert.ok(text(["same", "changed"]).includes("  Changed rules: 1"));
   assert.ok(text(["same", "removed"]).includes("  Removed rules: 1"));
   for (const none of [text(["same", "same"]), text(["new", "new"], [], undefined), text(["same"], [{ id: "T1", change: "changed", textSource: "task", tasks: [], byVersion: {} }])]) assert.doesNotMatch(none.join("\n"), /(Changed|removed) rules:/i);

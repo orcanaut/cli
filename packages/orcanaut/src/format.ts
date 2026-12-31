@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewRules } from "./score.js";
+import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewAndChanged } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -332,20 +332,20 @@ function skillResultLines(report: unknown, evalId: string, names?: VersionNames)
 export const untilDay = (x: { resumeUntil?: string | null }) => (x.resumeUntil ? ` (until ${x.resumeUntil.slice(0, 10)})` : "");
 export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUntil && Date.parse(x.resumeUntil) < Date.now();
 
-/** The new rules named under a score; all of them stand in the part Rules. */
-const NEW_RULES_SHOWN = 3;
-/** "  New rules in v2: 3", "5, 3 tested" or "2, none tested", and from a report one line for each tested one, the worst first; nothing without a new rule. */
-function newRulesLines(n: NewRules | undefined, cand: string): string[] {
+/** The new and changed rules named under a score; all of them stand in the part Rules. */
+const TOUCHED_SHOWN = 3;
+/** "  New and changed rules: 56%, 5 rules" or "Not tested", and from a report one line for each tested one, the worst first; nothing without such a rule. */
+function newAndChangedLines(n: NewAndChanged | undefined): string[] {
   if (!n) return [];
-  const all = n.rules ?? [], shown = all.slice(0, NEW_RULES_SHOWN).map((x) => [`${Math.round((100 * x.kept) / x.runs)}%`.padStart(4), `(${x.kept} of ${x.runs})`, hostile(x.text, 80) || "Rule text unavailable"] as const);
+  const all = n.rules ?? [], shown = all.slice(0, TOUCHED_SHOWN).map((x) => [`${Math.round((100 * x.kept) / x.runs)}%`.padStart(4), `(${x.kept} of ${x.runs})`, hostile(x.text, 80) || "Rule text unavailable"] as const);
   const width = Math.max(0, ...shown.map((x) => x[1].length));
-  return [`  New rules in ${cand}: ${n.all}${n.tested < n.all ? `, ${n.tested || "none"} tested` : ""}`, ...shown.map(([rate, runs, text]) => `    ${rate} ${runs.padEnd(width)}  ${text}`), ...(all.length > shown.length ? [`    ${all.length - shown.length} more under Rules`] : [])];
+  return [`  New and changed rules: ${n.kept === null ? "Not tested" : `${n.kept}%, ${plural(n.tested, "rule")}`}`, ...shown.map(([rate, runs, text]) => `    ${rate} ${runs.padEnd(width)}  ${text}`), ...(all.length > shown.length ? [`    ${all.length - shown.length} more under Rules`] : [])];
 }
 
 /** The Rules score, its change and the Gate of an eval, from `eval.result`. */
 function listedResult(e: Eval): string[] {
   const s = listedScore(e.result), of = `(${e.skill} ${versionLabel(e)} on ${e.project})`;
-  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? newRulesLines(s.newRules, versionNames(e).cand) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
+  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? newAndChangedLines(s.newAndChanged) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
 }
 /** The runs without the skill whose part of the budget ran out; a paused eval still makes them. */
 function withoutSkillStopped(e: Eval): string[] {
@@ -501,20 +501,11 @@ const NOT_READABLE = "Not read: this version has no words of this rule that AI c
 const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]", removed: " [removed]", unknown: " [not known]" };
 /** Why a rule has no result, in the web's words, the most useful to act on first. */
 const NOT_TESTED_GROUPS = [["no-task", "No task"], ["no-clear-result", "No clear result"], ["not-come-up", "Did not come up in any run"], ["told", "Told in every task"], ["not-run", "Not run"], ["not-applicable", "Did not apply in any run"], ["cannot-check", "Cannot be checked"]] as const;
-/** A rule is compared from this many tasks with a clear result in both versions (SCORE_TASKS of the engine). */
-const SCORE_TASKS = 3;
-
-/** Why a rule with a result was not compared. `tasks`: how many test it. */
-function notComparedText(x: Json, now: string, prev: string, tasks: number): string {
-  const n = typeof x.clearTasks === "number" ? x.clearTasks : undefined;
-  switch (x.notCompared) {
-    case "not-in-previous": return `new in ${now}`;
-    case "not-in-new": return `not in ${now}`;
-    case "no-result-previous": return `no clear result in ${prev}`;
-    case "no-result-new": return `no clear result in ${now}`;
-    case "few-tasks": return n === undefined ? `tested by too few tasks, needs ${SCORE_TASKS}` : n >= tasks ? `tested by ${plural(n, "task")}, needs ${SCORE_TASKS}` : `clear in both versions on ${plural(n, "task")}, needs ${SCORE_TASKS}`;
-    default: return "";
-  }
+/** Why a rule with a result has no change. */
+function noChangeText(x: Json, now: string, prev: string): string {
+  if (x.change === "new") return `new in ${now}`;
+  if (x.change === "removed") return `not in ${now}`;
+  return obj(x.new) ? `no clear result in ${prev}` : `no clear result in ${now}`;
 }
 
 /** A rule no check can see, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
@@ -545,7 +536,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const found = new Map<Json, Json>();
   for (const x of results) {
     const same = rows.filter((y) => y.id === x.id && y.skill === x.skill && !found.has(y));
-    const row = same.find((y) => (y.change === "removed") === (x.notCompared === "not-in-new")) ?? same[0];
+    const row = same.find((y) => (y.change === "removed") === (x.change === "removed")) ?? same[0];
     if (row) found.set(row, x);
   }
   const ran = (x: Json) => labels.some((l) => Number(obj(obj(x.byVersion)?.[l])?.runs) > 0);
@@ -584,13 +575,13 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   };
   const compact = (xs: (string | false | null | undefined)[]) => xs.filter((x): x is string => !!x);
   for (const x of inOrder(listed)) {
-    const y = found.get(x), counted = obj(y?.compared) ?? y, by = obj(x.byVersion), tasks = Array.isArray(x.tasks) ? new Set(x.tasks).size : 0;
+    const y = found.get(x), by = obj(x.byVersion);
     const side = (l: string) => {
-      const v = obj(y ? counted?.[l === candLabel ? "new" : "previous"] : by?.[l]), runs = Number(v?.runs), kept = Number(y ? v?.kept : v?.followed);
+      const v = obj(y ? y[l === candLabel ? "new" : "previous"] : by?.[l]), runs = Number(v?.runs), kept = Number(y ? v?.kept : v?.followed);
       return `${labels.length > 1 ? `${shown(l)} ` : ""}${runs > 0 ? `${Number.isFinite(kept) ? `${kept} of ` : ""}${plural(runs, "run")}` : "-"}`;
     };
-    const points = obj(y?.compared)?.points;
-    print(x, compact([...labels.map(side), typeof points === "number" ? (points ? pointsChange(Number(points.toFixed(1))) : "") : y && prevLabel !== undefined && notComparedText(y, now, prev, tasks),
+    const points = y?.points;
+    print(x, compact([...labels.map(side), typeof points === "number" ? (points ? pointsChange(Number(points.toFixed(1))) : "") : y && prevLabel !== undefined && noChangeText(y, now, prev),
       withoutSkillText(x),
       ...all.flatMap((l) => { const n = Number(obj(by?.[l])?.timedOut); return n > 0 ? [`${all.length > 1 ? `${shown(l)}: ` : ""}${plural(n, "run")} timed out`] : []; }),
       x.checkedBy === "steps" && "checked by the agent's steps", Array.isArray(x.aiTasks) && x.aiTasks.length > 0 && "by AI"]));
@@ -622,15 +613,15 @@ function effortLine(name: string, f: (x: number) => string, m: Metric | undefine
 }
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
-function scoreLines(result: unknown, older: unknown, table: unknown, cand: string): string[] {
+function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
   const s = shownScore(result, table), n = obj(older), line = ruleChangesLine(table), changes = line ? [`  ${line}`] : [];
-  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLines(s.newRules, cand), ...changes];
+  if (s) return [`Rules score: ${scoreText(s)}`, ...newAndChangedLines(s.newAndChanged), ...changes];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`, ...changes];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`, ...changes];
 }
 
 /** The numbers of the eval, as the card on the web: the Rules score with its change, the Gate, then cost, time and steps per run. */
-function measuredText(r: Json, shown: (label: string) => string): string[] {
+function measuredText(r: Json): string[] {
   const c = obj(r.conclusion), why = typeof c?.why === "string" ? ` ${c.why}` : "";
   if (c?.kind === "invalid") {
     const reasons = obj(r.stopped)?.reasons;
@@ -641,7 +632,7 @@ function measuredText(r: Json, shown: (label: string) => string): string[] {
   const v = obj(r.versions), cand = String(obj(v?.candidate)?.label ?? ""), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
-    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests, shown(cand)));
+    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests));
     if (first && shownScore({ new: s?.without })) out.push(`  Without the skill: ${shownScore({ new: s?.without })!.now}%, for information: a first version has nothing to compare with`);
     const set = r.cancelled === true ? undefined : limitsSet(r);
     out.push(...gateLines(r.limits, obj(r.limits) && !set ? undefined : set));
@@ -724,7 +715,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   if (notUsed) out.push(`Not used: ${notUsed}`);
   const versions = obj(r.versions);
   const shown = shownOf(r, at.names);
-  out.push(...measuredText(r, shown), ...table);
+  out.push(...measuredText(r), ...table);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
@@ -794,7 +785,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (!own && !whole) return [...out, "This eval is from before per-skill scores (23 Dec 2026): it has no numbers per skill."];
   const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
   const addStep = (title: string, s: Scores, table: unknown) => out.push("", `${title}: ${plural(s.tasks ?? 0, "task")}`,
-    ...[...scoreLines(s.result, obj(s)?.rules, table, shown(String(obj(obj(r.versions)?.candidate)?.label ?? ""))), ...effortLine("Cost per run", usd, s.costPerRun), ...effortLine("Time per run", minutes, s.timePerRun)].map((l) => `  ${l}`));
+    ...[...scoreLines(s.result, obj(s)?.rules, table), ...effortLine("Cost per run", usd, s.costPerRun), ...effortLine("Time per run", minutes, s.timePerRun)].map((l) => `  ${l}`));
   if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, sk.ownRules);
   if (whole) addStep("In the whole plugin (the agent chose)", whole, r.ruleTests);
   if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));

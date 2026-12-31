@@ -124,12 +124,12 @@ The result is the Rules score with its change, then the [gate](/concepts/gate/) 
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse (db-migrations v2 → v3 on shop)
-  New rules in v3: 3
+  New and changed rules: 38%, 3 rules
 Gate: FAIL
   Rules score: −39.2 points, limit −10 points, FAIL
 ```
 
-With `--json`, `result` has the same: `score`, `newRules`, `changePoints`, `proven` (`better`, `worse` or `null`), `limits` and `gate`. `result` is `null` when the eval could not measure.
+With `--json`, `result` has the same: `score`, `newAndChanged`, `changePoints`, `proven` (`better`, `worse` or `null`), `limits` and `gate`. `result` is `null` when the eval could not measure.
 
 ### `orcanaut status [skill]`
 
@@ -155,7 +155,7 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse
-  New rules in v4: 1, none tested
+  New and changed rules: Not tested
 Gate: no limits set
 Time per run: 34s → 33s, −2%
 Steps per run: 7.2 → 6.6, −8%
@@ -174,10 +174,10 @@ What changed in the skill
     Goes against the rule (100% → 0%): Give every option a long flag only.
 ```
 
-New rules with a result stand under the score, the three kept least often, then how many more there are:
+Under the score stands the average of the new and changed rules, then the three of them kept least often and how many more there are:
 
 ```text
-  New rules in v4: 5
+  New and changed rules: 56%, 5 rules
       8% (2 of 24)  Write the return type on every function you add.
      25% (1 of 4)   Read an option once, in the parameter list.
      50% (2 of 4)   Test a route without starting a server.
@@ -186,6 +186,7 @@ New rules with a result stand under the score, the three kept least often, then 
 ```
 
 The last line counts every rule the new version changed or removed, tested or not. A kind that does not exist is left out.
+Without a new or changed rule there is no such line. **Not tested** means that none of them has a result.
 
 A task the agent mostly left without a change has a line of its own, for information only:
 
