@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, newRulesLine, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json } from "./score.js";
+import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json, type NewRules } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -332,10 +332,20 @@ function skillResultLines(report: unknown, evalId: string, names?: VersionNames)
 export const untilDay = (x: { resumeUntil?: string | null }) => (x.resumeUntil ? ` (until ${x.resumeUntil.slice(0, 10)})` : "");
 export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUntil && Date.parse(x.resumeUntil) < Date.now();
 
+/** The new rules named under a score; all of them stand in the part Rules. */
+const NEW_RULES_SHOWN = 3;
+/** "  New rules in v2: 3", "5, 3 tested" or "2, none tested", and from a report one line for each tested one, the worst first; nothing without a new rule. */
+function newRulesLines(n: NewRules | undefined, cand: string): string[] {
+  if (!n) return [];
+  const all = n.rules ?? [], shown = all.slice(0, NEW_RULES_SHOWN).map((x) => [`${Math.round((100 * x.kept) / x.runs)}%`.padStart(4), `(${x.kept} of ${x.runs})`, hostile(x.text, 80) || "Rule text unavailable"] as const);
+  const width = Math.max(0, ...shown.map((x) => x[1].length));
+  return [`  New rules in ${cand}: ${n.all}${n.tested < n.all ? `, ${n.tested || "none"} tested` : ""}`, ...shown.map(([rate, runs, text]) => `    ${rate} ${runs.padEnd(width)}  ${text}`), ...(all.length > shown.length ? [`    ${all.length - shown.length} more under Rules`] : [])];
+}
+
 /** The Rules score, its change and the Gate of an eval, from `eval.result`. */
 function listedResult(e: Eval): string[] {
   const s = listedScore(e.result), of = `(${e.skill} ${versionLabel(e)} on ${e.project})`;
-  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? newRulesLine(s, versionNames(e).cand) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
+  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? newRulesLines(s.newRules, versionNames(e).cand) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
 }
 /** The runs without the skill whose part of the budget ran out; a paused eval still makes them. */
 function withoutSkillStopped(e: Eval): string[] {
@@ -613,8 +623,8 @@ function effortLine(name: string, f: (x: number) => string, m: Metric | undefine
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
 function scoreLines(result: unknown, older: unknown, table: unknown, cand: string): string[] {
-  const s = shownScore(result), n = obj(older);
-  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLine(s, cand)];
+  const s = shownScore(result, table), n = obj(older);
+  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLines(s.newRules, cand)];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`];
 }

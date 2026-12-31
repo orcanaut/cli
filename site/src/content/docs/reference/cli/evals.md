@@ -124,7 +124,7 @@ The result is the Rules score with its change, then the [gate](/concepts/gate/) 
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse (db-migrations v2 → v3 on shop)
-  New rules in v3: 36%
+  New rules in v3: 3
 Gate: FAIL
   Rules score: −39.2 points, limit −10 points, FAIL
 ```
@@ -155,6 +155,7 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse
+  New rules in v4: 1, none tested
 Gate: no limits set
 Time per run: 34s → 33s, −2%
 Steps per run: 7.2 → 6.6, −8%
@@ -171,6 +172,16 @@ Rules (how many runs kept each, the largest change first)
 What changed in the skill
   Added in v4: "Give each option a short flag as well."
     Goes against the rule (100% → 0%): Give every option a long flag only.
+```
+
+New rules with a result stand under the score, the three kept least often, then how many more there are:
+
+```text
+  New rules in v4: 5
+      8% (2 of 24)  Write the return type on every function you add.
+     25% (1 of 4)   Read an option once, in the parameter list.
+     50% (2 of 4)   Test a route without starting a server.
+    2 more under Rules
 ```
 
 A task the agent mostly left without a change has a line of its own, for information only:
