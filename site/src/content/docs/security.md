@@ -85,8 +85,8 @@ It is paid from the organization's [credits](/plans/#what-a-push-costs).
 ## The security check
 
 Every eval looks at the files of the skill or plugin with fixed rules, with the files of the previous version and the commands the agent
-ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. A push does not run it. The eval's page shows a new serious finding above the result, with its file and line, and says anything else in the last row of
-the result card.
+ran. The check never runs, imports or downloads anything from the skill, and no model reads it for the check. A push does not run it. The eval's page shows a new serious finding above the result, with its file and line, and says how
+much is new under **Metrics**.
 
 | Level | Meaning | Examples |
 |---|---|---|
