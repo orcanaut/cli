@@ -20,10 +20,10 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 [phases](/cloud/evals/):
 
 - **[Rules score](#the-rules-score)**: how often the agent kept the rules of each version, the previous first, and the change between them.
-  Under it stand the new rules, and how many rules changed or were removed.
   **Not tested** opens the list of the rules without a result.
 - **The [gate](/concepts/gate/)** is the badge after the title of the eval.
-- **Metrics**: cost, time and steps per run, with their change, in a card beside the score.
+- **Metrics**: cost, time and steps per run with their change, and Security, under the score in the same card.
+- **[Rules](#the-list-of-rules)**: every rule with its result in each version.
 - **Warnings**, only when they happened: runs that changed files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
@@ -45,23 +45,38 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 How often the agent kept the rules. Every rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score is the average of the rules.
 The score counts the rules that at least 3 tasks tested in both versions. The large number is the new version, with its change beside it. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**, and a mark on it shows where the previous version was.
 
-- **New rules in v2** are the rules the previous version does not have. They stand under the score with how often each was kept, the worst first and three at most; **Show all** opens the rest. "5 new rules in v2, 3 tested" means that two have no result. They do not change the score.
-- **Changed and removed rules** have a line at the bottom of the card, "2 changed rules" and "2 removed rules". It counts all of them, tested or not. Select one to see only those rules; a removed rule keeps its result in the previous version.
-- **Other rules that cannot be compared**, such as a removed rule or one with fewer tasks, stand only in the table of rules.
+- **New rules** count from the next version. A rule that is new in v2 has nothing to be compared with yet; it counts when v3 is compared with v2.
+- **Removed rules** do not change the score. The new version does not have them.
+- **Rules with fewer tasks** do not change it either. All of them stand in the [list of rules](#the-list-of-rules).
 - **When no rule can be compared**, the score counts every tested rule.
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
   its runs gave no clear result, every task tells the rule itself, or it is marked **Cannot be checked**. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
 - **Cannot be checked** means that nothing in a run can show whether the rule was kept. AI does not read the runs for such a rule. Evals finished before 31 December 2026 keep their results.
-- **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
+- **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Open a rule to see whether AI checked it, and the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
-- **Metrics** is a card of its own beside the score: cost, time and steps per run, then Security and any warning about the runs.
+- **Metrics** stand under the score: cost, time and steps per run and Security, then any warning about the runs.
 - **The first version** has only its score, from every tested rule. The agent without the skill stands further down, for information.
 
 ### The change
 
 The change is in points: 66% → 72% is +6.0 points. It counts the same rules as the score: those that at least 3 tasks tested in both versions. With fewer, a single task could decide it.
 
-The table of rules says why a rule is not compared, for example **New in v4** or **Tested by 1 task, needs 3**.
+The list of rules says why a rule is not compared, for example **Tested by 1 task, needs 3**.
+
+### The list of rules
+
+With a previous version, the rules stand in groups:
+
+| Group | Rules | In the score |
+|---|---|---|
+| **New** | Only the new version has them | From the next version, when at least 3 tasks tested them in both |
+| **Removed** | Only the previous version has them | No |
+| **Changed** | The new version changed their wording | Yes, when at least 3 tasks tested them in both versions |
+| **Same** | Both versions have them with the same wording | Yes, when at least 3 tasks tested them in both versions |
+
+- The rules that got worse stand first in each group. In **New** and **Removed** the least kept rule stands first.
+- A group shows five rules. **Show all** opens the rest.
+- "–" means that the version does not have the rule. **Not tested** means that it has the rule but no result.
 
 ### Older evals
 
