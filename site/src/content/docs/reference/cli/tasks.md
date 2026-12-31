@@ -54,8 +54,8 @@ are more than 100 pages, the command exits with code 4 without printing a partia
 
 ### `orcanaut tasks show <task>`
 
-One task in full: its title, its difficulty, its description and its acceptance criteria. A task written before that form
-has its whole text as the description. A plugin's task is found in any of its skills.
+One task in full: its title, its difficulty and its description. An older task may also have acceptance criteria, or its whole
+text as the description. A plugin's task is found in any of its skills.
 
 The task never tells the agent a rule of the skill: both versions get the same text.
 
