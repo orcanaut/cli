@@ -185,8 +185,8 @@ export interface LimitMark { mark: "pass" | "fail"; [k: string]: unknown }
 export interface EvalResult {
   /** whole percents; null: no rule was tested. previous null: a first version */
   score: { previous: number | null; new: number } | null;
-  /** the tested rules that were not compared, beside the score; null: every one was, or none. Absent in an older API's answer */
-  other?: { previous: number | null; new: number | null } | null;
+  /** the rules only the new version has, not in the score: the share kept in whole percents and how many have a result; null: none. Absent in an older API's answer */
+  newRules?: { kept: number; tested: number } | null;
   /** new minus previous on the rules `score` counts, those compared; null: none was */
   changePoints: number | null;
   proven: "better" | "worse" | null;

@@ -30,7 +30,7 @@ curl -fsS -X GET "$base/orgs/${ORCANAUT_ORG:?}/evals?limit=5" \
 
 ## Reading results
 
-The [Rules score](/concepts/reports/#the-rules-score) and its change count the rules tested in both versions, each the same. `result` of an eval has the score, its change in points, the `other` tested rules, whether the change is proven, and the marks of the limits.
+The [Rules score](/concepts/reports/#the-rules-score) and its change count the rules tested in both versions, each the same. `result` of an eval has the score, its change in points, the share of the rules only the new version has (`newRules`), whether the change is proven, and the marks of the limits.
 
 `LastResult`, `LatestEval` and `ValidationSummary` can include `rulesFollowed`, how well the agent kept the
 measured rules. Its scores are shares from 0 to 1: a change of 0.05 means five

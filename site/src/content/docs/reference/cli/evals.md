@@ -124,12 +124,12 @@ The result is the Rules score with its change, then the [gate](/concepts/gate/) 
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse (db-migrations v2 → v3 on shop)
-  Other tested rules: 85% → 63%
+  New rules in v3: 36%
 Gate: FAIL
   Rules score: −39.2 points, limit −10 points, FAIL
 ```
 
-With `--json`, `result` has the same: `score`, `changePoints`, `proven` (`better`, `worse` or `null`), `limits` and `gate`. `result` is `null` when the eval could not measure.
+With `--json`, `result` has the same: `score`, `newRules`, `changePoints`, `proven` (`better`, `worse` or `null`), `limits` and `gate`. `result` is `null` when the eval could not measure.
 
 ### `orcanaut status [skill]`
 
