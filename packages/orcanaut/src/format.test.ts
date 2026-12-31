@@ -232,17 +232,21 @@ test("report text: the Rules score with its change, the Gate with its limits, th
   assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
 
-test("Other tested rules stand under the score, in a report and in a list; without them there is no line", () => {
-  const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 4 });
-  const report = (other?: object) => reportText({ versions: { baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } }, ruleTests: { version: 6, rows: [] },
-    result: { new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, results: [], notTested: [], ...(other ? { other } : {}) } });
-  assert.deepEqual(report({ previous: side(85), new: side(63) }).slice(0, 2), ["Rules score: 75% → 82%, +7.7 points, not proven", "  Other tested rules: 85% → 63%"]);
-  assert.equal(report({ previous: null, new: side(63) })[1], "  Other tested rules: n/a → 63%");
-  assert.ok(!report().some((l) => l.includes("Other tested rules")));
-  const listed = (other?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
-    result: { score: { previous: 75, new: 82 }, other, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
-  assert.deepEqual(listed({ previous: 85, new: 63 }).slice(0, 2), ["Rules score: 75% → 82%, +7.7 points, not proven (s v1 → v2 on p)", "  Other tested rules: 85% → 63%"]);
-  for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("Other tested rules")));
+test("the rules only the new version has stand under the score, in a report, one skill of a plugin and a list; without them there is no line", () => {
+  const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 3 });
+  const score = (newRules?: object, more: object = {}) => ({ new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, results: [], notTested: [], ...(newRules ? { newRules } : {}), ...more });
+  const report = (result: object, more: object = {}) => ({ versions: { baseline: { label: "old", role: "previous" }, candidate: { label: "new" } }, ruleTests: { version: 6, rows: [] }, result, ...more });
+  const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven", line = "  New rules in v2: 36%";
+  assert.deepEqual(reportText(report(score(side(36))), { names }).slice(0, 2), [first, line]);
+  assert.equal(reportText(report(score(side(0))), { names: { ...names, cand: "preview" } })[1], "  New rules in preview: 0%");
+  // the numbers of every rule that was not compared, which the API gave on 31 Dec 2026, are not read
+  for (const x of [score(), score(undefined, { other: { previous: side(85), new: side(63) } })]) assert.doesNotMatch(reportText(report(x), { names }).join("\n"), /New rules|63%/);
+  const skill = pluginSkillText(report(score(), { plugin: { name: "kit", skills: [{ skill: "a", name: "kit:a", ownScores: { tasks: 3, result: score(side(36)) } }] } }), "a", names)!;
+  assert.ok(skill.includes(`  ${line}`), skill.join("\n"));
+  const listed = (newRules?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
+    result: { score: { previous: 75, new: 82 }, newRules, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
+  assert.deepEqual(listed({ kept: 36, tested: 3 }).slice(0, 2), [`${first} (s v1 → v2 on p)`, line]);
+  for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("New rules")));
 });
 
 test("report text: a first version shows only its score, the agent without the skill as information; no rule tested and rules not read are told apart", () => {

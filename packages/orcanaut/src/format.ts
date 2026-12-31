@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, otherLine, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json } from "./score.js";
+import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, newRulesLine, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -335,7 +335,7 @@ export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUnti
 /** The Rules score, its change and the Gate of an eval, from `eval.result`. */
 function listedResult(e: Eval): string[] {
   const s = listedScore(e.result), of = `(${e.skill} ${versionLabel(e)} on ${e.project})`;
-  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? otherLine(s) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
+  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? newRulesLine(s, versionNames(e).cand) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
 }
 /** The runs without the skill whose part of the budget ran out; a paused eval still makes them. */
 function withoutSkillStopped(e: Eval): string[] {
@@ -612,15 +612,15 @@ function effortLine(name: string, f: (x: number) => string, m: Metric | undefine
 }
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
-function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
+function scoreLines(result: unknown, older: unknown, table: unknown, cand: string): string[] {
   const s = shownScore(result), n = obj(older);
-  if (s) return [`Rules score: ${scoreText(s)}`, ...otherLine(s)];
+  if (s) return [`Rules score: ${scoreText(s)}`, ...newRulesLine(s, cand)];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`];
 }
 
 /** The numbers of the eval, as the card on the web: the Rules score with its change, the Gate, then cost, time and steps per run. */
-function measuredText(r: Json): string[] {
+function measuredText(r: Json, shown: (label: string) => string): string[] {
   const c = obj(r.conclusion), why = typeof c?.why === "string" ? ` ${c.why}` : "";
   if (c?.kind === "invalid") {
     const reasons = obj(r.stopped)?.reasons;
@@ -631,7 +631,7 @@ function measuredText(r: Json): string[] {
   const v = obj(r.versions), cand = String(obj(v?.candidate)?.label ?? ""), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
-    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests));
+    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests, shown(cand)));
     if (first && shownScore({ new: s?.without })) out.push(`  Without the skill: ${shownScore({ new: s?.without })!.now}%, for information: a first version has nothing to compare with`);
     const set = r.cancelled === true ? undefined : limitsSet(r);
     out.push(...gateLines(r.limits, obj(r.limits) && !set ? undefined : set));
@@ -712,9 +712,9 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   if (r.cancelled === true) out.push("Eval cancelled: a partial report.");
   const notUsed = notUsedText(r);
   if (notUsed) out.push(`Not used: ${notUsed}`);
-  out.push(...measuredText(r), ...table);
   const versions = obj(r.versions);
   const shown = shownOf(r, at.names);
+  out.push(...measuredText(r, shown), ...table);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
@@ -784,7 +784,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (!own && !whole) return [...out, "This eval is from before per-skill scores (23 Dec 2026): it has no numbers per skill."];
   const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
   const addStep = (title: string, s: Scores, table: unknown) => out.push("", `${title}: ${plural(s.tasks ?? 0, "task")}`,
-    ...[...scoreLines(s.result, obj(s)?.rules, table), ...effortLine("Cost per run", usd, s.costPerRun), ...effortLine("Time per run", minutes, s.timePerRun)].map((l) => `  ${l}`));
+    ...[...scoreLines(s.result, obj(s)?.rules, table, shown(String(obj(obj(r.versions)?.candidate)?.label ?? ""))), ...effortLine("Cost per run", usd, s.costPerRun), ...effortLine("Time per run", minutes, s.timePerRun)].map((l) => `  ${l}`));
   if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, sk.ownRules);
   if (whole) addStep("In the whole plugin (the agent chose)", whole, r.ruleTests);
   if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));
