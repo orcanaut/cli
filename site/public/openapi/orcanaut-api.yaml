@@ -2974,6 +2974,14 @@ paths:
       tags:
         - evals
       summary: The report (orcanaut.report/v1)
+      parameters:
+        - name: changes
+          in: query
+          required: false
+          schema:
+            enum:
+              - read
+          description: "For an eval from before 31 Dec 2026 whose report says `changesUnread`: also read its kept runs for `noChanges` of its tasks, which takes seconds"
       responses:
         "200":
           description: Report
@@ -6953,20 +6961,21 @@ components:
                 - "null"
             new:
               type: integer
-            other:
+            newRules:
               type:
                 - object
                 - "null"
-              description: "Other tested rules: those not compared. Null when every one was; absent when none was"
+              description: The rules the previous version does not have. Null when none has a result; absent when no rule was compared
+              required:
+                - kept
+                - tested
               properties:
-                previous:
-                  type:
-                    - integer
-                    - "null"
-                new:
-                  type:
-                    - integer
-                    - "null"
+                kept:
+                  type: integer
+                  description: The share kept, in whole percents
+                tested:
+                  type: integer
+                  description: How many have a result
             points:
               type: number
               description: The change in points on the rules compared, with one decimal; absent when none was
@@ -7997,6 +8006,38 @@ components:
             values:
               type: object
               additionalProperties: true
+        taskTitles:
+          type: object
+          additionalProperties:
+            type: string
+          description: The titles of the eval's tasks by their ID, where they are stored
+        changesUnread:
+          const: true
+          description: "An eval from before 31 Dec 2026 whose kept runs were not read yet for `noChanges`: ask again with `changes=read`"
+        testSuccess:
+          type: object
+          description: The runs per version and task. Only the mark of a task is described here
+          additionalProperties: true
+          properties:
+            byVersion:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties: true
+                properties:
+                  perTask:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - taskId
+                      additionalProperties: true
+                      properties:
+                        taskId:
+                          type: string
+                        noChanges:
+                          const: true
+                          description: "Only of the new version: the agent changed no file in at least half of the finished runs of both versions, with at least two in each. The work may already be done. Information only"
         skillUse:
           type: object
           description: Whether the runs of the new version used the skill or plugin under test. Empty when they did, or when it is not known
@@ -10307,7 +10348,7 @@ components:
         - type: object
           required:
             - score
-            - other
+            - newRules
             - changePoints
             - proven
             - rules
@@ -10331,24 +10372,20 @@ components:
                     new:
                       type: integer
                 - type: "null"
-            other:
-              description: "Other tested rules: the tested rules that were not compared, in whole percents, each version on its own; they stand beside the score, not in it. Null when every tested rule was compared, and when none was"
+            newRules:
+              description: The rules the previous version does not have. They are not in the score. Null when none has a result, and when no rule was compared
               oneOf:
                 - type: object
                   required:
-                    - previous
-                    - new
+                    - kept
+                    - tested
                   properties:
-                    previous:
-                      type:
-                        - integer
-                        - "null"
-                      description: Null when the version has no such rule
-                    new:
-                      type:
-                        - integer
-                        - "null"
-                      description: Null when the version has no such rule
+                    kept:
+                      type: integer
+                      description: The share kept in whole percents, each rule alike
+                    tested:
+                      type: integer
+                      description: How many of them have a result
                 - type: "null"
             changePoints:
               type:
