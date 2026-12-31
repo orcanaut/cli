@@ -124,6 +124,7 @@ The result is the Rules score with its change, then the [gate](/concepts/gate/) 
 
 ```text
 Rules score: 99% → 60%, −39.2 points, proven worse (db-migrations v2 → v3 on shop)
+  Other tested rules: 85% → 63%
 Gate: FAIL
   Rules score: −39.2 points, limit −10 points, FAIL
 ```
