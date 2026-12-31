@@ -49,7 +49,7 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `runs` | integer (≥ 1) |  | Runs of every task per version (at least 3 for a gate; the Developer plan fixes 3). |
 | `skillStart` | `"explicit"`, `"natural"` |  | explicit (default): every run of a version with the skill is told to use it by name, so the difference between versions shows; natural: the agent chooses the skill itself, as it would by its description. A start may choose per eval. When only the skill's description changed, a skill eval runs natural. |
 | `gate` | object |  | The project's limits, e.g. {"rulesScore": {"maxDropPoints": 10}, "costPerRun": {"maxIncrease": 20}} (the Rules score may drop by at most 10 points, cost per run grow by at most 20%); over thresholds.gate and the organization's. |
-| `gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
+| `gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included. |
 | `gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |
@@ -57,7 +57,7 @@ without it; the next save must remove it (the web names it, with **Remove**).
 | `gate.costPerRun.maxIncrease` | number (> 0) | percent | Allowed increase in USD per run, in percent (e.g. 20). |
 | `thresholds` | object |  | Gate thresholds (the older form; gate at the top level is preferred). |
 | `thresholds.gate` | object |  | Limits of the project: each eval says whether it kept them. They stop nothing; one left out is not checked. |
-| `thresholds.gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions. |
+| `thresholds.gate.rulesScore` | object |  | How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included. |
 | `thresholds.gate.rulesScore.maxDropPoints` | number (≥ 0, ≤ 100) | percentage points | Allowed drop of the Rules score against the previous version, in points (0 to 100, e.g. 10: from 80% to no less than 70%). |
 | `thresholds.gate.timePerRun` | object |  | Allowed increase against the previous version. |
 | `thresholds.gate.timePerRun.maxIncrease` | number (> 0) | percent | Allowed increase in time per run, in percent (e.g. 30). |

@@ -19,6 +19,6 @@ orcanaut eval db-migrations --limit 3 --wait
 orcanaut report db-migrations v3
 ```
 
-`--limit 3` selects three tasks, first those for the rules you changed. Developer runs each three times per version, so the change of the score is counted. With three tasks it is rarely proven. For more evidence, add tasks and remove the limit.
+`--limit 3` selects three tasks, first those for the rules you changed. Developer runs each three times per version, which gives a first result. With three tasks the change of the score is rarely proven. For more evidence, add tasks and remove the limit.
 
 On plans with flexible runs, a skill trial with a limit can have one or two runs per task. Plugins always require at least three runs.

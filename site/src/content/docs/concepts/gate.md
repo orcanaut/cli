@@ -31,7 +31,9 @@ Gate: FAIL
 
 A project without limits has **NO GATE** on the eval's page and `Gate: no limits set` in the CLI.
 
-A limit gives no mark when there is nothing to compare: a first version, no rule tested in both versions, or an eval that is not finished.
+A limit gives no mark when there is nothing to compare: a first version, no rule tested in one of the versions, or an eval that is not finished.
+
+The limit for the Rules score reads the [change of the score](/concepts/reports/#the-change), with new and removed rules in it. So a new rule that the agent often breaks can turn the gate to FAIL.
 
 The gate reads the change as it was measured. It does not ask whether the change is [proven](/concepts/reports/#when-a-change-is-proven); that
 stands beside the score. A FAIL beside a change that is not proven says: look at it, and add tasks to know more.

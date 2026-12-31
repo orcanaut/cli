@@ -16,7 +16,7 @@ const EVAL = {
 };
 
 /** `eval.result` of a finished eval (EvalResult): 99% → 60%, proven worse, and no limits unless given. */
-const RESULT = (over: object = {}) => ({ score: { previous: 99, new: 60 }, changePoints: -39.2, proven: "worse", rules: { tested: 5, total: 7, compared: 5, notCompared: 0 },
+const RESULT = (over: object = {}) => ({ score: { previous: 99, new: 60 }, changePoints: -39.2, proven: "worse", rules: { tested: 5, total: 7 },
   limits: { rulesScore: null, costPerRun: null, timePerRun: null }, gate: null, serious: 0, ...over });
 /** All three limits, two of them kept. */
 const LIMITS = { rulesScore: { maxDropPoints: 10, points: -39.2, mark: "fail" }, costPerRun: { limit: 50, change: 12, mark: "pass" }, timePerRun: { limit: 20, change: 20, mark: "pass" } };
