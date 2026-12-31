@@ -4012,7 +4012,7 @@ components:
           description: "May buy extra credits (Team through its subscription; Enterprise by contract when switched on for the organization; Developer: no)"
         runsAtOnce:
           type: integer
-          description: Runs of one eval at once, both arms together (Developer 2, Team and Enterprise 6). No setting changes it
+          description: Runs of one eval at once, both arms together (Developer 2, Team and Enterprise 8). No setting changes it
         sandboxDefault:
           $ref: "#/components/schemas/SandboxSize"
           description: The size of every sandbox (agent runs, rule checks, task checks) without settings `environment.resources` (Developer 2 vCPU / 4096 MB, paid plans 8 vCPU / 8192 MB)
