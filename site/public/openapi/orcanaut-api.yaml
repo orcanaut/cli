@@ -8,8 +8,8 @@ info:
     The API of Orcanaut Cloud: organizations, projects, skills and their versions, eval tasks,
     evals, reports and usage. Orcanaut Cloud (cloud.orcanaut.com) and the Orcanaut CLI use the same API.
 
-    - **Base URL** `https://api.orcanaut.com/v1` (API v1): the paths below are relative to it, so
-      `/orgs` is `https://api.orcanaut.com/v1/orgs`. See https://docs.orcanaut.com/api/#versions. JSON everywhere except skill
+    - **Base URL** `https://api.orcanaut.com/v1` (API v2): the paths below are relative to it, so
+      `/orgs` is `https://api.orcanaut.com/v2/orgs`. See https://docs.orcanaut.com/api/#versions. JSON everywhere except skill
       tarballs (`application/gzip`) and progress streams (`text/event-stream`).
     - **Authentication**: `Authorization: Bearer <token>` with a user token (`orc_u_…`, from
       `orcanaut login`) or an API token (`orc_…`, created in Orcanaut Cloud under Settings → API tokens).
@@ -28,8 +28,8 @@ externalDocs:
   description: Orcanaut docs
   url: https://docs.orcanaut.com/api/
 servers:
-  - url: https://api.orcanaut.com/v1
-    description: Orcanaut Cloud, API v1
+  - url: https://api.orcanaut.com/v2
+    description: Orcanaut Cloud, API v2
 security:
   - session: []
   - bearer: []
@@ -46,7 +46,7 @@ tags:
     description: Projects (one repository each), their repo checks and settings.
   - name: skills
     description: "Skills and their versions: upload, list, read files, compare versions."
-  - name: packs
+  - name: taskSets
     description: The eval tasks of a project and skill, and the generation runs that add tasks to them. The API stores each change of the tasks as a new numbered set.
   - name: evals
     description: "Evals of a skill version against a baseline: start, follow, cancel, read the report."
@@ -55,7 +55,7 @@ tags:
   - name: stats
     description: Statistics of evals over a period.
 paths:
-  /schemas/project-settings-v1.json:
+  /schemas/project-settings-v3.json:
     get:
       tags:
         - projects
@@ -199,7 +199,7 @@ paths:
                     type:
                       - string
                       - "null"
-                    description: The user's default organization; the CLI stores it as the current one (no `org use` needed). A first sign-in creates it (see `/v1/me`).
+                    description: The user's default organization; the CLI stores it as the current one (no `org use` needed). A first sign-in creates it (see `/v2/me`).
         "400":
           description: "`authorization_pending`, `slow_down` (with new `interval` in details), `expired_token` (also for a device code already used), `access_denied`"
           content:
@@ -219,7 +219,7 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
         "403":
-          description: An API token cannot sign out; revoke it with `DELETE /v1/orgs/{org}/tokens/{tokenId}`
+          description: An API token cannot sign out; revoke it with `DELETE /v2/orgs/{org}/tokens/{tokenId}`
           content:
             application/json:
               schema:
@@ -1213,17 +1213,17 @@ paths:
          `422 validation_failed` (body, e.g. `against` equal to the candidate, or `runs` below 3 without `limit`).
         The Tasks phase: the eval uses the current task set of project × skill. If
         none is ready, the task set being made is waited for; an eval of a skill without tasks is
-        `409 pack_required`: add tasks first.
+        `409 tasks_required`: add tasks first.
         `dryRun` checks queue capacity, concurrency and budget like a start. It returns the eval
         (with an empty `id`) without creating a job, holding funds or reserving a slot.
         Both answer with `estimateUsd` and `estimate` (`EvalEstimate`): the runs at the price of a run from
         earlier runs, the task set, and warnings when that is above the eval's budget or the month's rest.
-        `409 pack_paused` while a task set of the skill is paused (its budget ran out): continue it, or the eval
+        `409 tasks_paused` while a task set of the skill is paused (its budget ran out): continue it, or the eval
         that makes it (`details.evalId`), instead.
-        `409 pack_unverified` while the skill's newest task set is a pushed one that is not verified yet (its tasks are
-        being checked), or whose check failed and the skill has no verified task set before it (`details`: `packId`,
+        `409 tasks_unverified` while the skill's newest task set is a pushed one that is not verified yet (its tasks are
+        being checked), or whose check failed and the skill has no verified task set before it (`details`: `taskSetId`,
         `number`, `status`). When it has one, the eval runs on that one and says so in its task warnings.
-        `409 pack_invalid` when the engine cannot run a task of the set, as with a set in an older format: the message
+        `409 tasks_invalid` when the engine cannot run a task of the set, as with a set in an older format: the message
         and `details.errors` give the reason. `409 skill_cannot_start` when the two versions cannot be started the
         same way. The dry run says both too, and nothing is charged.
       parameters:
@@ -1323,7 +1323,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `pack_paused`, `pack_unverified`, `pack_invalid` (a task the engine cannot run), `skill_cannot_start`, `idempotency_conflict`, `pack_required` (the skill has no tasks yet, also with `dryRun`: the message names the commands that write and push them; a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
+          description: "`concurrency_limit`: the organization already has its plan's evals at a time queued or running (`PlanLimits.concurrentEvals`; Developer 1, Team 10, Enterprise no limit). `details`: `limit` (`concurrentEvals`), `plan`, `allowed`, `active`, `docsUrl`. Checked under a lock per organization, so of two starts at once only one passes, including a dry run. Wait for one to finish (or cancel one) and start again. Also `repo_required`, `tasks_paused`, `tasks_unverified`, `tasks_invalid` (a task the engine cannot run), `skill_cannot_start`, `idempotency_conflict`, `tasks_required` (the skill has no tasks yet, also with `dryRun`: the message names the commands that write and push them; a plugin: a changed skill has no tasks in the plugin's task set; `details`: `skills`, `parts`), and `plugin_not_supported` (the skill is a plugin and plugin evals are not open yet, also no dry run)"
           content:
             application/json:
               schema:
@@ -2260,13 +2260,13 @@ paths:
           $ref: "#/components/responses/Error"
         "422":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/projects/{project}/packs:
+  /orgs/{org}/projects/{project}/task-sets:
     parameters:
       - $ref: "#/components/parameters/org"
       - $ref: "#/components/parameters/project"
     get:
       tags:
-        - packs
+        - taskSets
       summary: The project's sets of eval tasks, newest first, the current one of each skill marked (current)
       parameters:
         - name: skill
@@ -2282,16 +2282,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPackPage"
+                $ref: "#/components/schemas/TaskSetPage"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/skills/{skill}/packs:
+  /orgs/{org}/skills/{skill}/task-sets:
     parameters:
       - $ref: "#/components/parameters/org"
       - $ref: "#/components/parameters/skill"
     get:
       tags:
-        - packs
+        - taskSets
       summary: The skill's sets of eval tasks on any project, newest first
       parameters:
         - $ref: "#/components/parameters/cursor"
@@ -2302,12 +2302,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPackPage"
+                $ref: "#/components/schemas/TaskSetPage"
         "404":
           $ref: "#/components/responses/Error"
     post:
       tags:
-        - packs
+        - taskSets
       summary: Generate eval tasks
       description: |
         Runs on the skill's project with the same checks as
@@ -2315,9 +2315,9 @@ paths:
         `connection_lost`; `422 settings_invalid`). Then:
         - `402 budget_exceeded` when the task set's budget does not fit in the month (the same rule and
          `details` as starting an eval: the task set holds its budget while it is queued or being checked);
-        - `409 pack_in_progress` while a task set of project × skill is queued or being checked;
-        - `409 pack_paused` while a task set of project × skill is paused (continue it: `POST …/packs/{packId}/resume`);
-        - `409 pack_exists` when every skill of a plugin has tasks and no `part` is named;
+        - `409 tasks_in_progress` while a task set of project × skill is queued or being checked;
+        - `409 tasks_paused` while a task set of project × skill is paused (continue it: `POST …/task-sets/{taskSetId}/resume`);
+        - `409 tasks_exists` when every skill of a plugin has tasks and no `part` is named;
         each with the task set in the details.
         It generates tasks from the skill and the project's repository: `count` tasks of one
         `complexity`, added to the tasks in use. The new set is in use as soon as it is ready. `dryRun: true` gives only the
@@ -2362,24 +2362,24 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: "#/components/schemas/TaskPack"
+                  - $ref: "#/components/schemas/TaskSet"
                   - type: object
                     required:
                       - kind
-                      - packs
+                      - taskSets
                       - unchanged
                     properties:
                       kind:
                         const: plugin
-                      packs:
+                      taskSets:
                         type: array
                         items:
-                          $ref: "#/components/schemas/TaskPack"
+                          $ref: "#/components/schemas/TaskSet"
                         description: The task sets queued now, one per skill
                       unchanged:
                         type: array
                         items:
-                          $ref: "#/components/schemas/TaskPack"
+                          $ref: "#/components/schemas/TaskSet"
                         description: The skills whose current task set stays
                   - type: object
                     required:
@@ -2401,7 +2401,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: "`pack_in_progress`, `pack_paused`, `pack_exists`, `pack_required`, or `rules_missing`: the version has no rules to write tasks for"
+          description: "`tasks_in_progress`, `tasks_paused`, `tasks_exists`, `tasks_required`, or `rules_missing`: the version has no rules to write tasks for"
           content:
             application/json:
               schema:
@@ -2415,8 +2415,8 @@ paths:
       summary: The project settings' JSON Schema (v1, the only version)
       description: |
         The JSON Schema (draft 2020-12) of a project's settings, with a title and a description per key; the same
-        file as https://docs.orcanaut.com/schemas/project-settings-v1.json. Public: no sign-in.
-        `/schemas/project-settings-v1.json` serves it by its file name; `/schemas/project-settings-v2.json` (the name
+        file as https://docs.orcanaut.com/schemas/project-settings-v3.json. Public: no sign-in.
+        `/schemas/project-settings-v3.json` serves it by its file name; `/schemas/project-settings-v2.json` (the name
         it had for a day, 18 Dec 2026) redirects there (`301`).
       security: []
       responses:
@@ -2427,13 +2427,13 @@ paths:
               schema:
                 type: object
                 description: A JSON Schema (draft 2020-12)
-  /orgs/{org}/skills/{skill}/pack:
+  /orgs/{org}/skills/{skill}/tasks:
     parameters:
       - $ref: "#/components/parameters/org"
       - $ref: "#/components/parameters/skill"
     get:
       tags:
-        - packs
+        - taskSets
       summary: The skill's current task set on its project (with its tasks), and the one being made
       responses:
         "200":
@@ -2441,7 +2441,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SkillPack"
+                $ref: "#/components/schemas/SkillTasks"
         "404":
           description: The skill does not exist, or has no project and the organization no default project
           content:
@@ -2454,7 +2454,7 @@ paths:
       - $ref: "#/components/parameters/skill"
     post:
       tags:
-        - packs
+        - taskSets
       summary: Archive tasks (orcanaut tasks archive)
       description: |
         The tasks leave the tasks in use, so new evals do not run them. Nothing is deleted: a new task set without them becomes the
@@ -2483,7 +2483,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "`conflict`: a task is archived already (`details.tasks`), these are all the tasks, or the tasks changed meanwhile; `pack_in_progress` or `pack_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
+          description: "`conflict`: a task is archived already (`details.tasks`), these are all the tasks, or the tasks changed meanwhile; `tasks_in_progress` or `tasks_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
           content:
             application/json:
               schema:
@@ -2496,7 +2496,7 @@ paths:
       - $ref: "#/components/parameters/skill"
     post:
       tags:
-        - packs
+        - taskSets
       summary: Restore archived tasks (orcanaut tasks restore)
       description: |
         The tasks come back as they were when they were archived, in a new task set with the tasks in use. All named tasks or none.
@@ -2523,7 +2523,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "`conflict`: a task is not archived (`details.tasks`), or the tasks changed meanwhile; `pack_required`: no tasks are in use; `pack_in_progress` or `pack_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
+          description: "`conflict`: a task is not archived (`details.tasks`), or the tasks changed meanwhile; `tasks_required`: no tasks are in use; `tasks_in_progress` or `tasks_paused`: a task set is still being made or checked, or can be continued, and would bring the tasks back as they were"
           content:
             application/json:
               schema:
@@ -2536,7 +2536,7 @@ paths:
       - $ref: "#/components/parameters/skill"
     get:
       tags:
-        - packs
+        - taskSets
       summary: The skill's generation runs, newest first
       description: A generation run is one time Orcanaut wrote tasks for the skill. It adds its tasks to the ones in use.
       parameters:
@@ -2581,7 +2581,7 @@ paths:
         description: The run's whole ID, or its first 8 or more characters
     get:
       tags:
-        - packs
+        - taskSets
       summary: One generation run with the tasks it added
       responses:
         "200":
@@ -2629,13 +2629,13 @@ paths:
                           required:
                             - id
                             - title
-                            - packId
+                            - taskSetId
                           properties:
                             id:
                               type: string
                             title:
                               type: string
-                            packId:
+                            taskSetId:
                               type:
                                 - string
                                 - "null"
@@ -2646,13 +2646,13 @@ paths:
                         type: integer
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/packs/{packId}:
+  /orgs/{org}/task-sets/{taskSetId}:
     parameters:
       - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/packId"
+      - $ref: "#/components/parameters/taskSetId"
     get:
       tags:
-        - packs
+        - taskSets
       summary: A task set with its tasks
       responses:
         "200":
@@ -2660,13 +2660,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPackDetail"
+                $ref: "#/components/schemas/TaskSetDetail"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/packs/{packId}/tasks/{taskId}:
+  /orgs/{org}/task-sets/{taskSetId}/tasks/{taskId}:
     parameters:
       - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/packId"
+      - $ref: "#/components/parameters/taskSetId"
       - name: taskId
         in: path
         required: true
@@ -2675,7 +2675,7 @@ paths:
         description: A task id from the task set's `tasks`
     get:
       tags:
-        - packs
+        - taskSets
       summary: One task in full, read from the task set's tarball
       description: |
         The summary from the task set's `tasks`, what the agent is given (`instruction`, Markdown, and its parts `title`, `description` and `acceptanceCriteria`),
@@ -2686,20 +2686,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PackTask"
+                $ref: "#/components/schemas/EvalTask"
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/packs/{packId}/events:
+  /orgs/{org}/task-sets/{taskSetId}/events:
     parameters:
       - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/packId"
+      - $ref: "#/components/parameters/taskSetId"
     get:
       tags:
-        - packs
+        - taskSets
       summary: Progress stream (SSE) of a task set being made
       description: |
-        `text/event-stream`, like an eval's. Events: `status` (data = `TaskPack`), `progress`
-        (data = `EvalProgress`), `done` (data = final `TaskPack`, then the server closes, also at
+        `text/event-stream`, like an eval's. Events: `status` (data = `TaskSet`), `progress`
+        (data = `EvalProgress`), `done` (data = final `TaskSet`, then the server closes, also at
         once for a task set that is already `ready`, `error` or `cancelled`). Each event has an `id`;
         reconnect with `Last-Event-ID` (or `?lastEventId=`) to resume. Comment heartbeats every 15 s.
       parameters:
@@ -2721,13 +2721,13 @@ paths:
                 type: string
         "404":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/packs/{packId}/cancel:
+  /orgs/{org}/task-sets/{taskSetId}/cancel:
     parameters:
       - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/packId"
+      - $ref: "#/components/parameters/taskSetId"
     post:
       tags:
-        - packs
+        - taskSets
       summary: Cancel an active or paused standalone task set
       description: A task set that an eval makes is cancelled with the eval (`409` here); a finished task set is `409` too.
       responses:
@@ -2736,24 +2736,24 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPack"
+                $ref: "#/components/schemas/TaskSet"
         "404":
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /orgs/{org}/packs/{packId}/resume:
+  /orgs/{org}/task-sets/{taskSetId}/resume:
     parameters:
       - $ref: "#/components/parameters/org"
-      - $ref: "#/components/parameters/packId"
+      - $ref: "#/components/parameters/taskSetId"
     post:
       tags:
-        - packs
+        - taskSets
       summary: Continue a paused task set made on its own
       description: |
         A task set whose check ran out of budget is `paused` and keeps the tasks checked so far. This queues it
         again with a new budget (at most the task set cap and the eval budget), for 29 days after it stopped (`resumeUntil`), then `409 conflict`. A task set an eval imports is continued
         with the eval (`POST …/evals/{evalId}/resume`, `409` here). A `generated` one cannot be continued
-        (`409 pack_required`).
+        (`409 tasks_required`).
         Uses the original project and commit. A different repository returns `409 conflict`.
         Checks the monthly budget like a start.
       requestBody:
@@ -2791,7 +2791,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskPack"
+                $ref: "#/components/schemas/TaskSet"
         "402":
           description: "`budget_exceeded`"
           content:
@@ -2807,7 +2807,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Not paused, a task set of an eval, or `pack_required`
+          description: Not paused, a task set of an eval, or `tasks_required`
           content:
             application/json:
               schema:
@@ -3010,7 +3010,7 @@ paths:
         (`402 budget_exceeded`) like a start; a task set the eval was making and that paused is continued with it.
         An eval can continue its own unfinished task set only from a confirmed pause. Its own queued,
         generating, cancelled or failed task set returns `409 conflict`, including on dry runs, without a reservation.
-        Another paused task set returns `409 pack_paused`. Continue its owner first, or the standalone task set.
+        Another paused task set returns `409 tasks_paused`. Continue its owner first, or the standalone task set.
         A dry run also checks queue capacity, concurrency and budget without reserving them.
         Uses the original project even after reassignment. A different repository or a deleted preview returns `409 conflict`.
         Needs `evals:start`. Answers with the eval and its `estimate` for the missing runs.
@@ -3057,7 +3057,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Cannot resume (`conflict`), another paused task set (`pack_paused`), or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
+          description: Cannot resume (`conflict`), another paused task set (`tasks_paused`), or `concurrency_limit` (the plan's evals at a time are all queued or running, as on a start)
           content:
             application/json:
               schema:
@@ -3397,8 +3397,8 @@ components:
       description: "The whole ID, or its first 8 or more characters. When more than one eval of the organization fits: `409 conflict`; give the whole ID."
       schema:
         type: string
-    packId:
-      name: packId
+    taskSetId:
+      name: taskSetId
       in: path
       required: true
       description: "The whole ID, or its first 8 or more characters. When more than one task set of the organization fits: `409 conflict`; give the whole ID."
@@ -3618,12 +3618,12 @@ components:
                 - project_required
                 - repo_required
                 - eval_not_finished
-                - pack_exists
-                - pack_in_progress
-                - pack_paused
-                - pack_unverified
-                - pack_invalid
-                - pack_required
+                - tasks_exists
+                - tasks_in_progress
+                - tasks_paused
+                - tasks_unverified
+                - tasks_invalid
+                - tasks_required
                 - skill_cannot_start
                 - hash_mismatch
                 - kind_mismatch
@@ -3950,8 +3950,8 @@ components:
         - projects
         - members
         - historyDays
-        - packsPerSkill
-        - packGeneration
+        - taskSetsPerSkill
+        - taskGeneration
         - runsPerTask
         - pluginTasksPerSkill
         - apiTokens
@@ -3978,12 +3978,12 @@ components:
             - integer
             - "null"
           description: "Days of evals and reports the API and Orcanaut Cloud show; null: all (Developer 30)"
-        packsPerSkill:
+        taskSetsPerSkill:
           type:
             - integer
             - "null"
           description: "Sets of eval tasks in use per skill; null: no limit"
-        packGeneration:
+        taskGeneration:
           type: boolean
           description: Whether Orcanaut generates tasks on this plan
         runsPerTask:
@@ -4285,7 +4285,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ProjectCheck"
             - type: "null"
-        largestPackTasks:
+        largestTaskSetSize:
           type:
             - integer
             - "null"
@@ -4360,7 +4360,7 @@ components:
       properties:
         $schema:
           title: JSON Schema
-          description: "This document's JSON Schema, for editors: https://docs.orcanaut.com/schemas/project-settings-v1.json"
+          description: "This document's JSON Schema, for editors: https://docs.orcanaut.com/schemas/project-settings-v3.json"
           type: string
         agent:
           type: object
@@ -4582,7 +4582,7 @@ components:
           description: "After a push that changed the rule files of a skill, AI finds the skill's rules, paid from your credits. On by default. With false a push does not run it: a version with changed rule files has no rule list and the gate is INCONCLUSIVE until you start Extract Rules on the page of the version."
           type: boolean
       additionalProperties: false
-      description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v1.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
+      description: "A project's settings, schema v1 (https://docs.orcanaut.com/schemas/project-settings-v3.json). Unknown keys are refused with `422 settings_invalid`. Every key: https://docs.orcanaut.com/reference/project-settings/"
     ProjectSettings:
       type: object
       description: |
@@ -5590,7 +5590,7 @@ components:
               type: string
             version:
               type: integer
-            packId:
+            taskSetId:
               type: string
               description: "stored: the task set it came from"
             inheritedFrom:
@@ -6411,7 +6411,7 @@ components:
         - tasks
         - runs
         - totalRuns
-        - packUsd
+        - tasksUsd
         - budgetUsd
         - monthLeftUsd
         - fitsTasks
@@ -6443,10 +6443,10 @@ components:
         basis:
           enum:
             - project
-            - pack
+            - taskSet
             - organization
             - default
-          description: "Where perRunUsd comes from: earlier runs of this project and skill, earlier runs of the organization, or a typical run at the model's prices. pack: only on evals from before 30 Dec 2026"
+          description: "Where perRunUsd comes from: earlier runs of this project and skill, earlier runs of the organization, or a typical run at the model's prices. task set: only on evals from before 30 Dec 2026"
         otherModel:
           type: string
           description: "The model those runs were made with, when this eval uses another: their tokens at this model's prices, which is a guess. Absent when it is the same"
@@ -6501,7 +6501,7 @@ components:
         keptRuns:
           type: integer
           description: "Of totalRuns, on a resume: the runs kept before the eval paused, not run nor paid again. Absent when none"
-        packUsd:
+        tasksUsd:
           type: number
         budgetUsd:
           type: number
@@ -6518,7 +6518,7 @@ components:
             - integer
             - "null"
           description: How many tasks likely fit when not all do
-        packTasks:
+        taskCountEstimate:
           type: object
           required:
             - target
@@ -6669,7 +6669,7 @@ components:
           enum:
             - repo
             - environment
-            - pack
+            - taskSet
             - execute
             - verify
             - score
@@ -6764,7 +6764,7 @@ components:
         detail:
           type: string
           description: 'A short line: "reused tasks", "cached", "made tasks"'
-        packNumber:
+        taskSetNumber:
           type: integer
           description: "prepare: the stored task set's number"
         reused:
@@ -6819,10 +6819,10 @@ components:
       description: "Read only, in results from before 27 Dec 2026: archived runs of another eval were checked again with corrected tests. No new ones are made"
       required:
         - sourceEvalId
-        - previousPackId
-        - previousPackNumber
-        - packId
-        - packNumber
+        - previousTaskSetId
+        - previousTaskSetNumber
+        - taskSetId
+        - taskSetNumber
         - changedTasks
         - tasks
         - runs
@@ -6830,13 +6830,13 @@ components:
       properties:
         sourceEvalId:
           type: string
-        previousPackId:
+        previousTaskSetId:
           type: string
-        previousPackNumber:
+        previousTaskSetNumber:
           type: integer
-        packId:
+        taskSetId:
           type: string
-        packNumber:
+        taskSetNumber:
           type: integer
         changedTasks:
           type: array
@@ -7167,7 +7167,7 @@ components:
           type: integer
         commit:
           type: string
-        pack:
+        taskSet:
           description: |
             The eval tasks used for comparison. Evals from before
             stored task sets have the task folder in the repo as a string, or null.
@@ -7187,7 +7187,7 @@ components:
                 number:
                   type: integer
                 source:
-                  $ref: "#/components/schemas/PackSource"
+                  $ref: "#/components/schemas/TaskSetSource"
                 taskCount:
                   type:
                     - integer
@@ -7195,7 +7195,7 @@ components:
                   description: null while the task set is still being made
                 generatedByThisEval:
                   const: true
-                  description: Present when the eval makes the task set first (its `pack` phase)
+                  description: Present when the eval makes the task set first (its `taskSet` phase)
             - type: string
             - type: "null"
         runs:
@@ -7373,7 +7373,7 @@ components:
           description: The estimate when it was started
         estimate:
           $ref: "#/components/schemas/EvalEstimate"
-        packWarnings:
+        taskWarnings:
           type: array
           items:
             type: string
@@ -7386,13 +7386,13 @@ components:
             - string
             - "null"
           description: Why the tested version or the one it is compared with has no whole rule list, such as a failed Extract Rules. Null when both have one
-        blockedByPack:
+        blockedByTaskSet:
           type: object
           description: Eval detail only, instead of resume while another paused task set blocks this eval. Continue its owning eval if present, otherwise the task set.
           required:
-            - packId
+            - taskSetId
           properties:
-            packId:
+            taskSetId:
               type: string
             evalId:
               type: string
@@ -7978,7 +7978,7 @@ components:
         reliability:
           $ref: "#/components/schemas/ReportReliability"
         schema:
-          const: orcanaut.report/v1
+          const: orcanaut.report/v2
         thresholds:
           type: object
           description: "What the eval ran with: the project's limits are `values.gate` (rulesScore, costPerRun, timePerRun). Absent when it had none. The marks are in `limits`"
@@ -8852,7 +8852,7 @@ components:
                             runs:
                               type: integer
                           description: The new version's runs, counted the same way. Absent for a rule that is gone or was not tested
-        pack:
+        taskSet:
           type: object
           properties:
             createPurposeBrief:
@@ -9073,7 +9073,7 @@ components:
           type: number
         byRole:
           type: object
-          description: Roles include candidate, baseline, checkRulesAdherence, listChanges (in evals until 30 Dec 2026 with the comparison of the solutions), sandbox and pack; calibration only on evals from before 30 Dec 2026.
+          description: Roles include candidate, baseline, checkRulesAdherence, listChanges (in evals until 30 Dec 2026 with the comparison of the solutions), sandbox and task set; calibration only on evals from before 30 Dec 2026.
           additionalProperties:
             $ref: "#/components/schemas/UsageLine"
     ExtractRulesLine:
@@ -9127,7 +9127,7 @@ components:
             source:
               enum:
                 - extractRules
-                - pack
+                - taskSet
                 - none
             total:
               type: integer
@@ -9491,7 +9491,7 @@ components:
           description: "What evals, task sets made on their own and Extract Rules spent in the range (finished ones: usage or their LLM keys' spend when more; running ones: so far)"
         reservedUsd:
           type: number
-          description: What evals, packs and Extract Rules still queued or running may still spend (their budget's rest)
+          description: What evals, task sets and Extract Rules still queued or running may still spend (their budget's rest)
         extractRules:
           type: object
           required:
@@ -9550,20 +9550,20 @@ components:
                 type: number
               evals:
                 type: integer
-              packs:
+              taskSets:
                 type: integer
               extractRules:
                 type: integer
               extractRulesUsd:
                 type: number
                 description: The part of `totalUsd` Extract Rules took
-    PackSource:
+    TaskSetSource:
       enum:
         - generated
         - repo
         - pushed
       description: "`generated` by Orcanaut. Sets from before 30 Dec 2026 also: `pushed` from the CLI, or imported from a folder of the repo"
-    PackValidation:
+    TaskValidation:
       type: object
       description: Definition validation. Historical reports may include additional evidence.
       required:
@@ -9627,7 +9627,7 @@ components:
                   fix:
                     type: string
                     maxLength: 500
-    PackVerification:
+    TaskVerification:
       type: object
       required:
         - status
@@ -9710,7 +9710,7 @@ components:
                 usd:
                   type: number
             - type: "null"
-    PackStatus:
+    TaskSetStatus:
       enum:
         - queued
         - generating
@@ -9743,7 +9743,7 @@ components:
       properties:
         id:
           type: string
-          description: Also the `packId` that continues or cancels it
+          description: Also the `taskSetId` that continues or cancels it
         part:
           type:
             - string
@@ -9813,7 +9813,7 @@ components:
           type:
             - string
             - "null"
-    PackTaskSummary:
+    EvalTaskSummary:
       type: object
       description: One task as the task set lists it.
       required:
@@ -9832,7 +9832,7 @@ components:
         source:
           type: string
       additionalProperties: true
-    TaskPack:
+    TaskSet:
       type: object
       description: One set of eval tasks of project × skill. Orcanaut Cloud fills commit, hash, tasks and usage.
       required:
@@ -9873,7 +9873,7 @@ components:
         skill:
           type: string
         source:
-          $ref: "#/components/schemas/PackSource"
+          $ref: "#/components/schemas/TaskSetSource"
         part:
           type:
             - string
@@ -9886,9 +9886,9 @@ components:
             - pushed from the CLI
           description: "`source` in words, as the web and the CLI show it"
         verification:
-          $ref: "#/components/schemas/PackVerification"
+          $ref: "#/components/schemas/TaskVerification"
         status:
-          $ref: "#/components/schemas/PackStatus"
+          $ref: "#/components/schemas/TaskSetStatus"
         current:
           type: boolean
           description: The newest ready task set for its project and skill, separately for each part of a plugin
@@ -9910,7 +9910,7 @@ components:
           type: object
           properties:
             validation:
-              $ref: "#/components/schemas/PackValidation"
+              $ref: "#/components/schemas/TaskValidation"
             leakCheck:
               type: object
               additionalProperties: true
@@ -9977,9 +9977,9 @@ components:
             - string
             - "null"
           format: date-time
-    TaskPackDetail:
+    TaskSetDetail:
       allOf:
-        - $ref: "#/components/schemas/TaskPack"
+        - $ref: "#/components/schemas/TaskSet"
         - type: object
           required:
             - tasks
@@ -9988,13 +9988,13 @@ components:
             tasks:
               type: array
               items:
-                $ref: "#/components/schemas/PackTaskSummary"
+                $ref: "#/components/schemas/EvalTaskSummary"
             createPurposeBrief:
               type:
                 - string
                 - "null"
               description: "What the skill is for: the brief.md of the task set. Null without one, and in sets generated since 29 December 2026"
-    TaskPackPage:
+    TaskSetPage:
       allOf:
         - $ref: "#/components/schemas/Page"
         - type: object
@@ -10004,12 +10004,12 @@ components:
             items:
               type: array
               items:
-                $ref: "#/components/schemas/TaskPack"
-    SkillPack:
+                $ref: "#/components/schemas/TaskSet"
+    SkillTasks:
       type: object
       required:
         - project
-        - newPackMaxUsd
+        - newTaskSetMaxUsd
         - current
         - inProgress
         - archived
@@ -10018,21 +10018,21 @@ components:
         project:
           type: string
           description: The skill's project (or the organization's default project)
-        newPackMaxUsd:
+        newTaskSetMaxUsd:
           type: number
           description: "The most a task set made now may cost (USD): the fixed limit of a task set, at most the eval budget. For a plugin: for each skill"
         current:
           oneOf:
-            - $ref: "#/components/schemas/TaskPackDetail"
+            - $ref: "#/components/schemas/TaskSetDetail"
             - type: "null"
         inProgress:
           oneOf:
-            - $ref: "#/components/schemas/TaskPack"
+            - $ref: "#/components/schemas/TaskSet"
             - type: "null"
-          description: Newest queued or generating task set, otherwise the newest paused pack. Cancel through evalId when present.
+          description: Newest queued or generating task set, otherwise the newest paused task set. Cancel through evalId when present.
         failed:
           oneOf:
-            - $ref: "#/components/schemas/TaskPack"
+            - $ref: "#/components/schemas/TaskSet"
             - type: "null"
           description: A task set newer than the current one whose check failed (only of a set pushed before 30 Dec 2026), with every task's outcome in `verification.tasks`
         archived:
@@ -10058,17 +10058,17 @@ components:
                 description: The skill inside the plugin
               current:
                 oneOf:
-                  - $ref: "#/components/schemas/TaskPackDetail"
+                  - $ref: "#/components/schemas/TaskSetDetail"
                   - type: "null"
                 description: The task set new evals run for this skill
               inProgress:
                 description: Newest active task set of this part, otherwise its newest paused task set
                 oneOf:
-                  - $ref: "#/components/schemas/TaskPack"
+                  - $ref: "#/components/schemas/TaskSet"
                   - type: "null"
               failed:
                 oneOf:
-                  - $ref: "#/components/schemas/TaskPack"
+                  - $ref: "#/components/schemas/TaskSet"
                   - type: "null"
                 description: A newer task set whose check failed
     NamedTasks:
@@ -10094,7 +10094,7 @@ components:
       type: object
       required:
         - tasks
-        - packs
+        - taskSets
         - archived
       properties:
         tasks:
@@ -10113,10 +10113,10 @@ components:
                   - string
                   - "null"
                 description: The skill of the plugin; null for a skill's task
-        packs:
+        taskSets:
           type: array
           items:
-            $ref: "#/components/schemas/TaskPackDetail"
+            $ref: "#/components/schemas/TaskSetDetail"
           description: "The new current task sets: one, or one per changed skill of a plugin"
         archived:
           type: array
@@ -10131,7 +10131,7 @@ components:
         - part
         - archivedAt
         - archivedBy
-        - pack
+        - taskSet
       properties:
         id:
           type: string
@@ -10147,9 +10147,9 @@ components:
           format: date-time
         archivedBy:
           type: string
-        pack:
+        taskSet:
           type: object
-          description: The task set it was archived from; the task still opens there (`GET /orgs/{org}/packs/{packId}/tasks/{taskId}`)
+          description: The task set it was archived from; the task still opens there (`GET /orgs/{org}/task-sets/{taskSetId}/tasks/{taskId}`)
           required:
             - id
             - number
@@ -10158,10 +10158,10 @@ components:
               type: string
             number:
               type: integer
-    PackTask:
+    EvalTask:
       type: object
       required:
-        - pack
+        - taskSet
         - task
         - webUrl
       properties:
@@ -10178,7 +10178,7 @@ components:
                 - run
               properties:
                 source:
-                  $ref: "#/components/schemas/PackSource"
+                  $ref: "#/components/schemas/TaskSetSource"
                 at:
                   type: string
                   format: date-time
@@ -10188,7 +10188,7 @@ components:
                     - "null"
                   description: The id of the task set whose generation wrote it; null for a pushed or imported task
             - type: "null"
-        pack:
+        taskSet:
           type: object
           required:
             - id
@@ -10213,9 +10213,9 @@ components:
             skill:
               type: string
             source:
-              $ref: "#/components/schemas/PackSource"
+              $ref: "#/components/schemas/TaskSetSource"
             status:
-              $ref: "#/components/schemas/PackStatus"
+              $ref: "#/components/schemas/TaskSetStatus"
             part:
               type:
                 - string
@@ -10245,7 +10245,7 @@ components:
               format: date-time
         task:
           allOf:
-            - $ref: "#/components/schemas/PackTaskSummary"
+            - $ref: "#/components/schemas/EvalTaskSummary"
             - type: object
               required:
                 - instruction
@@ -10425,7 +10425,6 @@ components:
             maxDropPoints:
               type: number
               description: The largest drop of the Rules score the project allows
-              in points: null
             points:
               type: number
               description: The measured change in points, with one decimal, or as many as it takes to agree with the mark
