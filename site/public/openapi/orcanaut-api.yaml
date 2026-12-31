@@ -10285,15 +10285,15 @@ components:
               properties:
                 instruction:
                   type: string
-                  description: "What the agent is given, all of it (instruction.md, Markdown): the title, the description and the acceptance criteria"
+                  description: "What the agent is given, all of it (instruction.md, Markdown): the title and the description, in older tasks also the acceptance criteria"
                 description:
                   type: string
-                  description: What to do and why (Markdown). The whole instruction for a task written before tasks had a title, a description and acceptance criteria
+                  description: What to do and why (Markdown). The whole instruction for a task written before tasks had a title
                 acceptanceCriteria:
                   type: array
                   items:
                     type: string
-                  description: The acceptance criteria, each as Markdown; empty when the task has none
+                  description: The acceptance criteria of an older task, each as Markdown; empty for a task without them, as new ones are
                 score:
                   type:
                     - number
