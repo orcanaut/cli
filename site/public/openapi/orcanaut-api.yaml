@@ -6939,7 +6939,7 @@ components:
           type: integer
         result:
           type: object
-          description: The Rules score since 30 December 2026 in whole percents, previous first; absent when no rule was tested
+          description: The Rules score since 30 December 2026 in whole percents, previous first, on the rules compared (with none, on every tested rule); absent when no rule was tested
           required:
             - previous
             - new
@@ -6953,6 +6953,20 @@ components:
                 - "null"
             new:
               type: integer
+            other:
+              type:
+                - object
+                - "null"
+              description: "Other tested rules: those not compared. Null when every one was; absent when none was"
+              properties:
+                previous:
+                  type:
+                    - integer
+                    - "null"
+                new:
+                  type:
+                    - integer
+                    - "null"
             points:
               type: number
               description: The change in points on the rules compared, with one decimal; absent when none was
@@ -10287,11 +10301,13 @@ components:
     EvalResultOrNull:
       description: |
         What the eval measured, for a list: the Rules score and its change. Null while runs or readings are missing, and when the eval could
-        not be measured; an eval that paused in Verdict, which only evals until 30 Dec 2026 could, has it. The score reads only the rules a task tested, each alike, by the share of its runs that kept it.
+        not be measured; an eval that paused in Verdict, which only evals until 30 Dec 2026 could, has it. The score and its change count the same rules, each alike, by the share of its runs that kept it: those with a clear result
+        in both versions on at least three tasks. With no such rule, and for a first version, the score counts every tested rule and there is no change.
       oneOf:
         - type: object
           required:
             - score
+            - other
             - changePoints
             - proven
             - rules
@@ -10315,11 +10331,30 @@ components:
                     new:
                       type: integer
                 - type: "null"
+            other:
+              description: "Other tested rules: the tested rules that were not compared, in whole percents, each version on its own; they stand beside the score, not in it. Null when every tested rule was compared, and when none was"
+              oneOf:
+                - type: object
+                  required:
+                    - previous
+                    - new
+                  properties:
+                    previous:
+                      type:
+                        - integer
+                        - "null"
+                      description: Null when the version has no such rule
+                    new:
+                      type:
+                        - integer
+                        - "null"
+                      description: Null when the version has no such rule
+                - type: "null"
             changePoints:
               type:
                 - number
                 - "null"
-              description: The change in points, with one decimal, on the rules both versions have a clear result of on at least three tasks (71% to 89% is 18). Null when there is no such rule, and when only an older eval's number is known (`older`)
+              description: The change in points, with one decimal, on the same rules as `score` (71% to 89% is 18). Null when there is no such rule, and when only an older eval's number is known (`older`)
             proven:
               enum:
                 - better
@@ -10377,7 +10412,7 @@ components:
               type: boolean
               enum:
                 - true
-              description: "An eval from before 30 December 2026 whose stored results do not say enough for the score of today: it has the number it was given then, when a rule without a task lowered it. Do not compare it with a newer one"
+              description: "An eval from before 30 December 2026 whose stored results do not say enough for the score of today: it has the number it was given then, when a rule without a task lowered it. Also while the report of an eval from before 31 December 2026 cannot be read: its score then counts every tested rule. Do not compare it with a newer one"
         - type: "null"
     PointsMark:
       oneOf:

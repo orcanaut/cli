@@ -1,5 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json } from "./score.js";
+import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, otherLine, plural, percentChange, pointsChange, scoreCell, scoreText, shownScore, type Json } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -335,7 +335,7 @@ export const resumeOver = (x: { resumeUntil?: string | null }) => !!x.resumeUnti
 /** The Rules score, its change and the Gate of an eval, from `eval.result`. */
 function listedResult(e: Eval): string[] {
   const s = listedScore(e.result), of = `(${e.skill} ${versionLabel(e)} on ${e.project})`;
-  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
+  return [`Rules score: ${s ? scoreText(s) : NO_RULE_TESTED} ${of}`, ...(s ? otherLine(s) : []), ...(s?.older ? [`  ${OLD_NUMBER}`] : []), ...gateLines(e.result!.limits), ...withoutSkillStopped(e)];
 }
 /** The runs without the skill whose part of the budget ran out; a paused eval still makes them. */
 function withoutSkillStopped(e: Eval): string[] {
@@ -599,7 +599,7 @@ function effortLine(name: string, f: (x: number) => string, m: Metric | undefine
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
 function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
   const s = shownScore(result), n = obj(older);
-  if (s) return [`Rules score: ${scoreText(s)}`];
+  if (s) return [`Rules score: ${scoreText(s)}`, ...otherLine(s)];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`];
 }

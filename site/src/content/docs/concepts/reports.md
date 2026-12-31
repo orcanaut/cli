@@ -39,27 +39,28 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 
 ## The Rules score
 
-How often the agent kept the rules that came up in the runs. Every tested rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score
-is the average of the rules. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
+How often the agent kept the rules. Every rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score is the average of the rules.
+The score counts the rules that at least 3 tasks tested in both versions. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**.
 
+- **Other tested rules** could not be compared: a rule only one version has, or one with fewer tasks. They stand in a row of their own, for example 85% → 63%, and do not change the score.
+- **When no rule can be compared**, the score counts every tested rule.
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
   its runs gave no clear result, every task tells the rule itself, or it is marked **Cannot be checked**. [Generate tasks](/concepts/tasks/#generate-tasks) to bring up more rules.
 - **Cannot be checked** means that nothing in a run can show whether the rule was kept. AI does not read the runs for such a rule. Evals finished before 31 December 2026 keep their results.
 - **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Such a rule is marked **By AI**; open it to see the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
-- **The first version** has only its score. The agent without the skill stands further down, for information.
+- **The first version** has only its score, from every tested rule. The agent without the skill stands further down, for information.
 
 ### The change
 
-The change is in points: 66% → 72% is +6.0 points. The change counts only rules that at least 3 tasks tested in both versions. With fewer, a single task could decide it.
-So the change can differ from the difference of the two scores: a new rule changes the score of its version, but there is nothing to compare it with.
+The change is in points: 66% → 72% is +6.0 points. It counts the same rules as the score: those that at least 3 tasks tested in both versions. With fewer, a single task could decide it.
 
 The table of rules says why a rule is not compared, for example **New in v4** or **Tested by 1 task, needs 3**.
 
 ### Older evals
 
-Orcanaut counts an eval from before 30 December 2026 in the same way when you open it, so you can compare it with a newer one.
-Its limits get no mark. When its rules were not stored, the page shows the number it stored then. Do not compare that number with a newer score.
+Orcanaut counts an older eval in the same way when you open it, so you can compare it with a newer one. Its score can differ from the one you saw before 31 December 2026.
+The limits of an eval from before 30 December 2026 get no mark. When its rules were not stored, the page shows the number it stored then. Do not compare that number with a newer score.
 
 ## Skill loaded
 

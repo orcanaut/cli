@@ -232,6 +232,19 @@ test("report text: the Rules score with its change, the Gate with its limits, th
   assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
 
+test("Other tested rules stand under the score, in a report and in a list; without them there is no line", () => {
+  const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 4 });
+  const report = (other?: object) => reportText({ versions: { baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } }, ruleTests: { version: 6, rows: [] },
+    result: { new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, results: [], notTested: [], ...(other ? { other } : {}) } });
+  assert.deepEqual(report({ previous: side(85), new: side(63) }).slice(0, 2), ["Rules score: 75% → 82%, +7.7 points, not proven", "  Other tested rules: 85% → 63%"]);
+  assert.equal(report({ previous: null, new: side(63) })[1], "  Other tested rules: n/a → 63%");
+  assert.ok(!report().some((l) => l.includes("Other tested rules")));
+  const listed = (other?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
+    result: { score: { previous: 75, new: 82 }, other, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
+  assert.deepEqual(listed({ previous: 85, new: 63 }).slice(0, 2), ["Rules score: 75% → 82%, +7.7 points, not proven (s v1 → v2 on p)", "  Other tested rules: 85% → 63%"]);
+  for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("Other tested rules")));
+});
+
 test("report text: a first version shows only its score, the agent without the skill as information; no rule tested and rules not read are told apart", () => {
   const first = { versions: { baseline: { label: "without", role: "without" }, candidate: { label: "v1" } }, ruleTests: { version: 6, rows: [] } };
   const text = reportText({ ...first, result: { ...result(null, 83), without: { kept: 0.4, percent: { kept: 40, broken: 60 }, tested: 3 } } });
