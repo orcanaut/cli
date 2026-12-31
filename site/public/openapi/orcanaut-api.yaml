@@ -4421,7 +4421,7 @@ components:
                 - maxDropPoints
               additionalProperties: false
               title: Rules score
-              description: How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions.
+              description: How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included.
             timePerRun:
               type: object
               properties:
@@ -4470,7 +4470,7 @@ components:
                     - maxDropPoints
                   additionalProperties: false
                   title: Rules score
-                  description: How often the agent kept the rules a task tested, each rule alike. The change is read on the rules compared in both versions.
+                  description: How often the agent kept the rules a task tested, each rule alike. The change is the score of the new version minus the previous one, new and changed rules included.
                 timePerRun:
                   type: object
                   properties:
@@ -6947,38 +6947,28 @@ components:
           type: integer
         result:
           type: object
-          description: The Rules score since 30 December 2026 in whole percents, previous first, on the rules compared (with none, on every tested rule); absent when no rule was tested
+          description: The Rules score in whole percents, previous first, of every rule with a clear result in the version; absent when no rule was tested
           required:
+            - count
             - previous
             - new
+            - newAndChanged
             - tested
-            - compared
-            - results
           properties:
+            count:
+              type: integer
+              description: The version of how the score is counted
             previous:
               type:
                 - integer
                 - "null"
             new:
               type: integer
-            newRules:
-              type:
-                - object
-                - "null"
-              description: The rules the previous version does not have. Null when none has a result; absent when no rule was compared
-              required:
-                - kept
-                - tested
-              properties:
-                kept:
-                  type: integer
-                  description: The share kept, in whole percents
-                tested:
-                  type: integer
-                  description: How many have a result
+            newAndChanged:
+              $ref: "#/components/schemas/NewAndChangedRules"
             points:
               type: number
-              description: The change in points on the rules compared, with one decimal; absent when none was
+              description: The new score minus the previous one in points, with one decimal; absent when one of them has no number
             proven:
               enum:
                 - better
@@ -6990,11 +6980,6 @@ components:
             rules:
               type: integer
               description: Its rules something can check
-            compared:
-              type: integer
-            results:
-              type: integer
-              description: Rules with a result in either version
         rules:
           $ref: "#/components/schemas/RateChange"
           description: "The tested rules only: the share the agent kept; absent when no rule was measured"
@@ -10342,13 +10327,13 @@ components:
     EvalResultOrNull:
       description: |
         What the eval measured, for a list: the Rules score and its change. Null while runs or readings are missing, and when the eval could
-        not be measured; an eval that paused in Verdict, which only evals until 30 Dec 2026 could, has it. The score and its change count the same rules, each alike, by the share of its runs that kept it: those with a clear result
-        in both versions on at least three tasks. With no such rule, and for a first version, the score counts every tested rule and there is no change.
+        not be measured; an eval that paused in Verdict, which only evals until 30 Dec 2026 could, has it. The score of a version counts every
+        rule with a clear result in its runs, new rules too, each alike, by the share of its runs that kept it. The change is the new score minus the previous one.
       oneOf:
         - type: object
           required:
             - score
-            - newRules
+            - newAndChanged
             - changePoints
             - proven
             - rules
@@ -10372,32 +10357,19 @@ components:
                     new:
                       type: integer
                 - type: "null"
-            newRules:
-              description: The rules the previous version does not have. They are not in the score. Null when none has a result, and when no rule was compared
-              oneOf:
-                - type: object
-                  required:
-                    - kept
-                    - tested
-                  properties:
-                    kept:
-                      type: integer
-                      description: The share kept in whole percents, each rule alike
-                    tested:
-                      type: integer
-                      description: How many of them have a result
-                - type: "null"
+            newAndChanged:
+              $ref: "#/components/schemas/NewAndChangedRules"
             changePoints:
               type:
                 - number
                 - "null"
-              description: The change in points, with one decimal, on the same rules as `score` (71% to 89% is 18). Null when there is no such rule, and when only an older eval's number is known (`older`)
+              description: The new score minus the previous one in points, with one decimal (71% to 89% is 18). Null when one of them has no number, and when only an older eval's number is known (`older`)
             proven:
               enum:
                 - better
                 - worse
                 - null
-              description: "The change is larger than chance gives. Null: it is not proven, which does not mean that nothing changed"
+              description: "The rules both versions have changed the same way as the score, more than chance gives. Null: it is not proven, which does not mean that nothing changed"
             rules:
               description: How many rules stand behind it; null when only a number is known (`older`)
               oneOf:
@@ -10405,8 +10377,6 @@ components:
                   required:
                     - tested
                     - total
-                    - compared
-                    - notCompared
                   properties:
                     tested:
                       type: integer
@@ -10416,11 +10386,6 @@ components:
                         - integer
                         - "null"
                       description: Its rules something can check; null when its rule list is not known
-                    compared:
-                      type: integer
-                    notCompared:
-                      type: integer
-                      description: Rules with a result in either version that were not compared
                 - type: "null"
             limits:
               type: object
@@ -10449,7 +10414,24 @@ components:
               type: boolean
               enum:
                 - true
-              description: "An eval from before 30 December 2026 whose stored results do not say enough for the score of today: it has the number it was given then, when a rule without a task lowered it. Also while the report of an eval from before 31 December 2026 cannot be read: its score then counts every tested rule. Do not compare it with a newer one"
+              description: "An eval from before 30 December 2026 whose stored results do not say enough for the score of today: it has the number it was given then, when a rule without a task lowered it. Also while the report of an eval counted another way cannot be read: its score is then the one of that count. Do not compare it with a newer one"
+        - type: "null"
+    NewAndChangedRules:
+      description: The rules that are new or changed in the new version. Null when there is none, and without a previous version
+      oneOf:
+        - type: object
+          required:
+            - kept
+            - tested
+          properties:
+            kept:
+              type:
+                - integer
+                - "null"
+              description: The share kept in whole percents, each rule alike; null when none of them was tested
+            tested:
+              type: integer
+              description: How many of them have a clear result
         - type: "null"
     PointsMark:
       oneOf:
