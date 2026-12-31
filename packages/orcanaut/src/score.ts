@@ -17,29 +17,43 @@ export const pointsChange = (x: number) => signed(x, 1, " points");
 /** "+25%", "−10.04%", "0%" */
 export const percentChange = (x: number) => signed(x, 0, "%");
 
-/** A Rules score as it is shown: whole percents, and the change in points with one decimal. */
-interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; /** the share the rules only the new version has were kept, in whole percents */ newRules?: number; /** an older eval stored only this number */ older?: boolean }
+/** The rules only the new version has: how many, how many of them have a result, and from a report those, the worst first, with their hostile text. */
+export interface NewRules { all: number; tested: number; rules?: { text: string; kept: number; runs: number }[] }
 
-/** The score of a report or of one skill's step (`result`); undefined without one. */
-export function shownScore(x: unknown): Shown | undefined {
+/** A Rules score as it is shown: whole percents, and the change in points with one decimal. */
+interface Shown { previous: number | null; now: number; points?: number; proven?: "better" | "worse" | null; newRules?: NewRules; /** an older eval stored only this number */ older?: boolean }
+
+const list = (x: unknown): Json[] => (Array.isArray(x) ? x.map((y) => obj(y) ?? {}) : []);
+/** The new rules of a report as the web counts them: with a result, and without one by the rule table. Undefined without any and for a first version. */
+function newRulesOf(s: Json | undefined, table: unknown): NewRules | undefined {
+  if (s?.previous === undefined) return undefined;
+  const rows = list(obj(table)?.rows).filter((x) => x.change === "new"), rowOf = (x: Json) => rows.find((y) => y.id === x.id && y.skill === x.skill);
+  const rules = list(s.results).flatMap((x) => {
+    const n = obj(x.new), text = rowOf(x)?.text;
+    return x.notCompared === "not-in-previous" && num(n?.kept) && num(n.runs) && n.runs > 0 ? [{ text: typeof text === "string" ? text : "", kept: n.kept, runs: n.runs }] : [];
+  }).sort((a, b) => a.kept / a.runs - b.kept / b.runs);
+  const all = rules.length + list(s.notTested).filter(rowOf).length;
+  return all ? { all, tested: rules.length, rules } : undefined;
+}
+
+/** The score of a report or of one skill's step (`result`, with its rule table); undefined without one. */
+export function shownScore(x: unknown, table?: unknown): Shown | undefined {
   const s = obj(x), now = obj(obj(s?.new)?.percent)?.kept, before = obj(obj(s?.previous)?.percent)?.kept, c = obj(s?.change);
   if (!num(now)) return undefined;
-  const added = obj(obj(s?.newRules)?.percent)?.kept;
-  return { previous: num(before) ? before : null, now, ...(num(added) ? { newRules: added } : {}), ...(num(c?.points) ? { points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) } : {}) };
+  const added = newRulesOf(s, table);
+  return { previous: num(before) ? before : null, now, ...(added ? { newRules: added } : {}), ...(num(c?.points) ? { points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) } : {}) };
 }
 const provenOf = (x: unknown) => (x === "better" || x === "worse" ? x : null);
 
 /** The score of an eval in a list (`eval.result`); undefined when no rule was tested. */
 export const listedScore = (r: EvalResult | null | undefined): Shown | undefined => (r?.score
-  ? { previous: r.score.previous, now: r.score.new, ...(num(r.changePoints) ? { points: r.changePoints, proven: provenOf(r.proven) } : {}), ...(num(r.newRules?.kept) ? { newRules: r.newRules.kept } : {}), ...(r.older ? { older: true } : {}) } : undefined);
+  ? { previous: r.score.previous, now: r.score.new, ...(num(r.changePoints) ? { points: r.changePoints, proven: provenOf(r.proven) } : {}), ...(r.newRules?.tested ? { newRules: { all: r.newRules.tested, tested: r.newRules.tested } } : {}), ...(r.older ? { older: true } : {}) } : undefined);
 
 /** "−39.2 points, proven worse", "+8.0 points, not proven", "0.0 points"; "" without a change. */
 const changeText = (s: Pick<Shown, "points" | "proven">) => (s.points === undefined ? ""
   : `${pointsChange(s.points)}${s.proven ? `, proven ${s.proven}` : s.points ? ", not proven" : ""}`);
 /** "99% → 60%, −39.2 points, proven worse" */
 export const scoreText = (s: Shown) => [`${s.previous === null ? "" : `${s.previous}% → `}${s.now}%`, changeText(s)].filter(Boolean).join(", ");
-/** "  New rules in v2: 36%", the line under a score; none when no rule only the new version has was tested. */
-export const newRulesLine = ({ newRules: n }: Shown, cand: string) => (n === undefined ? [] : [`  New rules in ${cand}: ${n}%`]);
 /** The score in a table: the new version's with its change, "60% (−39.2 points, proven worse)". */
 export const scoreCell = (s: Shown | undefined) => (s ? `${s.now}%${s.points === undefined ? "" : ` (${changeText(s)})`}` : "-");
 export const OLD_NUMBER = "This old eval stored only this number. Do not compare it with a newer score.";

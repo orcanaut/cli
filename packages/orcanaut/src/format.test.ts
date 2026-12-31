@@ -232,20 +232,37 @@ test("report text: the Rules score with its change, the Gate with its limits, th
   assert.ok(!none.some((l) => l.startsWith("Gate")));
 });
 
-test("the rules only the new version has stand under the score, in a report, one skill of a plugin and a list; without them there is no line", () => {
+test("under the score stand the new rules, three at most and the worst first, in a report and one skill of a plugin; a list has only their number", () => {
   const side = (kept: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested: 3 });
-  const score = (newRules?: object, more: object = {}) => ({ new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, results: [], notTested: [], ...(newRules ? { newRules } : {}), ...more });
-  const report = (result: object, more: object = {}) => ({ versions: { baseline: { label: "old", role: "previous" }, candidate: { label: "new" } }, ruleTests: { version: 6, rows: [] }, result, ...more });
-  const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven", line = "  New rules in v2: 36%";
-  assert.deepEqual(reportText(report(score(side(36))), { names }).slice(0, 2), [first, line]);
-  assert.equal(reportText(report(score(side(0))), { names: { ...names, cand: "preview" } })[1], "  New rules in preview: 0%");
-  // the numbers of every rule that was not compared, which the API gave on 31 Dec 2026, are not read
-  for (const x of [score(), score(undefined, { other: { previous: side(85), new: side(63) } })]) assert.doesNotMatch(reportText(report(x), { names }).join("\n"), /New rules|63%/);
-  const skill = pluginSkillText(report(score(), { plugin: { name: "kit", skills: [{ skill: "a", name: "kit:a", ownScores: { tasks: 3, result: score(side(36)) } }] } }), "a", names)!;
-  assert.ok(skill.includes(`  ${line}`), skill.join("\n"));
+  const given = [["R20", 2, 24], ["R19", 1, 4], ["R18", 3, 4]] as const;
+  // R5 is no new rule, R30 and R31 are new ones without a result
+  const score = (tested: number, without: string[] = [], more: object = {}) => ({ new: side(82), previous: side(75), change: { points: 7.749818619, proven: null, why: "noise" }, compared: 11, newRules: side(36),
+    results: [{ id: "R5", new: { kept: 1, runs: 2 }, notCompared: "few-tasks" }, ...given.slice(0, tested).map(([id, kept, runs]) => ({ id, new: { kept, runs }, notCompared: "not-in-previous" }))], notTested: ["R17", ...without].map((id) => ({ id, why: "not-come-up" })), ...more });
+  const row = (id: string, change: string) => ({ id, text: `Words of ${id}`, change, tasks: [], byVersion: {}, result: "no-difference" });
+  const table = { version: 2, rows: [row("R5", "changed"), row("R17", "same"), ...["R18", "R19", "R20", "R30", "R31"].map((id) => row(id, "new"))] };
+  const report = (result: object, more: object = {}) => ({ versions: { baseline: { label: "old", role: "previous" }, candidate: { label: "new" } }, ruleTests: table, result, ...more });
+  const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven", second = (r: object) => reportText(report(r), { names })[1];
+  const text = reportText(report(score(3)), { names });
+  assert.deepEqual(text.slice(0, 5), [first, "  New rules in v2: 3", "      8% (2 of 24)  Words of R20", "     25% (1 of 4)   Words of R19", "     75% (3 of 4)   Words of R18"]);
+  assert.doesNotMatch(text.join("\n"), /36%/);
+  assert.equal(second(score(3, ["R30", "R31"])), "  New rules in v2: 5, 3 tested");
+  assert.equal(second(score(0, ["R30", "R31"])), "  New rules in v2: 2, none tested");
+  assert.ok(!reportText(report(score(0, ["R30", "R31"])), { names })[2]!.startsWith("    "));
+  // more than three, and a long hostile text stays on one line
+  const id = (i: number) => `N${i}`, many = Array.from({ length: 12 }, (_, i) => i);
+  const long = reportText(report({ ...score(0), results: many.map((i) => ({ id: id(i), new: { kept: 11 - i, runs: 12 }, notCompared: "not-in-previous" })) }, { ruleTests: { version: 2, rows: many.map((i) => ({ ...row(id(i), "new"), text: `Rule ${i}\n\u001b[31m${"long ".repeat(40)}` })) } }), { names });
+  assert.equal(long[1], "  New rules in v2: 12");
+  assert.match(long[2]!, /^ {6}0% \(0 of 12\) {2}Rule 11 long .{1,75}…$/);
+  assert.equal(long[5], "    9 more under Rules");
+  assert.ok(long.slice(2, 5).every((l) => l.length <= 100 && !l.includes("\u001b")));
+  // no new rule, and a first version
+  assert.doesNotMatch(reportText(report(score(0)), { names }).join("\n"), /New rules/);
+  assert.doesNotMatch(reportText(report(score(3, [], { previous: undefined })), { names }).join("\n"), /New rules in/);
+  const skill = pluginSkillText(report(score(0), { plugin: { name: "kit", skills: [{ skill: "a", name: "kit:a", ownRules: table, ownScores: { tasks: 3, result: score(3) } }] } }), "a", names)!;
+  assert.ok(skill.join("\n").includes("    New rules in v2: 3\n        8% (2 of 24)  Words of R20"), skill.join("\n"));
   const listed = (newRules?: object | null) => evalResult({ id: "e1", skill: "s", project: "p", candidate: { version: 2 }, baseline: { kind: "version", version: 1 }, status: "done", webUrl: "https://x/e1",
     result: { score: { previous: 75, new: 82 }, newRules, changePoints: 7.7, proven: null, limits: {} } } as unknown as Eval);
-  assert.deepEqual(listed({ kept: 36, tested: 3 }).slice(0, 2), [`${first} (s v1 → v2 on p)`, line]);
+  assert.ok(listed({ kept: 36, tested: 3 }).includes("  New rules in v2: 3"));
   for (const x of [null, undefined]) assert.ok(!listed(x).some((l) => l.includes("New rules")));
 });
 
