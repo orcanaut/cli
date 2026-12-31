@@ -405,11 +405,14 @@ function summaryLines(s: EvalSummary | null | undefined): string[] {
 }
 
 type ReusedRow = { taskId: string; series: number };
+/** More titles than this in a line and the tasks are only counted. */
+const MAX_TITLES = 3;
 /** More pieces than this and the tasks are only counted ("31 tasks"). */
 const MAX_PIECES = 8;
 
 /** "tasks 01–12, 15", or "31 tasks" when naming them takes too long. */
-function taskNames(ids: string[]): string {
+function taskNames(ids: string[], titles: Record<string, string>): string {
+  if (ids.some((id) => titles[id])) return ids.length > MAX_TITLES ? plural(ids.length, "task") : ids.map((id) => titled(id, titles)).join(", ");
   const pieces: string[][] = [];
   for (const id of ids) {
     const last = pieces.at(-1), before = last?.at(-1);
@@ -420,13 +423,25 @@ function taskNames(ids: string[]): string {
   return names.length > MAX_PIECES ? plural(ids.length, "task") : `${ids.length === 1 ? "task" : "tasks"} ${names.join(", ")}`;
 }
 
-/** "tasks 01–12, 15, 3 runs each; task 20, 1 run", the same words as the web's report (lib/reused.ts of the web app). */
-export function reusedTasks(runs: ReusedRow[]): string {
+/** A task by its title, or by its ID when no title is stored. */
+const titled = (id: string, titles: Record<string, string>) => (titles[id] ? `“${titles[id]}”` : id);
+const titlesOf = (r: Json): Record<string, string> => Object.fromEntries(Object.entries(obj(r.taskTitles) ?? {}).map(([id, t]) => [hostile(id), hostile(t, 200)]));
+
+/** The tasks with the mark NO CHANGES (`noChanges`, from cloud 31 Dec 2026), with the web's words. Information only. */
+function noChangesText(r: Json): string[] {
+  const label = String(obj(obj(r.versions)?.candidate)?.label ?? ""), plugin = obj(r.plugin)?.skills, titles = titlesOf(r);
+  const lists = [obj(obj(obj(r.testSuccess)?.byVersion)?.[label])?.perTask, ...(Array.isArray(plugin) ? plugin : []).map((s) => obj(obj(obj(s)?.ownScores)?.perTask)?.[label])];
+  const ids = [...new Set(lists.flatMap((x) => (Array.isArray(x) ? x : [])).map(obj).filter((t) => t?.noChanges === true).map((t) => hostile(t!.taskId)))];
+  return ids.length ? [...ids.map((id) => `NO CHANGES: ${titled(id, titles)}`), "  The Agent changed no file in at least half of the runs of both versions. The work may already be done."] : [];
+}
+
+/** "tasks 01–12, 15, 3 runs each; task 20, 1 run"; by up to 3 titles where they are stored; the same words as the web's report (lib/reused.ts of the web app). */
+export function reusedTasks(runs: ReusedRow[], titles: Record<string, string> = {}): string {
   const perTask = new Map<string, number>();
   for (const x of runs) perTask.set(x.taskId, (perTask.get(x.taskId) ?? 0) + 1);
   const byRuns = new Map<number, string[]>();
   for (const [id, n] of [...perTask].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))) byRuns.set(n, [...(byRuns.get(n) ?? []), id]);
-  return [...byRuns].sort(([a], [b]) => b - a).map(([n, ids]) => `${taskNames(ids)}, ${plural(n, "run")}${ids.length === 1 ? "" : " each"}`).join("; ");
+  return [...byRuns].sort(([a], [b]) => b - a).map(([n, ids]) => `${taskNames(ids, titles)}, ${plural(n, "run")}${ids.length === 1 ? "" : " each"}`).join("; ");
 }
 
 /** "25 Dec 2026" (UTC), or nothing for what is not a date. */
@@ -459,7 +474,7 @@ export function reusedText(r: Json, webUrl?: string): string[] {
   const all = total > 0 && runs.length >= total, base = webUrl?.includes("/evals/") ? webUrl.split("/evals/")[0] : undefined;
   return [...by].flatMap(([id, xs]) => [
     `${total > runs.length ? `${xs.length} of ${total} runs` : plural(xs.length, "run")} of v${String(reused!.version)} reused from eval ${base ? id.slice(0, 8) : id}${days(xs)}${base ? ` (${base}/evals/${id})` : ""}`,
-    ...(all ? [] : [`  ${reusedTasks(xs)}`]),
+    ...(all ? [] : [`  ${reusedTasks(xs, titlesOf(r))}`]),
   ]);
 }
 
@@ -702,7 +717,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const shown = shownOf(r, at.names);
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
-  out.push(...reusedText(r, at.webUrl));
+  out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
   out.push(...reportSkillStartText(r));
   // in the order of the eval's page
   out.push(...ruleTestsText(r, undefined, shown));

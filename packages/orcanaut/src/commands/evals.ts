@@ -261,7 +261,8 @@ export async function report(ctx: Ctx, skill: string | undefined, version: strin
     if (!e) throw new ExitError(EXIT.config, `No finished eval of ${skill}${n === undefined ? "" : typeof n === "number" ? ` v${n}` : ` ${n}`} yet: orcanaut status ${skill}`);
     id = e.id;
   }
-  const r = await api.request<unknown>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}/report`);
+  // an older eval's marks NO CHANGES are read from its kept runs, once
+  const r = await api.request<unknown>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}/report`, { query: { changes: "read" } });
   if (o.skill) {
     // the versions as the web names them: vN or "preview", and the previous version or "without skill"
     e ??= o.json ? undefined : await api.request<Eval>("GET", `/v2/orgs/${seg(org)}/evals/${seg(id)}`);

@@ -543,3 +543,19 @@ test("What changed in the skill: the changed lines that touch a rule, with the p
   // no line touches a rule, a first version, an eval from before
   for (const r of [{ versions, skillChanges: { lines: [] } }, { versions: {} }, { versions, aiReview: { summary: {} } }]) assert.deepEqual(skillChangesText(r), []);
 });
+
+test("NO CHANGES: the marked tasks by their titles, by the ID without one; nothing without a mark", () => {
+  const r = (mark: object, more: object = {}) => ({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, taskTitles: { a: "Close quietly" },
+    testSuccess: { byVersion: { new: { perTask: [{ taskId: "a", n: 3, ...mark }, { taskId: "b", n: 3, ...mark }, { taskId: "c", n: 3 }] } } }, ...more });
+  const said = (x: object) => reportText(x).filter((l) => /NO CHANGES|changed no file/.test(l)), why = "  The Agent changed no file in at least half of the runs of both versions. The work may already be done.";
+  assert.deepEqual(said(r({ noChanges: true })), ["NO CHANGES: “Close quietly”", "NO CHANGES: b", why]);
+  assert.deepEqual(said(r({})), []);
+  // a skill's own step in a plugin's eval; a task marked in both steps is said once
+  assert.deepEqual(said(r({}, { plugin: { skills: [{ skill: "s", ownScores: { perTask: { new: [{ taskId: "a", noChanges: true }, { taskId: "c", noChanges: true }] } } }] } })), ["NO CHANGES: “Close quietly”", "NO CHANGES: c", why]);
+});
+
+test("reused tasks by their titles where they are stored, more than three only counted", () => {
+  const runs = (ids: string[]) => ids.flatMap((taskId) => [1, 2, 3].map((series) => ({ taskId, series })));
+  assert.equal(reusedTasks(runs(["a", "x"]), { a: "Close quietly" }), "“Close quietly”, x, 3 runs each");
+  assert.equal(reusedTasks(runs(["a", "b", "c", "d"]), { a: "Close quietly" }), "4 tasks, 3 runs each");
+});
