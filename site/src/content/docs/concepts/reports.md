@@ -26,6 +26,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 - **Warnings**, only when they happened: runs that changed files outside the task, broke other tests,
   or ended with an infrastructure error.
 - **Run evidence**. Open a rule. Under **Runs where the agent followed the rule**, expand a task row if it has run data.
+- **NO CHANGES** beside a task: the agent changed no file in at least half of the finished runs of both versions, with at least two in each. The work may already be done
+  in your repository. It is information only and changes no number.
 - **Plugins**. Open a skill in the plugin result. Compare its solo step, when measured, with its use in the whole plugin. See how often the agent used it on its own tasks and on other skills' tasks. Open **What loaded in the runs** when available to inspect skill selection.
 - **Eval details** (under the title): the limits this eval ran with and where each was set, the facts of the eval and its phases.
 - **[Skill loaded](#skill-loaded)**, when the agent chose the skill by itself: in how many runs it loaded the skill.

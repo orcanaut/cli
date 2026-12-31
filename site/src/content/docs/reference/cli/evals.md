@@ -173,6 +173,13 @@ What changed in the skill
     Goes against the rule (100% → 0%): Give every option a long flag only.
 ```
 
+A task the agent mostly left without a change has a line of its own, for information only:
+
+```text
+NO CHANGES: “Close the connection quietly”
+  The Agent changed no file in at least half of the runs of both versions. The work may already be done.
+```
+
 Before the score it prints what the [security check](/security/#the-security-check) found, at most 10 findings with their
 file and line:
 
