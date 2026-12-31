@@ -45,7 +45,8 @@ The eval page (`cloud.orcanaut.com/<org>/evals/<eval id>`) is one page. Under it
 How often the agent kept the rules. Every rule counts the same: a rule kept in 21 of its 24 runs has 88%, and the score is the average of the rules.
 The score counts the rules that at least 3 tasks tested in both versions. The large number is the new version, with its change beside it. The bar shows two parts, **Agent kept the rule** and **Agent broke the rule**, and a mark on it shows where the previous version was.
 
-- **New and removed rules** do not change the score. Only one of the versions has them.
+- **New rules** count from the next version. A rule that is new in v2 has nothing to be compared with yet; it counts when v3 is compared with v2.
+- **Removed rules** do not change the score. The new version does not have them.
 - **Rules with fewer tasks** do not change it either. All of them stand in the [list of rules](#the-list-of-rules).
 - **When no rule can be compared**, the score counts every tested rule.
 - **Not tested** rules do not change the score. The list says why each has no result: it did not come up in any run, no run was read for it,
@@ -68,7 +69,7 @@ With a previous version, the rules stand in groups:
 
 | Group | Rules | In the score |
 |---|---|---|
-| **New** | Only the new version has them | No |
+| **New** | Only the new version has them | From the next version, when at least 3 tasks tested them in both |
 | **Removed** | Only the previous version has them | No |
 | **Changed** | The new version changed their wording | Yes, when at least 3 tasks tested them in both versions |
 | **Same** | Both versions have them with the same wording | Yes, when at least 3 tasks tested them in both versions |
