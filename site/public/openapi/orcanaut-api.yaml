@@ -3034,6 +3034,9 @@ paths:
                   type: number
                   minimum: 0.0001
                   description: USD (was budgetUsd)
+                withoutSkill:
+                  const: false
+                  description: "`false`: the eval goes on without the runs without the skill, and they stay out on a later resume too. Default: as the eval was started. `422 validation_failed` for an eval against no skill and for a plugin"
                 dryRun:
                   type: boolean
                   description: Check and estimate only; queue nothing
@@ -6520,7 +6523,7 @@ components:
           description: What is left of the monthly budget, on Developer of the founder's monthly credits too; null without a limit
         minBudgetUsd:
           type: number
-          description: "On a start: the smallest eval budget (USD) that likely finishes without a pause, its task set included"
+          description: "On a start: the smallest eval budget (USD) that likely finishes without a pause, its task set and what reading the runs needs included"
         fitsTasks:
           type:
             - integer
