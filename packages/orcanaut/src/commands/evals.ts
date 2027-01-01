@@ -41,7 +41,7 @@ export async function evalCommand(ctx: Ctx, skill: string, id: string | undefine
 }
 
 /** Options that choose what a new eval runs: a paused one goes on as it was started. */
-const START_ONLY = { version: "--version", against: "--against", limit: "--limit", tasks: "--tasks", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skipWithoutSkill: "--skip-without-skill", skillStart: "--skill-start" } as const;
+const START_ONLY = { version: "--version", against: "--against", limit: "--limit", tasks: "--tasks", runs: "--runs", harness: "--harness", model: "--model", fresh: "--fresh", skillStart: "--skill-start" } as const;
 
 function budgetOf(raw: string): number {
   const n = Number(raw);
@@ -59,9 +59,10 @@ function taskIds(raw: string): string[] {
 /** Continues an eval that paused or that an infrastructure error ended: only its missing runs, on the same commit and pack, within a new budget. */
 async function resumeEval(ctx: Ctx, id: string, o: EvalOptions): Promise<number | void> {
   const wrong = (Object.keys(START_ONLY) as (keyof typeof START_ONLY)[]).find((k) => o[k] !== undefined);
-  if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started, only its budget can change (--budget)`);
+  if (wrong) throw new ExitError(EXIT.config, `${START_ONLY[wrong]} does not go with eval resume: the eval goes on as it was started; only its budget can change (--budget), and the runs without the skill can be left out (--skip-without-skill)`);
   const body: Record<string, unknown> = {};
   if (o.budget) body.budget = budgetOf(o.budget);
+  if (o.skipWithoutSkill) body.withoutSkill = false;
   if (o.dryRun) body.dryRun = true;
   const timeoutMs = minutes(o.timeout, 180) * 60_000;
   const org = await ctx.org();

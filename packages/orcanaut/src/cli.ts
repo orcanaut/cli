@@ -148,7 +148,7 @@ export function program(deps: Deps, setCode: (code: number) => void = () => {}):
     .option("--model <id>", "the agent's model for this eval, e.g. claude-sonnet-5-5 or gpt-5.5 (default: the project's)")
     .option("--dry-run", "check and estimate only; start nothing")
     .option("--fresh", "run both versions on every task; reuse none of the previous version's runs from earlier evals")
-    .option("--skip-without-skill", "leave out the runs without the skill beside two versions: the report then does not say what the skill does for a rule. Not for a plugin or --against none")
+    .option("--skip-without-skill", "leave out the runs without the skill beside two versions: the report then does not say what the skill does for a rule. Not for a plugin or --against none. eval resume: goes on without them")
     .option("--skill-start <explicit|natural>", "explicit: every run is told to use the skill by name; natural: the agent chooses (default: the project's setting, else explicit; natural when only the description changed)")
     .option("--wait", "follow progress until the eval ends and print its result. Exit 0: it finished, whatever the result. Exit 4: it could not measure or did not finish")
     .option("--budget <usd>", "the most this eval may spend, in US dollars (overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately); eval resume: for the missing runs")
