@@ -28,7 +28,7 @@ export default defineConfig({
 				starlightLinksValidator({ errorOnLocalLinks: false, exclude: ['/openapi/**', '/api/reference/**'] }),
 			],
 			title: 'Orcanaut',
-			description: 'Docs for Orcanaut: evals for coding agents on your own repository. Orcanaut Cloud, the CLI and the API. Measure before you merge.',
+			description: 'Orcanaut tests your agent skills and helps you understand what each change did and why. Docs for Orcanaut Cloud, the CLI and the API.',
 			logo: { light: './src/assets/orcanaut-mark.svg', dark: './src/assets/orcanaut-mark-dark.svg', alt: '' },
 			favicon: '/favicon.svg',
 			customCss: ['./src/styles/orcanaut.css'],
