@@ -157,7 +157,7 @@ to the full report in Orcanaut Cloud (`https://cloud.orcanaut.com/<org>/evals/<e
 Rules score: 99% → 60%, −39.2 points, proven worse
   New and changed rules: Not tested
 Gate: no limits set
-Time per run: 34s → 33s, −2%
+Time per run: 34s → 33s, −3%
 Steps per run: 7.2 → 6.6, −8%
 
 Rules (how many runs kept each, the largest change first)

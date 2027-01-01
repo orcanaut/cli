@@ -1,4 +1,5 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
+import { plainChange, stepsPair, timePair, usdPair, type Pair } from "./pairs.js";
 import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewAndChanged } from "./score.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
@@ -602,14 +603,12 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
 /** A report's numbers are not all there: it paused before the last step. One that paused in the last step has its score. */
 const unmeasured = (r: Json) => !!obj(r.paused) && obj(r.paused)!.phase !== "verdict";
 
-/** "Cost per run: $0.10 → $0.12, +20%"; the change is the one the Gate compared, else the paired one, else that of the two means. Nothing without a number. */
-function effortLine(name: string, f: (x: number) => string, m: Metric | undefined, mark?: unknown): string[] {
-  const a = m?.previous, b = m?.new, e = obj(m?.change), said = (x: unknown) => (typeof x === "number" ? f(x) : "n/a"), given = obj(mark)?.change;
+/** "Cost per run: $0.10 → $0.12, +20%": the change Orcanaut Cloud sends, which is the plain change between the two numbers. Nothing without a number. */
+function effortLine(name: string, f: Pair, m: Metric | undefined): string[] {
+  const a = m?.previous, b = m?.new, plain = plainChange(a, b), change = typeof m?.change === "number" ? m.change : plain === undefined ? undefined : Math.sign(plain) * Math.round(Math.abs(plain));
   if (typeof a !== "number" && typeof b !== "number") return [];
-  // an interval this wide says nothing about the ratio
-  const paired = typeof e?.value === "number" && Number(e.ciLow) > -99 && Number(e.ciHigh) < 1000 ? Math.round(e.value) : undefined;
-  const change = typeof given === "number" ? given : paired ?? (typeof a === "number" && a && typeof b === "number" ? Math.round(100 * (b / a - 1)) : undefined);
-  return [`${name}: ${a === undefined ? "" : `${said(a)} → `}${said(b)}${a !== undefined && change !== undefined ? `, ${percentChange(change)}` : ""}`];
+  const [before, after] = f(a, b);
+  return [`${name}: ${a === undefined ? "" : `${before} → `}${after}${a !== undefined && change !== undefined ? `, ${percentChange(change)}` : ""}`];
 }
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
@@ -629,7 +628,7 @@ function measuredText(r: Json): string[] {
   }
   const out: string[] = [];
   if (c?.kind === "not-finished") out.push(`${unmeasured(r) ? "Partial result." : "The last step is not finished."}${why}`);
-  const v = obj(r.versions), cand = String(obj(v?.candidate)?.label ?? ""), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
+  const v = obj(r.versions), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
     out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests));
@@ -637,11 +636,8 @@ function measuredText(r: Json): string[] {
     const set = r.cancelled === true ? undefined : limitsSet(r);
     out.push(...gateLines(r.limits, obj(r.limits) && !set ? undefined : set));
   }
-  const marks = obj(r.limits), cost = obj(r.cost), time = obj(r.time);
-  const metric = (by: unknown, key: string, change: unknown): Metric => ({ ...(prev === undefined ? {} : { previous: obj(obj(by)?.[prev])?.[key] ?? null }), new: obj(obj(by)?.[cand])?.[key], change });
-  out.push(...effortLine("Cost per run", usd, metric(cost?.byVersion, "usdPerRun", obj(cost?.effect)?.perRunPct), marks?.costPerRun),
-    ...effortLine("Time per run", minutes, metric(time?.byVersion, "durationMsPerRun", obj(time?.effect)?.durationPct), marks?.timePerRun),
-    ...effortLine("Steps per run", (x) => x.toFixed(1), metric(time?.byVersion, "stepsPerRun", obj(time?.effect)?.stepsPct)));
+  const m = obj(r.metrics), metric = (key: string): Metric | undefined => { const x = obj(m?.[key]); return x && { ...(prev === undefined ? {} : { previous: x.previous ?? null }), new: x.new, change: x.change }; };
+  out.push(...effortLine("Cost per run", usdPair, metric("costPerRun")), ...effortLine("Time per run", timePair, metric("timePerRun")), ...effortLine("Steps per run", stepsPair, metric("stepsPerRun")));
   // how the agent did without the skill: beside the versions, compared with nothing
   const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused), stopped = obj(plain?.stopped);
   const cut = stopped && `${String(plain!.tasks)} of ${plural(Number(stopped.ofTasks), "task")}, its budget ran out after ${String(stopped.made)} of ${plural(Number(plain!.planned), "run")}`;
@@ -769,8 +765,6 @@ function pluginReportText(r: Record<string, unknown>, shown: (label: string) => 
   return out;
 }
 
-const minutes = (ms: number) => { const t = Math.round(ms / 1000); return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, "0")}s` : `${t}s`; };
-
 /** One skill of a plugin's eval (orcanaut report --skill): its own step first, then the whole plugin on its tasks, never combined; its rules and runs. */
 export function pluginSkillText(report: unknown, name: string, names: { cand?: string; prev?: string } = {}): string[] | null {
   const r = obj(report) ?? {};
@@ -785,7 +779,7 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (!own && !whole) return [...out, "This eval is from before per-skill scores (23 Dec 2026): it has no numbers per skill."];
   const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
   const addStep = (title: string, s: Scores, table: unknown) => out.push("", `${title}: ${plural(s.tasks ?? 0, "task")}`,
-    ...[...scoreLines(s.result, obj(s)?.rules, table), ...effortLine("Cost per run", usd, s.costPerRun), ...effortLine("Time per run", minutes, s.timePerRun)].map((l) => `  ${l}`));
+    ...[...scoreLines(s.result, obj(s)?.rules, table), ...effortLine("Cost per run", usdPair, s.costPerRun), ...effortLine("Time per run", timePair, s.timePerRun)].map((l) => `  ${l}`));
   if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, sk.ownRules);
   if (whole) addStep("In the whole plugin (the agent chose)", whole, r.ruleTests);
   if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));
