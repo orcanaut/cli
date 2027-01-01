@@ -80,7 +80,7 @@ Like a start, it is refused when the plan does not allow it (`403 plan_limit`), 
 does not fit into the month (`402 budget_exceeded`). An eval that an infrastructure error ended (exit code 4,
 its reason starts with `infra:`) is continued the same way from its finished runs. `--wait` and `--timeout` work as for a start.
 `--dry-run` starts nothing: it prints the estimate of the missing runs and the smallest budget that
-likely finishes them. The options that choose what a new eval runs (`--version`, `--limit`, `--tasks`, `--model` and so on) are
+likely finishes them. `--skip-without-skill` goes on without the [runs without the skill](/concepts/evals/#runs-without-the-skill). The options that choose what a new eval runs (`--version`, `--limit`, `--tasks`, `--model` and so on) are
 refused with exit 3: the eval goes on as it was started.
 
 ```sh
@@ -114,7 +114,7 @@ versions the same way.
 | `--model <id>` | The agent's model for this eval (a Claude model with `claude-code`, an OpenAI model with `codex`); alone, it picks the harness of its provider |
 | `--dry-run` | Estimate without starting work. Both start and resume check [available places](/plans/#evals-at-a-time) (`409 concurrency_limit`) and queue capacity (`429 rate_limited`) |
 | `--fresh` | Run both versions on every task; reuse none of the previous version's runs from earlier evals |
-| `--skip-without-skill` | Leave out the [runs without the skill](/concepts/evals/#runs-without-the-skill). The report then does not say what the skill does for a rule. Refused for a plugin and for an eval against no skill |
+| `--skip-without-skill` | Leave out the [runs without the skill](/concepts/evals/#runs-without-the-skill). The report then does not say what the skill does for a rule. Refused for a plugin and for an eval against no skill. With `eval resume`, the eval goes on without them, and they stay out when it is continued again |
 | `--skill-start <explicit\|natural>` | How the runs reach the skill: `explicit`, every run of a version with the skill is told to use it by name; `natural`, the agent chooses. Default: the project's `skillStart`, else `explicit`, and `natural` when only the skill's description changed (see [Skill start](/concepts/evals/#skill-start)) |
 | `--wait` | Follow the progress and print the result. Exits with 0 when the eval finished, whatever the result, and with 4 when it could not measure or did not finish |
 | `--budget <usd>` | The most this eval may spend in USD. Overrides the project budget, which defaults to the plan budget. Monthly credits are checked separately. With `eval resume`, the new budget for the missing runs |

@@ -1359,12 +1359,19 @@ test("eval resume --dry-run: asks for the estimate only and says the smallest bu
   const j = await runCli(["eval", "resume", "ev1", "--dry-run", "--json"], { api, configDir: dir });
   assert.equal(JSON.parse(j.out).resume.minBudgetUsd, 3);
   const n = api.requests.length;
-  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--tasks", "t1"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skip-without-skill"], ["--skill-start", "natural"]]) {
+  for (const o of [["--version", "v3"], ["--against", "v2"], ["--limit", "2"], ["--tasks", "t1"], ["--runs", "3"], ["--harness", "codex"], ["--model", "m"], ["--fresh"], ["--skill-start", "natural"]]) {
     const x = await runCli(["eval", "resume", "ev1", ...o], { api, configDir: dir });
     assert.equal(x.code, 3, o[0]);
     assert.ok(x.err.includes(`${o[0]} does not go with eval resume`), x.err);
   }
   assert.equal(api.requests.length, n);
+}));
+
+test("eval resume --skip-without-skill sends withoutSkill: false, also on a dry run", () => withApi(async (api) => {
+  api.on("POST /v2/orgs/acme/evals/ev1/resume", { status: 202, json: { ...EVAL, status: "queued", resumes: 1 } });
+  const dir = signedIn().with(api.url);
+  for (const more of [[], ["--dry-run"]]) assert.equal((await runCli(["eval", "resume", "ev1", "--budget", "3.5", "--skip-without-skill", ...more], { api, configDir: dir })).code, 0);
+  assert.deepEqual(api.requests.map((x) => x.json), [{ budget: 3.5, withoutSkill: false }, { budget: 3.5, withoutSkill: false, dryRun: true }]);
 }));
 
 test("eval resume: 402 and 403 from the API are exit 3 with its message", () => withApi(async (api) => {
