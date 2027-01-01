@@ -104,15 +104,17 @@ export interface PluginInfo {
   /** its skills no task tests */
   noTasks: string[];
 }
-export interface PushResult { /** Extract Rules after the push; off: the project's switch extractRules stopped it, the user can start it; null or absent: none was needed, or an older API */ extractRules?: { status: ExtractRulesStatus | "off"; url: string } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
+export interface PushResult { /** Extract Rules after the push; off: the project's switch extractRules stopped it, the user can start it; null or absent: none was needed, or an older API */ extractRules?: { status: ExtractRulesStatus | "off"; url: string; /** why it gives no list, such as a skill over the limit; absent: an older API */ error?: string | null; filesNotRead?: FileNotRead[] } | null; /** null or absent: a skill, or an older API */ plugin?: PluginInfo | null; registryStatus?: RegistryStatus; lint?: SkillLint | null; status: "created" | "unchanged"; version: SkillVersion; contents?: SkillContents | null; previewResult?: PreviewResult | null; /** the version connected agents get now, for a skill in the Skill Registry; null when they get none */ registry?: { version: number } | null }
 
 export type ExtractRulesStatus = "queued" | "running" | "done" | "failed" | "skipped";
+/** unseen: a document that may hold rules the list lacks; the others are a licence, a script and the like */
+export interface FileNotRead { path: string; skill?: string; reason: NotRead; unseen?: boolean }
 /** `GET …/versions/{version}/extract-rules`: how the version's rules were found, and the list it has now. */
 export interface ExtractRulesAnswer {
   extractRules: { status: ExtractRulesStatus; reason: string | null; error: string | null; costUsd: number; steps: { name: string; status: string; startedAt?: string; finishedAt?: string; costUsd?: number; detail?: string }[] } | null;
   url: string;
   /** unread: the skills of a plugin Extract Rules could not read */
-  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; unread: string[]; /** the list may lack a rule */ incomplete?: boolean; /** files no rule was looked for in */ filesNotRead?: { path: string; skill?: string; reason: NotRead }[] };
+  rules: { source: "extractRules" | "taskSet" | "none"; total: number; new: number; changed: number; removed: number; unread: string[]; /** the list may lack a rule */ incomplete?: boolean; /** files no rule was looked for in */ filesNotRead?: FileNotRead[] };
   /** why the version has no rule list; null: it has one */
   noRules: { reason: string; message: string } | null;
 }

@@ -1193,7 +1193,7 @@ paths:
         skill, not from the project, because the skill determines the project: the CLI command has
         only the skill name, and a project in the request could only repeat or contradict the
         assignment. Resolves the latest settings version of that project, the task set, the commit
-        (default branch HEAD) and the budget, stores the eval as `queued` and starts it. Errors, all before anything is written:
+        (the one the tasks were made on; the default branch's HEAD when they were made on more than one) and the budget, stores the eval as `queued` and starts it. Errors, all before anything is written:
         - `409 repo_required` — the project has no repository yet;
         - `409 repo_unavailable`, `409 connection_lost` — the project's repo cannot be read;
         - `402 budget_exceeded` (the
@@ -1223,7 +1223,8 @@ paths:
         `409 tasks_unverified` while the skill's newest task set is a pushed one that is not verified yet (its tasks are
         being checked), or whose check failed and the skill has no verified task set before it (`details`: `taskSetId`,
         `number`, `status`). When it has one, the eval runs on that one and says so in its task warnings.
-        `409 tasks_invalid` when the engine cannot run a task of the set, as with a set in an older format: the message
+        `409 tasks_invalid` when the engine cannot run a task of the set, as with a set in an older format, or the
+        repository no longer has the commit a task was made on: the message
         and `details.errors` give the reason. `409 skill_cannot_start` when the two versions cannot be started the
         same way. The dry run says both too, and nothing is charged.
       parameters:
@@ -5027,7 +5028,7 @@ components:
       type:
         - object
         - "null"
-      description: Engine conclusion on measured rules. Shares from 0 to 1 and paired difference in share units when available.
+      description: "How often the agent kept the rules checked in both versions: shares from 0 to 1, each task alike. `change` is `new` minus `previous`, null when no task checked a rule in both. It is not the Rules score, which counts each rule alike: that is in `result`"
       required:
         - previous
         - new
@@ -5543,12 +5544,13 @@ components:
         kind:
           enum:
             - not_read
+            - cost
             - not_answered
             - not_confirmed
             - refused
             - places
             - rules
-          description: "not_read: a skill of the plugin could not be read. not_answered: a part of a file (a sentence, a list item, a table row) that no rule names, and Extract Rules did not say why. not_confirmed: rules Confirm Rules did not compare with the skill, because it gave no answer. refused: a rule that failed a check, so it is not in the list. places: a rule has 10 places, the most it can have. rules: the skill has 256 rules, the most a list can have"
+          description: "not_read: a skill of the plugin could not be read. cost: Extract Rules reached its cost limit for the skill before it was done; what it left open follows. not_answered: a part of a file (a sentence, a list item, a table row) that no rule names, and Extract Rules did not say why. not_confirmed: rules Confirm Rules did not compare with the skill, because it gave no answer. refused: a rule that failed a check, so it is not in the list. places: a rule has 10 places, the most it can have. rules: the skill has 256 rules, the most a list can have"
         skill:
           type: string
           description: "A plugin: the skill it is in"
@@ -5581,6 +5583,26 @@ components:
         - too_large
         - failed
       description: "not_text: a binary file. not_document: no .md or .txt file, such as a script. not_named: neither SKILL.md nor a file it leads to names it. too_large: the skill is over a limit of Extract Rules. failed: Extract Rules could not read the plugin's skill"
+    Unseen:
+      type: boolean
+      description: "True for a document that may hold rules the list lacks: neither SKILL.md nor a file it leads to names it, and its title stands in no file that was read. Absent for every other file, such as a licence"
+    FilesNotRead:
+      type: array
+      description: Files Extract Rules does not read, so no rule stands in them. After Extract Rules, empty when it made no list
+      items:
+        type: object
+        required:
+          - path
+          - reason
+        properties:
+          path:
+            type: string
+          skill:
+            type: string
+          reason:
+            $ref: "#/components/schemas/NotRead"
+          unseen:
+            $ref: "#/components/schemas/Unseen"
     VersionRules:
       allOf:
         - $ref: "#/components/schemas/VersionRulesStatus"
@@ -5685,6 +5707,8 @@ components:
                     oneOf:
                       - $ref: "#/components/schemas/NotRead"
                       - type: "null"
+                  unseen:
+                    $ref: "#/components/schemas/Unseen"
             unlisted:
               type:
                 - array
@@ -6377,7 +6401,9 @@ components:
             - "null"
           required:
             - status
+            - error
             - url
+            - filesNotRead
           properties:
             status:
               enum:
@@ -6387,10 +6413,17 @@ components:
                 - failed
                 - skipped
                 - off
+            error:
+              type:
+                - string
+                - "null"
+              description: Why it gives no list, such as a skill over the limit; null while it runs and when it gave one
             url:
               type: string
               format: uri
               description: The version's page
+            filesNotRead:
+              $ref: "#/components/schemas/FilesNotRead"
         registryStatus:
           $ref: "#/components/schemas/RegistryStatus"
         registry:
@@ -6910,8 +6943,13 @@ components:
               description: Every other skill the agent used, when there were several
         alone:
           type: object
+          required:
+            - rulesChange
           additionalProperties: true
           description: Its own step ran, on the skill's tasks; absent when it did not run alone
+          properties:
+            rulesChange:
+              $ref: "#/components/schemas/RulesChange"
         inWhole:
           type: object
           required:
@@ -6921,6 +6959,8 @@ components:
           properties:
             tasks:
               type: integer
+            rulesChange:
+              $ref: "#/components/schemas/RulesChange"
         used:
           type: object
           required:
@@ -6941,6 +6981,11 @@ components:
         wholeScores:
           $ref: "#/components/schemas/SkillRates"
           description: The whole plugin on the skill's tasks
+    RulesChange:
+      type:
+        - number
+        - "null"
+      description: "The change of the Rules score in points with one decimal: the new score minus the previous one, the same number as `points` of the score beside it. Null when one of the two versions has no score"
     SkillRates:
       type: object
       required:
@@ -7164,6 +7209,7 @@ components:
           type: integer
         commit:
           type: string
+          description: "The commit of the repository the eval runs on: the one its tasks were made on, or the default branch's HEAD at the start when they were made on more than one"
         taskSet:
           description: |
             The eval tasks used for comparison. Evals from before
@@ -7374,7 +7420,7 @@ components:
           type: array
           items:
             type: string
-          description: "What the start already knew about eval tasks that are older than the project: its dependencies or install settings changed. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
+          description: "What the start already knew about the eval tasks: the project's install command changed since they were checked, or they were made on commits with different dependencies. The eval starts anyway; also on a dry run's answer. Empty when there is nothing to say"
         waitsForExtractRules:
           type: boolean
           description: The eval is queued until Extract Rules is over, at most 10 minutes after the push. Its rule lists are fixed when it starts
@@ -7955,6 +8001,27 @@ components:
         runsUsed:
           type: integer
           description: Runs that used the skill
+    RunMetric:
+      type: object
+      required:
+        - previous
+        - new
+        - change
+      properties:
+        previous:
+          type:
+            - number
+            - "null"
+          description: Null without a previous version, and when no task has a measured run of both versions
+        new:
+          type:
+            - number
+            - "null"
+        change:
+          type:
+            - number
+            - "null"
+          description: 100 × (new ÷ previous − 1), in whole percents; with a limit as many decimals as its mark has. Under half a percent it is 0. Null without a previous number
     ValidationReport:
       type: object
       description: |
@@ -7966,10 +8033,32 @@ components:
         - createdAt
         - versions
         - skillUse
+        - metrics
         - testSuccess
         - tokens
         - environment
       properties:
+        metrics:
+          type: object
+          description: Cost, time, steps and tokens per run of both versions, on the tasks both have a measured run of, each task alike, and the plain change between the two numbers. Limits for cost and time compare this change
+          required:
+            - costPerRun
+            - timePerRun
+            - stepsPerRun
+            - tokensPerRun
+          properties:
+            costPerRun:
+              $ref: "#/components/schemas/RunMetric"
+              description: In USD
+            timePerRun:
+              $ref: "#/components/schemas/RunMetric"
+              description: In milliseconds
+            stepsPerRun:
+              $ref: "#/components/schemas/RunMetric"
+              description: Steps of the agent
+            tokensPerRun:
+              $ref: "#/components/schemas/RunMetric"
+              description: Input and output tokens
         reverify:
           $ref: "#/components/schemas/Reverify"
         reliability:
@@ -8057,6 +8146,14 @@ components:
           description: A plugin eval's steps and skills. Only what each skill's result needs is described here
           additionalProperties: true
           properties:
+            steps:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+                properties:
+                  rulesChange:
+                    $ref: "#/components/schemas/RulesChange"
             skills:
               type: array
               items:
@@ -8069,6 +8166,16 @@ components:
                     type: object
                     additionalProperties: true
                     description: Its own step ran
+                    properties:
+                      rulesChange:
+                        $ref: "#/components/schemas/RulesChange"
+                  inWhole:
+                    type: object
+                    additionalProperties: true
+                    description: The whole plugin on the skill's tasks
+                    properties:
+                      rulesChange:
+                        $ref: "#/components/schemas/RulesChange"
                   result:
                     type: object
                     description: "Only for a skill without numbers. not-used: no run of the whole plugin used it. not-tested: the eval had no task of it"
@@ -8707,7 +8814,7 @@ components:
                           type: array
                           items:
                             type: string
-                    description: "Both readings of a rule read twice: a broken one, until 30 Dec 2026 also a required rule. The status is cannot tell when they differ"
+                    description: "Only in reports until 1 Jan 2027: both readings of a rule read twice. The status is cannot tell when they differ"
                   evidence:
                     type: string
                     description: The one line, in reports from before 29 Dec 2026
@@ -8735,7 +8842,7 @@ components:
                     type: integer
                   partly:
                     type: number
-              description: "Per version label: the readings needed, second ones included (planned), and those that answered every rule (read). partly: of the readings that answered only some of their rules, the answered shares together. The gate is inconclusive when more than 10% are missing"
+              description: "Per version label: the readings needed, until 1 Jan 2027 second ones included (planned), and those that answered every rule (read). partly: of the readings that answered only some of their rules, the answered shares together. The gate is inconclusive when more than 10% are missing"
             tokens:
               type: object
               additionalProperties:
@@ -9175,23 +9282,10 @@ components:
               type: boolean
               description: "The list may lack a rule: `gaps` of `/rules` says why"
             filesNotRead:
-              type: array
-              items:
-                type: object
-                required:
-                  - path
-                  - reason
-                properties:
-                  path:
-                    type: string
-                  skill:
-                    type: string
-                  reason:
-                    $ref: "#/components/schemas/NotRead"
-              description: Files Extract Rules did not read, so no rule stands in them. Empty when it made no list
+              $ref: "#/components/schemas/FilesNotRead"
         canExtractRules:
           type: boolean
-          description: "Whether to offer Extract Rules: switched on for the skill"
+          description: "Whether to offer Extract Rules: switched on for the skill, and the skill is not over the limit of 200 kB"
         extractRules:
           oneOf:
             - $ref: "#/components/schemas/ExtractRules"
@@ -10469,7 +10563,7 @@ components:
               description: The largest increase of the cost or the time per run, in percent of the previous version's number
             change:
               type: number
-              description: The measured change in percent, with as many decimals as it takes to agree with the mark
+              description: The change in percent between the two numbers per run, new ÷ previous − 1, with as many decimals as it takes to agree with the mark
             mark:
               enum:
                 - pass
