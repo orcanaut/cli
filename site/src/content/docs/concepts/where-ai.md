@@ -36,14 +36,11 @@ It leaves out the rules marked **Cannot be checked** and those the task's own te
 | Answer | Counts? |
 |---|---|
 | **kept** | Yes |
-| **broken** | Yes, when both steps below agree |
+| **broken** | Yes |
 | **n/a**: the rule did not apply to the run | No |
 | **cannot tell** | No |
 
-It works in two steps:
-
-1. **Evaluate Rules** reads the run for all its rules: the skill, the task, the whole change and every step of the agent.
-2. **Confirm Broken** asks again about every rule that came out broken, without the first answer. When the two differ, the result is **cannot tell**.
+It reads the run once for all its rules: the skill, the task, the whole change and every step of the agent.
 
 - Kept and broken must name the lines of the run they rest on. Open the rule in the report to see them.
 - AI is not told which version it reads.
