@@ -188,7 +188,11 @@ async function upload(ctx: Ctx, s: ReturnType<typeof readFolder>, kind: UploadKi
   }
   if (found?.extractRules) for (const l of extractRulesLines(found, s.name, v.version)) (l.startsWith("warning: ") ? ctx.info(l) : ctx.out(l));
   else if (result.extractRules && ["queued", "running"].includes(result.extractRules.status)) ctx.out(`Extract Rules: running in the background: ${result.extractRules.url}`);
+  else if (result.extractRules?.error) { ctx.info(`warning: v${v.version} has no rule list: ${result.extractRules.error}`); ctx.out(`Extract Rules: ${result.extractRules.url}`); }
   else for (const l of rulesLines(v)) ctx.out(l);
+  // with --wait each file stands with its reason
+  const unseen = found?.extractRules || result.extractRules?.error ? 0 : (result.extractRules?.filesNotRead ?? []).filter((f) => f.unseen).length;
+  if (unseen) ctx.out(`NOT READ: ${unseen} file${unseen === 1 ? "" : "s"}. Neither SKILL.md nor a file it leads to names ${unseen === 1 ? "it" : "them"}. See which: ${result.extractRules!.url}`);
   if (!found?.extractRules && result.extractRules?.status === "off") ctx.out(`Extract Rules after a push is off for project ${skill.project}. To find the rules, click Extract Rules: ${result.extractRules.url}`);
   if (result.previewResult) ctx.out(previewResultLine(result.previewResult, v));
   if (kind === "plugin") {
@@ -347,6 +351,7 @@ export async function skillShow(ctx: Ctx, name: string, o: ShowOptions) {
 function gapText(g: RuleGap): string {
   const at = g.file && g.line !== undefined ? `${g.file}:${g.line}: ` : "", skill = g.skill ? `${g.skill}: ` : "";
   const said = g.kind === "not_read" ? "Extract Rules could not read this skill."
+    : g.kind === "cost" ? "Extract Rules reached its cost limit for this skill before it was done."
     : g.kind === "refused" ? `Left out, ${g.reason}: ${g.text || "a rule without text"}`
     : g.kind === "not_confirmed" ? `Not compared with the skill: ${(g.ids ?? []).join(", ")}`
     : g.kind === "places" ? `${g.id} stands in 10 places, the most a rule can have.`

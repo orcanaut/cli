@@ -104,6 +104,11 @@ The mark goes away when you change those words in the skill and push, or when **
 
 Each file shows how many rules it holds, or **NOT READ** with the reason. Extract Rules reads `SKILL.md` and the `.md` and `.txt` files it leads to.
 To have another such file read, name it in `SKILL.md` and push again. An open file shows its rules beside the lines.
+The link **2 files not read** beside the rules counts the documents that may hold rules but that neither `SKILL.md` nor a file it leads to names.
+All files it reads may have 200 kB together. A larger skill gets no rules, and the page and `orcanaut push` say so.
+
+**INCOMPLETE** means the list may lack a rule. Click it to see why. When it says that Extract Rules reached its cost limit,
+the rules found so far stay and count.
 `orcanaut skill rules <skill>` prints the same list in the terminal.
 
 Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it. When only the sentence of a rule is wrong,

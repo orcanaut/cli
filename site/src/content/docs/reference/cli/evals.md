@@ -17,7 +17,7 @@ argument such as `--version "$LABEL"` when `LABEL` is empty exits 3 before conta
 
 Start an eval on the skill's project in the cloud: by default the latest version against the
 previous one. `orcanaut eval resume <id>` continues a [paused](/concepts/evals/#paused-evals) eval
-instead (see below). The cloud pins the head commit of the repository's default branch, runs the agent
+instead (see below). The eval runs on the commit its tasks were made on, or on the newest commit of the default branch when they were made on different ones. The cloud runs the agent
 with each version on every current task of the skill in sandboxes, checks whether it followed the skill's rules
 and counts the [Rules score](/concepts/reports/#the-rules-score) of both versions. Without tasks the eval does not start (exit 3), and the message says how to generate them. Without `--wait` it prints the estimate, the budget and the link to the eval in
 Orcanaut Cloud, and returns.

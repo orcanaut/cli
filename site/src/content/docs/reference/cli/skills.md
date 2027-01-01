@@ -32,7 +32,8 @@ Push does not wait for the skill's rules, unless you add `--wait`. **Extract Rul
 files it names, also through another file, to a model, and the organization pays the cost from its [credits](/plans/#what-a-push-costs). A push never fails or
 waits because of credits. [What is sent](/security/#extract-rules-after-a-push) says exactly which files and when none.
 
-Push prints a link to the page where Extract Rules runs. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
+Push prints a link to the page where Extract Rules runs. It also says how many documents are not read, because neither `SKILL.md` nor a file it leads to names them.
+When the skill is too large to read, over 200 kB in all files that are read, a warning says so and the version has no rules. With `--wait` it waits for the end, at most about 10 minutes, and says what was found:
 
 ```text
 Extract Rules: 17 rules, 1 new, 1 changed
@@ -44,7 +45,7 @@ It also says when the list is INCOMPLETE. See the whole list with [`orcanaut ski
 When **Extract Rules after a push** is off in the [project settings](/concepts/projects/#rules-after-a-push), no rules are looked for. Push says so and prints the page with the button **Extract Rules**.
 
 When Extract Rules fails, the push does not: the exit code stays 0, a warning says why, and the version has no rules. In `--json`,
-`extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`; with `--wait` also `reason`, `costUsd`, `steps` and
+`extractRules` has `status` (`queued`, `running`, `done`, `failed`, `skipped` or `off`) and `url`. Without `--wait` it also has `error`, why no list comes, and `filesNotRead`; with it `reason`, `costUsd`, `steps` and
 `rules` (`source`, `total`, `new`, `changed`, `removed`, `unread`, `incomplete`, `filesNotRead`) and `noRules`, the reason why the version has no rules. It is `null` when it was not needed.
 
 When the rule files are unchanged, the version can inherit its parent's list. A version whose rule files changed has no rules until Extract Rules is done.

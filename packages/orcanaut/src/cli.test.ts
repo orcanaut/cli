@@ -466,6 +466,27 @@ test("push: Find Rules is off for the project: one line says so and where to sta
   assert.equal(asked, 0);
 }));
 
+test("push: rules that cannot be read are not said to be on their way, and files no rule was looked for in are counted", () => withApi(async (api) => {
+  const url = "https://cloud.test/acme/skills/db-migrations/versions/3", error = "Too large to read: the skill's rule files have 209 kB; Extract Rules reads up to 200 kB.";
+  let extractRules: object = {};
+  api.on("POST /v2/orgs/acme/skills/db-migrations/versions/precheck", { json: { status: "upload" } })
+    .on("POST /v2/orgs/acme/skills/db-migrations/versions", () => ({ status: 201, json: { status: "created", extractRules, version: { ...VERSION(3, 2), rules: { status: "missing", base: 2 } } } }))
+    .on("GET /v2/orgs/acme/skills/db-migrations", { json: { name: "db-migrations", kind: "skill", project: "shop", latestVersion: VERSION(3, 2) } });
+  const go = () => runCli(["push", skillDir(), "--kind", "skill"], { api, configDir: signedIn().with(api.url) });
+  const file = (path: string, unseen?: true) => ({ path, reason: "not_named", ...(unseen ? { unseen } : {}) });
+  extractRules = { status: "skipped", error, url, filesNotRead: [] };
+  const large = await go();
+  assert.equal(large.code, 0, large.err);
+  assert.ok(large.err.includes(`warning: v3 has no rule list: ${error}`), large.err);
+  assert.ok(large.out.includes(`Extract Rules: ${url}`)); assert.doesNotMatch(large.out, /running in the background|NOT READ/);
+  extractRules = { status: "queued", error: null, url, filesNotRead: [file("rules/a.md", true), file("rules/b.md", true), file("LICENSE.md")] };
+  assert.ok((await go()).out.includes(`Extract Rules: running in the background: ${url}\nNOT READ: 2 files. Neither SKILL.md nor a file it leads to names them. See which: ${url}`));
+  extractRules = { status: "queued", error: null, url, filesNotRead: [file("rules/a.md", true)] };
+  assert.match((await go()).out, /NOT READ: 1 file\. Neither SKILL\.md nor a file it leads to names it\./);
+  extractRules = { status: "queued", url }; // an older API
+  assert.doesNotMatch((await go()).out, /NOT READ/);
+}));
+
 test("push: Extract Rules runs in the background; --wait waits for it and never changes the exit code", () => withApi(async (api) => {
   const url = "https://cloud.test/acme/skills/db-migrations/versions/3";
   const answer = (status: string, more = {}, rules = {}) => ({ url, extractRules: { status, reason: null, error: null, costUsd: 0, steps: [{ name: "find_rules", status }], ...more }, rules: { source: "none", total: 0, new: 0, changed: 0, removed: 0, unread: [], ...rules }, noRules: rules && "source" in rules ? null : { reason: more && "reason" in more ? more.reason : "waiting", message: more && "error" in more ? more.error : "Extract Rules is running." } });
@@ -777,7 +798,7 @@ test("skill rules: the rules with marks and places, what the list may lack and t
     rules: [{ id: "R1", text: "Back up first.", change: "same", quotes: [{ file: "SKILL.md", line: 8, quote: "Back up first." }], scopeBefore: [] },
       { id: "R4", text: "Never drop a column.", change: "changed", from: "R2", quotes: [{ file: "SKILL.md", line: 9, quote: "x" }, { file: "ref.md", line: 2, quote: "x" }] },
       { id: "R5", text: "Name the table.", change: "new", quotes: [], unsure: { why: "words the skill does not say there", words: "the table", proposed: "Name it." } }],
-    gaps: [{ kind: "not_answered", file: "SKILL.md", line: 12, quote: "Some words" }, { kind: "not_confirmed", ids: ["R1", "R4"] }],
+    gaps: [{ kind: "not_answered", file: "SKILL.md", line: 12, quote: "Some words" }, { kind: "not_confirmed", ids: ["R1", "R4"] }, { kind: "cost" }],
     files: [{ path: "SKILL.md", rules: 2, notRead: null }, { path: "run.sh", rules: 0, notRead: "not_document" }] };
   let json: unknown = list;
   api.on("GET /v2/orgs/acme/skills/db-migrations/versions/3/rules", () => ({ json }))
@@ -791,6 +812,7 @@ test("skill rules: the rules with marks and places, what the list may lack and t
   assert.match(r.out, /R5\s+NEW, UNSURE\s+NO SOURCE\s+Name the table\./);
   assert.match(r.out, /UNSURE, compare them with the skill:\n {2}R5: words the skill does not say there: "the table"\n {4}Proposed: Name it\./);
   assert.match(r.out, /Not compared with the skill: R1, R4/);
+  assert.match(r.out, /Extract Rules reached its cost limit for this skill before it was done\./);
   assert.match(r.out, /SKILL\.md:12: Not answered "Some words"/);
   assert.match(r.out, /NOT READ:\n {2}run\.sh\. Only \.md and \.txt files are read\./);
   assert.deepEqual(JSON.parse((await go("--json")).out), list);
