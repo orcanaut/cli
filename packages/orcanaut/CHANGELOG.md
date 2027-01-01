@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.91.0
+
+### Minor Changes
+
+- 6875476: `orcanaut eval resume <id> --skip-without-skill` continues an eval without the runs without the skill.
+
 ## 0.90.1
 
 ### Patch Changes
