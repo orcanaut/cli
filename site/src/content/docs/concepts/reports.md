@@ -59,7 +59,7 @@ What counts:
 - **Cannot be checked** means that nothing in a run can show whether the rule was kept. AI does not read the runs for such a rule. Evals finished before 31 December 2026 keep their results.
 - **Rules without a check of their own** are [read by AI](/concepts/where-ai/#reading-the-runs), and they count. Open a rule to see whether AI checked it, and the lines of each run.
 - **A plugin** has one score for the rules of all its skills. The page of a skill has the score of that skill.
-- **Metrics** stand under the score: cost, time and steps per run and Security, then any warning about the runs.
+- **Metrics** stand under the score: cost, time and steps per run and Security, then any warning about the runs. The change is the plain change between the two numbers beside it: 20 steps → 18 steps is −10%. Both numbers come from the tasks that have a finished run of both versions.
 - **The first version** has only its score, from every tested rule, and no change. The agent without the skill stands further down, for information.
 
 ### The change

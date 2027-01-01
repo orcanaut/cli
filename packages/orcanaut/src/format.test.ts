@@ -51,7 +51,7 @@ test("a plugin's report: what the plugin did in the runs (load, MCP, hooks)", ()
     "      hook PreToolUse:Bash: blocked 2 tool calls in 1 run", "    Claude Code: kit.v2 2.1.356"]);
 });
 
-const effort = { timePerRun: { previous: 60000, new: 66000, change: { value: 10, ciLow: -5, ciHigh: 25, n: 4 } }, costPerRun: { previous: 0.1, new: 0.09, change: null } };
+const effort = { timePerRun: { previous: 60000, new: 66000, change: 10 }, costPerRun: { previous: 0.1, new: 0.09, change: -10 } };
 const ruleRow = (id: string, skill: string, text: string, tasks: string[]) => ({ id, skill, text, change: "same", tasks, byVersion: { v1: { runs: 6, followed: 6, rate: 1 }, v2: { runs: 6, followed: 3, rate: 0.5 } } });
 const pluginReport = {
   versions: { compared: "v1 (previous) → v2 (new)", baseline: { label: "v1", role: "previous" }, candidate: { label: "v2" } },
@@ -217,13 +217,18 @@ test("report: an explicit eval says the agent was told to use the skill and coun
 });
 
 test("report text: the Rules score with its change, the Gate with its limits, then cost, time and steps; nothing of the older count or its interval", () => {
-  const cost = { byVersion: { v2: { usdPerRun: 0.07 }, v3: { usdPerRun: 0.1 } }, effect: { perRunPct: { value: 41.6, ciLow: 37, ciHigh: 47 } } };
-  const time = { byVersion: { v2: { durationMsPerRun: 60000, stepsPerRun: 10 }, v3: { durationMsPerRun: 90000, stepsPerRun: 12 } } };
-  const base = { versions: { baseline: { label: "v2", role: "previous" }, candidate: { label: "v3" } }, cost, time, ruleTests: { version: 6, rows: [] },
+  const metrics = { costPerRun: { previous: 0.0706, new: 0.1, change: 42 }, timePerRun: { previous: 60000, new: 90000, change: 50 }, stepsPerRun: { previous: 10, new: 12, change: 20 }, tokensPerRun: { previous: null, new: null, change: null } };
+  const base = { versions: { baseline: { label: "v2", role: "previous" }, candidate: { label: "v3" } }, metrics, ruleTests: { version: 6, rows: [] },
     conclusion: { kind: "cannot-tell", headline: "Cannot tell", why: "8 tasks are too few", rules: { previous: 0.99, new: 0.43 } }, thresholds: { values: { gate: {} } }, skillUse: {} };
   const text = reportText({ ...base, result: result(99, 60, -39.1667, "worse") });
   assert.deepEqual(text.slice(0, 6), ["Rules score: 99% → 60%, −39.2 points, proven worse", "Gate: no limits set", "Cost per run: $0.07 → $0.10, +42%", "Time per run: 1m 00s → 1m 30s, +50%", "Steps per run: 10.0 → 12.0, +20%", "Skill start: the agent chose the skills itself."]);
   assert.doesNotMatch(text.join("\n"), /43%|Cannot tell|too few|ruled out|Verdict|CI/);
+  // the owner's picture of 1 Jan 2027: "+1%" stood beside "$0.04 → $0.03"
+  const picture = reportText({ ...base, metrics: { costPerRun: { previous: 0.03722, new: 0.03409, change: -8 }, timePerRun: { previous: 149_000, new: 134_600, change: -10 }, stepsPerRun: { previous: 16.407, new: 16.296, change: -1 } }, result: result(99, 60) });
+  assert.deepEqual(picture.slice(2, 5), ["Cost per run: $0.037 → $0.034, −8%", "Time per run: 2m 29s → 2m 15s, −10%", "Steps per run: 16.4 → 16.3, −1%"]);
+  // no task both versions ran: no change; a first version has only its own numbers
+  assert.ok(reportText({ ...base, metrics: { costPerRun: { previous: null, new: 0.1, change: null } }, result: result(99, 60) }).includes("Cost per run: n/a → $0.10"));
+  assert.ok(reportText({ ...base, versions: { candidate: { label: "v3" } }, metrics: { costPerRun: { previous: null, new: 0.1, change: null } }, result: result(99, 60) }).includes("Cost per run: $0.10"));
   // the Gate reads the unrounded change, and exactly at the limit is PASS
   const gate = { rulesScore: { maxDropPoints: 10 }, costPerRun: { maxIncreasePct: 40 }, timePerRun: { maxIncreasePct: 50 } };
   const marked = reportText({ ...base, thresholds: { values: { gate } }, result: result(90, 80, -10), limits: { rulesScore: { maxDropPoints: 10, points: -10, mark: "pass" }, costPerRun: { limit: 40, change: 41.6, mark: "fail" }, timePerRun: { limit: 50, change: 50, mark: "pass" } } });
@@ -422,7 +427,7 @@ test("eval result: new serious findings of the summary first, with the page; acc
 
 test("reportText with the eval's names: v3 and v4 instead of the report's labels", () => {
   const r = {
-    versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } },
+    versions: { compared: "migrations-agentgen (new) vs previous (previous)", candidate: { label: "migrations-agentgen" }, baseline: { label: "previous", role: "previous" } }, metrics: { timePerRun: { previous: null, new: 80000, change: null } },
     time: { byVersion: { "migrations-agentgen": { durationMsPerRun: 80000, split: { setupMs: 1000, modelMs: 2000, toolMs: 3000, testsMs: 4000 } } } },
   };
   const text = reportText(r, { names: { cand: "v4", prev: "v3" } });
