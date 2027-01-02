@@ -384,7 +384,7 @@ test("pluginSkillText: the versions as the eval names them (v3, preview), not th
 
 test("pluginSkillText keeps previous runs and scores local to each skill and step", () => {
   const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
-  const rows = ["a", "b"].map(skill => ({ skill, id: "R1", text: "Check it", change: "same", tasks: [skill], byVersion: {} }));
+  const rows = ["a", "b"].map(skill => ({ skill, id: "R1", text: "Check it", change: skill === "a" ? "same" : "changed", tasks: [skill], byVersion: {} }));
   const scores = (skill: string, kept: number) => ({ tasks: 1, unscored: {
     previous: { percent: { kept: 100 * kept } }, results: [{ skill, id: "R1", previous: { kept, runs: 1 } }],
     notTested: [{ skill, id: "R1", why: "no-clear-result", before: true }],
@@ -396,6 +396,7 @@ test("pluginSkillText keeps previous runs and scores local to each skill and ste
     const text = page(skill, skills);
     assert.deepEqual(text.match(/Rules score: \d+% → –/g), [`Rules score: ${100 * i}% → –`, `Rules score: ${100 * (1 - i)}% → –`]);
     assert.ok(text.includes("1 of 1 run") && text.includes("0 of 1 run") && text.includes("No clear result"), text);
+    assert.equal(text.match(/Changed rules: 1/g)?.length ?? 0, i * 2);
   }
   assert.doesNotMatch(page("a", [{ skill: "a", wholeScores: { tasks: 1 } }]), /50%/);
 });

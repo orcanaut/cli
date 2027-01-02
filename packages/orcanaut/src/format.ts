@@ -801,17 +801,18 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (result?.kind === "not-used") out.push(`Not used.${typeof why === "string" ? ` ${hostile(why, 2000)}` : ""}`);
   if (!own && !whole) return [...out, "This eval is from before per-skill scores (23 Dec 2026): it has no numbers per skill."];
   const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
-  // A step has its own previous score. The full table's percentage includes other skills.
+  // Both the change counts and the rule details belong to the selected skill.
+  const tableOf = (t: unknown, local = false) => ({ version: obj(t)?.version,
+    rows: (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).filter(x => obj(x)?.skill === skill || (local && obj(x)?.skill == null)) });
+  const alone = tableOf(sk.ownRules, true), inPlugin = tableOf(r.ruleTests);
   const addStep = (title: string, s: Scores, table: unknown) => out.push("", `${title}: ${plural(s.tasks ?? 0, "task")}`,
     ...[...scoreLines(s.result, obj(s)?.rules, table, s.unscored), ...effortLine("Cost per run", usdPair, s.costPerRun), ...effortLine("Time per run", timePair, s.timePerRun)].map((l) => `  ${l}`));
-  if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, sk.ownRules);
-  if (whole) addStep("In the whole plugin (the agent chose)", whole, r.ruleTests);
+  if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, alone);
+  if (whole) addStep("In the whole plugin (the agent chose)", whole, inPlugin);
   if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));
-  const rules = (t: unknown, title: string, checkRulesAdherence: unknown, scores?: Scores) => {
-    const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
-    return rows.length ? ruleTestsText({ versions: r.versions, checkRulesAdherence, ruleTests: { version: obj(t)?.version, rows } }, title, shown, scores?.result ?? scores?.unscored) : [];
-  };
-  out.push(...rules(sk.ownRules, `Rules of ${skill} · own step`, sk.ownCheckRulesAdherence, own), ...rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`, r.checkRulesAdherence, whole));
+  const rules = (ruleTests: ReturnType<typeof tableOf>, title: string, checkRulesAdherence: unknown, scores?: Scores) =>
+    ruleTests.rows.length ? ruleTestsText({ versions: r.versions, checkRulesAdherence, ruleTests }, title, shown, scores?.result ?? scores?.unscored) : [];
+  out.push(...rules(alone, `Rules of ${skill} · own step`, sk.ownCheckRulesAdherence, own), ...rules(inPlugin, `Rules of ${skill} · in the whole plugin`, r.checkRulesAdherence, whole));
   return out;
 }
 
