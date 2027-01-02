@@ -382,6 +382,24 @@ test("pluginSkillText: the versions as the eval names them (v3, preview), not th
   assert.doesNotMatch(page, /\b(kit|previous) \d/);
 });
 
+test("pluginSkillText keeps previous runs and scores local to each skill and step", () => {
+  const versions = { candidate: { label: "v2" }, baseline: { label: "v1" } };
+  const rows = ["a", "b"].map(skill => ({ skill, id: "R1", text: "Check it", change: "same", tasks: [skill], byVersion: {} }));
+  const scores = (skill: string, kept: number) => ({ tasks: 1, unscored: {
+    previous: { percent: { kept: 100 * kept } }, results: [{ skill, id: "R1", previous: { kept, runs: 1 } }],
+    notTested: [{ skill, id: "R1", why: "no-clear-result", before: true }],
+  } });
+  const ruleTests = { version: 2, rows, unscored: { previous: { percent: { kept: 50 } } } };
+  const skills = rows.map(({ skill }, i) => ({ skill, ownScores: scores(skill, i), wholeScores: scores(skill, 1 - i), ownRules: { version: 2, rows } }));
+  const page = (skill: string, entries: object[]) => pluginSkillText({ versions, ruleTests, plugin: { name: "kit", skills: entries } }, skill)!.join("\n");
+  for (const [i, { skill }] of skills.entries()) {
+    const text = page(skill, skills);
+    assert.deepEqual(text.match(/Rules score: \d+% → –/g), [`Rules score: ${100 * i}% → –`, `Rules score: ${100 * (1 - i)}% → –`]);
+    assert.ok(text.includes("1 of 1 run") && text.includes("0 of 1 run") && text.includes("No clear result"), text);
+  }
+  assert.doesNotMatch(page("a", [{ skill: "a", wholeScores: { tasks: 1 } }]), /50%/);
+});
+
 const zero = { serious: 0, warning: 0, note: 0 };
 const finding = (o: object) => ({ id: "f", rule: "decode-exec", level: "serious", state: "new", title: "Runs code it first decodes", path: "scripts/check.js", line: 14, excerpt: "eval(atob(x))", sha256: "0", ...o });
 const security = (o: object) => ({ versions: { candidate: { label: "v3" } }, security: { status: "checked", previous: { version: 2 }, counts: { new: zero, same: zero, gone: zero }, open: 0, findings: [], omitted: 0, files: { candidate: { files: 4, binaries: 0 } }, notRecorded: [], ...o } });
