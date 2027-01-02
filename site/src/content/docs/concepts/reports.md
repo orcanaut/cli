@@ -116,7 +116,7 @@ An eval from before 30 December 2026 does not have these rules under its lines. 
 
 ## The numbers
 
-- **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. In the **Without skill** column, 0% means no run kept the rule. A dash means there was no result.
+- **Without the skill**: how often the same agent keeps the tested rules on the same tasks without the skill. The **Without skill** column counts all clear runs for each rule. Open a rule for the counts. A dash means no clear result. Only 0% and 100% mean none or all. The summary averages across tasks.
 - **Nothing to check**: rule checks in runs where the agent changed no file. They count as not kept. A check that only forbids does not count there, unless the agent took the forbidden step.
 - **Not applicable**: the agent did work, and the check found nothing in it to read. These runs count neither as kept nor as
   broken, for either version. A rule that applied to no run is not tested.
@@ -132,6 +132,8 @@ In an eval from before 29 December 2026 the runs a rule did not apply to are in 
 the rules of the version are not known: open the page of the version and choose **Extract Rules**.
 
 ### When a change is proven
+
+A change too small to round to a tenth of a point shows its direction and **<0.1 point**. The gate shows more digits when needed to explain a limit.
 
 Green (**proven better**) and red (**proven worse**) mean the results for unchanged rules support the direction of the score. Each rule needs clear results on at least 3 of the same tasks in both versions.
 

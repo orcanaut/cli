@@ -8,6 +8,9 @@ import Ajv from 'ajv/dist/2020.js';
 
 const root = process.argv[2] ?? 'dist';
 const load = path => readFileSync(root + path, 'utf8');
+const skills = load('/cloud/skills/index.html').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+assert.match(skills, /one list.*75%.*Did not come up.*Open a rule.*history/);
+assert.doesNotMatch(skills, /in two lists|No clear change/);
 const host = 'https://docs.orcanaut.com';
 const spec = YAML.parse(load('/openapi/orcanaut-api.yaml'));
 const paths = [...load('/sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => new URL(m[1]).pathname);

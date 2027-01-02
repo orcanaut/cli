@@ -16,18 +16,19 @@ Three boxes show where the skill stands:
   on the current ones.
 - **Versions**: how many there are, and **All versions**.
 
-Below them are the rules of the newest version, for example **Rules in v4**. After an eval of that version they are in two lists:
+**Rules in v4** shows the newest version’s rules in one list. The lowest percentage comes first.
+A rule kept in 3 of 4 clear runs shows **75%**. An untested rule shows a reason, such as **Did not come up**, and stays out of the score.
 
-- **Tested**: how often each rule was kept in the last version with a result and in the newest one. The lowest result comes
-  first. The link opens the eval the numbers come from. Click **RULE** or a version above the list to sort by it, and click again to turn the order round.
-- **Not tested**: the rules without a result, and why. They are not in the score.
+Open a rule for its source and version history. Select a percentage to open the eval.
+[Proven changes](/concepts/reports/#when-a-change-is-proven) refer to the Rules score.
 
-Before the first eval there is one list. Open a rule for its ID, source and earlier versions.
+If the list is unavailable, the page names the version the earlier rules came from.
+Open **Preview result** for the original report when a preview applies to the version.
 
-| Result | It means |
+| Reason | It means |
 |---|---|
-| **Better**, **Worse** | The change is [proven](/concepts/reports/#when-a-change-is-proven) |
-| **No clear change** | The eval did not prove a change |
+| **No clear result** | No run gave a clear answer |
+| **Not run** | No run checked the rule |
 | **Did not come up in any run** | No run of the eval had to do with the rule |
 | **Told in every task** | The text of each task says the rule itself, so keeping it shows nothing of the skill |
 | **No task** | Only in evals from before 31 December 2026: no task was written for the rule |

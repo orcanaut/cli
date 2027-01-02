@@ -8343,7 +8343,7 @@ components:
                   type:
                     - number
                     - "null"
-              description: The new version's rules, the share the agent kept
+              description: Clear rule checks and how many were kept. The rate is the average across tasks with a clear check.
             stopped:
               type: object
               required:
@@ -8397,6 +8397,87 @@ components:
                 - integer
                 - "null"
               description: The version its rule list is compared with
+            unscored:
+              type: object
+              description: Previous results and reasons when no rule has a clear result in the new version. There is no score change.
+              required:
+                - results
+                - notTested
+              properties:
+                previous:
+                  type:
+                    - object
+                    - "null"
+                  required:
+                    - tested
+                    - kept
+                    - percent
+                  properties:
+                    tested:
+                      type: integer
+                    kept:
+                      type: number
+                    percent:
+                      type: object
+                      required:
+                        - kept
+                        - broken
+                      properties:
+                        kept:
+                          type: integer
+                        broken:
+                          type: integer
+                results:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - previous
+                    properties:
+                      id:
+                        type: string
+                      skill:
+                        type: string
+                      change:
+                        enum:
+                          - same
+                          - new
+                          - changed
+                          - removed
+                      previous:
+                        type: object
+                        required:
+                          - kept
+                          - runs
+                        properties:
+                          kept:
+                            type: integer
+                          runs:
+                            type: integer
+                notTested:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - why
+                    properties:
+                      id:
+                        type: string
+                      skill:
+                        type: string
+                      why:
+                        enum:
+                          - not-come-up
+                          - no-task
+                          - not-run
+                          - not-applicable
+                          - no-clear-result
+                          - told
+                          - cannot-check
+                      before:
+                        const: true
             everyRule:
               type: boolean
               enum:
@@ -8430,22 +8511,7 @@ components:
                     type: integer
                     description: Checks that did not run. In no rate
             difference:
-              type: object
-              required:
-                - value
-                - ciLow
-                - ciHigh
-                - n
-              properties:
-                value:
-                  type: number
-                ciLow:
-                  type: number
-                ciHigh:
-                  type: number
-                n:
-                  type: integer
-                  description: Tasks paired
+              $ref: "#/components/schemas/Estimate"
               description: The change of the overall share (candidate minus baseline, shares), paired by task, with its 95% interval
             noLinks:
               type: string
@@ -8548,12 +8614,15 @@ components:
                         type:
                           - number
                           - "null"
-                    description: The agent without the skill on the rule's tasks; information
+                      limited:
+                        const: true
+                        description: Only a saved sample remains in this older report
+                    description: Without skill. The share of clear runs that kept the rule, followed divided by runs. Absent without a clear run.
                   skillEffect:
                     type: object
                     required:
                       - tasks
-                    description: The new version against the agent without the skill, for information. Absent when the eval has no runs without the skill, and for a rule of the previous version only
+                    description: Comparison retained for compatibility. Use the row's without field for all clear runs. Absent when the eval has no runs without the skill, and for a rule of the previous version only
                     properties:
                       tasks:
                         type: integer
@@ -8602,22 +8671,7 @@ components:
                             type: string
                         description: Where a run with the skill kept the rule, as the Evaluator stored it. Absent when no place was stored
                   difference:
-                    type: object
-                    required:
-                      - value
-                      - ciLow
-                      - ciHigh
-                      - n
-                    properties:
-                      value:
-                        type: number
-                      ciLow:
-                        type: number
-                      ciHigh:
-                        type: number
-                      n:
-                        type: integer
-                        description: Tasks paired
+                    $ref: "#/components/schemas/Estimate"
                     description: Candidate minus baseline (shares), paired by task, with its 95% interval
                   result:
                     enum:
@@ -10493,7 +10547,7 @@ components:
               type:
                 - number
                 - "null"
-              description: The new score minus the previous one in points, with one decimal (71% to 89% is 18). Null when one of them has no number, and when only an older eval's number is known (`older`)
+              description: The new score minus the previous one in points, rounded to one decimal unless that would hide a nonzero change (71% to 89% is 18). Null when one of them has no number, and when only an older eval's number is known (`older`)
             proven:
               enum:
                 - better

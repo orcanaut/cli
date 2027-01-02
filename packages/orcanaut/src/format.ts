@@ -172,11 +172,11 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
 };
 
 const withoutSkillText = (x: Json): string => {
-  const saved = obj(x.without), counts = obj(obj(x.skillEffect)?.without);
-  const rate = saved?.rate;
-  if (typeof rate === "number" && saved?.runs !== 0) return `without skill ${pct(rate)}`;
-  const runs = counts?.runs, kept = counts?.kept;
-  return typeof runs === "number" && runs > 0 && typeof kept === "number" ? `without skill ${pct(kept / runs)}` : "";
+  const saved = obj(x.without), counts = saved ?? obj(obj(x.skillEffect)?.without);
+  const runs = counts?.runs, kept = saved ? saved.followed : counts?.kept;
+  if (typeof runs !== "number" || !(runs > 0) || typeof kept !== "number" || kept < 0 || kept > runs) return "";
+  const sample = !saved || saved.limited ? ", limited sample" : "";
+  return `without skill ${keptShare({ kept, runs })} (${kept} of ${plural(runs, "run")}${sample})`;
 };
 
 /** Where the price of a run comes from. Runs of another model give a guess only. */
@@ -351,7 +351,7 @@ const TOUCHED_SHOWN = 3;
 /** "  New and changed rules: 56%, 5 rules" or "Not tested", and from a report one line for each tested one, the worst first; nothing without such a rule. */
 function newAndChangedLines(n: NewAndChanged | undefined): string[] {
   if (!n) return [];
-  const all = n.rules ?? [], shown = all.slice(0, TOUCHED_SHOWN).map((x) => [`${Math.round((100 * x.kept) / x.runs)}%`.padStart(4), `(${x.kept} of ${x.runs})`, hostile(x.text, 80) || "Rule text unavailable"] as const);
+  const all = n.rules ?? [], shown = all.slice(0, TOUCHED_SHOWN).map((x) => [keptShare(x).padStart(4), `(${x.kept} of ${x.runs})`, hostile(x.text, 80) || "Rule text unavailable"] as const);
   const width = Math.max(0, ...shown.map((x) => x[1].length));
   return [`  New and changed rules: ${n.kept === null ? "Not tested" : `${n.kept}%, ${plural(n.tested, "rule")}`}`, ...shown.map(([rate, runs, text]) => `    ${rate} ${runs.padEnd(width)}  ${text}`), ...(all.length > shown.length ? [`    ${all.length - shown.length} more under Rules`] : [])];
 }
@@ -516,10 +516,13 @@ const RULE_MARK: Record<string, string> = { new: " [new]", changed: " [changed]"
 /** Why a rule has no result, in the web's words, the most useful to act on first. */
 const NOT_TESTED_GROUPS = [["no-task", "No task"], ["no-clear-result", "No clear result"], ["not-come-up", "Did not come up in any run"], ["told", "Told in every task"], ["not-run", "Not run"], ["not-applicable", "Did not apply in any run"], ["cannot-check", "Cannot be checked"]] as const;
 /** Why a rule with a result has no change. */
-function noChangeText(x: Json, now: string, prev: string): string {
+function noChangeText(x: Json, now: string, prev: string, reasons: Json[]): string {
   if (x.change === "new") return `new in ${now}`;
   if (x.change === "removed") return `not in ${now}`;
-  return obj(x.new) ? `no clear result in ${prev}` : `no clear result in ${now}`;
+  if (obj(x.new)) return `no result in ${prev}`;
+  const why = reasons.find(n => n.id === x.id && n.skill === x.skill)?.why;
+  const text = NOT_TESTED_GROUPS.find(([id]) => id === why)?.[1];
+  return `${text?.toLowerCase() ?? "no result"} in ${now}`;
 }
 
 /** A rule no check can see, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
@@ -545,7 +548,8 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const labels = prevLabel === undefined ? [candLabel] : [prevLabel, candLabel], now = shown(candLabel), prev = prevLabel === undefined ? "" : shown(prevLabel);
   const out = ["", title ?? "Rules (how many runs kept each, the largest change first)"];
   const adherence = obj(r.checkRulesAdherence), read = adherence?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
-  const s = obj(score), results = (Array.isArray(s?.results) ? s.results : []).map((x) => obj(x) ?? {});
+  const s = obj(score) ?? obj(t.unscored), results = (Array.isArray(s?.results) ? s.results : []).map((x) => obj(x) ?? {});
+  const reasons = (Array.isArray(s?.notTested) ? s.notTested : []).map(x => obj(x) ?? {});
   // each result with its row; an id can stand twice, as a rule of the new version and one that is gone
   const found = new Map<Json, Json>();
   for (const x of results) {
@@ -595,20 +599,20 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
       return `${labels.length > 1 ? `${shown(l)} ` : ""}${runs > 0 ? `${Number.isFinite(kept) ? `${kept} of ` : ""}${plural(runs, "run")}` : "-"}`;
     };
     const points = y?.points;
-    print(x, compact([...labels.map(side), typeof points === "number" ? (points ? pointsChange(Number(points.toFixed(1))) : "") : y && prevLabel !== undefined && noChangeText(y, now, prev),
+    print(x, compact([...labels.map(side), typeof points === "number" ? (points ? pointsChange(points) : "") : y && prevLabel !== undefined && noChangeText(y, now, prev, reasons),
       withoutSkillText(x),
       ...all.flatMap((l) => { const n = Number(obj(by?.[l])?.timedOut); return n > 0 ? [`${all.length > 1 ? `${shown(l)}: ` : ""}${plural(n, "run")} timed out`] : []; }),
       x.checkedBy === "steps" && "checked by the agent's steps", Array.isArray(x.aiTasks) && x.aiTasks.length > 0 && "by AI"]));
   }
   // the rules without a result: they do not change the score
   const same = (n: Json) => rows.find((x) => x.id === n.id && x.skill === n.skill && x.change !== "removed");
-  const untested: [Json, string, boolean][] = s ? (Array.isArray(s.notTested) ? s.notTested : []).flatMap((n) => { const y = obj(n), x = y && same(y); return x ? [[x, String(y.why), y.before === true]] : []; })
+  const untested: [Json, string, boolean][] = s ? reasons.flatMap((y) => { const x = same(y); return x ? [[x, String(y.why), y.before === true]] : []; })
     : t.version === undefined ? [] : rows.filter((x) => x.change !== "removed" && x.change !== "unknown" && !(Number(obj(obj(x.byVersion)?.[candLabel])?.runs) > 0)).map((x) => [x, x.notTestable ? "cannot-check" : Array.isArray(x.tasks) && x.tasks.length ? "not-run" : "no-task", false]);
   if (untested.length) out.push(`  Not tested (${plural(untested.length, "rule")}, without a result in ${now}; they do not change the score):`);
   for (const [why, name] of NOT_TESTED_GROUPS) {
     const of = inOrder(untested.filter(([, w]) => w === why).map(([x]) => x)), before = new Set(untested.filter(([, , b]) => b).map(([x]) => x));
     if (of.length) { out.push(`  ${name}:`); group = undefined; }
-    for (const x of of) print(x, compact([before.has(x) && prev && `tested in ${prev}`, typeof x.notTestable === "string" && notTestableText(x.notTestable)]));
+    for (const x of of) print(x, compact([before.has(x) && prev && `tested in ${prev}`, !found.has(x) && withoutSkillText(x), typeof x.notTestable === "string" && notTestableText(x.notTestable)]));
   }
   return out;
 }
@@ -628,6 +632,8 @@ function effortLine(name: string, f: Pair, m: Metric | undefined): string[] {
 function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
   const s = shownScore(result, table), n = obj(older), line = ruleChangesLine(table), changes = line ? [`  ${line}`] : [];
   if (s) return [`Rules score: ${scoreText(s)}`, ...newAndChangedLines(s.newAndChanged), ...changes];
+  const previous = shownScore({ new: obj(obj(table)?.unscored)?.previous });
+  if (previous) return [`Rules score: ${previous.now}% → –`, ...changes];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`, ...changes];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`, ...changes];
 }
@@ -645,16 +651,19 @@ function measuredText(r: Json): string[] {
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
     out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests));
-    if (first && shownScore({ new: s?.without })) out.push(`  Without the skill: ${shownScore({ new: s?.without })!.now}%, for information: a first version has nothing to compare with`);
+    if (first && shownScore({ new: s?.without })) out.push(`  Without the skill: ${shownScore({ new: s?.without })!.now}% average across rules · first version`);
     const set = r.cancelled === true ? undefined : limitsSet(r);
     out.push(...gateLines(r.limits, obj(r.limits) && !set ? undefined : set));
   }
   const m = obj(r.metrics), metric = (key: string): Metric | undefined => { const x = obj(m?.[key]); return x && { ...(prev === undefined ? {} : { previous: x.previous ?? null }), new: x.new, change: x.change }; };
   out.push(...effortLine("Cost per run", usdPair, metric("costPerRun")), ...effortLine("Time per run", timePair, metric("timePerRun")), ...effortLine("Steps per run", stepsPair, metric("stepsPerRun")));
   // how the agent did without the skill: beside the versions, compared with nothing
-  const plain = obj(r.withoutSkill), alone = obj(plain?.rules)?.rate, from = obj(plain?.reused), stopped = obj(plain?.stopped);
+  const plain = obj(r.withoutSkill), checks = obj(plain?.rules)?.checks, alone = obj(plain?.rules)?.rate, from = obj(plain?.reused), stopped = obj(plain?.stopped);
   const cut = stopped && `${String(plain!.tasks)} of ${plural(Number(stopped.ofTasks), "task")}, its budget ran out after ${String(stopped.made)} of ${plural(Number(plain!.planned), "run")}`;
-  if (plain && plain.runs) out.push(`Without the skill: ${typeof alone === "number" ? `${pct(alone)} of the tested rules kept` : "no rule checked"} · ${plural(Number(plain.runs), "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""}${cut ? ` · ${cut}` : ""} · for information`);
+  const rows = obj(r.ruleTests)?.rows;
+  const average = typeof alone === "number" ? `${keptShare({ kept: alone, runs: 1 })} average across tasks${typeof checks === "number" ? ", " + plural(checks, "clear check") : ""}`
+    : Array.isArray(rows) && rows.some(row => withoutSkillText(obj(row) ?? {})) ? "task average unavailable" : "no clear rule results";
+  if (plain && plain.runs) out.push(`Without the skill: ${average} · ${plural(Number(plain.runs), "run")}${from ? `, ${String(from.runs)} reused from earlier evals` : ""}${cut ? ` · ${cut}` : ""} · for information`);
   else if (cut) out.push(`Without the skill: ${cut}`);
   return out;
 }

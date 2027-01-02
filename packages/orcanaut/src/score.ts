@@ -9,11 +9,15 @@ const num = (x: unknown): x is number => typeof x === "number" && Number.isFinit
 
 /** At least `digits` decimals, or as many as the number was given with. */
 function signed(x: number, digits: number, unit: string): string {
-  const own = (String(Number(x.toFixed(9))).split(".")[1] ?? "").length, text = Math.abs(x).toFixed(Math.max(digits, own));
+  const own = x && Math.abs(x) < 1e-6 ? 9 : (String(Number(x.toFixed(9))).split(".")[1] ?? "").length, text = Math.abs(x).toFixed(Math.max(digits, own));
   return `${Number(text) === 0 ? "" : x > 0 ? "+" : "−"}${text}${unit}`;
 }
 /** "+8.0 points", "−10.04 points" */
-export const pointsChange = (x: number) => signed(x, 1, " points");
+export function pointsChange(x: number): string {
+  const magnitude = Math.round(Math.abs(x) * 10) / 10;
+  if (x && !magnitude) return `${x < 0 ? "↓" : "↑"} <0.1 point`;
+  return signed(Math.sign(x) * magnitude, 1, " points");
+}
 /** "+25%", "−10.04%", "0%" */
 export const percentChange = (x: number) => signed(x, 0, "%");
 
@@ -50,7 +54,7 @@ export function shownScore(x: unknown, table?: unknown): Shown | undefined {
   const s = obj(x), now = obj(obj(s?.new)?.percent)?.kept, before = obj(obj(s?.previous)?.percent)?.kept, c = obj(s?.change);
   if (!num(now)) return undefined;
   const touched = newAndChangedOf(s, table);
-  return { previous: num(before) ? before : null, now, ...(touched ? { newAndChanged: touched } : {}), ...(num(c?.points) ? { points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) } : {}) };
+  return { previous: num(before) ? before : null, now, ...(touched ? { newAndChanged: touched } : {}), ...(num(c?.points) ? { points: c.points, proven: provenOf(c.proven) } : {}) };
 }
 const provenOf = (x: unknown) => (x === "better" || x === "worse" ? x : null);
 
@@ -92,7 +96,7 @@ export function gateLines(marks: unknown, set?: Json | null): string[] {
   const rows = LIMITS.flatMap(([key, name]) => {
     const x = obj(m[key]), limit = limitText(key, set?.[key], x), mark = markOf(x);
     if (!limit) return [];
-    const change = num(x?.points) ? pointsChange(x.points) : num(x?.change) ? percentChange(x.change) : "nothing to compare";
+    const change = num(x?.points) ? signed(x.points, 1, " points") : num(x?.change) ? percentChange(x.change) : "nothing to compare";
     return [`  ${name}: ${change}, limit ${limit}${mark ? `, ${mark.toUpperCase()}` : ""}`];
   });
   return [`Gate: ${gate.toUpperCase()}`, ...rows];
