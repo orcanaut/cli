@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { estimateLines, evalResult, pluginSkillText, reportText, reusedTasks, reusedText, ruleTestsText, securityText, skillChangesText, taskWords, timeSplitText, phaseLine } from "./format.js";
+import { shownScore, scoreText } from "./score.js";
 import type { Eval } from "./types.js";
 
 test("report text: where the runs' time went, the mean per version and every run; nothing for an older report", () => {
@@ -294,7 +295,7 @@ test("one line counts the changed and the removed rules, tested or not, only the
 test("report text: a first version shows only its score, the agent without the skill as information; no rule tested and rules not read are told apart", () => {
   const first = { versions: { baseline: { label: "without", role: "without" }, candidate: { label: "v1" } }, ruleTests: { version: 6, rows: [] } };
   const text = reportText({ ...first, result: { ...result(null, 83), without: { kept: 0.4, percent: { kept: 40, broken: 60 }, tested: 3 } } });
-  assert.deepEqual(text.slice(0, 2), ["Rules score: 83%", "  Without the skill: 40%, for information: a first version has nothing to compare with"]);
+  assert.deepEqual(text.slice(0, 2), ["Rules score: 83%", "  Without the skill: 40% average across rules · first version"]);
   assert.equal(reportText({ ...first, result: null })[0], "Rules score: No rule tested");
   assert.equal(reportText({ ...first, ruleTests: { rows: [] }, result: null })[0], "Rules score: Rules not read");
   // an old report whose rules cannot be counted again has only its number
@@ -499,7 +500,7 @@ test("runs without the skill that stopped at their budget are said at the end of
   const report = (withoutSkill: object) => reportText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, withoutSkill }).join("\n");
   const none = { label: "without skill", planned: 30, runs: 0, tasks: 0 }, stopped = { made: 19, ofTasks: 10 };
   assert.match(report({ ...none, stopped }), /^Without the skill: 0 of 10 tasks, its budget ran out after 19 of 30 runs$/m);
-  assert.match(report({ ...none, runs: 18, tasks: 6, rules: { rate: 0.5 }, stopped }), /^Without the skill: 50% of the tested rules kept · 18 runs · 6 of 10 tasks, its budget ran out after 19 of 30 runs · for information$/m);
+  assert.match(report({ ...none, runs: 18, tasks: 6, rules: { rate: 0.5 }, stopped }), /^Without the skill: 50% average across tasks · 18 runs · 6 of 10 tasks, its budget ran out after 19 of 30 runs · for information$/m);
   assert.doesNotMatch(report(none), /Without the skill/);
 });
 
@@ -517,20 +518,20 @@ test("the agent without the skill: its price before the start, its runs in the p
     { id: "R1", text: "A", change: "same", tasks: ["t1", "t2"], byVersion: { new: { runs: 6, followed: 6, rate: 1 }, old: { runs: 6, followed: 3, rate: 0.5 } }, without: { runs: 6, followed: 2, rate: 1 / 3 }, result: "better" },
     { id: "R5", text: "B", change: "same", checkedBy: "steps", tasks: ["t1"], byVersion: { new: { runs: 3, followed: 3, rate: 1 }, old: { runs: 3, followed: 3, rate: 1 } }, without: { runs: 3, followed: 3, rate: 1 }, result: "no-difference" },
   ] } }).join("\n");
-  assert.match(out, /without skill 33%$/m);
+  assert.match(out, /without skill 33% \(2 of 6 runs\)$/m);
   const marked = (skillEffect: object, without?: object) => ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, ruleTests: { version: 3, rows: [
     { id: "R1", text: "A", change: "same", tasks: ["t1"], byVersion: { new: { runs: 9, followed: 9, rate: 1 }, old: { runs: 9, followed: 9, rate: 1 } }, ...(without ? { without } : {}), skillEffect }] } }).join("\n");
   const w = { runs: 6, followed: 1, rate: 1 / 6 };
-  assert.match(marked({ tasks: 3, mark: "helps" }, w), /without skill 17%$/m);
-  assert.match(marked({ tasks: 3, mark: "mostly-broken" }, w), /without skill 17%$/m);
+  assert.match(marked({ tasks: 3, mark: "helps" }, w), /without skill 17% \(1 of 6 runs\)$/m);
+  assert.match(marked({ tasks: 3, mark: "mostly-broken" }, w), /without skill 17% \(1 of 6 runs\)$/m);
   // a first version: the counts of the mark, because its rows have no share without the skill of their own
-  assert.match(marked({ tasks: 3, mark: "anyway", without: { kept: 9, runs: 9 } }), /without skill 100%$/m);
-  assert.match(marked({ without: { kept: 0, runs: 9 } }), /without skill 0%$/m);
+  assert.match(marked({ tasks: 3, mark: "anyway", without: { kept: 9, runs: 9 } }), /without skill 100% \(9 of 9 runs, limited sample\)$/m);
+  assert.match(marked({ without: { kept: 0, runs: 9 } }), /without skill 0% \(0 of 9 runs, limited sample\)$/m);
   assert.doesNotMatch(marked({ without: { kept: 0, runs: 0 } }), /without skill/);
   assert.doesNotMatch(marked({ without: { runs: 9 } }, { runs: 0, rate: null }), /without skill/);
-  assert.match(marked({ tasks: 1 }, w), /without skill 17%$/m);
-  assert.match(marked({ tasks: 3, mark: "later" }, w), /without skill 17%$/m);
-  assert.match(out, /without skill 100% · checked by the agent's steps/);
+  assert.match(marked({ tasks: 1 }, w), /without skill 17% \(1 of 6 runs\)$/m);
+  assert.match(marked({ tasks: 3, mark: "later" }, w), /without skill 17% \(1 of 6 runs\)$/m);
+  assert.match(out, /without skill 100% \(3 of 3 runs\) · checked by the agent's steps/);
 });
 
 test("a cancelled eval has its partial report", () => {
@@ -617,4 +618,35 @@ test("skill use: how many runs of each version used the skill, as on the eval's 
   assert.deepEqual(skillUseText({ skillUsage: [{ name: "s", notMeasured: "not measured for Codex" }] }), ["Skill use: s: not measured for Codex"]);
   assert.deepEqual(skillUseText({}), []);
   assert.ok(reportText(r, { names: { cand: "v4", prev: "v3" } }).includes("Skill use: example-programs in 1 of 2 runs of v4, 0 of 2 runs of v3"));
+});
+
+test("without skill uses all clear counts even when an older rate or a pair disagrees", () => {
+  for (const [followed, runs, text] of [[1, 4, "25%"], [1, 225, "1%"], [224, 225, "99%"], [0, 225, "0%"], [225, 225, "100%"]] as const) {
+    const row = { id: "A", change: "same", tasks: ["t"], byVersion: { new: { runs: 1, followed: 1 } },
+      without: { runs, followed, rate: .5 }, skillEffect: { without: { kept: 0, runs: 9 } } };
+    const out = ruleTestsText({ versions: { candidate: { label: "new" } }, ruleTests: { rows: [row] } }).join("\n");
+    assert.ok(out.includes(`without skill ${text} (${followed} of ${runs} runs)`), out);
+  }
+  const sparse = reportText({ withoutSkill: { runs: 18, rules: { checks: 1, followed: 1, rate: 1 } } }).join("\n");
+  assert.match(sparse, /100%.*1 clear check.*18 runs/);
+  const old = reportText({ withoutSkill: { runs: 18 }, ruleTests: { rows: [{ id: "A", without: { runs: 1, followed: 1 } }] } }).join("\n");
+  assert.match(old, /task average unavailable.*18 runs/);
+});
+
+test("a report without a candidate score still lists previous runs and the recorded reason", () => {
+  const versions = { candidate: { label: "new" }, baseline: { label: "old" } };
+  const rows = [{ id: "A", text: "Check it", change: "same", tasks: ["t"], byVersion: {} }];
+  for (const [why, words] of [["not-come-up", "Did not come up"], ["no-clear-result", "No clear result"], ["not-run", "Not run"]] as const) {
+    const unscored = { results: [{ id: "A", previous: { kept: 18, runs: 18 } }], notTested: [{ id: "A", why, before: true }] };
+    const out = ruleTestsText({ versions, ruleTests: { version: 2, rows, unscored } }).join("\n");
+    assert.ok(out.includes(words) && out.includes("18 of 18 runs"), out);
+    if (why !== "no-clear-result") assert.doesNotMatch(out, /no clear result in new/);
+  }
+});
+
+test("nonzero points stay signed and half tenths round symmetrically", () => {
+  for (const [points, text] of [[.044208665, "↑ <0.1 point"], [-.044208665, "↓ <0.1 point"], [.35, "+0.4 points"], [-.35, "−0.4 points"], [0, "0.0 points"]] as const) {
+    const side = { percent: { kept: 50 } };
+    assert.ok(scoreText(shownScore({ new: side, previous: side, change: { points } })!).includes(text));
+  }
 });
