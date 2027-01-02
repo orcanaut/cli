@@ -5257,6 +5257,20 @@ components:
                   - integer
                   - "null"
                 description: The Rules score of the version's eval in percent, as the eval shows it
+              topics:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - name
+                    - kept
+                  properties:
+                    name:
+                      type: string
+                    kept:
+                      type: integer
+                      description: In percent
+                description: The average of the tested rules of each topic, each rule alike, from the version's eval. Only when more than 20 rules are tested and the list has topics
               evidence:
                 type: boolean
               evaluatorChanged:
@@ -5288,6 +5302,9 @@ components:
                   properties:
                     id:
                       type: string
+                    topic:
+                      type: string
+                      description: The topic the rule stands under; absent in a list without topics
                     checked:
                       enum:
                         - result
@@ -5388,6 +5405,9 @@ components:
           description: "A plugin's rule: the skill of the plugin it is from"
         text:
           type: string
+        topic:
+          type: string
+          description: "The topic Group Rules put the rule under, to read a long list by: in a skill with more than 20 rules every rule has one, `Other` when none fits. Absent in a shorter list and in one without topics. It changes no rule and no score"
         quotes:
           type: array
           items:
@@ -9421,6 +9441,7 @@ components:
                   - check_files
                   - find_rules
                   - confirm_rules
+                  - group_rules
                   - compare
               status:
                 enum:
