@@ -114,6 +114,16 @@ the rules found so far stay and count.
 Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it. When only the sentence of a rule is wrong,
 **Extract Rules again** compares every rule with the skill and can correct it.
 
+### Rules by topic
+
+When a skill has more than 20 rules, Orcanaut puts them into at most ten topics, such as **Error handling** or **File names**, so you can read a long list part by part.
+A rule no topic fits stands under **Other**. A topic only sorts the list: it changes no rule and no score.
+
+The page of the skill shows each topic in one row with the number of its rules and how often the newest version kept them, the least kept topic first. Click it to see its rules.
+An eval has no topics. It lists the rules in groups: new, removed, changed and the same.
+
+A version gets its topics when its rules are found after a push. A version from before 2 January 2027 may have none, and its list looks as before.
+
 ### Archived rules
 
 A rule with eval results is never deleted. When **Extract Rules again** no longer finds it, it is **Archived**: new evals, the Rules

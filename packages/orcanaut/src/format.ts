@@ -30,10 +30,12 @@ export function hostile(x: unknown, max = 200): string {
   return c.length <= max ? t : `${c.slice(0, max - 1).join("")}…`;
 }
 
-export function table(head: string[], rows: string[][]): string {
-  const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
+export const table = (head: string[], rows: string[][]): string => dividedTable(head, [{ rows }]);
+/** One table whose rows stand in parts, each under its title. */
+export function dividedTable(head: string[], parts: { title?: string; rows: string[][] }[]): string {
+  const widths = head.map((h, i) => Math.max(h.length, ...parts.flatMap((p) => p.rows.map((r) => (r[i] ?? "").length))));
   const line = (r: string[]) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ").trimEnd();
-  return [line(head), ...rows.map(line)].join("\n");
+  return [line(head), ...parts.flatMap((p) => [...(p.title ? ["", p.title] : []), ...p.rows.map(line)])].join("\n");
 }
 
 /** Orcanaut Cloud on the web, where the organization is administered (members, tokens, GitHub, billing, new projects). */

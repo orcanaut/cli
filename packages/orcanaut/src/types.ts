@@ -51,7 +51,7 @@ export interface SkillLint { checked: number; issues: LintIssue[] }
 export interface SkillVersion { lint?: SkillLint | null; skill: string; version: number; sha256: string; parent: number | null; author?: string; rules?: VersionRulesStatus; createdAt: string }
 /** A rule of a version, with how it relates to the base version's rules. */
 export interface VersionRule { id: string; skill?: string; text?: string; testable?: string; /** its kind in the base version, only when it differs */ testableBefore?: string; change: "same" | "changed" | "new"; from?: string; /** the headings, list introduction and table header it stood under in the base version, only when they differ */ scopeBefore?: { kind: string; text: string }[]; /** the skill's own words the rule stands on */ quotes?: { file: string; quote: string; line?: number }[];
-  /** Confirm Rules could not say that the sentence asks for what the skill asks for */ unsure?: { why: string; words?: string; proposed?: string }; /** what Find Rules wrote before Confirm Rules corrected it */ foundAs?: string; /** Confirm Rules gave no answer about it */ notConfirmed?: true }
+  /** Confirm Rules could not say that the sentence asks for what the skill asks for */ unsure?: { why: string; words?: string; proposed?: string }; /** what Find Rules wrote before Confirm Rules corrected it */ foundAs?: string; /** Confirm Rules gave no answer about it */ notConfirmed?: true; /** what it is about, to read a long list by; absent in a list without topics */ topic?: string }
 /** GET …/versions/:version/rules */
 export interface VersionRules extends VersionRulesStatus {
   skill: string; version: number; taskSetId?: string; inheritedFrom?: number; storedAt: string | null;

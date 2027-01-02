@@ -5,11 +5,12 @@ import { seg } from "../api.js";
 import { versionParam } from "../args.js";
 import type { Ctx } from "../context.js";
 import { ApiError, EXIT, ExitError, exitCodeOf } from "../errors.js";
-import { table } from "../format.js";
+import { dividedTable, table } from "../format.js";
 import { listedScore, scoreText } from "../score.js";
 import { checkFolder, leftOutHeader, MAX_COMPRESSED, readFolder, tarGz, UPLOAD_KINDS, type UploadKind } from "../skill.js";
 import { inPullRequestJob, pullRequestOf } from "../pull-request.js";
 import { LintError, formatIssue } from "../skill-lint.js";
+import { byTopic } from "../topics.js";
 import type { ExtractRulesAnswer, NotRead, RuleGap, SkillLint, VersionRule, VersionRules, PreviewPushResult, PluginInfo, PreviewResult, PushResult, Skill, SkillContents, SkillDiff, SkillFile, SkillFiles, SkillVersion } from "../types.js";
 
 interface PushOptions { name?: string; project?: string; kind?: string; preview?: boolean; wait?: boolean; json?: boolean }
@@ -360,6 +361,13 @@ function gapText(g: RuleGap): string {
   return `${skill}${at}${said}${g.quote ? ` "${g.quote}"` : ""}`;
 }
 
+/** The rules by topic when there are many. A plugin's skills each have their own rules and topics, so there each title names its skill. */
+function ruleParts(rules: VersionRule[]): { title?: string; rules: VersionRule[] }[] {
+  const skills = [...new Set(rules.map((r) => r.skill))].map((skill) => { const own = rules.filter((r) => r.skill === skill); return { skill, own, topics: byTopic(own) }; });
+  if (!skills.some((x) => x.topics)) return [{ rules }];
+  return skills.flatMap(({ skill, own, topics }) => (topics ?? [{ name: undefined, rules: own }]).map((t) => ({ title: `${[skill, t.name].filter(Boolean).join(": ")} (${t.rules.length})`, rules: t.rules })));
+}
+
 /** `skill rules`: the rules of a version with their marks and places, what is unsure, what the list may lack and the files nobody read. */
 export async function skillRules(ctx: Ctx, name: string, o: { version?: string; json?: boolean }) {
   const org = await ctx.org();
@@ -378,7 +386,8 @@ export async function skillRules(ctx: Ctx, name: string, o: { version?: string; 
   if (list.rules.length) {
     const id = (r: VersionRule) => (r.skill ? `${r.skill}/${r.id}` : r.id);
     const marks = (r: VersionRule) => [r.change === "new" ? "NEW" : r.change === "changed" ? "CHANGED" : "", r.scopeBefore ? "SCOPE CHANGED" : "", r.unsure ? "UNSURE" : ""].filter(Boolean).join(", ");
-    ctx.out(table(["RULE", "MARK", "PLACE", "TEXT"], list.rules.map((r) => [id(r), marks(r), (r.quotes ?? []).map((q) => `${q.file}${q.line ? `:${q.line}` : ""}`).join(", ") || "NO SOURCE", r.text ?? ""])));
+    const cells = (r: VersionRule) => [id(r), marks(r), (r.quotes ?? []).map((q) => `${q.file}${q.line ? `:${q.line}` : ""}`).join(", ") || "NO SOURCE", r.text ?? ""];
+    ctx.out(dividedTable(["RULE", "MARK", "PLACE", "TEXT"], ruleParts(list.rules).map((p) => ({ ...p, rows: p.rules.map(cells) }))));
     const unsure = list.rules.filter((r) => r.unsure);
     if (unsure.length) ctx.out(["", "UNSURE, compare them with the skill:", ...unsure.flatMap((r) => [`  ${id(r)}: ${r.unsure!.why}${r.unsure!.words ? `: "${r.unsure!.words}"` : ""}`, ...(r.unsure!.proposed ? [`    Proposed: ${r.unsure!.proposed}`] : [])])].join("\n"));
   }

@@ -188,6 +188,19 @@ NOT READ:
   scripts/check.sh. Only .md and .txt files are read.
 ```
 
+A list of more than 20 rules stands by [topic](/cloud/skills/#rules-by-topic):
+
+```text
+RULE  MARK     PLACE        TEXT
+
+Existing rows (6)
+R1             SKILL.md:8   Back up first.
+R4    CHANGED  SKILL.md:9   Never drop a column.
+
+Indexes (4)
+R7             SKILL.md:31  Name an index after its columns.
+```
+
 - **SCOPE CHANGED**: the rule's words are the same, but the headings above it, the sentence before its list or the header of its table changed.
 - **UNSURE**: the rule may ask for something else than the skill. The command says why and which sentence it proposes. The rule counts like any other.
 - **INCOMPLETE**: the list may lack a rule. The command says why.
