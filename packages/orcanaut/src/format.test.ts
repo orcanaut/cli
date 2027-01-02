@@ -129,6 +129,46 @@ test("skill not used in any run: said once, from skillUsage; unknown runs never 
   const stored = reportText({ versions: { candidate: { label: "v3" } }, skillUsage: usage(0),
     skillUse: { notUsed: { skills: ["s"], runs: 15, calledInstead: [] } } });
   assert.equal(stored.filter((l) => l.includes("was not used")).length, 1, "a report that names it says it once too");
+  assert.ok(stored.some((l) => l.startsWith("Not used: Skill s was not used")), "use the skill named by the decision");
+});
+
+test("the stored skill decision takes precedence over counts, including an empty decision", () => {
+  const base = { versions: { candidate: { label: "new" } }, skillUsage: [{ name: "notes", byVersion: { new: { runs: 1, runsUsed: 0 } } }] };
+  for (const skillUse of [{}, { partly: [{ name: "notes", runs: 2, runsUsed: 1 }] }]) {
+    for (const r of [{ ...base, skillUse }, { ...base, verdict: { decision: { skillUse } } }]) {
+      assert.ok(!reportText(r).some(l => l.startsWith("Not used:")));
+    }
+  }
+  const skillUse = { explicit: true, notUsed: { skills: ["notes"], runs: 3 } };
+  for (const r of [{ skillUse }, { verdict: { decision: { skillUse } } }]) {
+    const text = reportText(r).join("\n");
+    assert.match(text, /Not used: Skill notes did not load in any of the new version's 3 runs/);
+    assert.match(text, /agent was told to use the skill\./);
+    assert.doesNotMatch(text, /description|chose the skills|undefined/);
+  }
+});
+
+test("explicit reports explain a missed start, including older decisions without a mode and reports with counts alone", () => {
+  for (const told of ["$notes ", "/notes "]) {
+    for (const [runsUsed, runs] of [[0, 1], [1, 1], [1, 2]] as const) {
+      const base = { versions: { candidate: { label: "new" } }, skillStart: { mode: "explicit", skill: "notes", told, runs, notLoaded: runs - runsUsed },
+        skillUsage: [{ name: "notes", byVersion: { new: { runs, runsUsed }, previous: { runs: 1, runsUsed: 1 } } }] };
+      const use = !runsUsed ? { notUsed: { skills: ["notes"], runs } } : runsUsed < runs ? { partly: [{ name: "notes", runs, runsUsed }] } : {};
+      for (const r of [base, { ...base, skillUse: use }, { ...base, skillUse: { ...use, explicit: true } }]) {
+        const out = reportText(r);
+        assert.equal(out.filter(l => l.startsWith("Not used:")).length, Number(!runsUsed));
+        assert.equal(out.filter(l => l.includes("did not load")).length, Number(runsUsed < runs));
+        if (!runsUsed) assert.match(out.join("\n"), /Skill notes did not load in the new version's only run/);
+        assert.doesNotMatch(out.join("\n"), /description|chose the skills/);
+        assert.ok(out.includes(`Skill use: notes in ${runsUsed} of ${runs} run${runs === 1 ? "" : "s"} of new, 1 of 1 run of previous`));
+      }
+    }
+  }
+  for (const newRow of [{ runs: 1 }, { runs: 0, runsUsed: 0 }, undefined]) {
+    const out = reportText({ versions: { candidate: { label: "new" } }, skillStart: { mode: "explicit", skill: "notes" },
+      skillUsage: [{ name: "notes", byVersion: { new: newRow, previous: { runs: 1, runsUsed: 0 } } }] });
+    assert.doesNotMatch(out.join("\n"), /Not used:|did not load|description/);
+  }
 });
 
 test("report text: reused runs in one line per source eval, the tasks in short only when a part was reused", () => {

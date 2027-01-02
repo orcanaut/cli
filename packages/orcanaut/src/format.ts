@@ -209,15 +209,13 @@ function skillStartLines(e: Pick<Eval, "skillStart" | "kind">): string[] {
   return [`Skill start: the agent chooses the skills itself.${s.reason ? ` ${s.reason}` : ""}`];
 }
 
-/**
- * A report's skillStart: told to use the skill (and the runs that did not load it, when some did not) or chose itself.
- * A report without it chose itself. An explicit report has no skill usage lines: every run was told to use the skill.
- */
-function reportSkillStartText(r: Json): string[] {
+/** How the agent started, with partial load failures across the instructed runs. */
+function reportSkillStartText(r: Json, explicit: boolean): string[] {
   const s = obj(r.skillStart);
-  if (s?.mode !== "explicit") return [`Skill start: the agent chose the skills itself.${typeof s?.reason === "string" ? ` ${s.reason}` : ""}`];
-  const out = [`Skill start: the agent was told to use the skill ${String(s.skill)}. This eval does not measure whether the agent would find the skill by itself.`];
-  const runs = typeof s.runs === "number" ? s.runs : 0, missed = typeof s.notLoaded === "number" ? s.notLoaded : 0;
+  if (!explicit) return [`Skill start: the agent chose the skills itself.${typeof s?.reason === "string" ? ` ${s.reason}` : ""}`];
+  const name = hostile(s?.skill);
+  const out = [`Skill start: the agent was told to use the skill${name ? ` ${name}` : ""}. This eval does not measure whether the agent would find the skill by itself.`];
+  const runs = typeof s?.runs === "number" ? s.runs : 0, missed = typeof s?.notLoaded === "number" ? s.notLoaded : 0;
   if (missed > 0 && missed < runs) out.push(`The skill did not load in ${missed} of ${runs} runs.`);
   return out;
 }
@@ -729,7 +727,10 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   const table = skillResultLines(r, at.evalId ?? "<id>", at.names);
   const out: string[] = [...warnings(r.reliability), ...securityText(r, at)];
   if (r.cancelled === true) out.push("Eval cancelled: a partial report.");
-  const notUsed = notUsedText(r);
+  // Served and archived reports keep the same decision in different places. Even an empty decision is authoritative.
+  const use = obj(r.skillUse) ?? obj(obj(obj(r.verdict)?.decision)?.skillUse);
+  const explicit = use?.explicit === true || obj(r.skillStart)?.mode === "explicit";
+  const notUsed = notUsedText(use ? obj(use.notUsed) : legacyNotUsed(r), explicit);
   if (notUsed) out.push(`Not used: ${notUsed}`);
   const versions = obj(r.versions);
   const shown = shownOf(r, at.names);
@@ -738,7 +739,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
   const harness = obj(r.plugin) ? undefined : harnessText(r, shown);
-  out.push(...reportSkillStartText(r), ...skillUseText(r, shown), ...(harness ? [harness] : []));
+  out.push(...reportSkillStartText(r, explicit), ...skillUseText(r, shown), ...(harness ? [harness] : []));
   // in the order of the eval's page
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
@@ -748,26 +749,33 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   return out;
 }
 
-/**
- * When no run of the new version whose trajectory shows its skills used any skill under test (skillUsage), the eval says nothing
- * about them. The same rule as skillUseIn in the cloud engine.
- */
-function notUsedText(r: Json): string | undefined {
+/** Reports before skillUse only have counts for the measured runs of each version. */
+function legacyNotUsed(r: Json): Json | undefined {
   const label = obj(obj(r.versions)?.candidate)?.label;
   if (typeof label !== "string") return undefined;
-  const runsOf = (u: Json, k: "runs" | "runsUsed") => {
-    const x = obj(obj(u.byVersion)?.[label])?.[k];
-    return typeof x === "number" ? x : 0;
-  };
-  const rows = (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj)
-    .filter((u): u is Json => !!u && !u.notMeasured && runsOf(u, "runs") > 0);
-  if (!rows.length || rows.some((u) => runsOf(u, "runsUsed") > 0)) return undefined;
-  const skills = rows.map((u) => String(u.name));
-  const runs = Math.max(...rows.map((u) => runsOf(u, "runs")));
+  const skills: string[] = [];
+  let runs = 0;
+  for (const u of (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj)) {
+    if (!u || u.notMeasured || typeof u.name !== "string") continue;
+    const row = obj(obj(u.byVersion)?.[label]);
+    if (typeof row?.runs !== "number" || row.runs <= 0 || typeof row.runsUsed !== "number") continue;
+    if (row.runsUsed !== 0) return undefined;
+    skills.push(u.name);
+    runs = Math.max(runs, row.runs);
+  }
+  return skills.length ? { skills, runs } : undefined;
+}
+
+function notUsedText(u: Json | undefined, explicit: boolean): string | undefined {
+  const runs = u?.runs;
+  if (typeof runs !== "number" || runs <= 0 || !Array.isArray(u?.skills)) return undefined;
+  const skills = u.skills.map((s) => hostile(s)).filter(Boolean);
+  if (!skills.length) return undefined;
   const plugins = [...new Set(skills.map((x) => (x.includes(":") ? x.split(":")[0] : "")))];
   const subject = skills.length > 1 && plugins.length === 1 && plugins[0]
     ? `Plugin ${plugins[0]} (its skills ${skills.map((x) => x.split(":")[1]).join(", ")})`
     : skills.length === 1 ? `Skill ${skills[0]}` : `Skills ${skills.join(", ")}`;
+  if (explicit) return `${subject} did not load in ${runs === 1 ? "the new version's only run" : `any of the new version's ${runs} runs`}. The start failed or the agent ignored the instruction.`;
   return `${subject} was not used in any of the new version's ${runs} run${runs === 1 ? "" : "s"}, so this eval says nothing about it.`
     + (skills.length > 1 ? " Check the skills' descriptions (the agent picks a skill by its description) and whether the tasks need them."
       : " Check the skill's description (the agent picks a skill by it) and whether the tasks need the skill.");
