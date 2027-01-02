@@ -1,5 +1,15 @@
 # @orcanaut/cli
 
+## 0.94.0
+
+### Minor Changes
+
+- a0265ba: `orcanaut skill rules` prints a list of more than 20 rules by topic where Orcanaut Cloud gives the rules one. Shorter lists, and lists without topics, look as before.
+
+### Patch Changes
+
+- 22c5e84: `orcanaut report` says how many runs of each version used the skill under test, and leaves out a part of a run's time it has no time for instead of showing "n/a". It also names the agent harness beside its version (Codex or Claude Code), in every report.
+
 ## 0.93.0
 
 ### Minor Changes
