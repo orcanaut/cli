@@ -171,11 +171,12 @@ const withoutSkillPrice = (w: NonNullable<Eval["estimate"]>["withoutSkill"]): st
   return more > 0 ? ` plus ${more} runs without the skill, about ${usd(price)}, once for these tasks and then reused` : ` plus ${w.runs} runs without the skill reused from earlier evals (not paid again)`;
 };
 
-const SKILL_MARK: Record<string, string> = { helps: "SKILL HELPS", anyway: "KEPT ANYWAY", "mostly-broken": "MOSTLY BROKEN" };
-/** "without skill 17%, SKILL HELPS": how often the agent kept a rule without the skill, and the mark the API made of it. */
 const withoutSkillText = (x: Json): string => {
-  const e = obj(x.skillEffect), w = obj(e?.without), rate = obj(x.without)?.rate ?? (Number(w?.runs) > 0 ? Number(w!.kept) / Number(w!.runs) : undefined), mark = SKILL_MARK[String(e?.mark)];
-  return typeof rate === "number" ? `without skill ${pct(rate)}${mark ? `, ${mark}` : ""}` : "";
+  const saved = obj(x.without), counts = obj(obj(x.skillEffect)?.without);
+  const rate = saved?.rate;
+  if (typeof rate === "number" && saved?.runs !== 0) return `without skill ${pct(rate)}`;
+  const runs = counts?.runs, kept = counts?.kept;
+  return typeof runs === "number" && runs > 0 && typeof kept === "number" ? `without skill ${pct(kept / runs)}` : "";
 };
 
 /** Where the price of a run comes from. Runs of another model give a guess only. */
