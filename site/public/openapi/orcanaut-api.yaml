@@ -7013,6 +7013,17 @@ components:
       properties:
         tasks:
           type: integer
+        unscored:
+          type: object
+          description: The previous score for this skill and step when the new version has no clear result.
+          required:
+            - previous
+          properties:
+            previous:
+              type: integer
+              minimum: 0
+              maximum: 100
+              description: Previous Rules score in whole percents.
         result:
           type: object
           description: The Rules score in whole percents, previous first, of every rule with a clear result in the version; absent when no rule was tested
