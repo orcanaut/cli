@@ -5270,7 +5270,7 @@ components:
                     kept:
                       type: integer
                       description: In percent
-                description: The average of the tested rules of each topic, each rule alike, from the version's eval. Only when more than 20 rules are tested and the list has topics
+                description: The average of the tested rules of each topic, each rule alike, from the version's eval. Only when the version has more than 20 rules and they have topics
               evidence:
                 type: boolean
               evaluatorChanged:
