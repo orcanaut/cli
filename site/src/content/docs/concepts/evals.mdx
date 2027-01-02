@@ -110,30 +110,11 @@ previous version's runs**). **Run again** always runs both versions fresh.
 
 ## Runs without the skill
 
-An eval of two versions also runs the agent **without the skill** on the same tasks, so the report can say what the skill
-does for each rule. This happens once for the same tasks, model and agent version. Later evals reuse the runs, whatever
-versions they compare. The estimate names these runs and their estimated usage before you start, and they are paid from the eval's
-budget. When the budget does not cover them, they are left out. When it runs out while they run, the report says how many of the
-tasks and runs were made, and a later eval reuses these runs.
+By default, an eval of two versions also runs the agent **without the skill** on the same tasks.
+Later evals can reuse these runs. If the budget runs out, the report shows how many runs finished.
 
-To start an eval without them, untick **Also run without the skill**, or use `--skip-without-skill`. The report then has no numbers without the
-skill and no marks. An eval that compares the version with no skill always needs these runs.
-
-### What the skill does for a rule
-
-With these runs, a rule can have one of three marks. They are about the new version:
-
-| Mark | What it says |
-|---|---|
-| **SKILL HELPS** | The agent kept the rule more often with the skill than without it, and the difference is larger than chance gives |
-| **KEPT ANYWAY** | The agent kept the rule in at least 90% of the runs without the skill too. You could try the skill without this rule |
-| **MOSTLY BROKEN** | The agent broke the rule in more than half of the runs, even with the skill. You could try to write the rule in another way |
-
-A rule needs a clear result in at least 3 tasks, both with and without the skill. When the runs do not say enough, the rule has no mark.
-A mark is a fact about the model you ran: another model may need a rule that this one keeps anyway.
-
-They are information only: they never change the Rules score of a version or its change. A plugin's eval, a trial (fewer than
-3 runs per task on a few tasks) and an eval against no skill do not have them.
+To skip these runs, untick **Also run without the skill** or use `--skip-without-skill`.
+An eval against no skill always needs them.
 
 ## Rules
 
@@ -148,7 +129,7 @@ check, or not measured, and what the check found. The list of rules, on the eval
 | Rule | Its id and text; **new** or **changed** (with the id it replaces) against the previous version's list |
 | Previous, new | How many of each version's runs kept it |
 | Change | In points, or why there is none: the rule is new or removed, or one version has no clear result |
-| Without the skill | How often the agent keeps it without the skill, when there are such runs, and [what the skill does for the rule](#what-the-skill-does-for-a-rule) |
+| Without the skill | The percentage of runs that kept the rule without the skill. Open the rule to see the counts |
 
 ## Status
 

@@ -521,11 +521,13 @@ test("the agent without the skill: its price before the start, its runs in the p
   const marked = (skillEffect: object, without?: object) => ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old" } }, ruleTests: { version: 3, rows: [
     { id: "R1", text: "A", change: "same", tasks: ["t1"], byVersion: { new: { runs: 9, followed: 9, rate: 1 }, old: { runs: 9, followed: 9, rate: 1 } }, ...(without ? { without } : {}), skillEffect }] } }).join("\n");
   const w = { runs: 6, followed: 1, rate: 1 / 6 };
-  assert.match(marked({ tasks: 3, mark: "helps" }, w), /without skill 17%, SKILL HELPS$/m);
-  assert.match(marked({ tasks: 3, mark: "mostly-broken" }, w), /without skill 17%, MOSTLY BROKEN$/m);
+  assert.match(marked({ tasks: 3, mark: "helps" }, w), /without skill 17%$/m);
+  assert.match(marked({ tasks: 3, mark: "mostly-broken" }, w), /without skill 17%$/m);
   // a first version: the counts of the mark, because its rows have no share without the skill of their own
-  assert.match(marked({ tasks: 3, mark: "anyway", without: { kept: 9, runs: 9 } }), /without skill 100%, KEPT ANYWAY$/m);
-  // too few tasks, or a mark a newer API made: the number alone
+  assert.match(marked({ tasks: 3, mark: "anyway", without: { kept: 9, runs: 9 } }), /without skill 100%$/m);
+  assert.match(marked({ without: { kept: 0, runs: 9 } }), /without skill 0%$/m);
+  assert.doesNotMatch(marked({ without: { kept: 0, runs: 0 } }), /without skill/);
+  assert.doesNotMatch(marked({ without: { runs: 9 } }, { runs: 0, rate: null }), /without skill/);
   assert.match(marked({ tasks: 1 }, w), /without skill 17%$/m);
   assert.match(marked({ tasks: 3, mark: "later" }, w), /without skill 17%$/m);
   assert.match(out, /without skill 100% · checked by the agent's steps/);
