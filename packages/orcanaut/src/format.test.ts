@@ -17,8 +17,9 @@ test("report text: where the runs' time went, the mean per version and every run
   ]);
   assert.ok(reportText(r).includes("  v2: 7m 50s = setup 25s · model 1m 00s · tools 5m 30s · checks 45s"));
   assert.deepEqual(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1 } } } }), []);
-  // a part that was not measured (another harness has no model and tool split)
-  assert.match(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } })[2]!, /model n\/a · tools n\/a · checks 2s/);
+  // a part that was not measured (Codex before 2 Jan 2027 had no model and tool split) is left out, never n/a
+  assert.deepEqual(timeSplitText({ time: { byVersion: { v2: { durationMsPerRun: 1000, split: { setupMs: 1000, modelMs: null, toolMs: null, testsMs: 2000 } } } } }).slice(1),
+    ["Time per run (mean): setup · checks", "  v2: 1s = setup 1s · checks 2s"]);
 });
 
 /** `result` of a report or a step (EvalResult of the report): percents, the change in points and whether it is proven. */
@@ -593,4 +594,15 @@ test("reused tasks by their titles where they are stored, more than three only c
   const runs = (ids: string[]) => ids.flatMap((taskId) => [1, 2, 3].map((series) => ({ taskId, series })));
   assert.equal(reusedTasks(runs(["a", "x"]), { a: "Close quietly" }), "“Close quietly”, x, 3 runs each");
   assert.equal(reusedTasks(runs(["a", "b", "c", "d"]), { a: "Close quietly" }), "4 tasks, 3 runs each");
+});
+
+test("skill use: how many runs of each version used the skill, as on the eval's page (eval ea92581c)", async () => {
+  const { skillUseText } = await import("./format.js");
+  const r = { versions: { candidate: { label: "example-programs" }, baseline: { label: "previous" } },
+    skillUsage: [{ name: "example-programs", tasksUsed: 1, tasksTotal: 2, byVersion: { "example-programs": { runs: 2, runsUsed: 1 }, previous: { runs: 2, runsUsed: 0 } } }] };
+  const shown = (l: string) => (l === "example-programs" ? "v4" : l === "previous" ? "v3" : l);
+  assert.deepEqual(skillUseText(r, shown), ["Skill use: example-programs in 1 of 2 runs of v4, 0 of 2 runs of v3"]);
+  assert.deepEqual(skillUseText({ skillUsage: [{ name: "s", notMeasured: "not measured for Codex" }] }), ["Skill use: s: not measured for Codex"]);
+  assert.deepEqual(skillUseText({}), []);
+  assert.ok(reportText(r, { names: { cand: "v4", prev: "v3" } }).includes("Skill use: example-programs in 1 of 2 runs of v4, 0 of 2 runs of v3"));
 });

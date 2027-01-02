@@ -219,6 +219,16 @@ function reportSkillStartText(r: Json): string[] {
   return out;
 }
 
+/** How many runs of each version used each skill under test (report skillUsage), as the eval's page counts them; a skill not measured says so. */
+export function skillUseText(r: Json, shown: (label: string) => string = (l) => l): string[] {
+  return (Array.isArray(r.skillUsage) ? r.skillUsage : []).map(obj).filter((u): u is Json => !!u && typeof u.name === "string").flatMap((u) => {
+    if (typeof u.notMeasured === "string") return [`Skill use: ${u.name}: ${u.notMeasured}`];
+    const by = Object.entries(obj(u.byVersion) ?? {}).map(([l, v]) => [l, obj(v)] as const)
+      .filter(([, v]) => typeof v?.runs === "number" && v.runs > 0 && typeof v.runsUsed === "number");
+    return by.length ? [`Skill use: ${u.name} in ${by.map(([l, v]) => `${v!.runsUsed} of ${plural(v!.runs as number, "run")} of ${shown(l)}`).join(", ")}`] : [];
+  });
+}
+
 /** A step of a plugin's eval as people read it: "beta alone", "the whole plugin". */
 const stepName = (id: string) => (id === "whole" ? "the whole plugin" : id.startsWith("skill-") ? `${id.slice(6)} alone` : id);
 
@@ -715,7 +725,7 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
-  out.push(...reportSkillStartText(r));
+  out.push(...reportSkillStartText(r), ...skillUseText(r, shown));
   // in the order of the eval's page
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
@@ -849,7 +859,10 @@ const minSec = (ms: unknown) => {
   const s = Math.round(ms / 1000);
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
-const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], ["testsMs", "checks"]] as const;
+const PARTS = [["setupMs", "setup", "setup"], ["modelMs", "model", "model (waiting for the LLM)"], ["toolMs", "tools", "tools (commands the agent ran)"], ["testsMs", "checks", "checks"]] as const;
+const measured = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+/** The parts a run's time has, named: a part it has no time for (Codex before 2 Jan 2027: model and tools) is left out, never "n/a". */
+const partsOf = (x: Json) => PARTS.filter(([k]) => measured(x[k])).map(([k, n]) => `${n} ${minSec(x[k])}`).join(" · ");
 
 /**
  * Where the runs' time went (report time.byVersion[..].split and each run's time in testSuccess …perTask[..].runs):
@@ -858,17 +871,18 @@ const PARTS = [["setupMs", "setup"], ["modelMs", "model"], ["toolMs", "tools"], 
 export function timeSplitText(r: Json, shown: (label: string) => string = (l) => l): string[] {
   const time = obj(obj(r.time)?.byVersion);
   if (!time || !Object.values(time).some((v) => obj(obj(v)?.split))) return [];
-  const out = ["", "Time per run (mean): setup · model (waiting for the LLM) · tools (commands the agent ran) · checks"];
+  const splits = Object.values(time).map((v) => obj(obj(v)?.split)).filter((x): x is Json => !!x);
+  const out = ["", `Time per run (mean): ${PARTS.filter(([k]) => splits.some((x) => measured(x[k]))).map(([, , long]) => long).join(" · ")}`];
   for (const [label, v] of Object.entries(time)) {
     const s = obj(obj(v)?.split);
-    if (s) out.push(`  ${shown(label)}: ${minSec(obj(v)?.durationMsPerRun)} = ${PARTS.map(([k, n]) => `${n} ${minSec(s[k])}`).join(" · ")}`);
+    if (s) out.push(`  ${shown(label)}: ${minSec(obj(v)?.durationMsPerRun)} = ${partsOf(s)}`);
   }
   for (const [label, v] of Object.entries(obj(obj(r.testSuccess)?.byVersion) ?? {})) {
     for (const t of Array.isArray(obj(v)?.perTask) ? (obj(v)!.perTask as unknown[]) : []) {
       const task = obj(t);
       (Array.isArray(task?.runs) ? task.runs : []).forEach((run: unknown, k: number) => {
         const x = obj(obj(run)?.time);
-        if (x) out.push(`  ${shown(label)} · ${String(task?.taskId)} run ${k + 1}: ${minSec(obj(run)?.durationMs)} = ${PARTS.map(([key, n]) => `${n} ${minSec(x[key])}`).join(" · ")}`);
+        if (x) out.push(`  ${shown(label)} · ${String(task?.taskId)} run ${k + 1}: ${minSec(obj(run)?.durationMs)} = ${partsOf(x)}`);
       });
     }
   }
