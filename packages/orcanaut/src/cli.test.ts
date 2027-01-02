@@ -816,6 +816,18 @@ test("skill rules: the rules with marks and places, what the list may lack and t
   assert.match(r.out, /SKILL\.md:12: Not answered "Some words"/);
   assert.match(r.out, /NOT READ:\n {2}run\.sh\. Only \.md and \.txt files are read\./);
   assert.deepEqual(JSON.parse((await go("--json")).out), list);
+  // over twenty rules with topics stand by topic, each where its first rule stands; the JSON is the API's list
+  const long = (n: number, more: (i: number) => object) => ({ ...list, gaps: [], files: [], rules: Array.from({ length: n }, (_, i) => ({ id: `R${i + 1}`, text: `Words ${i + 1}.`, change: "same", quotes: [{ file: "SKILL.md", line: i + 1, quote: "x" }], ...more(i) })) });
+  json = long(21, (i) => (i === 20 ? {} : { topic: i % 2 ? "Names" : "Existing rows" }));
+  const divided = (await go()).out.split("\n");
+  assert.deepEqual(divided.slice(0, 4), ["RULE  MARK  PLACE        TEXT", "", "Existing rows (10)", "R1          SKILL.md:1   Words 1."]);
+  assert.deepEqual(divided.filter((l) => /\(\d+\)$/.test(l)), ["Existing rows (10)", "Names (10)", "Other (1)"]);
+  assert.equal(divided.at(-1), "R21         SKILL.md:21  Words 21.");
+  assert.deepEqual(JSON.parse((await go("--json")).out), json);
+  for (const short of [long(20, () => ({ topic: "Names" })), long(21, () => ({}))]) { json = short; assert.doesNotMatch((await go()).out, /\(\d+\)/); }
+  // the skills of a plugin have their own topics: a title names the skill, and a short list stands under its skill
+  json = long(23, (i) => (i < 21 ? { skill: "alpha", topic: "Names" } : { skill: "beta" }));
+  assert.deepEqual((await go()).out.split("\n").filter((l) => /\(\d+\)$/.test(l)), ["alpha: Names (21)", "beta (2)"]);
   json = { ...list, rules: [], gaps: [], files: [] };
   assert.match((await go()).err, /v3, NO RULES FOUND/);
   json = { ...list, rules: null, gaps: null, files: null, removed: null };

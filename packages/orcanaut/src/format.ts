@@ -1,6 +1,7 @@
 // Plain text output: tables, numbers, phases and the text form of a report.
 import { plainChange, stepsPair, timePair, usdPair, type Pair } from "./pairs.js";
-import { gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewAndChanged } from "./score.js";
+import { averagesText, gateLines, limitsSet, listedScore, obj, OLD_NUMBER, plural, percentChange, pointsChange, scoreCell, ruleChangesLine, scoreText, shownScore, type Json, type NewAndChanged } from "./score.js";
+import { OTHER_TOPIC } from "./topics.js";
 import type { EstimateStep, Estimate, Eval, EvalPhase, GenerateStep, Progress, EvalSummary } from "./types.js";
 
 /**
@@ -30,10 +31,12 @@ export function hostile(x: unknown, max = 200): string {
   return c.length <= max ? t : `${c.slice(0, max - 1).join("")}…`;
 }
 
-export function table(head: string[], rows: string[][]): string {
-  const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
+export const table = (head: string[], rows: string[][]): string => dividedTable(head, [{ rows }]);
+/** One table whose rows stand in parts, each under its title. */
+export function dividedTable(head: string[], parts: { title?: string; rows: string[][] }[]): string {
+  const widths = head.map((h, i) => Math.max(h.length, ...parts.flatMap((p) => p.rows.map((r) => (r[i] ?? "").length))));
   const line = (r: string[]) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ").trimEnd();
-  return [line(head), ...rows.map(line)].join("\n");
+  return [line(head), ...parts.flatMap((p) => [...(p.title ? ["", p.title] : []), ...p.rows.map(line)])].join("\n");
 }
 
 /** Orcanaut Cloud on the web, where the organization is administered (members, tokens, GitHub, billing, new projects). */
@@ -519,6 +522,18 @@ function noChangeText(x: Json, now: string, prev: string): string {
   return obj(x.new) ? `no clear result in ${prev}` : `no clear result in ${now}`;
 }
 
+/** The groups of the rules and their order, as on the web. */
+const RULE_GROUPS = [["new", "New"], ["removed", "Removed"], ["changed", "Changed"], ["same", "Same"]] as const;
+/** The web's order in a group, of rules and of topics: in Changed and Same by the change, worse, better, unchanged but broken in something, without a change, always kept, without a result; else the least kept first. */
+function worseFirst(a: Json | undefined, b: Json | undefined, kind: string): number {
+  // of a rule its runs, of a topic the average of its rules
+  const share = (x: Json | undefined, side: "previous" | "new") => { const v = obj(x?.[side]), runs = Number(v?.runs ?? 1); return v && runs > 0 ? Number(v.kept) / runs : 2; };
+  if (kind !== "changed" && kind !== "same") { const side = kind === "removed" ? "previous" : "new"; return share(a, side) - share(b, side); }
+  const points = (x: Json | undefined) => { const p = obj(x?.change)?.points ?? x?.points; return typeof p === "number" ? p : undefined; };
+  const rank = (x: Json | undefined) => { const p = points(x); return !obj(x?.previous) && !obj(x?.new) ? 5 : p === undefined ? 3 : p < 0 ? 0 : p > 0 ? 1 : share(x, "previous") < 1 || share(x, "new") < 1 ? 2 : 4; };
+  return rank(a) - rank(b) || Math.abs(points(b) ?? 0) - Math.abs(points(a) ?? 0);
+}
+
 /** A rule no check can see, in plain words; reports written before 23 Dec 2026 may hold the raw value. */
 const notTestableText = (s: string) => s === "testable: trajectory" ? "it shows only in the agent's steps, not in the code it leaves" : s === "testable: no" ? "a test of the code cannot see it" : s;
 
@@ -530,7 +545,8 @@ function reportLabels(r: Json): string[] {
 /**
  * The rules of a report or of one step of a plugin's eval, as the web lists them: the ones with a result first, the largest change on
  * top, with the runs that kept each in both versions; then the ones not tested, by why. `score`: the step's `result`, absent in an old
- * report, which has only each rule's rate. A first version has one column: the agent without the skill is no version.
+ * report, which has only each rule's rate. A first version has one column: the agent without the skill is no version. Where the report has
+ * topics, its rules stand in the groups and topics of the web, the worst first.
  */
 export function ruleTestsText(r: Record<string, unknown>, title?: string, shown: (label: string) => string = (l) => l, score: unknown = r.result): string[] {
   const t = obj(r.ruleTests);
@@ -540,9 +556,11 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const baseline = obj(obj(r.versions)?.baseline), first = baseline?.role === "without", all = reportLabels(r);
   const candLabel = String(obj(obj(r.versions)?.candidate)?.label ?? ""), prevLabel = first || !baseline ? undefined : String(baseline.label);
   const labels = prevLabel === undefined ? [candLabel] : [prevLabel, candLabel], now = shown(candLabel), prev = prevLabel === undefined ? "" : shown(prevLabel);
-  const out = ["", title ?? "Rules (how many runs kept each, the largest change first)"];
+  const s = obj(score), topicsOf = (x: unknown) => { const own = obj(x)?.topics; return Array.isArray(own) ? own.map((y) => obj(y) ?? {}) : []; };
+  const groups = obj(s?.groups), byTopic = topicsOf(s).length > 0 || Object.values(groups ?? {}).some((x) => topicsOf(x).length > 0);
+  const out = ["", title ?? `Rules (how many runs kept each, ${byTopic ? "by topic, the worst first" : "the largest change first"})`];
   const adherence = obj(r.checkRulesAdherence), read = adherence?.rows, aiRows = Array.isArray(read) ? read.map((x) => obj(x)) : [];
-  const s = obj(score), results = (Array.isArray(s?.results) ? s.results : []).map((x) => obj(x) ?? {});
+  const results = (Array.isArray(s?.results) ? s.results : []).map((x) => obj(x) ?? {});
   // each result with its row; an id can stand twice, as a rule of the new version and one that is gone
   const found = new Map<Json, Json>();
   for (const x of results) {
@@ -553,7 +571,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
   const ran = (x: Json) => labels.some((l) => Number(obj(obj(x.byVersion)?.[l])?.runs) > 0);
   const listed = results.length ? [...found.keys()] : rows.filter((x) => x.change !== "removed" && ran(x));
   // a plugin's rules by skill (rule ids belong to their skill), in the order of the changes
-  const grouped = !!r.plugin && rows.some((x) => typeof x.skill === "string");
+  const grouped = !byTopic && !!r.plugin && rows.some((x) => typeof x.skill === "string");
   const inOrder = (xs: Json[]) => (grouped ? [...xs].sort((a, b) => String(a.skill ?? "").localeCompare(String(b.skill ?? ""))) : xs);
   let group: unknown;
   const print = (x: Json, facts: string[]) => {
@@ -585,7 +603,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     } else if (said.length) out.push(`      by AI, not counted: ${said.join(" · ")}`);
   };
   const compact = (xs: (string | false | null | undefined)[]) => xs.filter((x): x is string => !!x);
-  for (const x of inOrder(listed)) {
+  const printTested = (x: Json) => {
     const y = found.get(x), by = obj(x.byVersion);
     const side = (l: string) => {
       const v = obj(y ? y[l === candLabel ? "new" : "previous"] : by?.[l]), runs = Number(v?.runs), kept = Number(y ? v?.kept : v?.followed);
@@ -596,11 +614,33 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
       withoutSkillText(x),
       ...all.flatMap((l) => { const n = Number(obj(by?.[l])?.timedOut); return n > 0 ? [`${all.length > 1 ? `${shown(l)}: ` : ""}${plural(n, "run")} timed out`] : []; }),
       x.checkedBy === "steps" && "checked by the agent's steps", Array.isArray(x.aiTasks) && x.aiTasks.length > 0 && "by AI"]));
-  }
+  };
   // the rules without a result: they do not change the score
   const same = (n: Json) => rows.find((x) => x.id === n.id && x.skill === n.skill && x.change !== "removed");
   const untested: [Json, string, boolean][] = s ? (Array.isArray(s.notTested) ? s.notTested : []).flatMap((n) => { const y = obj(n), x = y && same(y); return x ? [[x, String(y.why), y.before === true]] : []; })
     : t.version === undefined ? [] : rows.filter((x) => x.change !== "removed" && x.change !== "unknown" && !(Number(obj(obj(x.byVersion)?.[candLabel])?.runs) > 0)).map((x) => [x, x.notTestable ? "cannot-check" : Array.isArray(x.tasks) && x.tasks.length ? "not-run" : "no-task", false]);
+  if (byTopic) {
+    const indented = (by: number, lines: () => void) => { const from = out.length; lines(); for (let i = from; i < out.length; i++) out[i] = " ".repeat(by) + out[i]!; };
+    const heading = (name: string, count: number, tested: number, x: Json) => { const numbers = averagesText(x, { previous: prevLabel === undefined ? undefined : prev, now }); out.push(`  ${name} (${plural(count, "rule")}${tested < count ? `, ${count - tested} not tested` : ""})${numbers && `: ${numbers}`}`); };
+    const worst = (xs: Json[], by: (x: Json) => Json | undefined, kind: string) => [...xs].sort((a, b) => worseFirst(by(a), by(b), kind));
+    const topicsIn = (own: Json[], topics: Json[], kind: string) => {
+      for (const t of worst(topics, (x) => x, kind)) {
+        const of = own.filter((x) => (x.topic ?? OTHER_TOPIC) === t.name);
+        heading(hostile(t.name), Number(t.rules), of.length, t);
+        indented(2, () => worst(of, (x) => found.get(x), kind).forEach(printTested));
+      }
+    };
+    if (!groups) topicsIn(listed, topicsOf(s), "first");
+    else for (const [kind, name] of RULE_GROUPS) {
+      // what the score counted the rule as, before what its row says
+      const kindOf = (x: Json) => { const change = String(found.get(x)?.change ?? x.change); return ["new", "removed", "changed"].includes(change) ? change : "same"; };
+      const of = (xs: Json[]) => xs.filter((x) => kindOf(x) === kind);
+      const own = of(listed), numbers = obj(groups?.[kind]) ?? {}, topics = topicsOf(numbers), count = own.length + (kind === "new" || kind === "changed" ? of(untested.map(([x]) => x)).filter((x) => !own.includes(x)).length : 0);
+      if (!count) continue;
+      heading(name, count, own.length, numbers);
+      indented(2, () => (topics.length ? topicsIn(own, topics, kind) : worst(own, (x) => found.get(x), kind).forEach(printTested)));
+    }
+  } else for (const x of inOrder(listed)) printTested(x);
   if (untested.length) out.push(`  Not tested (${plural(untested.length, "rule")}, without a result in ${now}; they do not change the score):`);
   for (const [why, name] of NOT_TESTED_GROUPS) {
     const of = inOrder(untested.filter(([, w]) => w === why).map(([x]) => x)), before = new Set(untested.filter(([, , b]) => b).map(([x]) => x));

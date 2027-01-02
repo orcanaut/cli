@@ -25,7 +25,9 @@ Your agent runs the tasks. Around it, Orcanaut uses AI in four places. Everythin
 When a push changes the rule files of a skill, AI reads them and lists the rules. Every rule points to its place in the skill, so you can see the words it comes from.
 AI does not say whether a rule was kept.
 
-The list is a proposal. On the page of the version you can reword a rule, take one out or add one that AI missed.
+In a skill with more than 20 rules, AI also puts each rule under a [topic](/cloud/skills/#rules-by-topic). A topic only sorts the list: it changes no rule and no score.
+
+Nobody edits the list by hand. To change, add or remove a rule, change the skill's text and push it.
 
 ## Reading the runs
 

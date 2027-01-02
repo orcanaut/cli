@@ -67,6 +67,13 @@ export const scoreText = (s: Shown) => [`${s.previous === null ? "" : `${s.previ
 export const scoreCell = (s: Shown | undefined) => (s ? `${s.now}%${s.points === undefined ? "" : ` (${changeText(s)})`}` : "-");
 export const OLD_NUMBER = "This old eval stored only this number. Do not compare it with a newer score.";
 
+/** The averages of a group of rules or of one topic: "v1 86% · v2 41% · −45.0 points, proven worse"; a group has only its points, a topic says whether its change is proven. "" when nothing of it was tested. */
+export function averagesText(x: Json, labels: { previous: string | undefined; now: string }): string {
+  const kept = (v: unknown) => obj(obj(v)?.percent)?.kept, before = kept(x.previous), now = kept(x.new), c = obj(x.change);
+  return [num(before) && labels.previous !== undefined ? `${labels.previous} ${before}%` : "", num(now) ? `${labels.previous === undefined ? "" : `${labels.now} `}${now}%` : "",
+    num(c?.points) ? changeText({ points: Number(c.points.toFixed(1)) || 0, proven: provenOf(c.proven) }) : num(x.points) ? pointsChange(Number(x.points.toFixed(1)) || 0) : ""].filter(Boolean).join(" · ");
+}
+
 const LIMITS = [["rulesScore", "Rules score"], ["costPerRun", "Cost per run"], ["timePerRun", "Time per run"]] as const;
 type Mark = "pass" | "fail";
 const markOf = (x: unknown): Mark | undefined => { const m = obj(x)?.mark; return m === "pass" || m === "fail" ? m : undefined; };

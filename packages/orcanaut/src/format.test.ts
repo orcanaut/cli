@@ -207,6 +207,41 @@ test("ruleTestsText: the largest change first with the runs of each version, the
   assert.deepEqual(listless.slice(2), ["  R1 [not known] Error messages start with Error: (from v3's rule list)", "      v1 1 of 1 run · v2 0 of 1 run"]);
 });
 
+test("ruleTestsText: where the report has topics the rules stand in the web's groups and topics, the worst first; the rest of the report stays as it is", () => {
+  const side = (kept: number, tested: number) => ({ kept: kept / 100, percent: { kept, broken: 100 - kept }, tested }), v = (kept: number) => ({ kept, runs: 10 });
+  const row = (id: string, change: string, topic?: string) => ({ id, text: `Words of ${id}`, change, tasks: ["t1"], byVersion: {}, ...(topic ? { topic } : {}) });
+  const versions = { candidate: { label: "new" }, baseline: { label: "old", role: "previous" } }, names = (l: string) => (l === "new" ? "v2" : "v1");
+  const r = { versions, ruleTests: { version: 6, rows: [row("R1", "same", "Names"), row("R2", "same", "Existing rows"), row("R3", "same", "Existing rows"), row("R4", "same"), row("R5", "changed", "Names"), row("R6", "changed"), row("R7", "new", "Names"), row("R8", "removed")] },
+    result: result(70, 60, -10, null, {
+      // the numbers are Orcanaut Cloud's; which list is divided too, so these short ones are
+      groups: { new: { new: side(50, 1) }, removed: { previous: side(90, 1) }, changed: { previous: side(80, 1), new: side(80, 1), points: 0 },
+        same: { previous: side(90, 4), new: side(65, 4), points: -25, topics: [{ name: "Names", rules: 1, previous: side(80, 1), new: side(90, 1) }, { name: "Existing rows", rules: 2, previous: side(95, 2), new: side(30, 2), change: { points: -65.04, proven: "worse" } },
+          { name: "Other", rules: 1, previous: side(70, 1), new: side(80, 1), change: { points: 10, proven: null, why: "noise" } }] } },
+      results: [{ id: "R3", previous: v(10), new: v(1), change: "same", points: -90 }, { id: "R2", previous: v(9), new: v(5), change: "same", points: -40 }, { id: "R1", previous: v(8), new: v(9), change: "same", points: 10 }, { id: "R4", previous: v(7), new: v(8), change: "same", points: 10 },
+        { id: "R5", previous: v(8), new: v(8), change: "changed", points: 0 }, { id: "R7", new: v(5), change: "new" }, { id: "R8", previous: v(9), change: "removed" }],
+      notTested: [{ id: "R6", why: "no-task" }] }) };
+  const lines = ruleTestsText(r, undefined, names);
+  assert.deepEqual(lines, ["", "Rules (how many runs kept each, by topic, the worst first)",
+    "  New (1 rule): v2 50%", "    R7 [new] Words of R7", "        v1 - · v2 5 of 10 runs · new in v2",
+    "  Removed (1 rule): v1 90%", "    R8 [removed] Words of R8", "        v1 9 of 10 runs · v2 - · not in v2",
+    "  Changed (2 rules, 1 not tested): v1 80% · v2 80% · 0.0 points", "    R5 [changed] Words of R5", "        v1 8 of 10 runs · v2 8 of 10 runs",
+    "  Same (4 rules): v1 90% · v2 65% · −25.0 points",
+    "    Existing rows (2 rules): v1 95% · v2 30% · −65.0 points, proven worse", "      R3 Words of R3", "          v1 10 of 10 runs · v2 1 of 10 runs · −90.0 points", "      R2 Words of R2", "          v1 9 of 10 runs · v2 5 of 10 runs · −40.0 points",
+    "    Other (1 rule): v1 70% · v2 80% · +10.0 points, not proven", "      R4 Words of R4", "          v1 7 of 10 runs · v2 8 of 10 runs · +10.0 points",
+    "    Names (1 rule): v1 80% · v2 90%", "      R1 Words of R1", "          v1 8 of 10 runs · v2 9 of 10 runs · +10.0 points",
+    "  Not tested (1 rule, without a result in v2; they do not change the score):", "  No task:", "  R6 [changed] Words of R6"]);
+  // without topics the list is as it was
+  const { groups, ...plain } = r.result as unknown as { groups: { same: { topics?: unknown } } };
+  const { topics: _, ...same } = groups.same;
+  const flat = ruleTestsText({ ...r, result: { ...plain, groups: { ...groups, same } } }, undefined, names);
+  assert.equal(flat[1], "Rules (how many runs kept each, the largest change first)");
+  assert.ok(!flat.some((l) => /Existing rows|Same \(/.test(l)));
+  // a first version has one list and one number for a topic; one with no result says so
+  const first = ruleTestsText({ versions: { candidate: { label: "new" }, baseline: { label: "old", role: "without" } }, ruleTests: { version: 6, rows: [row("R1", "new", "Names"), row("R2", "new", "Existing rows")] },
+    result: { new: side(60, 2), topics: [{ name: "Names", rules: 1, new: side(90, 1) }, { name: "Existing rows", rules: 1, new: side(30, 1) }], results: [{ id: "R1", new: v(9), change: "new" }, { id: "R2", new: v(3), change: "new" }], notTested: [] } }, undefined, names);
+  assert.deepEqual(first.slice(2), ["  Existing rows (1 rule): 30%", "    R2 [new] Words of R2", "        3 of 10 runs", "  Names (1 rule): 90%", "    R1 [new] Words of R1", "        9 of 10 runs"]);
+});
+
 test("report: an explicit eval says the agent was told to use the skill and counts runs that did not load it; natural and older reports say it chose", () => {
   const base = { versions: { candidate: { label: "v2" } }, skillUse: {} };
   const explicit = reportText({ ...base, skillStart: { mode: "explicit", skill: "db-migrations", told: "/db-migrations ", runs: 18, notLoaded: 2 } });

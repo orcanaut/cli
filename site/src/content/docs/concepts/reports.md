@@ -87,6 +87,9 @@ With a previous version, the rules stand in groups:
 - A group shows five rules. **Show all** opens the rest.
 - "–" means that the version does not have the rule. **Not tested** means that it has the rule but no result.
 
+A group with more than 20 rules stands by [topic](/cloud/skills/#rules-by-topic), the worst topic first. A topic is one row with the number of its rules and their average in each version. Click it to see its rules.
+It has a change when at least 3 tasks tested its rules in both versions. The change is green or red only when it is [proven](#when-a-change-is-proven), else grey. **Removed** and **Not tested** have no topics.
+
 ### Older evals
 
 Orcanaut counts an older eval in the same way when you open it, so you can compare it with a newer one. Its score can differ from the one you saw before 31 December 2026.
