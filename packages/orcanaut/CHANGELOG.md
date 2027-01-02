@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.94.5
+
+### Patch Changes
+
+- b116533: `orcanaut report` now explains when a skill failed to load after the agent was told to use it. It only suggests checking the description when the agent chose the skills itself.
+
 ## 0.94.4
 
 ### Patch Changes
