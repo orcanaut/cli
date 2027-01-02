@@ -214,7 +214,9 @@ its MCP servers (started, or not run with the reason), its hooks that ran (Sessi
 UserPromptSubmit and Stop) and hooks that blocked the agent's tools, and the Claude Code version.
 
 `--skill <name>` shows one skill of a plugin's eval (`beta` or `kit:beta`): its own step, then
-the whole plugin on its tasks with the runs that used it, each with its Rules score, cost and time, and the skill's rules in each step. When the agent never used the
+the whole plugin on its tasks with the runs that used it, each with its Rules score, cost and time, and the skill's rules in each step.
+If only the previous version has a score for that skill, the report shows it beside a dash, for example `80% → –`.
+When the agent never used the
 skill, the second line names every other skill it used. An eval from before
 per-skill scores has no numbers per skill. With `--json` it prints that skill's entry of
 `plugin.skills[]` and its rule rows in the whole plugin (`wholeRules`).

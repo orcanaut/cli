@@ -316,7 +316,7 @@ function usedRunsLines(r: Json, skills: Json[], shown: (label: string) => string
 
 /** What a step of a plugin's eval measured on the tasks of one skill (ownScores, wholeScores). */
 type Metric = { previous?: unknown; new?: unknown; change?: unknown };
-type Scores = { tasks?: number; result?: unknown; costPerRun?: Metric; timePerRun?: Metric };
+type Scores = { tasks?: number; result?: unknown; unscored?: unknown; costPerRun?: Metric; timePerRun?: Metric };
 const scoresOf = (x: unknown) => obj(x) as unknown as Scores | undefined;
 
 /**
@@ -629,10 +629,10 @@ function effortLine(name: string, f: Pair, m: Metric | undefined): string[] {
 }
 
 /** The Rules score of a report or a step, or why there is none; an old report has only a number. */
-function scoreLines(result: unknown, older: unknown, table: unknown): string[] {
+function scoreLines(result: unknown, older: unknown, table: unknown, unscored: unknown): string[] {
   const s = shownScore(result, table), n = obj(older), line = ruleChangesLine(table), changes = line ? [`  ${line}`] : [];
   if (s) return [`Rules score: ${scoreText(s)}`, ...newAndChangedLines(s.newAndChanged), ...changes];
-  const previous = shownScore({ new: obj(obj(table)?.unscored)?.previous });
+  const previous = shownScore({ new: obj(unscored)?.previous });
   if (previous) return [`Rules score: ${previous.now}% → –`, ...changes];
   if (typeof n?.new === "number") return [`Rules score: ${typeof n.previous === "number" ? `${pct(n.previous)} → ` : ""}${pct(n.new)}`, `  ${OLD_NUMBER}`, ...changes];
   return [`Rules score: ${obj(table)?.version === undefined ? "Rules not read" : NO_RULE_TESTED}`, ...changes];
@@ -650,7 +650,7 @@ function measuredText(r: Json): string[] {
   const v = obj(r.versions), base = obj(v?.baseline), first = base?.role === "without", prev = base && !first ? String(base.label) : undefined;
   if (!unmeasured(r)) {
     const n = obj(c?.rules), s = obj(r.result);
-    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests));
+    out.push(...scoreLines(s, n && (Number(n.checked) > 0 || n.unknown) ? n : undefined, r.ruleTests, obj(r.ruleTests)?.unscored));
     if (first && shownScore({ new: s?.without })) out.push(`  Without the skill: ${shownScore({ new: s?.without })!.now}% average across rules · first version`);
     const set = r.cancelled === true ? undefined : limitsSet(r);
     out.push(...gateLines(r.limits, obj(r.limits) && !set ? undefined : set));
@@ -801,16 +801,17 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   if (result?.kind === "not-used") out.push(`Not used.${typeof why === "string" ? ` ${hostile(why, 2000)}` : ""}`);
   if (!own && !whole) return [...out, "This eval is from before per-skill scores (23 Dec 2026): it has no numbers per skill."];
   const shown = shownOf(r, names), runs = whole ? usedRunsOf(r, sk, shown) : [];
+  // A step has its own previous score. The full table's percentage includes other skills.
   const addStep = (title: string, s: Scores, table: unknown) => out.push("", `${title}: ${plural(s.tasks ?? 0, "task")}`,
-    ...[...scoreLines(s.result, obj(s)?.rules, table), ...effortLine("Cost per run", usdPair, s.costPerRun), ...effortLine("Time per run", timePair, s.timePerRun)].map((l) => `  ${l}`));
+    ...[...scoreLines(s.result, obj(s)?.rules, table, s.unscored), ...effortLine("Cost per run", usdPair, s.costPerRun), ...effortLine("Time per run", timePair, s.timePerRun)].map((l) => `  ${l}`));
   if (own) addStep(`Own step (told to use ${String(sk.name)})`, own, sk.ownRules);
   if (whole) addStep("In the whole plugin (the agent chose)", whole, r.ruleTests);
   if (runs.length) out.push(...([[USED_OWN, "own"], [USED_OTHER, "other"]] as const).map(([name, on]) => `  ${name.toLowerCase()}: ${runs.map((x) => `${x.version} ${x[on]}`).join(" → ")}`));
-  const rules = (t: unknown, title: string, checkRulesAdherence: unknown, score: unknown) => {
+  const rules = (t: unknown, title: string, checkRulesAdherence: unknown, scores?: Scores) => {
     const rows = (Array.isArray(obj(t)?.rows) ? (obj(t)!.rows as unknown[]) : []).map((x) => obj(x) ?? {}).filter((x) => x.skill === skill);
-    return rows.length ? ruleTestsText({ versions: r.versions, checkRulesAdherence, ruleTests: { version: obj(t)?.version, rows } }, title, shown, score) : [];
+    return rows.length ? ruleTestsText({ versions: r.versions, checkRulesAdherence, ruleTests: { version: obj(t)?.version, rows } }, title, shown, scores?.result ?? scores?.unscored) : [];
   };
-  out.push(...rules(sk.ownRules, `Rules of ${skill} · own step`, sk.ownCheckRulesAdherence, own?.result), ...rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`, r.checkRulesAdherence, whole?.result));
+  out.push(...rules(sk.ownRules, `Rules of ${skill} · own step`, sk.ownCheckRulesAdherence, own), ...rules(r.ruleTests, `Rules of ${skill} · in the whole plugin`, r.checkRulesAdherence, whole));
   return out;
 }
 
