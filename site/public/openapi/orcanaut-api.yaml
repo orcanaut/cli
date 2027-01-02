@@ -1296,7 +1296,7 @@ paths:
                 withoutSkill:
                   type: boolean
                   default: true
-                  description: "`false`: the agent does not also run without the skill beside the two versions, so the report cannot say what the skill does for each rule. `estimate.withoutSkill` says what these runs cost. Against no skill they are the comparison and `false` is `422 validation_failed`; a plugin has none and the field is `422 validation_failed`. A trial (fewer than 3 runs) has none either."
+                  description: "`false`: the agent does not also run without the skill beside the two versions. `estimate.withoutSkill` says what these runs cost. Against no skill they are the comparison and `false` is `422 validation_failed`; a plugin has none and the field is `422 validation_failed`. A trial (fewer than 3 runs) has none either."
                 skillStart:
                   enum:
                     - explicit
@@ -5186,7 +5186,7 @@ components:
           type:
             - boolean
             - "null"
-          description: A version before the returned columns has a completed eval in the skill's project; null with a mode
+          description: A version before the returned columns has a completed eval, its own or one that compared with it, in the skill's project; null with a mode
         identities:
           type: array
           items:
@@ -5239,7 +5239,7 @@ components:
                 type: array
                 items:
                   type: string
-                description: Latest completed candidate eval first
+                description: The evals of the version, the latest completed first; the numbers are of the first. Without one of its own, the latest completed eval that compared with the version, and the numbers are those of its previous version
               independent:
                 type: array
                 items:
@@ -5270,7 +5270,7 @@ components:
                     kept:
                       type: integer
                       description: In percent
-                description: The average of the tested rules of each topic, each rule alike, from the version's eval. Only when the version has more than 20 rules and they have topics
+                description: The average of the rules of each topic that have a result in this version, each rule alike; a topic without one is not there. The topics are those of the skill's newest version, and only when it has more than 20 rules with topics
               evidence:
                 type: boolean
               evaluatorChanged:
@@ -8577,7 +8577,7 @@ components:
                           - helps
                           - anyway
                           - mostly-broken
-                        description: "`helps`: kept more often with the skill, more than chance gives. `anyway`: the agent keeps it without the skill too, in at least 90% of runs. `mostly-broken`: broken in more than half of the runs with the skill. Absent when it cannot be told, always with fewer than 3 `tasks`"
+                        description: Retained for compatibility with earlier clients
                       place:
                         type: object
                         required:
@@ -8594,7 +8594,7 @@ components:
                             type: string
                           taskId:
                             type: string
-                        description: "Of `helps`: where a run with the skill kept the rule, as the Evaluator stored it. Absent when no place was stored"
+                        description: Where a run with the skill kept the rule, as the Evaluator stored it. Absent when no place was stored
                   difference:
                     type: object
                     required:
@@ -8655,7 +8655,7 @@ components:
                     description: "Per version label, of a rule left to AI: the runs planned to be read and their clear verdicts. The rule is tested in a version from half of them on. notApplicable: the runs it does not apply to; they count nowhere, so they are not in planned (in reports from before 30 Dec 2026 they are)"
                   leftOut:
                     const: true
-                    description: "Left to AI and tested in one of the two versions only: counted in neither"
+                    description: "Left to AI and clear in one of the two versions only: in no count of this table. `result` counts it"
                   toldIn:
                     type: array
                     items:
