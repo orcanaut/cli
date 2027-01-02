@@ -3,7 +3,7 @@
 /** A list is divided only when it has more rules than this; a shorter one is easier to read as it is. */
 const TOPICS_OVER = 20;
 /** Where a rule without a topic stands in a list whose other rules have one. */
-export const OTHER_TOPIC = "Other";
+const OTHER_TOPIC = "Other";
 /** The rules of a list by topic, each topic where its first rule stands; undefined when the list is not divided. */
 export function byTopic<R extends { topic?: string }>(rules: readonly R[]): { name: string; rules: R[] }[] | undefined {
   if (rules.length <= TOPICS_OVER || !rules.some((r) => r.topic)) return undefined;

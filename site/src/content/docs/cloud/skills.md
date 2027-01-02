@@ -120,7 +120,7 @@ When a skill has more than 20 rules, Orcanaut puts them into at most ten topics,
 A rule no topic fits stands under **Other**. A topic only sorts the list: it changes no rule and no score.
 
 The page of the skill shows each topic in one row with the number of its rules and how often the newest version kept them, the least kept topic first. Click it to see its rules.
-An eval [divides its list too](/concepts/reports/#the-list-of-rules), each group on its own, so the number of a topic can differ there.
+An eval has no topics. It lists the rules in groups: new, removed, changed and the same.
 
 A version gets its topics when its rules are found after a push. A version from before 2 January 2027 may have none, and its list looks as before.
 
