@@ -8477,6 +8477,11 @@ components:
                   testRuleId:
                     type: string
                     description: Original test identifier when different from the matched rule id
+                  sources:
+                    type: object
+                    additionalProperties:
+                      type: string
+                    description: The result key for each task
                   change:
                     enum:
                       - same
@@ -8484,7 +8489,8 @@ components:
                       - new
                       - removed
                       - unknown
-                    description: "Against the previous version's list; removed: only in the previous version"
+                      - unpaired
+                    description: A removed rule exists only in the previous version. An unpaired rule lacks a reliable comparison with the selected version.
                   leadsTo:
                     $ref: "#/components/schemas/RuleLeadsTo"
                   from:
