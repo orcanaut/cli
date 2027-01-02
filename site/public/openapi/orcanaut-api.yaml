@@ -8723,7 +8723,7 @@ components:
                           type: integer
                         notApplicable:
                           type: integer
-                    description: "Per version label, of a rule left to AI: the runs planned to be read and their clear verdicts. The rule is tested in a version from half of them on. notApplicable: the runs it does not apply to; they count nowhere, so they are not in planned (in reports from before 30 Dec 2026 they are)"
+                    description: Planned AI readings and clear verdicts (kept or broken) by version. Only the older `byVersion` counts require clear verdicts on at least half the planned runs. Use `result` or `ruleTests.unscored` for measured rules. Both count every clear verdict. Since 30 Dec 2026, `planned` excludes `notApplicable` runs.
                   leftOut:
                     const: true
                     description: "Left to AI and clear in one of the two versions only: in no count of this table. `result` counts it"
