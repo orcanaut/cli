@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.94.3
+
+### Patch Changes
+
+- 8070342: `orcanaut report --skill` shows the selected skill's previous score and runs when the new version has no clear result.
+
 ## 0.94.2
 
 ### Patch Changes
