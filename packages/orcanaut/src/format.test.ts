@@ -256,6 +256,9 @@ test("under the score stand the new and changed rules with their average, three 
   const table = { version: 2, rows: [row("R5", "same"), row("R6", "removed"), row("R18", "new"), row("R19", "changed"), row("R20", "new"), row("R30", "new")] };
   const report = (result: object, more: object = {}) => ({ versions: { baseline: { label: "old", role: "previous" }, candidate: { label: "new" } }, ruleTests: table, result, ...more });
   const names = { cand: "v2", prev: "v1" }, first = "Rules score: 75% → 82%, +7.7 points, not proven";
+  const opposed = reportText(report(score(3, side(36), { change: { points: 7.749818619, proven: null, opposingPoints: -4.6, p: 0.03125 } })), { names });
+  assert.equal(opposed[0], first);
+  assert.doesNotMatch(opposed.join("\n"), /4\.6 points|comparable tasks/);
   assert.deepEqual(reportText(report(score(3, side(36))), { names }).slice(0, 6), [first, "  New and changed rules: 36%, 3 rules", "      8% (2 of 24)  Words of R20", "     25% (1 of 4)   Words of R19", "     75% (3 of 4)   Words of R18", "  Changed rules: 1, removed rules: 1"]);
   // there are some, but none has a result
   assert.deepEqual(reportText(report(score(0, null)), { names }).slice(1, 3), ["  New and changed rules: Not tested", "  Changed rules: 1, removed rules: 1"]);

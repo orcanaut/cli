@@ -134,12 +134,9 @@ the rules of the version are not known: open the page of the version and choose 
 
 ### When a change is proven
 
-A few runs can differ by chance. Orcanaut calls a change **proven** when chance is an unlikely reason for it. It compares the versions task by task, never single runs.
+Green (**proven better**) and red (**proven worse**) mean the results for unchanged rules support the direction of the score. Each rule needs clear results on at least 3 of the same tasks in both versions.
 
-- **Proven better** is green and **proven worse** is red. A change that is **not proven** is grey on the page, and the "?" beside the Rules score says why; the CLI writes "not proven". It can be real, but these runs do not show it.
-- To decide this, Orcanaut looks only at the rules both versions have, on the tasks that tested them in both. A rule needs at least 3 such tasks. The change of the score is proven
-  when these rules changed by more than chance gives, and in the same direction as the score.
-- A change that is not proven still stands there, in grey.
+Grey means **not proven**. Open **?** beside the score to see why. If unchanged rules on comparable tasks moved the other way, the eval page shows the difference in points. The gate still uses the full score change.
 
 **Tasks help most.** Aim for 20 tasks, and test each rule in at least 3 of them. With fewer
 than 10 tasks, more runs per task hardly help; from 10 tasks on they do too.
