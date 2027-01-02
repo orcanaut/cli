@@ -621,12 +621,14 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
     : t.version === undefined ? [] : rows.filter((x) => x.change !== "removed" && x.change !== "unknown" && !(Number(obj(obj(x.byVersion)?.[candLabel])?.runs) > 0)).map((x) => [x, x.notTestable ? "cannot-check" : Array.isArray(x.tasks) && x.tasks.length ? "not-run" : "no-task", false]);
   if (byTopic) {
     const indented = (by: number, lines: () => void) => { const from = out.length; lines(); for (let i = from; i < out.length; i++) out[i] = " ".repeat(by) + out[i]!; };
-    const heading = (name: string, count: number, tested: number, x: Json) => { const numbers = averagesText(x, { previous: prevLabel === undefined ? undefined : prev, now }); out.push(`  ${name} (${plural(count, "rule")}${tested < count ? `, ${count - tested} not tested` : ""})${numbers && `: ${numbers}`}`); };
+    /** "3 down, 1 up, 1 not tested": how the rules of a topic went, as the web says it; the counts are the report's. */
+    const went = (t: Json) => ([["down", "down"], ["up", "up"], ["same", "same"], ["notTestedBefore", `not tested in ${prev}`], ["notTested", "not tested"]] as const).flatMap(([k, word]) => (Number(t[k]) > 0 ? [`, ${Number(t[k])} ${word}`] : [])).join("");
+    const heading = (name: string, count: number, says: string, x: Json) => { const numbers = averagesText(x, { previous: prevLabel === undefined ? undefined : prev, now }); out.push(`  ${name} (${plural(count, "rule")}${says})${numbers && `: ${numbers}`}`); };
     const worst = (xs: Json[], by: (x: Json) => Json | undefined, kind: string) => [...xs].sort((a, b) => worseFirst(by(a), by(b), kind));
     const topicsIn = (own: Json[], topics: Json[], kind: string) => {
       for (const t of worst(topics, (x) => x, kind)) {
         const of = own.filter((x) => (x.topic ?? OTHER_TOPIC) === t.name);
-        heading(hostile(t.name), Number(t.rules), of.length, t);
+        heading(hostile(t.name), Number(t.rules), went(t), t);
         indented(2, () => worst(of, (x) => found.get(x), kind).forEach(printTested));
       }
     };
@@ -637,7 +639,7 @@ export function ruleTestsText(r: Record<string, unknown>, title?: string, shown:
       const of = (xs: Json[]) => xs.filter((x) => kindOf(x) === kind);
       const own = of(listed), numbers = obj(groups?.[kind]) ?? {}, topics = topicsOf(numbers), count = own.length + (kind === "new" || kind === "changed" ? of(untested.map(([x]) => x)).filter((x) => !own.includes(x)).length : 0);
       if (!count) continue;
-      heading(name, count, own.length, numbers);
+      heading(name, count, own.length < count ? `, ${count - own.length} not tested` : "", numbers);
       indented(2, () => (topics.length ? topicsIn(own, topics, kind) : worst(own, (x) => found.get(x), kind).forEach(printTested)));
     }
   } else for (const x of inOrder(listed)) printTested(x);

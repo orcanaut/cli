@@ -215,8 +215,8 @@ test("ruleTestsText: where the report has topics the rules stand in the web's gr
     result: result(70, 60, -10, null, {
       // the numbers are Orcanaut Cloud's; which list is divided too, so these short ones are
       groups: { new: { new: side(50, 1) }, removed: { previous: side(90, 1) }, changed: { previous: side(80, 1), new: side(80, 1), points: 0 },
-        same: { previous: side(90, 4), new: side(65, 4), points: -25, topics: [{ name: "Names", rules: 1, previous: side(80, 1), new: side(90, 1) }, { name: "Existing rows", rules: 2, previous: side(95, 2), new: side(30, 2), change: { points: -65.04, proven: "worse" } },
-          { name: "Other", rules: 1, previous: side(70, 1), new: side(80, 1), change: { points: 10, proven: null, why: "noise" } }] } },
+        same: { previous: side(90, 4), new: side(65, 4), points: -25, topics: [{ name: "Names", rules: 3, up: 1, notTestedBefore: 1, notTested: 1, previous: side(80, 1), new: side(90, 1) }, { name: "Existing rows", rules: 2, down: 2, previous: side(95, 2), new: side(30, 2), change: { points: -65.04, proven: "worse" } },
+          { name: "Other", rules: 1, up: 1, previous: side(70, 1), new: side(80, 1), change: { points: 10, proven: null, why: "noise" } }] } },
       results: [{ id: "R3", previous: v(10), new: v(1), change: "same", points: -90 }, { id: "R2", previous: v(9), new: v(5), change: "same", points: -40 }, { id: "R1", previous: v(8), new: v(9), change: "same", points: 10 }, { id: "R4", previous: v(7), new: v(8), change: "same", points: 10 },
         { id: "R5", previous: v(8), new: v(8), change: "changed", points: 0 }, { id: "R7", new: v(5), change: "new" }, { id: "R8", previous: v(9), change: "removed" }],
       notTested: [{ id: "R6", why: "no-task" }] }) };
@@ -226,9 +226,9 @@ test("ruleTestsText: where the report has topics the rules stand in the web's gr
     "  Removed (1 rule): v1 90%", "    R8 [removed] Words of R8", "        v1 9 of 10 runs · v2 - · not in v2",
     "  Changed (2 rules, 1 not tested): v1 80% · v2 80% · 0.0 points", "    R5 [changed] Words of R5", "        v1 8 of 10 runs · v2 8 of 10 runs",
     "  Same (4 rules): v1 90% · v2 65% · −25.0 points",
-    "    Existing rows (2 rules): v1 95% · v2 30% · −65.0 points, proven worse", "      R3 Words of R3", "          v1 10 of 10 runs · v2 1 of 10 runs · −90.0 points", "      R2 Words of R2", "          v1 9 of 10 runs · v2 5 of 10 runs · −40.0 points",
-    "    Other (1 rule): v1 70% · v2 80% · +10.0 points, not proven", "      R4 Words of R4", "          v1 7 of 10 runs · v2 8 of 10 runs · +10.0 points",
-    "    Names (1 rule): v1 80% · v2 90%", "      R1 Words of R1", "          v1 8 of 10 runs · v2 9 of 10 runs · +10.0 points",
+    "    Existing rows (2 rules, 2 down): v1 95% · v2 30% · −65.0 points, proven worse", "      R3 Words of R3", "          v1 10 of 10 runs · v2 1 of 10 runs · −90.0 points", "      R2 Words of R2", "          v1 9 of 10 runs · v2 5 of 10 runs · −40.0 points",
+    "    Other (1 rule, 1 up): v1 70% · v2 80% · +10.0 points, not proven", "      R4 Words of R4", "          v1 7 of 10 runs · v2 8 of 10 runs · +10.0 points",
+    "    Names (3 rules, 1 up, 1 not tested in v1, 1 not tested): v1 80% · v2 90%", "      R1 Words of R1", "          v1 8 of 10 runs · v2 9 of 10 runs · +10.0 points",
     "  Not tested (1 rule, without a result in v2; they do not change the score):", "  No task:", "  R6 [changed] Words of R6"]);
   // without topics the list is as it was
   const { groups, ...plain } = r.result as unknown as { groups: { same: { topics?: unknown } } };

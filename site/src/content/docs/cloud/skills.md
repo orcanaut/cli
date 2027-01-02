@@ -122,7 +122,7 @@ A rule no topic fits stands under **Other**. A topic only sorts the list: it cha
 The page of the skill shows each topic in one row with the number of its rules and how often the newest version kept them, the least kept topic first. Click it to see its rules.
 An eval [divides its list too](/concepts/reports/#the-list-of-rules), each group on its own, so the number of a topic can differ there.
 
-A version gets its topics when its rules are found after a push. One pushed before 2 January 2027 has none, and its list looks as before. The next push that changes the rules gives them topics.
+A version gets its topics when its rules are found after a push. A version from before 2 January 2027 may have none, and its list looks as before.
 
 ### Archived rules
 
