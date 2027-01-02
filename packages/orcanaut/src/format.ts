@@ -725,7 +725,8 @@ export function reportText(report: unknown, at: { evalId?: string; version?: str
   if (at.names) out.push(`Compared: ${at.names.prev} → ${at.names.cand}`);
   else if (typeof versions?.compared === "string") out.push(`Compared: ${versions.compared}`);
   out.push(...reusedText(r, at.webUrl), ...noChangesText(r));
-  out.push(...reportSkillStartText(r), ...skillUseText(r, shown));
+  const harness = obj(r.plugin) ? undefined : harnessText(r, shown);
+  out.push(...reportSkillStartText(r), ...skillUseText(r, shown), ...(harness ? [harness] : []));
   // in the order of the eval's page
   out.push(...ruleTestsText(r, undefined, shown));
   out.push(...pluginReportText(r, shown));
@@ -801,10 +802,17 @@ export function pluginSkillText(report: unknown, name: string, names: { cand?: s
   return out;
 }
 
-/** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked. */
+/** The harness's version per version as the runs reported it (report environment.agentVersions), named after the harness. */
+function harnessText(r: Record<string, unknown>, shown: (label: string) => string): string | undefined {
+  const versions = obj(obj(r.environment)?.agentVersions), h = obj(obj(obj(r.versions)?.candidate)?.arm)?.harness;
+  const name = h === "codex" ? "Codex" : h === undefined || h === "claude-code" ? "Claude Code" : String(h);
+  return versions ? `${name}: ${Object.entries(versions).map(([l, v]) => `${shown(l)} ${(Array.isArray(v) ? v : []).join(", ")}`).join("; ")}` : undefined;
+}
+
+/** What the plugins did in each version's runs (report plugins.byVersion): loaded, MCP servers, hooks that ran or blocked; the harness's version, alone without plugins. */
 function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => string = (l) => l): string[] {
-  const by = obj(obj(r.plugins)?.byVersion);
-  if (!by) return [];
+  const by = obj(obj(r.plugins)?.byVersion), harness = harnessText(r, shown);
+  if (!by) return harness ? ["", `  ${harness}`] : [];
   const n = (x: unknown) => (typeof x === "number" ? x : 0);
   const runs = (k: number) => `${k} run${k === 1 ? "" : "s"}`;
   const out = ["", "  In the runs:"];
@@ -826,8 +834,7 @@ function pluginRunsText(r: Record<string, unknown>, shown: (label: string) => st
       }
     }
   }
-  const versions = obj(obj(r.environment)?.agentVersions);
-  if (versions) out.push(`    Claude Code: ${Object.entries(versions).map(([l, v]) => `${shown(l)} ${(Array.isArray(v) ? v : []).join(", ")}`).join("; ")}`);
+  if (harness) out.push(`    ${harness}`);
   return out;
 }
 

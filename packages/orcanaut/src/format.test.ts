@@ -22,6 +22,13 @@ test("report text: where the runs' time went, the mean per version and every run
     ["Time per run (mean): setup · checks", "  v2: 1s = setup 1s · checks 2s"]);
 });
 
+test("report text: the harness's version per version, named after the harness, also without plugins; nothing when none was recorded", () => {
+  const codex = { versions: { candidate: { label: "v2", arm: { harness: "codex", model: "gpt-5.4" } }, baseline: { label: "v1", arm: { harness: "codex", model: "gpt-5.4" } } }, environment: { agentVersions: { v2: ["0.181.0"] } } };
+  assert.ok(reportText(codex).includes("Codex: v2 0.181.0"));
+  assert.ok(reportText({ environment: { agentVersions: { v2: ["2.1.356"] } } }).includes("Claude Code: v2 2.1.356"));
+  assert.ok(!reportText({ ...codex, environment: {} }).some((l) => /Codex:|Claude Code:/.test(l)));
+});
+
 /** `result` of a report or a step (EvalResult of the report): percents, the change in points and whether it is proven. */
 const result = (previous: number | null, now: number, points?: number, proven: "better" | "worse" | null = null, more: object = {}) => ({
   new: { kept: now / 100, percent: { kept: now, broken: 100 - now }, tested: 3 }, previous: previous === null ? null : { kept: previous / 100, percent: { kept: previous, broken: 100 - previous }, tested: 3 },
