@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.94.1
+
+### Patch Changes
+
+- 8a3c88b: Show only the percentage of runs that kept each rule without the skill in text reports.
+
 ## 0.94.0
 
 ### Minor Changes
