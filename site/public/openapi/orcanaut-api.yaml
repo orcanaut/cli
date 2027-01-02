@@ -9219,12 +9219,18 @@ components:
           type: string
         totalUsd:
           type: number
+        actualUsd:
+          type: number
+          description: Full cost when it exceeds totalUsd, the amount counted against credits
+        unbilledUsd:
+          type: number
+          description: Part of actualUsd not counted against credits
         tokensUsd:
           type: number
-          description: Of totalUsd, the LLM calls
+          description: Cost of model calls before any credit adjustment
         sandboxUsd:
           type: number
-          description: Of totalUsd, the sandbox time
+          description: Cost of sandbox time before any credit adjustment
         budgetUsd:
           type: number
         byRole:

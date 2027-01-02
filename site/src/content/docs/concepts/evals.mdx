@@ -152,12 +152,10 @@ An eval has one budget. It pays for the runs first, then for AI reading the runs
 When it runs out in either step, the eval does not fail: it **pauses** (`paused`, reason `budget`).
 The eval keeps usable results.
 
-- Each valid run is kept as soon as it finishes. Orcanaut starts a run only when what is left of the
-  budget likely covers it, so a run is rarely cut short; one that
-  is cut short anyway is not counted and runs again later.
+- Both versions, runs without the skill, sandbox time and verification share one budget.
+- Orcanaut keeps each completed run. An interrupted run can start again when you continue.
 - Every AI answer is kept too. A continue asks only what is missing.
-- The pause message says which version stopped, what its share of the budget was, what it spent
-  and has left, what one more run needs, and the budget a continue needs for the rest.
+- The estimate for **Continue** excludes saved runs and runs that can still be reused.
 - An eval that paused while the agent ran or AI read the runs has no score until it is continued.
   `orcanaut eval --wait` exits with 4: the eval is not finished.
 - The phases show where it stopped (`paused`), with what each cost so far.
@@ -173,7 +171,8 @@ You can continue an eval for **29 days** after it stopped; the eval's page shows
 the 29 days start again. After that the eval and everything it has stay, but to get a result you start a new eval.
 
 An eval that an **infrastructure error** ended (a lost sandbox, storage that did not answer) says nothing
-about the skill. It can be continued for 29 days as well. When the API offers **Continue**, valid saved runs can be reused. Runs affected by infrastructure errors may need to run again.
+about the skill. It can be continued for 29 days as well. If a finished run could not be saved, **Continue** checks for it first.
+If the result cannot be recovered, the eval stops and names the run.
 
 If paused tasks block the eval, continue them first. Refresh the eval page
 or check `orcanaut status --eval <id>` again. To stop permanently, use **Cancel eval** or `orcanaut eval cancel <id>`.
