@@ -1,5 +1,11 @@
 # @orcanaut/cli
 
+## 0.94.4
+
+### Patch Changes
+
+- 228097a: `orcanaut report --skill` counts changed and removed rules for the selected skill only.
+
 ## 0.94.3
 
 ### Patch Changes
